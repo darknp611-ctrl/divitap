@@ -101,3 +101,10 @@
 - Migration `20261208000005`: Data API grants, TEXT idempotency keys (capture-route keys were not UUIDs), account deletion also scrubs `auth.users`. DB tests extended.
 - Core: `classifySyncError`, `PERMANENT_ERROR` -> `FAILED`. Client: skip upload when signed out or when an entry predates sign-in.
 - UI: ink-blue single-brand palette, calmer Home hero, `Logo`, sentence-case statuses. All 45 unit tests pass.
+
+## 2026-12-11 - Phase 3 Step 2: second-user attack test, RLS fix, sync designs
+- New `supabase/tests/second_user_attack_test.sql`: user B (authenticated and anon) tries to read and write user A's data. It found B could insert personal entries, budgets, share links, merchant rules and ledger rows pointing at A's parents. Fixed by migration `20261211000006_rls_parent_ownership.sql`; the test fails against the old policies and passes now.
+- Share-link tokens now use 128 secure random bits (`secureRandomHex` in `keystore.ts`, 3 new unit tests); they were 16 hex chars from Math.random.
+- Five sync/auth designs drafted in `.dev/docs/sync-1..5-*.md` and reviewed by six goldfish reviewers. All findings resolved. Waiting for owner approval; nothing implemented.
+- Open issue in the live schema (not yet fixed, needs owner decision D-a in sync-2): a group creator can insert a member row with any user id, and any member can rewrite other members' rows. Harmless while groups never upload; must be fixed before Design 2 ships.
+- Checks: lint 0, typecheck 0, unit 13 files / 48 tests, test:db 3 files pass.

@@ -1,3 +1,10 @@
+## Current state (2026-12-11, branch `phase/3-launch-polish`)
+- Step 0 done: graphify map in `graphify-out/` (gitignored), earlier work committed, all checks green including `assembleDebug`.
+- Step 1 (colours): spec `.dev/docs/color-roles.md` reviewed, **waiting for owner approval**. Electric aqua = #7DF9FF.
+- Step 2 (backend/sync): attack test + RLS fix committed; share-token fix committed. Five designs in `.dev/docs/sync-*.md` reviewed, **waiting for owner approval** and two decisions in sync-2 (D-a group membership by claim; D-b personal data stays local).
+- Known open security issue: `group_members_insert` / `group_members_update` are too loose (see sync-2 D-a). Fix ships with Design 2.
+- Next: owner approvals, then implement colours and designs 1 -> 5 in order; Steps 3 and 4 after.
+
 # Handoff
 - **Branch:** `phase/2-splitwise-redesign` (uncommitted working tree; see "Changed" below).
 - **Done in this pass (verified: lint, typecheck, 45 unit tests, DB tests on embedded Postgres in both a plain and a Supabase-like setup):**
