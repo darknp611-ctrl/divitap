@@ -1,3 +1,4 @@
+import { isAppLocale, localeFromDevice, type AppLocale } from '../i18n';
 import * as SQLite from 'expo-sqlite';
 import {
   DEFAULT_EXCHANGE_RATE_MICROS,
@@ -1234,17 +1235,24 @@ export async function revokeLocalBalanceLink(id: string): Promise<void> {
   ]);
 }
 
-export async function getLocalLocale(): Promise<'en' | 'fr'> {
+/** The chosen app language; until the person picks one, the phone's language if Juvaru has it. */
+export async function getLocalLocale(): Promise<AppLocale> {
   const db = await getLocalDb();
   const rows = await db.getAllAsync<{ value_json: string }>(
     `SELECT value_json FROM local_app_settings WHERE key = 'app_locale'`
   );
-  if (rows.length === 0) return 'en';
-  const parsed = JSON.parse(rows[0].value_json) as string;
-  return parsed === 'fr' ? 'fr' : 'en';
+  const parsed = rows.length > 0 ? (JSON.parse(rows[0].value_json) as unknown) : null;
+  if (isAppLocale(parsed)) return parsed;
+  let device: string | undefined;
+  try {
+    device = Intl.DateTimeFormat().resolvedOptions().locale;
+  } catch {
+    device = undefined;
+  }
+  return localeFromDevice(device);
 }
 
-export async function setLocalLocale(locale: 'en' | 'fr'): Promise<void> {
+export async function setLocalLocale(locale: AppLocale): Promise<void> {
   const db = await getLocalDb();
   await db.runAsync(
     `INSERT INTO local_app_settings (key, value_json) VALUES ('app_locale', ?)

@@ -13,7 +13,7 @@ import {
   useTheme,
   type ThemeMode,
 } from '@juvaru/ui';
-import { t, type AppLocale } from '../i18n';
+import { LOCALES, t, type AppLocale } from '../i18n';
 import type { AppDataSnapshot, Route } from '../types/navigation';
 
 function conflictLabel(data: AppDataSnapshot, item: OutboxMutation): string {
@@ -314,18 +314,15 @@ export function SettingsScreen({
           {t(data.locale, 'languageTitle')}
         </Text>
         <View style={styles.chipRow}>
-          <Chip
-            label="English (EN)"
-            selected={data.locale === 'en'}
-            testID="settings-lang-en"
-            onPress={() => void onChangeLocale('en')}
-          />
-          <Chip
-            label="Français (FR)"
-            selected={data.locale === 'fr'}
-            testID="settings-lang-fr"
-            onPress={() => void onChangeLocale('fr')}
-          />
+          {LOCALES.map((l) => (
+            <Chip
+              key={l.code}
+              label={l.label}
+              selected={data.locale === l.code}
+              testID={`settings-lang-${l.code}`}
+              onPress={() => void onChangeLocale(l.code)}
+            />
+          ))}
         </View>
       </Card>
 

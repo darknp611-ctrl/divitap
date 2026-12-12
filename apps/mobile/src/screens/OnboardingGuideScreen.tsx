@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { BellRing, CheckCircle2, Lock, ShieldCheck, Users } from 'lucide-react-native';
 import { Button, Chip, tokens, useTheme } from '@juvaru/ui';
-import { t, type AppLocale } from '../i18n';
+import { nextLocale, t, type AppLocale } from '../i18n';
 
 export interface OnboardingGuideScreenProps {
   locale: AppLocale;
@@ -160,7 +160,7 @@ export function OnboardingGuideScreen({
               tone="secondary"
               selected
               testID="onboarding-locale-chip"
-              onPress={() => onChangeLocale(locale === 'en' ? 'fr' : 'en')}
+              onPress={() => onChangeLocale(nextLocale(locale))}
             />
           ) : null}
           <Button

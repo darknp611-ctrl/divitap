@@ -29,7 +29,8 @@ import {
   type RecurringRule,
 } from '@juvaru/core';
 import { Amount, BottomSheet, Button, DesignPlayground, SkeletonLoader, ThemeProvider, tokens, useTheme } from '@juvaru/ui';
-import { t } from './src/i18n';
+import { t, type AppLocale } from './src/i18n';
+import { applyLayoutDirection } from './src/i18n/direction';
 import { BottomNav } from './src/components/BottomNav';
 import {
   addLocalGroupMember,
@@ -747,6 +748,19 @@ function JuvaruAppShell() {
   };
 
   // "Sync now" skips the backoff wait but still shares a run already in flight.
+  // I18nManager.isRTL only changes after a restart, so this and changeLocale agree on whether one is needed.
+  useEffect(() => {
+    applyLayoutDirection(data.locale);
+  }, [data.locale]);
+
+  const changeLocale = async (next: AppLocale) => {
+    await setLocalLocale(next);
+    await refreshAll();
+    if (applyLayoutDirection(next)) {
+      Alert.alert(t(next, 'languageRestartTitle'), t(next, 'languageRestartBody'));
+    }
+  };
+
   const handleSyncNow = () => syncRunnerRef.current?.request(true) ?? Promise.resolve();
 
   const handleDeleteAccount = async () => {
@@ -780,9 +794,7 @@ function JuvaruAppShell() {
       return (
         <OnboardingGuideScreen
           locale={data.locale}
-          onChangeLocale={(next) => {
-            void setLocalLocale(next).then(() => refreshAll());
-          }}
+          onChangeLocale={(next) => void changeLocale(next)}
           onSkip={completeGuide}
           onFinish={completeGuide}
         />
@@ -798,9 +810,7 @@ function JuvaruAppShell() {
           onSignIn={() => navigate({ name: 'auth', initialMode: 'signin' })}
           onContinueOffline={() => setRouteStack([{ name: 'tabs', tab: 'home' }])}
           onReplayGuide={() => navigate({ name: 'onboardingGuide' })}
-          onChangeLocale={(next) => {
-            void setLocalLocale(next).then(() => refreshAll());
-          }}
+          onChangeLocale={(next) => void changeLocale(next)}
           onChangeThemeMode={setMode}
           onOpenPlayground={
             __DEV__ || data.isDebugBuild ? () => navigate({ name: 'playground' }) : undefined
@@ -1100,10 +1110,7 @@ function JuvaruAppShell() {
             onSyncNow={handleSyncNow}
             onExportData={exportAllLocalData}
             onDeleteAccount={handleDeleteAccount}
-            onChangeLocale={async (loc) => {
-              await setLocalLocale(loc);
-              await refreshAll();
-            }}
+            onChangeLocale={changeLocale}
             onChangeHomeCurrency={async (cur) => {
               await setLocalHomeCurrency(cur);
               juvaruCapture.setFallbackCurrency(cur);

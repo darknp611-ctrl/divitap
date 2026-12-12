@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, Chip, Logo, tokens, useTheme, type ThemeMode } from '@juvaru/ui';
-import { t, type AppLocale } from '../i18n';
+import { nextLocale, t, type AppLocale } from '../i18n';
 
 export interface WelcomeScreenProps {
   locale: AppLocale;
@@ -49,7 +49,7 @@ export function WelcomeScreen({
           tone="secondary"
           selected
           testID="welcome-locale-chip"
-          onPress={() => onChangeLocale(locale === 'en' ? 'fr' : 'en')}
+          onPress={() => onChangeLocale(nextLocale(locale))}
         />
       </View>
 

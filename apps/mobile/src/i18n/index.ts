@@ -1,4 +1,46 @@
-export type AppLocale = 'en' | 'fr';
+import { ar } from './locales/ar';
+import { de } from './locales/de';
+import { es } from './locales/es';
+import { hi } from './locales/hi';
+import { id } from './locales/id';
+import { ptBR } from './locales/ptBR';
+
+export type AppLocale = 'en' | 'fr' | 'es' | 'pt-BR' | 'de' | 'id' | 'hi' | 'ar';
+
+/** Languages in the picker, each named in its own language. */
+export const LOCALES: ReadonlyArray<{ code: AppLocale; label: string }> = [
+  { code: 'en', label: 'English' },
+  { code: 'fr', label: 'Français' },
+  { code: 'es', label: 'Español' },
+  { code: 'pt-BR', label: 'Português (Brasil)' },
+  { code: 'de', label: 'Deutsch' },
+  { code: 'id', label: 'Bahasa Indonesia' },
+  { code: 'hi', label: 'हिन्दी' },
+  { code: 'ar', label: 'العربية' },
+];
+
+export function isAppLocale(value: unknown): value is AppLocale {
+  return LOCALES.some((l) => l.code === value);
+}
+
+/** The language after this one in the picker order, for the one-tap language chip. */
+export function nextLocale(locale: AppLocale): AppLocale {
+  const i = LOCALES.findIndex((l) => l.code === locale);
+  return LOCALES[(i + 1) % LOCALES.length].code;
+}
+
+export function isRtlLocale(locale: AppLocale): boolean {
+  return locale === 'ar';
+}
+
+/** The app language for a BCP-47 device locale: exact match, then language only, then English. */
+export function localeFromDevice(deviceLocale: string | undefined): AppLocale {
+  const tag = (deviceLocale ?? '').replace('_', '-');
+  const lang = tag.split('-')[0].toLowerCase();
+  if (lang === 'pt') return 'pt-BR';
+  if (lang === 'in') return 'id'; // old Android code for Indonesian
+  return isAppLocale(lang) ? lang : 'en';
+}
 
 export const TRANSLATIONS = {
   en: {
@@ -127,6 +169,8 @@ export const TRANSLATIONS = {
     splitwiseLoadSampleBtn: 'Load Sample CSV',
     splitwiseImportBtn: 'Import Expenses',
     languageTitle: 'Language',
+    languageRestartTitle: 'Restart Juvaru',
+    languageRestartBody: 'Close and reopen Juvaru to switch the layout direction.',
     privacyPolicyTitle: 'Privacy Policy',
     viewPrivacyPolicyBtn: 'View Privacy Policy',
     privacyPolicySummary:
@@ -371,6 +415,8 @@ export const TRANSLATIONS = {
     splitwiseLoadSampleBtn: 'Charger un CSV exemple',
     splitwiseImportBtn: 'Importer les dépenses',
     languageTitle: 'Langue',
+    languageRestartTitle: 'Redémarrez Juvaru',
+    languageRestartBody: 'Fermez et rouvrez Juvaru pour changer le sens de l\'affichage.',
     privacyPolicyTitle: 'Politique de confidentialité',
     viewPrivacyPolicyBtn: 'Voir la politique de confidentialité',
     privacyPolicySummary:
@@ -493,6 +539,22 @@ export const TRANSLATIONS = {
 
 export type TranslationKey = keyof typeof TRANSLATIONS.en;
 
+const MORE: Record<Exclude<AppLocale, 'en' | 'fr'>, Record<TranslationKey, string>> = {
+  es,
+  'pt-BR': ptBR,
+  de,
+  id,
+  hi,
+  ar,
+};
+
+/** Every language's table, for lookups and the parity test. */
+export const ALL_TRANSLATIONS: Record<AppLocale, Record<TranslationKey, string>> = {
+  en: TRANSLATIONS.en,
+  fr: TRANSLATIONS.fr,
+  ...MORE,
+};
+
 export function t(locale: AppLocale, key: TranslationKey): string {
-  return TRANSLATIONS[locale][key] ?? TRANSLATIONS.en[key];
+  return ALL_TRANSLATIONS[locale]?.[key] ?? TRANSLATIONS.en[key];
 }
