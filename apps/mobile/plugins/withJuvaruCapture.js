@@ -3,6 +3,7 @@ const {
   withAppBuildGradle,
   withDangerousMod,
   withEntitlementsPlist,
+  withGradleProperties,
   withInfoPlist,
 } = require('@expo/config-plugins');
 const fs = require('node:fs');
@@ -101,7 +102,20 @@ class NotificationCaptureAppTest {
 }
 `;
 
+function setGradleProperty(props, key, value) {
+  const existing = props.find((p) => p.type === 'property' && p.key === key);
+  if (existing) existing.value = value;
+  else props.push({ type: 'property', key, value });
+}
+
 function withJuvaruCapture(config) {
+  // Release builds: R8 minify (already Expo's default) plus unused-resource shrinking.
+  config = withGradleProperties(config, (cfg) => {
+    setGradleProperty(cfg.modResults, 'android.enableMinifyInReleaseBuilds', 'true');
+    setGradleProperty(cfg.modResults, 'android.enableShrinkResourcesInReleaseBuilds', 'true');
+    return cfg;
+  });
+
   config = withAndroidManifest(config, (cfg) => {
     const manifest = cfg.modResults;
     manifest.manifest['uses-permission'] = manifest.manifest['uses-permission'] || [];
