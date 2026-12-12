@@ -58,3 +58,15 @@ C. **Chosen: an identity alias.** Keep rows as written; record once which accoun
 
 ## Risks
 - A shared phone used by two people keeps old data with the first account.
+
+## Implementation notes (2026-12-12)
+- Code: `packages/core/src/identity.ts` (pure rules), `localDb.ts` (`local_identity`, `getLocalIdentity`,
+  `linkLocalIdentity`), `refreshAll` in `App.tsx`, `flushOutboxToSupabase` (resolves before upload).
+- **Changed from the design, second account:** the phone keeps showing its data as the linked
+  account's (not hidden) and uploads none of it under the other session; Settings shows the banner.
+  Hiding it would also hide anything the second person adds. Nothing reaches the other account either way.
+- Tests: the pure rules in `packages/core/src/__tests__/identity.test.ts`. The SQLite and screen paths
+  have no unit harness (expo-sqlite), so they are covered by the Maestro flow
+  `.maestro/sync1_identity_link.yaml` against the local Supabase stack.
+- The FAILED 22P02 retry matches the server message `"local-me"` in `last_error`.
+

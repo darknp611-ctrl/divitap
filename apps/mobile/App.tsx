@@ -13,7 +13,11 @@ import {
 import {
   DEFAULT_EXCHANGE_RATE_MICROS,
   detectDeviceDefaultCurrency,
+  LOCAL_PLACEHOLDER_USER_ID,
   parseSplitwiseCsv,
+  resolveCurrentIdentity,
+  resolveIdFields,
+  resolveLedgerEntry,
   splitEqual,
   type BudgetRule,
   type CaptureRecord,
@@ -40,9 +44,11 @@ import {
   getLocalAllowlist,
   getLocalDigestSettings,
   getLocalHomeCurrency,
+  getLocalIdentity,
   getLocalLocale,
   getOrCreateDefaultPersonalSpace,
   learnLocalMerchantRule,
+  linkLocalIdentity,
   listAllOutbox,
   listLocalBalanceLinks,
   listLocalBudgets,
@@ -97,11 +103,12 @@ import { WelcomeScreen } from './src/screens/WelcomeScreen';
 import type { AppDataSnapshot, MainTab, Route } from './src/types/navigation';
 import { createUuidV4, currentMonthKey } from './src/utils/formatting';
 
-const LOCAL_USER_ID = 'local-me';
+const LOCAL_USER_ID = LOCAL_PLACEHOLDER_USER_ID;
 const LOCAL_USER_NAME = 'You';
 
 const INITIAL_SNAPSHOT: AppDataSnapshot = {
   currentUserId: LOCAL_USER_ID,
+  identityState: 'local',
   currentUserName: LOCAL_USER_NAME,
   authEmail: null,
   groups: [],
@@ -154,7 +161,13 @@ function JuvaruAppShell() {
   const refreshAll = useCallback(async () => {
     try {
       const session = await getCurrentSession();
-      const userId = session?.user?.id ?? LOCAL_USER_ID;
+      const sessionUserId = session?.user?.id ?? null;
+      let alias = await getLocalIdentity();
+      if (sessionUserId && resolveCurrentIdentity(sessionUserId, alias).shouldLink) {
+        alias = await linkLocalIdentity(sessionUserId);
+      }
+      const identity = resolveCurrentIdentity(sessionUserId, alias);
+      const userId = identity.userId;
       const authEmail = session?.user?.email ?? null;
       const homeCurrency = await getLocalHomeCurrency();
       const defaultSpace = await getOrCreateDefaultPersonalSpace(userId, homeCurrency);
@@ -223,18 +236,18 @@ function JuvaruAppShell() {
       }
 
       const [
-        groups,
-        groupMembers,
-        friends,
-        ledgerEntries,
-        personalSpaces,
+        rawGroups,
+        rawGroupMembers,
+        rawFriends,
+        rawLedgerEntries,
+        rawPersonalSpaces,
         personalEntries,
-        consents,
+        rawConsents,
         allowlist,
         outbox,
         locale,
         budgets,
-        recurringRules,
+        rawRecurringRules,
         merchantRules,
         balanceLinks,
         supplementalCaptures,
@@ -259,6 +272,15 @@ function JuvaruAppShell() {
         getLocalDigestSettings(),
         getFirstLaunchGuideDone(),
       ]);
+
+      // The one place placeholder ids become the linked account's id; every screen reads this snapshot.
+      const groups = resolveIdFields(rawGroups, ['createdBy'], alias);
+      const groupMembers = resolveIdFields(rawGroupMembers, ['userId'], alias);
+      const friends = resolveIdFields(rawFriends, ['ownerUserId'], alias);
+      const ledgerEntries = rawLedgerEntries.map((e) => resolveLedgerEntry(e, alias));
+      const personalSpaces = resolveIdFields(rawPersonalSpaces, ['ownerUserId'], alias);
+      const consents = resolveIdFields(rawConsents, ['userId'], alias);
+      const recurringRules = resolveIdFields(rawRecurringRules, ['createdBy', 'payerId', 'participantIds'], alias);
 
       if (juvaruCapture.isAvailable()) {
         juvaruCapture.setDigestModeEnabled(digestSettings.enabled);
@@ -327,6 +349,7 @@ function JuvaruAppShell() {
 
       setData({
         currentUserId: userId,
+        identityState: identity.state,
         currentUserName: authEmail ? authEmail.split('@')[0] : LOCAL_USER_NAME,
         authEmail,
         groups,

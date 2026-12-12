@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DEFAULT_WALLET_ALLOWLIST, SUPPORTED_CURRENCIES } from '@juvaru/core';
 import {
+  Banner,
   BottomSheet,
   Button,
   Card,
@@ -81,6 +82,15 @@ export function SettingsScreen({
       <Text style={[styles.screenTitle, { color: colors.text }]}>
         {t(data.locale, 'navSettings')}
       </Text>
+
+      {data.identityState === 'other-account' ? (
+        <Banner
+          tone="warning"
+          title={t(data.locale, 'identityOtherAccountTitle')}
+          message={t(data.locale, 'identityOtherAccountMessage')}
+          testID="settings-other-account-banner"
+        />
+      ) : null}
 
       <Card testID="settings-account-card">
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Account & Sync</Text>

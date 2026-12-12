@@ -3,6 +3,9 @@ export type AppLocale = 'en' | 'fr';
 export const TRANSLATIONS = {
   en: {
     appName: 'Juvaru',
+    identityOtherAccountTitle: 'Data on this phone belongs to another account',
+    identityOtherAccountMessage:
+      'Nothing is uploaded to the account you are signed in to. Sign out, or sign in with the account that created this data.',
     navHome: 'Home',
     navGroups: 'Groups',
     navFriends: 'Friends',
@@ -190,6 +193,9 @@ export const TRANSLATIONS = {
   },
   fr: {
     appName: 'Juvaru',
+    identityOtherAccountTitle: 'Les données de ce téléphone appartiennent à un autre compte',
+    identityOtherAccountMessage:
+      "Rien n'est envoyé au compte connecté. Déconnectez-vous, ou connectez-vous avec le compte qui a créé ces données.",
     navHome: 'Accueil',
     navGroups: 'Groupes',
     navFriends: 'Amis',

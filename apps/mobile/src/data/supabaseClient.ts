@@ -1,7 +1,13 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
-import { classifySyncError, type LedgerEntry, type OutboxMutation, type SyncTransportResult } from '@juvaru/core';
-import { getPendingOutbox, saveOutboxReconciliation } from './localDb';
+import {
+  classifySyncError,
+  resolveLedgerEntry,
+  type LedgerEntry,
+  type OutboxMutation,
+  type SyncTransportResult,
+} from '@juvaru/core';
+import { getLocalIdentity, getPendingOutbox, saveOutboxReconciliation } from './localDb';
 
 const secureAuthStorage = {
   async getItem(key: string): Promise<string | null> {
@@ -142,14 +148,20 @@ export async function flushOutboxToSupabase(): Promise<{
     return { attempted: 0, synced: 0, conflicts: 0, pending: pendingItems.length };
   }
 
+  // Rows keep the placeholder id they were written with; resolve it to the linked account on the way out.
+  const alias = await getLocalIdentity();
   for (const item of pendingItems) {
-    // Entries written before sign-in carry the local placeholder user id, which the server rejects.
-    const createdBy = (item.payload as { createdBy?: string } | null)?.createdBy;
+    const toSend =
+      item.entityType === 'ledger_entry'
+        ? { ...item, payload: resolveLedgerEntry(item.payload as LedgerEntry, alias) }
+        : item;
+    // Never upload someone else's rows under this session (unlinked placeholder, or another account's data).
+    const createdBy = (toSend.payload as { createdBy?: string } | null)?.createdBy;
     if (createdBy && createdBy !== session.user.id) {
       remaining += 1;
       continue;
     }
-    const result = await pushOutboxMutation(item);
+    const result = await pushOutboxMutation(toSend);
     const updated = await saveOutboxReconciliation(item, result, Date.now());
     if (updated.status === 'SYNCED') synced += 1;
     else if (updated.status === 'CONFLICT') conflicts += 1;

@@ -5,10 +5,14 @@ import {
   detectDeviceDefaultCurrency,
   enqueueOutbox,
   generateDueRecurringInstances,
+  LOCAL_PLACEHOLDER_USER_ID,
+  outboxIdsToRetryAfterLinking,
+  resolveParticipant,
   reconcileOutboxItem,
   splitEqual,
   upsertMerchantRule,
   type BudgetRule,
+  type IdentityAlias,
   type CaptureRecord,
   type LedgerEntry,
   type MerchantRule,
@@ -260,6 +264,11 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
       last_error TEXT,
       created_at_ms INTEGER NOT NULL,
       updated_at_ms INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS local_identity (
+      local_id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL
     );
   `);
 
@@ -659,7 +668,10 @@ export async function getOrCreateDefaultPersonalSpace(
     name: string;
     currency: string;
     created_at_ms: number;
-  }>(`SELECT * FROM local_personal_spaces ORDER BY created_at_ms ASC LIMIT 1`);
+  }>(
+    `SELECT * FROM local_personal_spaces WHERE owner_user_id IN (?, ?) ORDER BY created_at_ms ASC LIMIT 1`,
+    [ownerUserId, await placeholderOwnedBy(ownerUserId)]
+  );
 
   if (existing.length > 0) {
     const r = existing[0];
@@ -1059,6 +1071,7 @@ export async function runDueRecurringRules(nowMs = Date.now()): Promise<number> 
   if (dueInstances.length === 0) return 0;
 
   const db = await getLocalDb();
+  const alias = await getLocalIdentity();
   for (const due of dueInstances) {
     const entry: LedgerEntry = {
       id: createUuidV4(),
@@ -1066,14 +1079,17 @@ export async function runDueRecurringRules(nowMs = Date.now()): Promise<number> 
       kind: 'EXPENSE',
       groupId: due.groupId,
       friendLinkId: due.friendLinkId,
-      createdBy: due.createdBy,
+      createdBy: resolveParticipant(due.createdBy, alias),
       amountMinor: due.amountMinor,
       currency: due.currency,
       exchangeRateMicros: DEFAULT_EXCHANGE_RATE_MICROS,
       recurringRuleId: due.ruleId,
       splitType: 'equal',
-      payers: [{ participantId: due.payerId, paidMinor: due.amountMinor }],
-      splits: splitEqual(due.amountMinor, [...due.participantIds]),
+      payers: [{ participantId: resolveParticipant(due.payerId, alias), paidMinor: due.amountMinor }],
+      splits: splitEqual(
+        due.amountMinor,
+        due.participantIds.map((id) => resolveParticipant(id, alias))
+      ),
       description: `${due.description} (Recurring)`,
       version: 1,
       createdAtMs: due.dueAtMs,
@@ -1370,6 +1386,7 @@ export async function deleteAndAnonymizeLocalData(): Promise<void> {
       DELETE FROM local_consent_records;
       DELETE FROM local_friends;
       UPDATE local_group_members SET display_name = 'Deleted user', user_id = NULL WHERE role = 'owner';
+      DELETE FROM local_identity;
     `);
   });
 }
@@ -1454,4 +1471,42 @@ export async function updateLocalSupplementalCaptureDecision(
     [decision, Date.now(), captureId]
   );
   return res.changes > 0;
+}
+
+/** Which account the placeholder user id on this phone belongs to, or null before the first sign-in. */
+export async function getLocalIdentity(): Promise<IdentityAlias | null> {
+  const db = await getLocalDb();
+  const row = await db.getFirstAsync<{ local_id: string; user_id: string }>(
+    `SELECT local_id, user_id FROM local_identity WHERE local_id = ?`,
+    [LOCAL_PLACEHOLDER_USER_ID]
+  );
+  return row ? { localId: row.local_id, userId: row.user_id } : null;
+}
+
+/**
+ * Records, once, that this phone's placeholder data belongs to userId. Never re-points an existing alias.
+ * Outbox items rejected only for carrying the placeholder id go back to PENDING for one retry.
+ */
+export async function linkLocalIdentity(userId: string): Promise<IdentityAlias> {
+  const db = await getLocalDb();
+  await db.withTransactionAsync(async () => {
+    const result = await db.runAsync(
+      `INSERT OR IGNORE INTO local_identity (local_id, user_id) VALUES (?, ?)`,
+      [LOCAL_PLACEHOLDER_USER_ID, userId]
+    );
+    if (result.changes === 0) return;
+    for (const id of outboxIdsToRetryAfterLinking(await listAllOutbox())) {
+      await db.runAsync(
+        `UPDATE sync_outbox SET status = 'PENDING', last_error = NULL, updated_at_ms = ? WHERE id = ?`,
+        [Date.now(), id]
+      );
+    }
+  });
+  return (await getLocalIdentity()) ?? { localId: LOCAL_PLACEHOLDER_USER_ID, userId };
+}
+
+/** The placeholder id when it belongs to userId (rows written before sign-in), else userId itself. */
+async function placeholderOwnedBy(userId: string): Promise<string> {
+  const alias = await getLocalIdentity();
+  return alias?.userId === userId ? LOCAL_PLACEHOLDER_USER_ID : userId;
 }

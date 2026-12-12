@@ -11,3 +11,4 @@ export * from './signedConfig';
 export * from './iosCapture';
 export * from './insights';
 export * from './reports';
+export * from './identity';

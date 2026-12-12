@@ -1,3 +1,4 @@
+import type { IdentityState } from '@juvaru/core';
 import type {
   BudgetRule,
   CaptureRecord,
@@ -53,6 +54,8 @@ export type Route =
 
 export interface AppDataSnapshot {
   readonly currentUserId: string;
+  /** Whose data this phone holds; 'other-account' pauses uploads (docs/designs/sync-1-identity-migration.md). */
+  readonly identityState: IdentityState;
   readonly currentUserName: string;
   readonly authEmail: string | null;
   readonly groups: readonly LocalGroup[];

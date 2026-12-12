@@ -109,3 +109,9 @@
 - Open issue in the live schema (not yet fixed, needs owner decision D-a in sync-2): a group creator can insert a member row with any user id, and any member can rewrite other members' rows. Harmless while groups never upload; must be fixed before Design 2 ships.
 - Checks: lint 0, typecheck 0, unit 13 files / 48 tests, test:db 3 files pass.
 - Owner decisions recorded in sync-2: personal data stays on the phone; group joining by invitation (link/code, email, optional verified phone). Invitation design reviewed; 3 blockers fixed in the doc (email confirmation is off locally, accept must not let the caller pick the member row, invites readable only by the inviter). Colour preview page added in `.dev/docs/color-preview.html`.
+
+## 2026-12-12
+- Release: fixed unsigned release builds (Groovy precedence in the signingConfig line), release tasks fail without an upload key, R8 keep rules for ML Kit registrars (found on a Samsung release install), duplicate rule removed. Commits a9a7693, 7fbc372.
+- Owner approved all five sync designs; copied to `docs/designs/` (09c0d80).
+- Design 1 identity alias implemented: core rules + 6 tests, local table, `refreshAll` resolution, uploader resolution, other-account banner (en/fr). Checks: lint 0, typecheck 0, unit 14 files / 54 tests. Maestro `sync1_identity_link` passed on the owner's phone against local Supabase.
+

@@ -1,4 +1,13 @@
-## Current state (2026-12-11, branch `phase/3-launch-polish`)
+## Current state (2026-12-12, branch `phase/3-launch-polish`)
+- Owner decisions 2026-12-12: all five sync designs **approved** (now in `docs/designs/`); colours **on hold until the backend is done**; keep the old public `latest-apk` GitHub release until the app is ready; support email still to be chosen by the owner (needed only before publishing).
+- Design 1 (identity) **done and verified on the owner's Samsung**: `packages/core/src/identity.ts` + 6 unit tests; `local_identity` table, `getLocalIdentity`/`linkLocalIdentity` in `localDb.ts`; ids resolved once in `refreshAll`; uploader resolves before sending and skips rows not owned by the session user; Settings banner when another account signs in. Maestro flow `.maestro/sync1_identity_link.yaml` passed on the phone against local Supabase. One deviation from the design is recorded in the design doc (second account: data stays visible, never uploaded).
+- Next: Design 2 (parent-first upload + invitations + the `group_members` RLS fix), then 3, 4, 5.
+- Step 4 (release) partly done: CI no longer publishes debug APKs; release signing fixed (the signingConfig line produced unsigned builds); release builds without an upload key now fail unless `-PallowDebugSignedRelease=true`; R8 keep rules for the capture module and ML Kit (receipt scan broke only in release builds). Release APK smoke-tested on the phone and emulator (launch, images, icons). Release plan draft `.dev/docs/release-plan.md` reviewed; its findings are not yet folded in.
+- Paused: Home redesign on branch `phase/3-home-redesign-wip` (commit 8129111), not merged.
+- Local testing setup: `apps/mobile/.env` (gitignored) points to local Supabase `http://127.0.0.1:54321`; on the phone run `adb reverse tcp:54321 tcp:54321`. Debug builds embed the JS bundle, so no Metro is needed. Build one ABI for the phone with `-PreactNativeArchitectures=arm64-v8a` (four ABIs ran out of memory with the emulator open).
+- Small polish noted for Step 3: signed in, group debts say "Sam pays <account name>" while the member list says "You".
+
+## Earlier state (2026-12-11)
 - Step 0 done: graphify map in `graphify-out/` (gitignored), earlier work committed, all checks green including `assembleDebug`.
 - Step 1 (colours): spec `.dev/docs/color-roles.md` reviewed, preview `.dev/docs/color-preview.html`, **waiting for owner approval**. Electric aqua = #7DF9FF.
 - Step 2 (backend/sync): attack test + RLS fix committed; share-token fix committed. Five designs in `.dev/docs/sync-*.md` reviewed, **waiting for owner approval**. Owner decided 2026-12-11: personal data stays local (D-b); people join groups only by accepting an invitation sent by link/code, email or phone number, with an optional verified phone on the account (D-a). Owner setup needed: email confirmation on + SMTP provider, SMS provider for phone.
