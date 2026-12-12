@@ -13,3 +13,5 @@ export * from './insights';
 export * from './reports';
 export * from './identity';
 export * from './uploadOrder';
+export * from './pull';
+export * from './syncBackoff';

@@ -274,8 +274,8 @@ export function GroupsScreen({
               </Text>
             ) : (
               transfers.map((tr, idx) => {
-                const fromName = nameMap.get(tr.from) ?? tr.from;
-                const toName = nameMap.get(tr.to) ?? tr.to;
+                const fromName = nameMap.get(tr.from) ?? t(data.locale, 'unknownMember');
+                const toName = nameMap.get(tr.to) ?? t(data.locale, 'unknownMember');
                 return (
                   <ListItem
                     key={`${tr.from}-${tr.to}-${idx}`}
@@ -399,8 +399,8 @@ export function GroupsScreen({
               testID="group-create-link-btn"
               onPress={() => {
                 const summary = transfers.map((tr) => ({
-                  fromName: nameMap.get(tr.from) ?? tr.from,
-                  toName: nameMap.get(tr.to) ?? tr.to,
+                  fromName: nameMap.get(tr.from) ?? t(data.locale, 'unknownMember'),
+                  toName: nameMap.get(tr.to) ?? t(data.locale, 'unknownMember'),
                   amountMinor: tr.amountMinor,
                 }));
                 void onCreateBalanceLink({

@@ -47,3 +47,15 @@ Two devices of one user: each pulls the other's rows (`created_by = uid` is read
 
 ## Risks
 - First pull of a long history is paged; Settings shows "Syncing" until done.
+
+## Implementation notes
+- Built in `packages/core/src/pull.ts` (cursor, overlap, version merge, claimed members),
+  `applyPulledRows` / `applyPulledLedgerEntries` / `archiveGroupsMissingFromServer` in `localDb.ts`, and
+  `pullFromSupabase` in `supabaseClient.ts`. Push and pull run together through Design 5's runner.
+- Splits written for a member count for the account that claimed the member (`resolveClaimedMembers`).
+- Your own member row is uploaded under your account name (sign-up name, else the email's first part),
+  so other members never see the offline default "You".
+- Deviation: friends cannot be linked to an account yet (no claim flow), so rows naming you as the
+  friend do not exist; only your own friend rows (other devices) are downloaded. Marked `shortcut:`.
+- Rows uploaded before payers were sent download as paid in full by their author.
+

@@ -14,6 +14,8 @@ export type ServerWrite =
 
 export interface ServerRowContext {
   readonly sessionUserId: string;
+  /** Your own member row carries this name, so other members don't see the offline default "You". */
+  readonly sessionUserName: string;
   readonly alias: IdentityAlias | null;
   /** friend_link_id -> the friend's real user id, so 1:1 entries reach the friend (counterparty_user_id). */
   readonly friendUserIdById: ReadonlyMap<string, string | null>;
@@ -89,7 +91,7 @@ export function toServerWrite(item: OutboxMutation, ctx: ServerRowContext): Serv
           id: m.id,
           group_id: m.groupId,
           user_id: userId,
-          display_name: m.displayName,
+          display_name: userId ? ctx.sessionUserName : m.displayName,
           placeholder_name: userId ? null : m.displayName,
           role: userId ? m.role : 'member',
           left_at: iso(m.leftAtMs),

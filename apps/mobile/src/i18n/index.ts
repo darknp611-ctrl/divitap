@@ -3,6 +3,11 @@ export type AppLocale = 'en' | 'fr';
 export const TRANSLATIONS = {
   en: {
     appName: 'Juvaru',
+    unknownMember: "Unknown member",
+    syncLastOk: "Last synced {time}",
+    syncLastFailed: "Couldn't sync: {error}",
+    syncFailedItem: "A change couldn't upload",
+    syncTryAgain: "Try again",
     conflictsTitle: "Changed on another device",
     conflictsHint: "Someone changed these on another device after you did. Keep your version or use theirs.",
     conflictGroup: "Group: {name}",
@@ -221,6 +226,11 @@ export const TRANSLATIONS = {
   },
   fr: {
     appName: 'Juvaru',
+    unknownMember: "Membre inconnu",
+    syncLastOk: "Dernière synchro {time}",
+    syncLastFailed: "Synchro impossible : {error}",
+    syncFailedItem: "Une modification n'a pas pu être envoyée",
+    syncTryAgain: "Réessayer",
     conflictsTitle: "Modifié sur un autre appareil",
     conflictsHint: "Quelqu'un a modifié ces éléments sur un autre appareil après vous. Gardez votre version ou prenez la leur.",
     conflictGroup: "Groupe : {name}",

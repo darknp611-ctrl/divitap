@@ -7,6 +7,7 @@ const OTHER = '22222222-2222-4222-8222-222222222222';
 const FRIEND_USER = '33333333-3333-4333-8333-333333333333';
 const ctx: ServerRowContext = {
   sessionUserId: ME,
+  sessionUserName: 'Ana',
   alias: { localId: LOCAL, userId: ME },
   friendUserIdById: new Map([
     ['f-claimed', FRIEND_USER],
@@ -75,7 +76,7 @@ describe('server rows for upload', () => {
 
   it('uploads members as placeholders unless the row is your own', () => {
     const own = toServerWrite(item('group_member', { id: 'm1', groupId: 'g1', userId: LOCAL, displayName: 'You', role: 'owner', leftAtMs: null, joinedAtMs: 0 }), ctx);
-    expect(own?.kind === 'insert' && own.row).toMatchObject({ user_id: ME, role: 'owner', placeholder_name: null });
+    expect(own?.kind === 'insert' && own.row).toMatchObject({ user_id: ME, role: 'owner', placeholder_name: null, display_name: 'Ana' });
     const someoneElse = toServerWrite(item('group_member', { id: 'm2', groupId: 'g1', userId: OTHER, displayName: 'Ben', role: 'owner', leftAtMs: null, joinedAtMs: 0 }), ctx);
     expect(someoneElse?.kind === 'insert' && someoneElse.row).toMatchObject({ user_id: null, role: 'member', placeholder_name: 'Ben' });
   });

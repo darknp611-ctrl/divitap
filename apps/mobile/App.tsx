@@ -17,6 +17,7 @@ import {
   parseSplitwiseCsv,
   resolveCurrentIdentity,
   resolveIdFields,
+  resolveClaimedMembers,
   resolveLedgerEntry,
   splitEqual,
   type BudgetRule,
@@ -50,6 +51,9 @@ import {
   learnLocalMerchantRule,
   linkLocalIdentity,
   dropOutboxItem,
+  getAppSetting,
+  retryOutboxItem,
+  setAppSetting,
   listAllOutbox,
   listLocalBalanceLinks,
   listLocalBudgets,
@@ -83,10 +87,13 @@ import {
 import {
   deleteAndAnonymizeRemoteAccount,
   flushOutboxToSupabase,
+  pullFromSupabase,
   keepMineForConflict,
   getCurrentSession,
+  accountDisplayName,
   publishRemoteBalanceLink,
 } from './src/data/supabaseClient';
+import { createSyncRunner } from './src/data/syncRunner';
 import { juvaruCapture } from './src/native/juvaruCapture';
 import { AddExpenseScreen } from './src/screens/AddExpenseScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
@@ -102,7 +109,7 @@ import { PersonalSpacesScreen } from './src/screens/PersonalSpacesScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { SettleUpScreen } from './src/screens/SettleUpScreen';
 import { WelcomeScreen } from './src/screens/WelcomeScreen';
-import type { AppDataSnapshot, MainTab, Route } from './src/types/navigation';
+import type { AppDataSnapshot, LastSync, MainTab, Route } from './src/types/navigation';
 import { createUuidV4, currentMonthKey } from './src/utils/formatting';
 
 const LOCAL_USER_ID = LOCAL_PLACEHOLDER_USER_ID;
@@ -124,6 +131,8 @@ const INITIAL_SNAPSHOT: AppDataSnapshot = {
   pendingOutboxCount: 0,
   conflictOutboxCount: 0,
   conflictItems: [],
+  failedItems: [],
+  lastSync: null,
   captures: [],
   hasNotificationAccess: false,
   isDebugBuild: false,
@@ -162,7 +171,9 @@ function JuvaruAppShell() {
 
   const currentRoute = routeStack[routeStack.length - 1];
 
-  const refreshAll = useCallback(async () => {
+  const syncRunnerRef = useRef<ReturnType<typeof createSyncRunner> | null>(null);
+
+  const refreshAll = useCallback(async (opts?: { fromSync?: boolean }) => {
     try {
       const session = await getCurrentSession();
       const sessionUserId = session?.user?.id ?? null;
@@ -277,11 +288,19 @@ function JuvaruAppShell() {
         getFirstLaunchGuideDone(),
       ]);
 
+      const lastSync = await getAppSetting<LastSync>('last_sync');
+
       // The one place placeholder ids become the linked account's id; every screen reads this snapshot.
       const groups = resolveIdFields(rawGroups, ['createdBy'], alias);
       const groupMembers = resolveIdFields(rawGroupMembers, ['userId'], alias);
       const friends = resolveIdFields(rawFriends, ['ownerUserId'], alias);
-      const ledgerEntries = rawLedgerEntries.map((e) => resolveLedgerEntry(e, alias));
+      // A split written for a member counts for the account that claimed that member (Design 3).
+      const userIdByMemberId = new Map(
+        groupMembers.filter((m) => m.userId).map((m) => [m.id, m.userId as string] as const)
+      );
+      const ledgerEntries = rawLedgerEntries.map((e) =>
+        resolveClaimedMembers(resolveLedgerEntry(e, alias), userIdByMemberId)
+      );
       const personalSpaces = resolveIdFields(rawPersonalSpaces, ['ownerUserId'], alias);
       const consents = resolveIdFields(rawConsents, ['userId'], alias);
       const recurringRules = resolveIdFields(rawRecurringRules, ['createdBy', 'payerId', 'participantIds'], alias);
@@ -354,7 +373,7 @@ function JuvaruAppShell() {
       setData({
         currentUserId: userId,
         identityState: identity.state,
-        currentUserName: authEmail ? authEmail.split('@')[0] : LOCAL_USER_NAME,
+        currentUserName: accountDisplayName(session) ?? LOCAL_USER_NAME,
         authEmail,
         groups,
         groupMembers,
@@ -367,6 +386,8 @@ function JuvaruAppShell() {
         pendingOutboxCount: outbox.filter((o) => o.status === 'PENDING').length,
         conflictOutboxCount: outbox.filter((o) => o.status === 'CONFLICT').length,
         // Only edits to groups, members and friends can be dropped safely; ledger rows are never discarded.
+        failedItems: outbox.filter((o) => o.status === 'FAILED'),
+        lastSync,
         conflictItems: outbox.filter((o) => o.status === 'CONFLICT' && o.entityType.endsWith('_update')),
         captures: mergedCaptures,
         hasNotificationAccess: juvaruCapture.isNotificationAccessEnabled(),
@@ -413,7 +434,29 @@ function JuvaruAppShell() {
     } finally {
       setBootReady(true);
     }
+    // Every refresh (local write, foreground) asks for a sync; the runner keeps one in flight (Design 5).
+    if (!opts?.fromSync) void syncRunnerRef.current?.request();
   }, []);
+
+  if (!syncRunnerRef.current) {
+    syncRunnerRef.current = createSyncRunner({
+      run: async () => {
+        let transient = 0;
+        let error: string | null = null;
+        try {
+          transient += (await flushOutboxToSupabase()).transient;
+          await pullFromSupabase();
+        } catch (err) {
+          transient += 1;
+          error = err instanceof Error ? err.message : String(err);
+        }
+        const session = await getCurrentSession();
+        if (session) await setAppSetting('last_sync', { atMs: Date.now(), ok: transient === 0, error });
+        await refreshAll({ fromSync: true });
+        return { transient };
+      },
+    });
+  }
 
   useEffect(() => {
     void refreshAll();
@@ -428,7 +471,10 @@ function JuvaruAppShell() {
     });
     const appStateSub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
+        syncRunnerRef.current?.resume();
         void refreshAll();
+      } else {
+        syncRunnerRef.current?.pause();
       }
     });
     const openCaptureUrl = (url: string | null | undefined) => {
@@ -628,10 +674,8 @@ function JuvaruAppShell() {
     return created.id;
   };
 
-  const handleSyncNow = async () => {
-    await flushOutboxToSupabase();
-    await refreshAll();
-  };
+  // "Sync now" skips the backoff wait but still shares a run already in flight.
+  const handleSyncNow = () => syncRunnerRef.current?.request(true) ?? Promise.resolve();
 
   const handleDeleteAccount = async () => {
     if (data.authEmail) {
@@ -665,7 +709,7 @@ function JuvaruAppShell() {
         <OnboardingGuideScreen
           locale={data.locale}
           onChangeLocale={(next) => {
-            void setLocalLocale(next).then(refreshAll);
+            void setLocalLocale(next).then(() => refreshAll());
           }}
           onSkip={completeGuide}
           onFinish={completeGuide}
@@ -683,7 +727,7 @@ function JuvaruAppShell() {
           onContinueOffline={() => setRouteStack([{ name: 'tabs', tab: 'home' }])}
           onReplayGuide={() => navigate({ name: 'onboardingGuide' })}
           onChangeLocale={(next) => {
-            void setLocalLocale(next).then(refreshAll);
+            void setLocalLocale(next).then(() => refreshAll());
           }}
           onChangeThemeMode={setMode}
           onOpenPlayground={
@@ -956,6 +1000,10 @@ function JuvaruAppShell() {
         return (
           <SettingsScreen
             data={data}
+            onRetryFailed={async (id) => {
+              await retryOutboxItem(id);
+              await handleSyncNow();
+            }}
             onResolveConflict={async (item, choice) => {
               if (choice === 'mine') await keepMineForConflict(item);
               else await dropOutboxItem(item.id);

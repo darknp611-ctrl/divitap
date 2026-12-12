@@ -32,6 +32,7 @@ export interface SettingsScreenProps {
   onToggleTestPkg: (enabled: boolean) => void;
   onSyncNow: () => Promise<void>;
   onResolveConflict: (item: OutboxMutation, choice: 'mine' | 'theirs') => Promise<void>;
+  onRetryFailed: (id: string) => Promise<void>;
   onExportData: () => Promise<string>;
   onDeleteAccount: () => Promise<void>;
   onChangeLocale: (locale: AppLocale) => Promise<void>;
@@ -57,6 +58,7 @@ export function SettingsScreen({
   onToggleTestPkg,
   onSyncNow,
   onResolveConflict,
+  onRetryFailed,
   onExportData,
   onDeleteAccount,
   onChangeLocale,
@@ -113,6 +115,32 @@ export function SettingsScreen({
         <Text style={[styles.body, { color: colors.textMuted }]}>
           Pending outbox: {data.pendingOutboxCount} | Conflicts: {data.conflictOutboxCount}
         </Text>
+        {data.lastSync ? (
+          <Text
+            style={[styles.body, { color: data.lastSync.ok ? colors.textMuted : colors.negative }]}
+            testID="settings-last-sync"
+          >
+            {data.lastSync.ok
+              ? t(data.locale, 'syncLastOk').replace('{time}', new Date(data.lastSync.atMs).toLocaleString())
+              : t(data.locale, 'syncLastFailed').replace('{error}', data.lastSync.error ?? '')}
+          </Text>
+        ) : null}
+        {data.failedItems.map((item, idx) => (
+          <ListItem
+            key={item.id}
+            title={t(data.locale, 'syncFailedItem')}
+            subtitle={item.lastError ?? undefined}
+            testID={`sync-failed-item-${idx}`}
+            right={
+              <Button
+                label={t(data.locale, 'syncTryAgain')}
+                variant="ghost"
+                testID={`sync-failed-retry-${idx}`}
+                onPress={() => void onRetryFailed(item.id)}
+              />
+            }
+          />
+        ))}
         <View style={styles.btnStack}>
           <Button
             label={data.authEmail ? 'Manage Account' : 'Sign In / Create Account'}

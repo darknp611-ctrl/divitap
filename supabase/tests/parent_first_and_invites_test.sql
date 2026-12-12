@@ -131,6 +131,10 @@ BEGIN
   PERFORM pg_temp.expect_count('B sees own invitation', 'SELECT 1 FROM juvaru.my_invitations()', 1);
   PERFORM pg_temp.expect_count('B sees group and inviter only',
     'SELECT 1 FROM juvaru.my_invitations() WHERE group_name = ''Flat'' AND inviter_name = ''Ana''', 1);
+  -- Design 3: nothing of the group downloads before B joins.
+  PERFORM pg_temp.expect_count('B cannot read the group before joining', 'SELECT 1 FROM juvaru.groups WHERE id = ''a2000000-0000-0000-0000-0000000000a2''', 0);
+  PERFORM pg_temp.expect_count('B cannot read the expense before joining',
+    'SELECT 1 FROM juvaru.ledger_entries WHERE id = ''a4000000-0000-0000-0000-0000000000a5''', 0);
 END $$;
 
 -- 5. C (unconfirmed email, unverified phone) sees nothing and cannot accept B's invite.
@@ -159,6 +163,13 @@ BEGIN
   PERFORM pg_temp.expect_count('B now sees the group expense',
     'SELECT 1 FROM juvaru.ledger_entries WHERE id = ''a4000000-0000-0000-0000-0000000000a5''', 1);
   PERFORM pg_temp.expect_count('accepted invite is gone', 'SELECT 1 FROM juvaru.my_invitations()', 0);
+  -- Design 3: B downloads the group and its members; the claimed row has a higher version, so phones
+  -- that already had the placeholder take the change.
+  PERFORM pg_temp.expect_count('B now sees the group', 'SELECT 1 FROM juvaru.groups WHERE id = ''a2000000-0000-0000-0000-0000000000a2''', 1);
+  PERFORM pg_temp.expect_count('B sees every member row',
+    'SELECT 1 FROM juvaru.group_members WHERE group_id = ''a2000000-0000-0000-0000-0000000000a2''', 3);
+  PERFORM pg_temp.expect_count('claimed row version went up',
+    'SELECT 1 FROM juvaru.group_members WHERE id = ''a3000000-0000-0000-0000-0000000000b3'' AND version > 1', 1);
   -- A member who is not the inviter still cannot read the group's invites.
   PERFORM pg_temp.expect_count('member cannot read group invites', 'SELECT 1 FROM juvaru.group_invites', 0);
   -- A member cannot edit another member's row or change roles.

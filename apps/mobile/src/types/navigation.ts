@@ -52,6 +52,13 @@ export type Route =
       currency?: string;
     };
 
+/** Last sync run that had a session: when, whether every push and pull worked, and the error if not. */
+export interface LastSync {
+  readonly atMs: number;
+  readonly ok: boolean;
+  readonly error: string | null;
+}
+
 export interface AppDataSnapshot {
   readonly currentUserId: string;
   /** Whose data this phone holds; 'other-account' pauses uploads (docs/designs/sync-1-identity-migration.md). */
@@ -70,6 +77,9 @@ export interface AppDataSnapshot {
   readonly conflictOutboxCount: number;
   /** Edits the server refused because the row changed on another device (Design 2). */
   readonly conflictItems: readonly OutboxMutation[];
+  /** Uploads that stopped retrying; Settings offers "Try again" (Design 5). */
+  readonly failedItems: readonly OutboxMutation[];
+  readonly lastSync: LastSync | null;
   readonly captures: readonly CaptureRecord[];
   readonly hasNotificationAccess: boolean;
   readonly isDebugBuild: boolean;

@@ -3,19 +3,29 @@ import * as SecureStore from 'expo-secure-store';
 import {
   blockingParent,
   classifySyncError,
+  cursorFilter,
+  PULL_PAGE_SIZE,
+  pullStart,
   resolveCurrentIdentity,
   sortForUpload,
+  type LedgerEntry,
   type OutboxMutation,
+  type PullCursor,
   type SyncTransportResult,
 } from '@juvaru/core';
 import {
+  applyPulledLedgerEntries,
+  applyPulledRows,
+  archiveGroupsMissingFromServer,
   backfillOutboxForAccount,
+  getAppSetting,
   getLocalIdentity,
   listAllOutbox,
   listLocalFriends,
   listLocalGroups,
   requeueOutboxItem,
   saveOutboxReconciliation,
+  setAppSetting,
   setOutboxNote,
 } from './localDb';
 import { toServerWrite, type ServerRowContext, type ServerWrite } from './serverRows';
@@ -62,6 +72,14 @@ export async function getCurrentSession(): Promise<Session | null> {
   if (!sb) return null;
   const { data } = await sb.auth.getSession();
   return data.session;
+}
+
+/** The name other members see: the name typed at sign-up, else the part of the email before @. */
+export function accountDisplayName(session: Session | null): string | null {
+  if (!session) return null;
+  const name = (session.user.user_metadata as { full_name?: unknown } | undefined)?.full_name;
+  if (typeof name === 'string' && name.trim()) return name.trim();
+  return session.user.email ? session.user.email.split('@')[0] : null;
 }
 
 export async function signInWithEmail(email: string, password: string): Promise<Session | null> {
@@ -143,6 +161,8 @@ export async function flushOutboxToSupabase(): Promise<{
   synced: number;
   conflicts: number;
   pending: number;
+  /** Pushes that failed for a reason that may pass; skipped items are not counted (Design 5). */
+  transient: number;
 }> {
   let queue = await listAllOutbox();
   const pendingItems = sortForUpload(queue.filter((q) => q.status === 'PENDING'));
@@ -150,7 +170,7 @@ export async function flushOutboxToSupabase(): Promise<{
   // Signed out: nothing can be uploaded, so do not burn retries on guaranteed rejections.
   const session = await getCurrentSession();
   if (!session) {
-    return { attempted: 0, synced: 0, conflicts: 0, pending: pendingItems.length };
+    return { attempted: 0, synced: 0, conflicts: 0, pending: pendingItems.length, transient: 0 };
   }
 
   const sessionUserId = session.user.id;
@@ -162,6 +182,7 @@ export async function flushOutboxToSupabase(): Promise<{
   const [groups, friends] = await Promise.all([listLocalGroups(), listLocalFriends()]);
   const ctx: ServerRowContext = {
     sessionUserId,
+    sessionUserName: accountDisplayName(session) ?? 'Member',
     alias,
     friendUserIdById: new Map(friends.map((f) => [f.id, f.friendUserId])),
   };
@@ -173,6 +194,7 @@ export async function flushOutboxToSupabase(): Promise<{
   let synced = 0;
   let conflicts = 0;
   let remaining = 0;
+  let transient = 0;
   const toUpload = sortForUpload(queue.filter((q) => q.status === 'PENDING'));
   for (const item of toUpload) {
     const block = blockingParent(item, queue);
@@ -191,6 +213,7 @@ export async function flushOutboxToSupabase(): Promise<{
       continue;
     }
     const result = await pushServerWrite(write, item);
+    if (result.status === 'TRANSIENT_ERROR') transient += 1;
     const updated = await saveOutboxReconciliation(item, result, Date.now());
     queue = queue.map((q) => (q.id === updated.id ? updated : q));
     if (updated.status === 'SYNCED') synced += 1;
@@ -203,6 +226,7 @@ export async function flushOutboxToSupabase(): Promise<{
     synced,
     conflicts,
     pending: remaining,
+    transient,
   };
 }
 
@@ -318,4 +342,121 @@ export async function keepMineForConflict(item: OutboxMutation): Promise<void> {
   if (!data) throw new Error('This row is no longer available');
   await requeueOutboxItem(item.id, (data as { version: number }).version);
   await flushOutboxToSupabase();
+}
+
+const ms = (iso: string | null | undefined): number | null => (iso ? Date.parse(iso) : null);
+
+type PulledTable = 'groups' | 'group_members' | 'friends' | 'ledger_entries';
+
+/** Reads every row of one table after its saved cursor, page by page; applies each page before the next. */
+async function pullTable(
+  sb: SupabaseClient,
+  table: PulledTable,
+  sortColumn: 'updated_at' | 'created_at',
+  apply: (rows: Record<string, unknown>[]) => Promise<void>
+): Promise<void> {
+  const key = `pull_cursor_${table}`;
+  let cursor = pullStart(await getAppSetting<PullCursor>(key));
+  for (;;) {
+    let q = sb.schema('juvaru').from(table).select('*');
+    if (cursor) q = q.or(cursorFilter(sortColumn, cursor));
+    const { data, error } = await q.order(sortColumn, { ascending: true }).order('id', { ascending: true }).limit(PULL_PAGE_SIZE);
+    if (error) throw error;
+    const rows = (data ?? []) as Record<string, unknown>[];
+    if (rows.length === 0) return;
+    await apply(rows);
+    const last = rows[rows.length - 1];
+    cursor = { at: String(last[sortColumn]), id: String(last.id) };
+    await setAppSetting(key, cursor);
+    if (rows.length < PULL_PAGE_SIZE) return;
+  }
+}
+
+/**
+ * Downloads what other members (and your other devices) wrote (Design 3): groups, members, your friends,
+ * then ledger rows. Row-level security decides what is readable. Personal data is never downloaded.
+ * Returns how many ledger rows were new.
+ */
+export async function pullFromSupabase(): Promise<number> {
+  const sb = getSupabaseClient();
+  const session = await getCurrentSession();
+  if (!sb || !session) return 0;
+  // Data on this phone that belongs to another account must not be mixed with this account's rows.
+  if (resolveCurrentIdentity(session.user.id, await getLocalIdentity()).state !== 'linked') return 0;
+
+  await pullTable(sb, 'groups', 'updated_at', async (rows) => {
+    await applyPulledRows(
+      'local_groups',
+      rows.map((r) => ({
+        id: String(r.id),
+        version: Number(r.version),
+        values: [r.name as string, r.created_by as string, (r.group_mode as string) ?? 'standard', (r.trip_currency as string) ?? null, ms(r.archived_at as string), ms(r.created_at as string) ?? Date.now()],
+      }))
+    );
+  });
+  await pullTable(sb, 'group_members', 'updated_at', async (rows) => {
+    await applyPulledRows(
+      'local_group_members',
+      rows.map((r) => ({
+        id: String(r.id),
+        version: Number(r.version),
+        values: [
+          r.group_id as string,
+          (r.user_id as string) ?? null,
+          (r.display_name as string) ?? (r.placeholder_name as string) ?? 'Unknown member',
+          (r.role as string) ?? 'member',
+          ms(r.left_at as string),
+          ms(r.joined_at as string) ?? Date.now(),
+        ],
+      }))
+    );
+  });
+  await pullTable(sb, 'friends', 'updated_at', async (rows) => {
+    // shortcut: only your own friend rows (other devices); friends cannot be linked to an account yet,
+    // so rows naming you as the friend do not exist. Store them once a friend-claim flow ships.
+    const mine = rows.filter((r) => r.owner_user_id === session.user.id);
+    await applyPulledRows(
+      'local_friends',
+      mine.map((r) => ({
+        id: String(r.id),
+        version: Number(r.version),
+        values: [r.owner_user_id as string, (r.friend_user_id as string) ?? null, r.display_name as string, (r.placeholder_email as string) ?? null, ms(r.claimed_at as string), ms(r.created_at as string) ?? Date.now()],
+      }))
+    );
+  });
+  let newEntries = 0;
+  await pullTable(sb, 'ledger_entries', 'created_at', async (rows) => {
+    newEntries += await applyPulledLedgerEntries(
+      rows.map((r) => {
+        const amountMinor = Number(r.amount_minor);
+        const payers = r.payers_json as LedgerEntry['payers'] | null;
+        return {
+          id: String(r.id),
+          idempotencyKey: String(r.idempotency_key),
+          kind: r.entry_kind as LedgerEntry['kind'],
+          targetEntryId: (r.target_entry_id as string) ?? null,
+          groupId: (r.group_id as string) ?? null,
+          friendLinkId: (r.friend_link_id as string) ?? null,
+          createdBy: String(r.created_by),
+          amountMinor,
+          currency: String(r.currency),
+          exchangeRateMicros: Number(r.exchange_rate_micros),
+          baseCurrency: (r.base_currency as string) ?? null,
+          recurringRuleId: (r.recurring_rule_id as string) ?? null,
+          splitType: (r.split_type as LedgerEntry['splitType']) ?? null,
+          // Rows uploaded before payers were sent (Design 2) were always paid in full by their author.
+          payers: payers && payers.length > 0 ? payers : [{ participantId: String(r.created_by), paidMinor: amountMinor }],
+          splits: (r.splits_json as LedgerEntry['splits']) ?? [],
+          description: String(r.description ?? ''),
+          version: Number(r.version),
+          createdAtMs: ms(r.created_at as string) ?? Date.now(),
+        };
+      })
+    );
+  });
+
+  const { data: ids, error } = await sb.schema('juvaru').from('groups').select('id');
+  if (error) throw error;
+  await archiveGroupsMissingFromServer(new Set((ids ?? []).map((g: { id: string }) => g.id)));
+  return newEntries;
 }

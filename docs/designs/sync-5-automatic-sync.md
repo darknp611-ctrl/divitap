@@ -33,3 +33,9 @@ Sync runs only on "Sync now" (`handleSyncNow`, `App.tsx:595`). FAILED items have
 
 ## Risks
 - Without NetInfo, sync after reconnecting waits for the next foreground or write.
+
+## Implementation notes
+- `createSyncRunner` (`apps/mobile/src/data/syncRunner.ts`) and `nextSyncDelayMs` (core). Each run is
+  push then pull; it records "Last synced" or the error in `local_app_settings.last_sync`.
+- Settings shows the last result and lists failed uploads with "Try again".
+

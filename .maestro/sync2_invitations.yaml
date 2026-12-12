@@ -3,7 +3,7 @@ tags:
   - full
   - sync
 ---
-# Design 2 (docs/designs/sync-2-parent-first-upload.md): a group made on this phone uploads, its owner
+# Designs 2, 3 and 5 (docs/designs/): a group made on this phone uploads, its owner
 # invites by code and by email, and another account declines one invitation and joins with the code.
 # Needs the local Supabase stack and EXPO_PUBLIC_SUPABASE_* set. Run with -e JOIN_EMAIL=<an address never used>
 # (a flow-level default would override -e, so there is none).
@@ -208,3 +208,26 @@ tags:
 - extendedWaitUntil:
     visible: "You joined the group."
     timeout: 20000
+
+# Design 3 + 5: with no button press, automatic sync downloads the group. B claimed Sam, so B owes
+# the owner half of the 30.00 dinner, shown with both account names.
+- extendedWaitUntil:
+    visible:
+      id: "group-item-0"
+    timeout: 30000
+- tapOn:
+    id: "group-item-0"
+- extendedWaitUntil:
+    visible: "Dinner"
+    timeout: 15000
+- assertVisible:
+    id: "group-transfer-0"
+    text: "Joiner Tester pays Owner Tester"
+- assertVisible: ".*15\\.00"
+- tapOn:
+    id: "nav-tab-settings"
+- extendedWaitUntil:
+    visible:
+      id: "settings-last-sync"
+      text: "Last synced.*"
+    timeout: 15000
