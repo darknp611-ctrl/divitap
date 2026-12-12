@@ -39,6 +39,11 @@ export function Chip({
   };
 
   const active = resolveTone();
+  // Selection chips are solid aqua; status tones (positive/negative/warning) stay soft badges.
+  const solid = selected && (tone === 'primary' || tone === 'secondary' || tone === 'accent');
+  const bg = solid ? colors.primaryFill : selected ? active.bg : colors.surfaceMuted;
+  const border = solid ? colors.primaryFill : selected ? active.border : colors.border;
+  const fg = solid ? colors.onPrimary : selected ? active.fg : colors.text;
 
   return (
     <Pressable
@@ -51,8 +56,8 @@ export function Chip({
       style={({ pressed }) => [
         styles.chip,
         {
-          backgroundColor: selected ? active.bg : colors.surface,
-          borderColor: selected ? active.border : colors.border,
+          backgroundColor: bg,
+          borderColor: border,
           opacity: pressed ? 0.85 : 1,
         },
       ]}
@@ -60,7 +65,7 @@ export function Chip({
       <Text
         style={[
           styles.label,
-          { color: selected ? active.fg : colors.text },
+          { color: fg, fontWeight: selected ? tokens.typography.weights.bold : tokens.typography.weights.medium },
         ]}
       >
         {label}

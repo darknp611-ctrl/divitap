@@ -47,13 +47,13 @@ export function Input({
 
   return (
     <View style={styles.wrapper}>
-      <Text style={[styles.label, { color: colors.textMuted }]}>{label}</Text>
+      <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
       <View
         style={[
           styles.inputBox,
           multiline ? styles.multilineBox : null,
           {
-            backgroundColor: editable ? colors.surface : colors.surfaceMuted,
+            backgroundColor: editable ? colors.surfaceMuted : colors.disabledBg,
             borderColor,
           },
         ]}

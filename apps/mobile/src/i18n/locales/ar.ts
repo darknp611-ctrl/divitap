@@ -214,6 +214,7 @@ export const ar: Record<TranslationKey, string> = {
   authSignOutBtn: 'تسجيل الخروج',
   homeCaptureActiveBadge: 'الالتقاط التلقائي مفعّل',
   homeCaptureOffBadge: 'الالتقاط التلقائي متوقف',
+  homeWelcomeBack: 'مرحبًا بعودتك',
   homeBalanceOverallLabel: 'الرصيد الإجمالي',
   homeYouAreOwedLabel: 'مستحق لك',
   homeYouOweLabel: 'عليك',

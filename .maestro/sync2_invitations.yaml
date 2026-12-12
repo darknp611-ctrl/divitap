@@ -74,6 +74,9 @@ tags:
     visible:
       id: "settings-screen"
     timeout: 10000
+- tapOn:
+    id: "settings-expand-all-btn"
+    optional: true
 
 # Invite Sam with a code (the share sheet opens; close it), and someone new by email.
 - tapOn:

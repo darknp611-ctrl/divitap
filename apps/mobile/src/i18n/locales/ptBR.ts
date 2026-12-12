@@ -214,6 +214,7 @@ export const ptBR: Record<TranslationKey, string> = {
   authSignOutBtn: 'Sair',
   homeCaptureActiveBadge: 'Captura automática ativa',
   homeCaptureOffBadge: 'Captura automática desligada',
+  homeWelcomeBack: 'Bem-vindo de volta',
   homeBalanceOverallLabel: 'Saldo geral',
   homeYouAreOwedLabel: 'Devem a você',
   homeYouOweLabel: 'Você deve',

@@ -22,6 +22,9 @@ tags:
 - assertVisible:
     id: "settings-screen"
 - tapOn:
+    id: "settings-expand-all-btn"
+    optional: true
+- tapOn:
     id: "settings-onboarding-btn"
 - assertVisible:
     id: "capture-onboarding-screen"
@@ -30,6 +33,9 @@ tags:
 - assertVisible:
     id: "settings-screen"
 - tapOn:
+    id: "settings-expand-all-btn"
+    optional: true
+- tapOn:
     id: "settings-auth-btn"
 - assertVisible:
     id: "auth-screen"
@@ -37,6 +43,9 @@ tags:
     id: "screen-back-btn"
 - assertVisible:
     id: "settings-screen"
+- tapOn:
+    id: "settings-expand-all-btn"
+    optional: true
 - tapOn:
     id: "nav-tab-home"
 - assertVisible:

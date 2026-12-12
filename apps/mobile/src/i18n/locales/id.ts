@@ -214,6 +214,7 @@ export const id: Record<TranslationKey, string> = {
   authSignOutBtn: 'Keluar',
   homeCaptureActiveBadge: 'Tangkap otomatis aktif',
   homeCaptureOffBadge: 'Tangkap otomatis mati',
+  homeWelcomeBack: 'Selamat datang kembali',
   homeBalanceOverallLabel: 'Saldo keseluruhan',
   homeYouAreOwedLabel: 'Kamu dihutangi',
   homeYouOweLabel: 'Kamu berutang',

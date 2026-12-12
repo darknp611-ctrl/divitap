@@ -117,3 +117,11 @@
 - Design 2: server migration and DB tests (4 files pass); core upload order (5 tests); app-side queueing, row mapping (7 tests) and parent-first uploader. Unit 16 files / 66 tests, typecheck and lint clean. Not yet run on a device.
 - Design 2 complete: invitations UI, conflicts in Settings, inviter name fix, encrypted-DB transaction fix. Phone: sync2_invitations and sync1_identity_link pass. Unit 66, DB 4 files pass.
 - Designs 3 (download), 4 (reset/confirm links), 5 (automatic sync) built. Unit 79, DB 4 files pass. Phone: Designs 1, 2, 4 flows pass; Design 3/5 end of sync2 flow not re-run after a test-only scroll fix.
+
+## 2026-12-12 — Visual redesign to the owner's aqua design (styling only)
+- New palette in `design/tokens.json` (aqua #56CFE1 accent, black dark mode, pale-aqua light mode, gradient hero/owed/owe tokens); all text pairs still pass the WCAG test.
+- Shared UI restyled: pill buttons, solid-aqua chips, filled inputs, 28px cards, floating pill tab bar, glowing + button, gradient empty-state icon. New `GradientSurface` (react-native-svg, no new native module).
+- Home: greeting header, gradient balance card with green/red tiles, dashed Item box, + button opening a sheet with Add Expense and Receipt Photo (same destinations as the old buttons).
+- Groups/Friends/Personal: large titles with count/month badges; Personal monthly total is a gradient card. Settings: collapsible sections with icon tiles and Expand All.
+- No behaviour changed. Maestro flows updated only to open the + sheet / expand Settings sections first.
+- Checked on the emulator (light mode) with `.dev/redesign/design_check.yaml`; dark mode and the full Maestro suite not run yet.

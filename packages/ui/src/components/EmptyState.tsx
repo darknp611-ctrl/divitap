@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Sparkles } from 'lucide-react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
+import { GradientSurface } from './GradientSurface';
 
 export interface EmptyStateProps {
   title: string;
@@ -21,16 +22,13 @@ export function EmptyState({ title, description, icon, action, testID }: EmptySt
         <View style={styles.icon}>{icon}</View>
       ) : (
         <View style={styles.shapeStage}>
-          <View
-            style={[
-              styles.outerRing,
-              { backgroundColor: colors.primarySoft, borderColor: colors.primary },
-            ]}
-          />
-          <View style={[styles.orbitDot, { backgroundColor: colors.warningFill }]} />
-          <View style={[styles.badgeCore, { backgroundColor: colors.secondarySoft }]}>
-            <Sparkles color={colors.secondary} size={24} />
-          </View>
+          <GradientSurface
+            colors={[colors.heroStart, colors.heroMid, colors.heroEnd]}
+            style={styles.outerRing}
+          >
+            <Sparkles color={colors.onTile} size={26} />
+          </GradientSurface>
+          <View style={[styles.orbitDot, { backgroundColor: colors.badge, borderColor: colors.surface }]} />
         </View>
       )}
       <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
@@ -61,22 +59,17 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   orbitDot: {
     position: 'absolute',
     top: 4,
     right: 6,
     width: 12,
-    height: 12,
-    borderRadius: 6,
-  },
-  badgeCore: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 2,
   },
   title: {
     fontSize: tokens.typography.sizes.title,

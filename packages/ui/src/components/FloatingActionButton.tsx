@@ -30,8 +30,8 @@ export function FloatingActionButton({
         styles.fab,
         {
           backgroundColor: colors.primaryFill,
-          borderColor: colors.primary,
-          shadowColor: colors.text,
+          borderColor: colors.primaryFill,
+          shadowColor: colors.primaryFill,
           opacity: pressed ? 0.88 : 1,
         },
       ]}
@@ -55,10 +55,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: tokens.spacing.sm,
-    shadowOpacity: tokens.elevation.md.shadowOpacity,
-    shadowRadius: tokens.elevation.md.shadowRadius,
+    shadowOpacity: 0.55,
+    shadowRadius: 16,
     shadowOffset: { width: 0, height: tokens.elevation.md.shadowOffsetY },
-    elevation: tokens.elevation.md.elevation,
+    elevation: 8,
   },
   label: {
     fontSize: tokens.typography.sizes.body,

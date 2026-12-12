@@ -77,6 +77,9 @@ tags:
     visible:
       id: "settings-screen"
     timeout: 10000
+- tapOn:
+    id: "settings-expand-all-btn"
+    optional: true
 - assertNotVisible:
     id: "settings-other-account-banner"
 

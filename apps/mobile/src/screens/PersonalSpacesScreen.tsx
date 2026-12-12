@@ -9,6 +9,7 @@ import {
 } from '@juvaru/core';
 import {
   Amount,
+  GradientSurface,
   Button,
   Card,
   Chip,
@@ -21,6 +22,7 @@ import {
 } from '@juvaru/ui';
 import type { PersonalEntryRecord } from '../data/localDb';
 import { t } from '../i18n';
+import { PageTitle } from '../components/PageTitle';
 import type { AppDataSnapshot } from '../types/navigation';
 import {
   computeUserSharedShareForMonth,
@@ -232,9 +234,7 @@ export function PersonalSpacesScreen({
 
   return (
     <ScrollView contentContainerStyle={styles.container} testID="personal-spaces-screen">
-      <Text style={[styles.screenTitle, { color: colors.text }]}>
-        {t(data.locale, 'navPersonal')}
-      </Text>
+      <PageTitle title={t(data.locale, 'navPersonal')} badge={monthKey} testID="personal-month-badge" />
 
       <View style={styles.chipRow}>
         {data.personalSpaces.map((s, idx) => (
@@ -248,39 +248,42 @@ export function PersonalSpacesScreen({
         ))}
       </View>
 
-      <Card testID="personal-monthly-summary-card">
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>
-          Monthly Total ({monthKey})
-        </Text>
-        <ListItem
-          title="Personal Expenses"
-          right={<Amount amountMinor={personalSpendMinor} currency={spaceCurrency} />}
-        />
-        <ListItem
-          title="Your Share of Shared Expenses"
-          right={<Amount amountMinor={sharedShareMinor} currency={spaceCurrency} />}
-        />
-        <ListItem
-          title="Combined Personal Total"
-          subtitle={`${carryForwardCount} uncleared reimbursable items`}
-          testID="personal-combined-total-row"
-          right={
-            <Amount
-              amountMinor={combinedMonthTotalMinor}
-              currency={spaceCurrency}
-              size="title"
-              testID="personal-combined-total-amount"
-            />
-          }
-        />
-        <View style={styles.spacer} />
+      <GradientSurface
+        colors={[colors.heroStart, colors.heroMid, colors.heroEnd]}
+        style={[styles.heroCard, { borderColor: colors.border }]}
+        testID="personal-monthly-summary-card"
+      >
+        <Text style={[styles.heroTitle, { color: colors.onTile }]}>Monthly Total ({monthKey})</Text>
+        <View style={[styles.heroRow, { borderBottomColor: colors.onTile }]}>
+          <Text style={[styles.heroText, { color: colors.onTile }]}>Personal Expenses</Text>
+          <Amount amountMinor={personalSpendMinor} currency={spaceCurrency} color={colors.onTile} />
+        </View>
+        <View style={[styles.heroRow, { borderBottomColor: colors.onTile }]}>
+          <Text style={[styles.heroText, { color: colors.onTile }]}>Your Share of Shared Expenses</Text>
+          <Amount amountMinor={sharedShareMinor} currency={spaceCurrency} color={colors.onTile} />
+        </View>
+        <View style={styles.heroRow} testID="personal-combined-total-row">
+          <View style={styles.heroCopy}>
+            <Text style={[styles.heroTotalLabel, { color: colors.onTile }]}>Combined Personal Total</Text>
+            <Text style={[styles.heroSub, { color: colors.onTile }]}>
+              {`${carryForwardCount} uncleared reimbursable items`}
+            </Text>
+          </View>
+          <Amount
+            amountMinor={combinedMonthTotalMinor}
+            currency={spaceCurrency}
+            size="title"
+            color={colors.onTile}
+            testID="personal-combined-total-amount"
+          />
+        </View>
         <Button
           label={t(data.locale, 'openInsightsBtn')}
-          variant="secondary"
+          variant="ghost"
           testID="personal-open-insights-btn"
           onPress={onOpenInsights}
         />
-      </Card>
+      </GradientSurface>
 
       <Card testID="add-personal-entry-card">
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Add Personal Expense</Text>
@@ -504,6 +507,42 @@ export function PersonalSpacesScreen({
 }
 
 const styles = StyleSheet.create({
+  heroCard: {
+    borderRadius: tokens.radius.xl,
+    borderWidth: 1,
+    padding: tokens.spacing.md + tokens.spacing.xs,
+    gap: tokens.spacing.sm,
+  },
+  heroTitle: {
+    fontSize: tokens.typography.sizes.subtitle,
+    fontWeight: tokens.typography.weights.bold,
+    marginBottom: tokens.spacing.xs,
+  },
+  heroRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: tokens.spacing.sm,
+    paddingVertical: tokens.spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'transparent',
+  },
+  heroText: {
+    fontSize: tokens.typography.sizes.caption + 1,
+    fontWeight: tokens.typography.weights.medium,
+    flexShrink: 1,
+  },
+  heroCopy: {
+    flex: 1,
+  },
+  heroTotalLabel: {
+    fontSize: tokens.typography.sizes.body,
+    fontWeight: tokens.typography.weights.bold,
+  },
+  heroSub: {
+    fontSize: tokens.typography.sizes.caption - 1,
+    marginTop: 2,
+  },
   container: {
     padding: tokens.spacing.lg,
     gap: tokens.spacing.md,

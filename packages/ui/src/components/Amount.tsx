@@ -9,8 +9,12 @@ export interface AmountProps {
   currency: string;
   direction?: 'owed' | 'owe' | 'neutral';
   label?: string;
-  size?: 'display' | 'title' | 'body';
+  size?: 'display' | 'title' | 'subtitle' | 'body';
   align?: 'start' | 'end';
+  /** Overrides the direction colour, for amounts drawn on a coloured surface. */
+  color?: string;
+  /** Draws the currency code smaller than the figure; the text read out stays the same. */
+  smallCurrency?: boolean;
   testID?: string;
 }
 
@@ -21,6 +25,8 @@ export function Amount({
   label,
   size = 'body',
   align = 'end',
+  color: colorOverride,
+  smallCurrency = false,
   testID,
 }: AmountProps) {
   const { colors } = useTheme();
@@ -31,11 +37,12 @@ export function Amount({
   const resolvedLabel = label ?? defaultLabel;
 
   const color =
-    direction === 'owed'
+    colorOverride ??
+    (direction === 'owed'
       ? colors.positive
       : direction === 'owe'
       ? colors.negative
-      : colors.text;
+      : colors.text);
 
   const fontSize = tokens.typography.sizes[size];
 
@@ -47,7 +54,12 @@ export function Amount({
         style={[styles.amount, { color, fontSize }]}
       >
         {sign}
-        {currency} {absMajor}
+        {smallCurrency ? (
+          <Text style={{ fontSize: Math.round(fontSize * 0.45) }}>{currency} </Text>
+        ) : (
+          `${currency} `
+        )}
+        {absMajor}
       </Text>
       {resolvedLabel ? (
         <Text style={[styles.label, { color }]}>{resolvedLabel}</Text>

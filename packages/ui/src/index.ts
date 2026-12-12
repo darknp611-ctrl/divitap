@@ -11,6 +11,7 @@ export * from './components/Card';
 export * from './components/Chip';
 export * from './components/EmptyState';
 export * from './components/FloatingActionButton';
+export * from './components/GradientSurface';
 export * from './components/Input';
 export * from './components/ListItem';
 export * from './components/Logo';

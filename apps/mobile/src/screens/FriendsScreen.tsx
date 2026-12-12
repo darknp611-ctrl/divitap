@@ -14,6 +14,8 @@ import {
   useTheme,
 } from '@juvaru/ui';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { PageTitle } from '../components/PageTitle';
+import { t } from '../i18n';
 import type { AppDataSnapshot, Route } from '../types/navigation';
 
 export interface FriendsScreenProps {
@@ -177,7 +179,11 @@ export function FriendsScreen({
 
   return (
     <ScrollView contentContainerStyle={styles.container} testID="friends-screen">
-      <Text style={[styles.screenTitle, { color: colors.text }]}>Friends</Text>
+      <PageTitle
+        title={t(data.locale, 'navFriends')}
+        badge={data.friends.length > 0 ? `${data.friends.length} ${data.friends.length === 1 ? 'friend' : 'friends'}` : undefined}
+        testID="friends-count-badge"
+      />
 
       <Card testID="add-friend-card">
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Add Friend or Placeholder</Text>

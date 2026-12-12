@@ -32,9 +32,9 @@ export function Card({ children, testID, style }: CardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: tokens.radius.md,
+    borderRadius: tokens.radius.xl,
     borderWidth: 1,
-    padding: tokens.spacing.md,
+    padding: tokens.spacing.md + tokens.spacing.xs,
     shadowOpacity: tokens.elevation.sm.shadowOpacity,
     shadowRadius: tokens.elevation.sm.shadowRadius,
     shadowOffset: { width: 0, height: tokens.elevation.sm.shadowOffsetY },

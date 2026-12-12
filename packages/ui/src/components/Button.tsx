@@ -47,7 +47,7 @@ export function Button({
         return {
           bg: colors.secondarySoft,
           fg: colors.secondary,
-          border: colors.border,
+          border: colors.primaryFill,
         };
       case 'destructive':
         return {
@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: tokens.spacing.md,
     paddingVertical: tokens.spacing.sm,
-    borderRadius: tokens.radius.md,
+    borderRadius: tokens.radius.pill,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
   },
   text: {
     fontSize: tokens.typography.sizes.body,
-    fontWeight: tokens.typography.weights.semibold,
+    fontWeight: tokens.typography.weights.bold,
   },
   disabledReason: {
     fontSize: tokens.typography.sizes.caption,

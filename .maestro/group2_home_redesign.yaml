@@ -12,8 +12,13 @@ tags:
     id: "balance-summary-card"
 - assertVisible:
     id: "pending-inbox-list"
+- tapOn:
+    id: "home-fab-btn"
 - assertVisible:
     id: "quick-add-expense-btn"
+- assertVisible:
+    id: "home-receipt-ocr-btn"
+- pressKey: back
 - assertVisible:
     id: "home-empty-activity"
 - scrollUntilVisible:

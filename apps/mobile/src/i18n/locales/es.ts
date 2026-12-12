@@ -214,6 +214,7 @@ export const es: Record<TranslationKey, string> = {
   authSignOutBtn: 'Cerrar sesión',
   homeCaptureActiveBadge: 'Captura automática activa',
   homeCaptureOffBadge: 'Captura automática apagada',
+  homeWelcomeBack: 'Bienvenido de nuevo',
   homeBalanceOverallLabel: 'Saldo total',
   homeYouAreOwedLabel: 'Te deben',
   homeYouOweLabel: 'Debes',

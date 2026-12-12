@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Bell, CircleDollarSign, Globe, Palette, Shield, User, Watch } from 'lucide-react-native';
 import { DEFAULT_WALLET_ALLOWLIST, SUPPORTED_CURRENCIES, type OutboxMutation } from '@juvaru/core';
 import {
   Banner,
@@ -15,6 +16,10 @@ import {
 } from '@juvaru/ui';
 import { LOCALES, t, type AppLocale } from '../i18n';
 import type { AppDataSnapshot, Route } from '../types/navigation';
+import { SettingsSection } from '../components/SettingsSection';
+
+const SECTIONS = ['capture', 'digest', 'theme', 'currency', 'language', 'privacy'] as const;
+type SectionId = (typeof SECTIONS)[number];
 
 function conflictLabel(data: AppDataSnapshot, item: OutboxMutation): string {
   const fill = (key: 'conflictGroup' | 'conflictMember' | 'conflictFriend', name: string) =>
@@ -74,6 +79,19 @@ export function SettingsScreen({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [policyVisible, setPolicyVisible] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [openSections, setOpenSections] = useState<ReadonlySet<SectionId>>(new Set());
+  const allOpen = openSections.size === SECTIONS.length;
+  const toggleSection = (id: SectionId) =>
+    setOpenSections((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const sectionProps = (id: SectionId) => ({
+    open: openSections.has(id),
+    onToggle: () => toggleSection(id),
+  });
 
   const canOpenPlayground = __DEV__ || data.isDebugBuild;
   const themeModes: ThemeMode[] = ['light', 'dark', 'system'];
@@ -97,9 +115,24 @@ export function SettingsScreen({
 
   return (
     <ScrollView contentContainerStyle={styles.container} testID="settings-screen">
-      <Text style={[styles.screenTitle, { color: colors.text }]}>
-        {t(data.locale, 'navSettings')}
-      </Text>
+      <View style={styles.titleRow}>
+        <Text style={[styles.screenTitle, { color: colors.text }]}>
+          {t(data.locale, 'navSettings')}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setOpenSections(allOpen ? new Set() : new Set(SECTIONS))}
+          testID={allOpen ? 'settings-collapse-all-btn' : 'settings-expand-all-btn'}
+          style={({ pressed }) => [
+            styles.expandBtn,
+            { backgroundColor: colors.primarySoft, borderColor: colors.border, opacity: pressed ? 0.8 : 1 },
+          ]}
+        >
+          <Text style={[styles.expandText, { color: colors.primary }]}>
+            {allOpen ? 'Collapse All' : 'Expand All'}
+          </Text>
+        </Pressable>
+      </View>
 
       {data.identityState === 'other-account' ? (
         <Banner
@@ -114,11 +147,14 @@ export function SettingsScreen({
         <Banner tone="warning" title={t(data.locale, 'signedOutNotice')} testID="settings-signed-out-banner" />
       ) : null}
 
-      <Card testID="settings-account-card">
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Account & Sync</Text>
-        <Text style={[styles.body, { color: colors.textMuted }]}>
-          {data.authEmail ? `Signed in: ${data.authEmail}` : 'Offline local-first mode'}
-        </Text>
+      <SettingsSection
+        testID="settings-account-card"
+        title="Account & Sync"
+        subtitle={`${data.authEmail ? `Signed in: ${data.authEmail}` : 'Offline local-first mode'} • Outbox: ${data.pendingOutboxCount}`}
+        icon={User}
+        badge={data.authEmail ? 'Cloud' : 'Local'}
+        open
+      >
         <Text style={[styles.body, { color: colors.textMuted }]}>
           Pending outbox: {data.pendingOutboxCount} | Conflicts: {data.conflictOutboxCount}
         </Text>
@@ -148,21 +184,25 @@ export function SettingsScreen({
             }
           />
         ))}
-        <View style={styles.btnStack}>
-          <Button
-            label={data.authEmail ? 'Manage Account' : 'Sign In / Create Account'}
-            variant="secondary"
-            testID="settings-auth-btn"
-            onPress={() => onNavigate({ name: 'auth' })}
-          />
-          <Button
-            label="Sync Outbox Now"
-            variant="secondary"
-            testID="settings-sync-btn"
-            onPress={() => void onSyncNow()}
-          />
+        <View style={styles.btnRow}>
+          <View style={styles.rowBtn}>
+            <Button
+              label={data.authEmail ? 'Manage Account' : 'Sign In / Create'}
+              variant="primary"
+              testID="settings-auth-btn"
+              onPress={() => onNavigate({ name: 'auth' })}
+            />
+          </View>
+          <View style={styles.rowBtn}>
+            <Button
+              label="Sync Outbox Now"
+              variant="secondary"
+              testID="settings-sync-btn"
+              onPress={() => void onSyncNow()}
+            />
+          </View>
         </View>
-      </Card>
+      </SettingsSection>
 
       {data.conflictItems.length > 0 ? (
         <Card testID="settings-conflicts-card">
@@ -194,11 +234,14 @@ export function SettingsScreen({
         </Card>
       ) : null}
 
-      <Card testID="settings-capture-card">
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Payment Capture</Text>
-        <Text style={[styles.body, { color: colors.textMuted }]}>
-          Notification Access: {data.hasNotificationAccess ? 'on' : 'off'}
-        </Text>
+      <SettingsSection
+        testID="settings-capture-card"
+        title="Payment Capture"
+        subtitle={`Notification Access: ${data.hasNotificationAccess ? 'on' : 'off'} • ${KNOWN_WALLET_APPS.length} channels`}
+        icon={Bell}
+        badge={data.hasNotificationAccess ? 'On' : 'Off'}
+        {...sectionProps('capture')}
+      >
         <View style={styles.btnStack}>
           <Button
             label="Capture Privacy & Permissions"
@@ -244,12 +287,17 @@ export function SettingsScreen({
             />
           ) : null}
         </View>
-      </Card>
+      </SettingsSection>
 
-      <Card testID="settings-digest-card">
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>
-          {t(data.locale, 'digestModeTitle')}
-        </Text>
+      <SettingsSection
+        testID="settings-digest-card"
+        title={t(data.locale, 'digestModeTitle')}
+        subtitle="Quiet captures & watch quick actions"
+        icon={Watch}
+        tone="amber"
+        badge={data.digestSettings.enabled ? 'Digest' : 'Instant'}
+        {...sectionProps('digest')}
+      >
         <Toggle
           label={t(data.locale, 'digestModeToggle')}
           description={t(data.locale, 'wearTagHint')}
@@ -262,10 +310,16 @@ export function SettingsScreen({
             ? `Daily Digest ON (${String(data.digestSettings.hour).padStart(2, '0')}:00 local batch)`
             : 'Immediate capture prompts + Wear OS quick actions active'}
         </Text>
-      </Card>
+      </SettingsSection>
 
-      <Card testID="settings-theme-card">
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Appearance</Text>
+      <SettingsSection
+        testID="settings-theme-card"
+        title="Appearance"
+        subtitle="Theme mode & UI playground"
+        icon={Palette}
+        badge={mode}
+        {...sectionProps('theme')}
+      >
         <View style={styles.chipRow}>
           {themeModes.map((m) => (
             <Chip
@@ -287,15 +341,16 @@ export function SettingsScreen({
             />
           </View>
         ) : null}
-      </Card>
+      </SettingsSection>
 
-      <Card testID="settings-currency-card">
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>
-          {t(data.locale, 'homeCurrencyTitle')}
-        </Text>
-        <Text style={[styles.body, { color: colors.textMuted }]}>
-          {t(data.locale, 'homeCurrencyHint')}
-        </Text>
+      <SettingsSection
+        testID="settings-currency-card"
+        title={t(data.locale, 'homeCurrencyTitle')}
+        subtitle={t(data.locale, 'homeCurrencyHint')}
+        icon={CircleDollarSign}
+        badge={data.homeCurrency}
+        {...sectionProps('currency')}
+      >
         <View style={styles.chipRow}>
           {SUPPORTED_CURRENCIES.map((cur) => (
             <Chip
@@ -307,12 +362,16 @@ export function SettingsScreen({
             />
           ))}
         </View>
-      </Card>
+      </SettingsSection>
 
-      <Card testID="settings-language-card">
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>
-          {t(data.locale, 'languageTitle')}
-        </Text>
+      <SettingsSection
+        testID="settings-language-card"
+        title={t(data.locale, 'languageTitle')}
+        subtitle="Interface display language"
+        icon={Globe}
+        badge={LOCALES.find((l) => l.code === data.locale)?.label}
+        {...sectionProps('language')}
+      >
         <View style={styles.chipRow}>
           {LOCALES.map((l) => (
             <Chip
@@ -324,10 +383,16 @@ export function SettingsScreen({
             />
           ))}
         </View>
-      </Card>
+      </SettingsSection>
 
-      <Card testID="settings-privacy-card">
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Privacy & Data</Text>
+      <SettingsSection
+        testID="settings-privacy-card"
+        title="Privacy & Data"
+        subtitle="JSON export & local data reset"
+        icon={Shield}
+        tone="rose"
+        {...sectionProps('privacy')}
+      >
         <View style={styles.btnStack}>
           <Button
             label={t(data.locale, 'viewPrivacyPolicyBtn')}
@@ -366,7 +431,7 @@ export function SettingsScreen({
             {statusMsg}
           </Text>
         ) : null}
-      </Card>
+      </SettingsSection>
 
       <BottomSheet
         visible={policyVisible}
@@ -384,12 +449,39 @@ export function SettingsScreen({
 
 const styles = StyleSheet.create({
   container: {
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.md,
+    paddingHorizontal: tokens.spacing.md + tokens.spacing.xs,
+    paddingTop: tokens.spacing.lg,
+    paddingBottom: tokens.spacing.xxl,
+    gap: tokens.spacing.sm + 4,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: tokens.spacing.xs,
   },
   screenTitle: {
     fontSize: tokens.typography.sizes.display,
     fontWeight: tokens.typography.weights.bold,
+    letterSpacing: -0.5,
+  },
+  expandBtn: {
+    borderWidth: 1,
+    borderRadius: tokens.radius.pill,
+    paddingHorizontal: tokens.spacing.md - 4,
+    paddingVertical: tokens.spacing.xs + 2,
+  },
+  expandText: {
+    fontSize: tokens.typography.sizes.caption,
+    fontWeight: tokens.typography.weights.bold,
+  },
+  btnRow: {
+    flexDirection: 'row',
+    gap: tokens.spacing.sm,
+    marginTop: tokens.spacing.sm,
+  },
+  rowBtn: {
+    flex: 1,
   },
   sectionTitle: {
     fontSize: tokens.typography.sizes.title,

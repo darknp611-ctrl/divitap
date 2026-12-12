@@ -58,6 +58,9 @@ tags:
     id: "nav-tab-settings"
 - assertVisible:
     id: "settings-screen"
+- tapOn:
+    id: "settings-expand-all-btn"
+    optional: true
 - scrollUntilVisible:
     element:
       id: "settings-export-btn"

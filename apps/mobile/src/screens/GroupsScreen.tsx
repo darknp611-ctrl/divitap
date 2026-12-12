@@ -24,6 +24,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { formatMinorPlain } from '../utils/formatting';
 import type { GroupMode } from '../data/localDb';
 import { t, type AppLocale } from '../i18n';
+import { PageTitle } from '../components/PageTitle';
 import type { AppDataSnapshot, Route } from '../types/navigation';
 
 export interface GroupsScreenProps {
@@ -534,9 +535,11 @@ export function GroupsScreen({
 
   return (
     <ScrollView contentContainerStyle={styles.container} testID="groups-screen">
-      <Text style={[styles.screenTitle, { color: colors.text }]}>
-        {t(data.locale, 'navGroups')}
-      </Text>
+      <PageTitle
+        title={t(data.locale, 'navGroups')}
+        badge={data.groups.length > 0 ? `${data.groups.length} ${data.groups.length === 1 ? 'group' : 'groups'}` : undefined}
+        testID="groups-count-badge"
+      />
 
       <JoinCard
         locale={data.locale}

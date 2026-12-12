@@ -13,8 +13,7 @@ import {
   ChevronDown,
   ChevronUp,
   Plus,
-  ShieldAlert,
-  ShieldCheck,
+  Users,
 } from 'lucide-react-native';
 import {
   buildDigestSummary,
@@ -33,6 +32,8 @@ import {
   Card,
   Chip,
   EmptyState,
+  FloatingActionButton,
+  GradientSurface,
   ListItem,
   SkeletonLoader,
   Toggle,
@@ -159,6 +160,7 @@ export function HomeScreen({
   const [refreshing, setRefreshing] = useState(false);
   const [splitTargetCapture, setSplitTargetCapture] = useState<CaptureRecord | null>(null);
   const [debugOpen, setDebugOpen] = useState(false);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [sampleMode, setSampleMode] = useState(false);
   const [simulateLoading, setSimulateLoading] = useState(false);
   const [simulateError, setSimulateError] = useState(false);
@@ -247,8 +249,9 @@ export function HomeScreen({
       : Math.max(260, screenWidth - tokens.spacing.md * 2);
 
   return (
+    <View style={[styles.screenBg, { backgroundColor: colors.background }]}>
     <ScrollView
-      style={[styles.screenBg, { backgroundColor: colors.background }]}
+      style={styles.screenBg}
       contentContainerStyle={styles.container}
       testID="juvaru-home-screen"
       refreshControl={
@@ -261,12 +264,23 @@ export function HomeScreen({
     >
       <View style={styles.header}>
         <View style={styles.brandRow}>
-          <View style={[styles.logoTile, { backgroundColor: colors.primaryFill }]}>
-            <Text style={[styles.logoLetter, { color: colors.onPrimary }]}>J</Text>
+          <GradientSurface
+            colors={[colors.heroStart, colors.heroMid, colors.heroEnd]}
+            style={[styles.logoTile, { shadowColor: colors.primaryFill }]}
+          >
+            <Text style={[styles.logoLetter, { color: colors.onTile }]}>J</Text>
+          </GradientSurface>
+          <View
+            style={[styles.logoDot, { backgroundColor: colors.badge, borderColor: colors.background }]}
+          />
+          <View>
+            <Text style={[styles.welcome, { color: colors.primary }]}>
+              {t(data.locale, 'homeWelcomeBack')}
+            </Text>
+            <Text style={[styles.title, { color: colors.text }]} testID="juvaru-app-title">
+              {t(data.locale, 'appName')}
+            </Text>
           </View>
-          <Text style={[styles.title, { color: colors.text }]} testID="juvaru-app-title">
-            {t(data.locale, 'appName')}
-          </Text>
         </View>
         <Pressable
           accessibilityRole="button"
@@ -280,28 +294,19 @@ export function HomeScreen({
           style={({ pressed }) => [
             styles.statusPill,
             {
-              backgroundColor: data.hasNotificationAccess
-                ? colors.positiveSoft
-                : colors.warningSoft,
-              borderColor: data.hasNotificationAccess ? colors.positive : colors.warning,
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
               opacity: pressed ? 0.85 : 1,
             },
           ]}
         >
-          {data.hasNotificationAccess ? (
-            <ShieldCheck color={colors.positive} size={16} />
-          ) : (
-            <ShieldAlert color={colors.warning} size={16} />
-          )}
-          <Text
+          <View
             style={[
-              styles.statusPillText,
-              {
-                color: data.hasNotificationAccess ? colors.positive : colors.warning,
-              },
+              styles.statusDot,
+              { backgroundColor: data.hasNotificationAccess ? colors.primaryFill : colors.textMuted },
             ]}
-            numberOfLines={1}
-          >
+          />
+          <Text style={[styles.statusPillText, { color: colors.text }]} numberOfLines={1}>
             {data.hasNotificationAccess
               ? t(data.locale, 'homeCaptureActiveBadge')
               : t(data.locale, 'homeCaptureOffBadge')}
@@ -342,72 +347,90 @@ export function HomeScreen({
         </Card>
       ) : (
         <>
-          <Card testID="balance-summary-card" style={styles.heroCard}>
-            <View style={styles.balanceCopy}>
-              <Text style={[styles.caption, { color: colors.textMuted }]}>
-                {`${t(data.locale, 'homeBalanceOverallLabel')} (${data.homeCurrency})`}
+          <GradientSurface
+            colors={[colors.heroStart, colors.heroMid, colors.heroEnd]}
+            style={[styles.heroCard, { borderColor: colors.border }]}
+            testID="balance-summary-card"
+          >
+            <View style={styles.heroTopRow}>
+              <Text style={[styles.heroLabel, { color: colors.onHero }]}>
+                {t(data.locale, 'homeBalanceOverallLabel')}
               </Text>
-              <Amount
-                amountMinor={netHome}
-                currency={data.homeCurrency}
-                direction={netDirection}
-                label={netHome === 0 ? t(data.locale, 'homeAllSettledLabel') : ''}
-                size="display"
-                align="start"
-                testID="home-net-balance-amount"
-              />
-              {netHome !== 0 ? (
-                <Text style={[styles.heroStatusText, { color: colors.textMuted }]}>{netLabel}</Text>
-              ) : null}
+              <View style={[styles.heroChip, { borderColor: colors.onHero }]}>
+                <View style={[styles.frost, { backgroundColor: colors.onTile }]} />
+                <Text style={[styles.heroChipText, { color: colors.onHero }]}>{data.homeCurrency}</Text>
+              </View>
+            </View>
+            <Amount
+              amountMinor={netHome}
+              currency={data.homeCurrency}
+              direction={netDirection}
+              label=""
+              size="display"
+              align="start"
+              color={colors.onHero}
+              smallCurrency
+              testID="home-net-balance-amount"
+            />
+            <View style={[styles.heroChip, styles.heroStatus, { borderColor: colors.onHero }]}>
+              <View style={[styles.frost, { backgroundColor: colors.onTile }]} />
+              <Text style={[styles.heroChipText, { color: colors.onHero }]}>
+                {netHome === 0 ? `✓ ${t(data.locale, 'homeAllSettledLabel')}` : `✓ ${netLabel}`}
+              </Text>
             </View>
 
-            <View style={[styles.splitSummaryRow, { borderTopColor: colors.border }]}>
-              <View style={styles.splitSummaryBox}>
+            <View style={styles.splitSummaryRow}>
+              <GradientSurface colors={[colors.owedStart, colors.owedEnd]} style={styles.tile}>
                 <View style={styles.splitLabelRow}>
-                  <View style={[styles.splitDot, { backgroundColor: colors.positive }]} />
-                  <Text style={[styles.caption, { color: colors.textMuted }]}>
+                  <View style={[styles.splitDot, { backgroundColor: colors.onTile }]} />
+                  <Text style={[styles.tileLabel, { color: colors.onTile }]}>
                     {t(data.locale, 'homeYouAreOwedLabel')}
                   </Text>
                 </View>
                 <Amount
                   amountMinor={owedToYouMinor}
                   currency={data.homeCurrency}
-                  direction={owedToYouMinor > 0 ? 'owed' : 'neutral'}
+                  direction="neutral"
                   label=""
+                  size="subtitle"
                   align="start"
+                  color={colors.onTile}
+                  smallCurrency
                   testID="home-owed-to-you-amount"
                 />
-              </View>
-              <View style={[styles.splitDivider, { backgroundColor: colors.border }]} />
-              <View style={styles.splitSummaryBox}>
+              </GradientSurface>
+              <GradientSurface colors={[colors.oweStart, colors.oweEnd]} style={styles.tile}>
                 <View style={styles.splitLabelRow}>
-                  <View style={[styles.splitDot, { backgroundColor: colors.negative }]} />
-                  <Text style={[styles.caption, { color: colors.textMuted }]}>
+                  <View style={[styles.splitDot, { backgroundColor: colors.onTile }]} />
+                  <Text style={[styles.tileLabel, { color: colors.onTile }]}>
                     {t(data.locale, 'homeYouOweLabel')}
                   </Text>
                 </View>
                 <Amount
                   amountMinor={youOweMinor}
                   currency={data.homeCurrency}
-                  direction={youOweMinor > 0 ? 'owe' : 'neutral'}
+                  direction="neutral"
                   label=""
+                  size="subtitle"
                   align="start"
+                  color={colors.onTile}
+                  smallCurrency
                   testID="home-you-owe-amount"
                 />
-              </View>
+              </GradientSurface>
             </View>
 
             {data.pendingOutboxCount > 0 ? (
               <View style={styles.syncRow}>
                 <Button
                   label={`${t(data.locale, 'homeSyncPendingBtn')} (${data.pendingOutboxCount})`}
-                  variant="secondary"
+                  variant="ghost"
                   testID="home-sync-now-btn"
                   onPress={onSyncNow}
                 />
               </View>
             ) : null}
-          </Card>
+          </GradientSurface>
 
           <View style={styles.sectionHeader}>
             <View style={styles.sectionTitleRow}>
@@ -463,7 +486,7 @@ export function HomeScreen({
 
           <View testID="pending-inbox-list">
             {activeCaptures.length === 0 ? (
-              <Card>
+              <Card style={styles.dashedCard}>
                 <EmptyState
                   title={t(data.locale, 'captureInboxEmptyTitle')}
                   description={t(data.locale, 'captureInboxEmptyDesc')}
@@ -471,7 +494,7 @@ export function HomeScreen({
                     !data.hasNotificationAccess ? (
                       <Button
                         label={t(data.locale, 'authCapturePromptCta')}
-                        variant="secondary"
+                        variant="primary"
                         testID="open-access-settings-btn"
                         onPress={() => onNavigate({ name: 'captureOnboarding' })}
                       />
@@ -584,25 +607,6 @@ export function HomeScreen({
                 })}
               </ScrollView>
             )}
-          </View>
-
-          <View style={styles.ctaRow}>
-            <View style={styles.ctaPrimary}>
-              <Button
-                label={t(data.locale, 'quickAddBtn')}
-                variant="primary"
-                icon={<Plus color={colors.onPrimary} size={18} />}
-                testID="quick-add-expense-btn"
-                onPress={() => onNavigate({ name: 'addExpense' })}
-              />
-            </View>
-            <Button
-              label={t(data.locale, 'scanReceiptPhotoBtn')}
-              variant="secondary"
-              icon={<Camera color={colors.secondary} size={18} />}
-              testID="home-receipt-ocr-btn"
-              onPress={() => onNavigate({ name: 'captureHealth' })}
-            />
           </View>
 
           <View style={styles.sectionHeader}>
@@ -760,6 +764,46 @@ export function HomeScreen({
         ) : null}
       </BottomSheet>
     </ScrollView>
+
+      <View style={styles.fabWrap} pointerEvents="box-none">
+        <FloatingActionButton
+          icon={<Plus color={colors.onPrimary} size={26} />}
+          accessibilityLabel={t(data.locale, 'quickAddBtn')}
+          testID="home-fab-btn"
+          onPress={() => setQuickAddOpen(true)}
+        />
+      </View>
+
+      <BottomSheet
+        visible={quickAddOpen}
+        title={t(data.locale, 'quickAddBtn')}
+        onClose={() => setQuickAddOpen(false)}
+        testID="home-quick-add-sheet"
+      >
+        <View style={styles.debugBody}>
+          <Button
+            label={t(data.locale, 'quickAddBtn')}
+            variant="primary"
+            icon={<Users color={colors.onPrimary} size={18} />}
+            testID="quick-add-expense-btn"
+            onPress={() => {
+              setQuickAddOpen(false);
+              onNavigate({ name: 'addExpense' });
+            }}
+          />
+          <Button
+            label={t(data.locale, 'scanReceiptPhotoBtn')}
+            variant="secondary"
+            icon={<Camera color={colors.secondary} size={18} />}
+            testID="home-receipt-ocr-btn"
+            onPress={() => {
+              setQuickAddOpen(false);
+              onNavigate({ name: 'captureHealth' });
+            }}
+          />
+        </View>
+      </BottomSheet>
+    </View>
   );
 }
 
@@ -768,8 +812,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   container: {
-    padding: tokens.spacing.md,
-    gap: tokens.spacing.md,
+    paddingHorizontal: tokens.spacing.md + tokens.spacing.xs,
+    paddingTop: tokens.spacing.md,
+    paddingBottom: tokens.spacing.xxl * 2,
+    gap: tokens.spacing.lg,
   },
   header: {
     flexDirection: 'row',
@@ -783,30 +829,51 @@ const styles = StyleSheet.create({
     gap: tokens.spacing.sm,
   },
   logoTile: {
-    width: 36,
-    height: 36,
-    borderRadius: tokens.radius.sm,
+    width: 48,
+    height: 48,
+    borderRadius: tokens.radius.md,
     alignItems: 'center',
     justifyContent: 'center',
+    elevation: 6,
+  },
+  logoDot: {
+    position: 'absolute',
+    left: 36,
+    top: 36,
+    width: 14,
+    height: 14,
+    borderRadius: tokens.radius.pill,
+    borderWidth: 2,
   },
   logoLetter: {
     fontSize: tokens.typography.sizes.subtitle,
     fontWeight: tokens.typography.weights.bold,
   },
+  welcome: {
+    fontSize: tokens.typography.sizes.caption,
+    fontWeight: tokens.typography.weights.medium,
+  },
   title: {
-    fontSize: tokens.typography.sizes.title,
+    fontSize: tokens.typography.sizes.subtitle,
     fontWeight: tokens.typography.weights.bold,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
   },
   statusPill: {
     minHeight: 36,
     maxWidth: '60%',
     borderRadius: tokens.radius.pill,
     borderWidth: 1,
-    paddingHorizontal: tokens.spacing.sm,
-    paddingVertical: tokens.spacing.xs,
+    paddingHorizontal: tokens.spacing.md - 2,
+    paddingVertical: tokens.spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: tokens.spacing.xs,
+    gap: tokens.spacing.sm,
+  },
+  statusDot: {
+    width: tokens.spacing.sm,
+    height: tokens.spacing.sm,
+    borderRadius: tokens.radius.pill,
   },
   statusPillText: {
     fontSize: tokens.typography.sizes.caption,
@@ -814,25 +881,67 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   heroCard: {
-    gap: tokens.spacing.md,
+    borderRadius: tokens.radius.xl,
+    borderWidth: 1,
+    padding: tokens.spacing.md + tokens.spacing.xs,
+    gap: tokens.spacing.sm + 2,
   },
-  balanceCopy: {
-    gap: tokens.spacing.xs,
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  heroStatusText: {
-    fontSize: tokens.typography.sizes.body,
-    fontWeight: tokens.typography.weights.medium,
+  heroLabel: {
+    fontSize: tokens.typography.sizes.caption + 1,
+    fontWeight: tokens.typography.weights.bold,
+  },
+  heroChip: {
+    borderRadius: tokens.radius.pill,
+    borderWidth: 1,
+    paddingHorizontal: tokens.spacing.sm + 2,
+    paddingVertical: 3,
+    overflow: 'hidden',
+    alignSelf: 'flex-start',
+  },
+  heroStatus: {
+    marginTop: tokens.spacing.xs,
+  },
+  frost: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    opacity: 0.4,
+  },
+  heroChipText: {
+    fontSize: tokens.typography.sizes.caption,
+    fontWeight: tokens.typography.weights.bold,
+  },
+  tile: {
+    flex: 1,
+    borderRadius: tokens.radius.lg - 4,
+    padding: tokens.spacing.md - 2,
+    gap: tokens.spacing.sm,
+  },
+  tileLabel: {
+    fontSize: tokens.typography.sizes.caption,
+    fontWeight: tokens.typography.weights.semibold,
+  },
+  dashedCard: {
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    paddingTop: tokens.spacing.lg,
+  },
+  fabWrap: {
+    position: 'absolute',
+    right: tokens.spacing.md + tokens.spacing.xs,
+    bottom: tokens.spacing.md,
   },
   splitSummaryRow: {
     flexDirection: 'row',
-    borderTopWidth: 1,
-    paddingTop: tokens.spacing.md,
-    gap: tokens.spacing.md,
-  },
-  splitSummaryBox: {
-    flex: 1,
-    gap: tokens.spacing.xs,
-    alignItems: 'flex-start',
+    marginTop: tokens.spacing.sm,
+    gap: tokens.spacing.sm + tokens.spacing.xs,
   },
   splitLabelRow: {
     flexDirection: 'row',
@@ -843,9 +952,6 @@ const styles = StyleSheet.create({
     width: tokens.spacing.sm,
     height: tokens.spacing.sm,
     borderRadius: tokens.radius.pill,
-  },
-  splitDivider: {
-    width: 1,
   },
   caption: {
     fontSize: tokens.typography.sizes.caption,
@@ -864,7 +970,7 @@ const styles = StyleSheet.create({
     gap: tokens.spacing.sm,
   },
   sectionTitle: {
-    fontSize: tokens.typography.sizes.title,
+    fontSize: tokens.typography.sizes.subtitle,
     fontWeight: tokens.typography.weights.bold,
   },
   countBadge: {

@@ -214,6 +214,7 @@ export const hi: Record<TranslationKey, string> = {
   authSignOutBtn: 'साइन आउट',
   homeCaptureActiveBadge: 'ऑटो-कैप्चर चालू',
   homeCaptureOffBadge: 'ऑटो-कैप्चर बंद',
+  homeWelcomeBack: 'वापसी पर स्वागत है',
   homeBalanceOverallLabel: 'कुल बैलेंस',
   homeYouAreOwedLabel: 'आपको मिलना है',
   homeYouOweLabel: 'आपको देना है',
