@@ -146,3 +146,16 @@ Account deletion also anonymizes the user's `group_members.display_name` rows.
 
 ## Risks
 - Placeholder-only membership until claim means a new member sees nothing shared until they accept.
+
+## Implementation notes (2026-12-12)
+- Server part: `supabase/migrations/20261212000007_parent_first_and_invites.sql`, tested by
+  `supabase/tests/parent_first_and_invites_test.sql` (parent-first, payer/split check, membership
+  attacks, invitations, limits, account deletion). Existing test seeds now carry valid payers and splits.
+- **Changed from the design:** invites are created only through `create_group_invite`, which makes the
+  token on the server (no client hashing, no insert policy). The token is 80 random bits as 16 Crockford
+  base32 characters, so the same string works as a link and as a typed code (case, spaces and dashes
+  ignored); 128 bits would be 26 characters to type.
+- **Changed from the design:** the daily limits count a send log (`invite_send_log`), not open invites,
+  because the inviter can delete their own invites and would otherwise reset the count.
+- Account deletion stays one function (`delete_and_anonymize_account`), now also removing invitations
+  sent by or addressed to the user, the send log, the phone, and the user's member names.

@@ -54,7 +54,8 @@ INSERT INTO juvaru.group_members (id, group_id, user_id, role)
 VALUES ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'cccccccc-cccc-cccc-cccc-cccccccccccc', '11111111-1111-1111-1111-111111111111', 'owner');
 
 INSERT INTO juvaru.ledger_entries (
-  id, idempotency_key, entry_kind, group_id, created_by, amount_minor, currency, split_type, description
+  id, idempotency_key, entry_kind, group_id, created_by, amount_minor, currency, split_type, description,
+  payers_json, splits_json
 ) VALUES (
   'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
   'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeee1',
@@ -64,7 +65,9 @@ INSERT INTO juvaru.ledger_entries (
   4500,
   'USD',
   'equal',
-  'Dinner'
+  'Dinner',
+  '[{"participantId":"11111111-1111-1111-1111-111111111111","paidMinor":4500}]',
+  '[{"participantId":"11111111-1111-1111-1111-111111111111","shareMinor":4500}]'
 );
 
 INSERT INTO juvaru.audit_log (id, actor_user_id, action, entity_type, entity_id)
