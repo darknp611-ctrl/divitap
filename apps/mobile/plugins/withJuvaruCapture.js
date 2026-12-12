@@ -108,7 +108,6 @@ function withJuvaruCapture(config) {
     for (const perm of [
       'android.permission.POST_NOTIFICATIONS',
       'android.permission.RECEIVE_BOOT_COMPLETED',
-      'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
       'android.permission.SYSTEM_ALERT_WINDOW',
     ]) {
       const exists = manifest.manifest['uses-permission'].some(
@@ -204,6 +203,27 @@ function withJuvaruCapture(config) {
       contents = contents.replace(
         "namespace 'com.juvaru.app'",
         "namespace 'com.juvaru.app'\n    externalNativeBuild { cmake { buildStagingDirectory file(System.getProperty('os.name').toLowerCase().contains('win') ? 'C:/jc' : new File(System.getProperty('java.io.tmpdir'), 'jcxx')) } }\n    defaultConfig { externalNativeBuild { cmake { arguments '-DCMAKE_OBJECT_PATH_MAX=160' } } }"
+      );
+    }
+    if (!contents.includes('JUVARU_UPLOAD_STORE_FILE')) {
+      // Release signing: reads the upload key from gradle properties or env, never from git.
+      // shortcut: falls back to the debug key when no upload key is set, so local release builds still run; Play rejects those.
+      contents = contents.replace(
+        'signingConfigs {',
+        `signingConfigs {
+        release {
+            def storePath = findProperty('JUVARU_UPLOAD_STORE_FILE') ?: System.getenv('JUVARU_UPLOAD_STORE_FILE')
+            if (storePath) {
+                storeFile file(storePath)
+                storePassword findProperty('JUVARU_UPLOAD_STORE_PASSWORD') ?: System.getenv('JUVARU_UPLOAD_STORE_PASSWORD')
+                keyAlias findProperty('JUVARU_UPLOAD_KEY_ALIAS') ?: System.getenv('JUVARU_UPLOAD_KEY_ALIAS')
+                keyPassword findProperty('JUVARU_UPLOAD_KEY_PASSWORD') ?: System.getenv('JUVARU_UPLOAD_KEY_PASSWORD')
+            }
+        }`
+      );
+      contents = contents.replace(
+        /(release \{\s*\/\/ Caution![^]*?)signingConfig signingConfigs\.debug/,
+        '$1signingConfig (findProperty(\'JUVARU_UPLOAD_STORE_FILE\') ?: System.getenv(\'JUVARU_UPLOAD_STORE_FILE\')) ? signingConfigs.release : signingConfigs.debug'
       );
     }
     if (!contents.includes('testInstrumentationRunner')) {

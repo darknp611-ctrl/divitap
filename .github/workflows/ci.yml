@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   checks:
@@ -58,6 +58,8 @@ jobs:
   android-debug-apk:
     runs-on: ubuntu-latest
     needs: checks
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 

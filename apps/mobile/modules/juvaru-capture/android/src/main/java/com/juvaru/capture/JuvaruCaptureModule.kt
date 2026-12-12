@@ -81,8 +81,8 @@ class JuvaruCaptureModule : Module() {
 
     Function("requestIgnoreBatteryOptimizations") {
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return@Function true
-      val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-        data = Uri.parse("package:${context.packageName}")
+      // Settings list instead of the direct prompt: REQUEST_IGNORE_BATTERY_OPTIMIZATIONS is restricted on Google Play.
+      val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       }
       context.startActivity(intent)
