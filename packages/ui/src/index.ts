@@ -1,6 +1,7 @@
 export * from './theme/tokens';
 export * from './theme/ThemeProvider';
 export * from './components/Amount';
+export * from './format';
 export * from './components/Avatar';
 export * from './components/BalanceChip';
 export * from './components/Banner';

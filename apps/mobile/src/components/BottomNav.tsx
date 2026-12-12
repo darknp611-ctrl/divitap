@@ -65,14 +65,25 @@ export function BottomNav({ activeTab, locale, onSelectTab }: BottomNavProps) {
             testID={`nav-tab-${tabItem.id}`}
             style={({ pressed }) => [
               styles.tab,
-              {
-                backgroundColor: selected ? colors.primarySoft : 'transparent',
-                opacity: pressed ? 0.8 : 1,
-              },
+              { opacity: pressed ? 0.8 : 1 },
             ]}
           >
-            {renderIcon(tabItem.id, fg)}
-            <Text style={[styles.label, { color: fg }]} numberOfLines={1}>
+            <View
+              style={[
+                styles.iconPill,
+                { backgroundColor: selected ? colors.primarySoft : 'transparent' },
+              ]}
+            >
+              {renderIcon(tabItem.id, fg)}
+            </View>
+            <Text
+              style={[
+                styles.label,
+                { color: selected ? colors.primary : colors.textMuted },
+                selected && styles.labelSelected,
+              ]}
+              numberOfLines={1}
+            >
               {label}
             </Text>
           </Pressable>
@@ -92,15 +103,24 @@ const styles = StyleSheet.create({
   },
   tab: {
     flex: 1,
-    minHeight: 48,
-    borderRadius: tokens.radius.sm,
+    minHeight: 56,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: tokens.spacing.xs,
     gap: tokens.spacing.xs,
   },
+  iconPill: {
+    width: 56,
+    height: 28,
+    borderRadius: tokens.radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   label: {
     fontSize: tokens.typography.sizes.caption,
+    fontWeight: tokens.typography.weights.medium,
+  },
+  labelSelected: {
     fontWeight: tokens.typography.weights.semibold,
   },
 });

@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
+import { currencySymbol } from '../format';
 
 export interface AmountProps {
   amountMinor: number;
@@ -10,6 +11,8 @@ export interface AmountProps {
   label?: string;
   size?: 'display' | 'title' | 'body';
   align?: 'start' | 'end';
+  /** White text, for an amount sitting on a filled colour (the Home balance card). */
+  inverse?: boolean;
   testID?: string;
 }
 
@@ -20,6 +23,7 @@ export function Amount({
   label,
   size = 'body',
   align = 'end',
+  inverse = false,
   testID,
 }: AmountProps) {
   const { colors } = useTheme();
@@ -29,8 +33,9 @@ export function Amount({
     direction === 'owed' ? 'owed to you' : direction === 'owe' ? 'you owe' : '';
   const resolvedLabel = label ?? defaultLabel;
 
-  const color =
-    direction === 'owed'
+  const color = inverse
+    ? colors.onPrimary
+    : direction === 'owed'
       ? colors.positive
       : direction === 'owe'
       ? colors.negative
@@ -46,7 +51,8 @@ export function Amount({
         style={[styles.amount, { color, fontSize }]}
       >
         {sign}
-        {currency} {absMajor}
+        {currencySymbol(currency)}
+        {absMajor}
       </Text>
       {resolvedLabel ? (
         <Text style={[styles.label, { color }]}>{resolvedLabel}</Text>
