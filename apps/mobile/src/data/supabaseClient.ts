@@ -62,6 +62,8 @@ export function getSupabaseClient(): SupabaseClient | null {
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
+      // Reset and confirmation links come back as juvaru://...?code=; the app exchanges the code (Design 4).
+      flowType: 'pkce',
     },
   });
   return client;
@@ -101,7 +103,10 @@ export async function signUpWithEmail(
   const { data, error } = await sb.auth.signUp({
     email,
     password,
-    options: trimmedName ? { data: { full_name: trimmedName } } : undefined,
+    options: {
+      emailRedirectTo: 'juvaru://auth-callback',
+      ...(trimmedName ? { data: { full_name: trimmedName } } : {}),
+    },
   });
   if (error) throw error;
   return data.session;
@@ -110,14 +115,52 @@ export async function signUpWithEmail(
 export async function resetPasswordForEmail(email: string): Promise<void> {
   const sb = getSupabaseClient();
   if (!sb) throw new Error('Supabase URL/anon key not configured');
-  const { error } = await sb.auth.resetPasswordForEmail(email);
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: 'juvaru://reset-password' });
   if (error) throw error;
 }
+
+/** Finishes a reset or confirmation link on the phone that asked for it (PKCE). */
+export async function exchangeAuthCode(code: string): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Supabase URL/anon key not configured');
+  const { error } = await sb.auth.exchangeCodeForSession(code);
+  if (error) throw error;
+}
+
+export async function updatePassword(password: string): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Supabase URL/anon key not configured');
+  const { error } = await sb.auth.updateUser({ password });
+  if (error) throw error;
+}
+
+export async function resendSignupEmail(email: string): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Supabase URL/anon key not configured');
+  const { error } = await sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: 'juvaru://auth-callback' } });
+  if (error) throw error;
+}
+
+// Set before a sign-out the user asked for, so the listener can tell it from an expired session.
+let expectingSignOut = false;
 
 export async function signOut(): Promise<void> {
   const sb = getSupabaseClient();
   if (!sb) return;
+  expectingSignOut = true;
   await sb.auth.signOut();
+}
+
+/** Calls back when the session ends without the user signing out (expired or revoked). */
+export function subscribeUnexpectedSignOut(onSignedOut: () => void): () => void {
+  const sb = getSupabaseClient();
+  if (!sb) return () => undefined;
+  const { data } = sb.auth.onAuthStateChange((event) => {
+    if (event !== 'SIGNED_OUT') return;
+    if (!expectingSignOut) onSignedOut();
+    expectingSignOut = false;
+  });
+  return () => data.subscription.unsubscribe();
 }
 
 /** Sends one prepared write. Inserts are deduplicated by primary key; updates must match the version. */
@@ -237,6 +280,8 @@ export async function deleteAndAnonymizeRemoteAccount(userId: string): Promise<v
     .schema('juvaru')
     .rpc('delete_and_anonymize_account', { target_uid: userId });
   if (error) throw error;
+  // The account is gone: end the session as a sign-out the user asked for.
+  await signOut();
 }
 
 export async function publishRemoteBalanceLink(params: {

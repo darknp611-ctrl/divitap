@@ -19,7 +19,7 @@
 
 ## Supabase before going live
 - Apply all migrations including `20261208000005_api_grants_and_account_deletion.sql`.
-- Dashboard: **Settings > API > Exposed schemas** must include `juvaru`. Add `juvaru://reset-password` to **Auth > URL Configuration > Redirect URLs** and set the real Site URL.
+- Dashboard: **Settings > API > Exposed schemas** must include `juvaru`. Add `juvaru://reset-password` and `juvaru://auth-callback` to **Auth > URL Configuration > Redirect URLs**, set the real Site URL, and turn on **Confirm email** (Design 4 handles the check-email step).
 - Hosted projects require email confirmation by default; the sign-up screen must tell people to check their inbox.
 
 ## Play Console checklist

@@ -44,3 +44,11 @@ Follow these steps on your physical Samsung phone after Phase 1 CI completes:
 2. Open **Juvaru**, verify captured Pending Inbox items, Groups, Friends, and Personal Spaces all load from encrypted on-device SQLite (`SQLCipher`), and add an offline expense or personal entry.
 3. Open **Settings → Export Local Data (JSON)** and verify the JSON export preview loads locally without internet.
 4. Turn **Airplane mode** off when finished.
+
+## 7. Password Reset & Email Confirmation (hosted project only)
+Local Supabase has confirmations off, so these round trips can only be checked against the hosted project.
+1. On the phone, **Settings > Sign In > Forgot password**, enter your email, send. The message says to open the link on this phone.
+2. Open the email **on the same phone** and tap the link. Juvaru opens on **Set a new password**. Save a new one, then sign out and sign in with it.
+3. Tap the same link again: Juvaru shows "This link has expired or was opened on another phone" with a button to request a new one.
+4. Create a new account. Juvaru shows **Check your email** with the address. Tap **Resend email**, then open the newest link on this phone: you are signed in.
+5. While signed in as one account, open another account's link: Juvaru asks "Sign out of <email> and continue?". Cancel keeps you signed in.

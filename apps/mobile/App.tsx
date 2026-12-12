@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import {
+  Alert,
   AppState,
   Linking,
   Platform,
@@ -14,12 +15,14 @@ import {
   DEFAULT_EXCHANGE_RATE_MICROS,
   detectDeviceDefaultCurrency,
   LOCAL_PLACEHOLDER_USER_ID,
+  parseAuthUrl,
   parseSplitwiseCsv,
   resolveCurrentIdentity,
   resolveIdFields,
   resolveClaimedMembers,
   resolveLedgerEntry,
   splitEqual,
+  type AuthLink,
   type BudgetRule,
   type CaptureRecord,
   type LedgerEntry,
@@ -91,8 +94,13 @@ import {
   keepMineForConflict,
   getCurrentSession,
   accountDisplayName,
+  exchangeAuthCode,
+  getSupabaseConfig,
+  signOut,
+  subscribeUnexpectedSignOut,
   publishRemoteBalanceLink,
 } from './src/data/supabaseClient';
+import { SetPasswordScreen } from './src/screens/SetPasswordScreen';
 import { createSyncRunner } from './src/data/syncRunner';
 import { juvaruCapture } from './src/native/juvaruCapture';
 import { AddExpenseScreen } from './src/screens/AddExpenseScreen';
@@ -162,6 +170,11 @@ function JuvaruAppShell() {
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [selectedFriendId, setSelectedFriendId] = useState<string | null>(null);
   const [data, setData] = useState<AppDataSnapshot>(INITIAL_SNAPSHOT);
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const handledAuthCodesRef = useRef<Set<string>>(new Set());
+  // The session ended without the user signing out (expired or revoked): Settings says so (Design 4).
+  const [signedOutNotice, setSignedOutNotice] = useState(false);
   const [bootReady, setBootReady] = useState(false);
   const [activePopupCaptureId, setActivePopupCaptureId] = useState<string | null>(null);
   const [joinCode, setJoinCode] = useState<string | null>(null);
@@ -462,6 +475,15 @@ function JuvaruAppShell() {
     void refreshAll();
   }, [refreshAll]);
 
+  useEffect(
+    () =>
+      subscribeUnexpectedSignOut(() => {
+        setSignedOutNotice(true);
+        void refreshAll();
+      }),
+    [refreshAll]
+  );
+
   useEffect(() => {
     const unsubNative = juvaruCapture.subscribeCaptureEvents((captureId) => {
       if (captureId && !dismissedPopupIdsRef.current.has(captureId)) {
@@ -478,6 +500,11 @@ function JuvaruAppShell() {
       }
     });
     const openCaptureUrl = (url: string | null | undefined) => {
+      const authLink = parseAuthUrl(url);
+      if (authLink) {
+        void handleAuthLink(authLink);
+        return;
+      }
       const join = /^juvaru:\/\/join\/([A-Za-z0-9-]+)/.exec(url ?? '');
       if (join) {
         setJoinCode(join[1]);
@@ -500,6 +527,49 @@ function JuvaruAppShell() {
       linkSub.remove();
     };
   }, [refreshAll]);
+
+  // A reset or confirmation link (Design 4). Codes are remembered so a remount never re-uses one.
+  const handleAuthLink = async (link: AuthLink) => {
+    const expired = () =>
+      setRouteStack([{ name: 'tabs', tab: 'settings' }, { name: 'auth', initialMode: 'signin', linkExpired: true }]);
+    if (link.kind === 'error' || !getSupabaseConfig()) {
+      expired();
+      return;
+    }
+    if (handledAuthCodesRef.current.has(link.code)) return;
+    handledAuthCodesRef.current.add(link.code);
+    const finish = async () => {
+      try {
+        await exchangeAuthCode(link.code);
+        await refreshAll();
+        setRouteStack(
+          link.flow === 'reset'
+            ? [{ name: 'tabs', tab: 'settings' }, { name: 'setPassword' }]
+            : [{ name: 'tabs', tab: 'settings' }]
+        );
+      } catch {
+        expired();
+      }
+    };
+    const session = await getCurrentSession();
+    if (!session) {
+      await finish();
+      return;
+    }
+    // shortcut: asks whenever someone is signed in, since a link does not say whose it is before the exchange.
+    const locale = dataRef.current.locale;
+    Alert.alert(
+      t(locale, 'authSwitchAccountTitle'),
+      t(locale, 'authSwitchAccountBody').replace('{email}', session.user.email ?? ''),
+      [
+        { text: t(locale, 'authCancel'), style: 'cancel' },
+        {
+          text: t(locale, 'authSwitchAccountConfirm'),
+          onPress: () => void signOut().then(finish),
+        },
+      ]
+    );
+  };
 
   const navigate = (route: Route) => {
     setRouteStack((prev) => [...prev, route]);
@@ -736,12 +806,17 @@ function JuvaruAppShell() {
         />
       );
     }
+    if (currentRoute.name === 'setPassword') {
+      return <SetPasswordScreen locale={data.locale} onDone={goBack} />;
+    }
+
     if (currentRoute.name === 'auth') {
       return (
         <AuthScreen
           locale={data.locale}
           authEmail={data.authEmail}
           initialMode={currentRoute.initialMode}
+          linkExpired={currentRoute.linkExpired}
           hasNotificationAccess={data.hasNotificationAccess}
           isDebugBuild={data.isDebugBuild}
           onAuthChanged={refreshAll}
@@ -1000,6 +1075,7 @@ function JuvaruAppShell() {
         return (
           <SettingsScreen
             data={data}
+            signedOutNotice={signedOutNotice && !data.authEmail}
             onRetryFailed={async (id) => {
               await retryOutboxItem(id);
               await handleSyncNow();

@@ -1,0 +1,34 @@
+appId: com.juvaru.app
+tags:
+  - full
+  - auth
+---
+# Design 4 (docs/designs/sync-4-auth-edge-cases.md): an expired reset link explains itself and offers a
+# new one, instead of doing nothing. Works with or without a backend.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-skip-btn"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    id: "onboarding-skip-btn"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: "welcome-continue-offline-btn"
+    timeout: 15000
+- tapOn:
+    id: "welcome-continue-offline-btn"
+- openLink: "juvaru://reset-password#error=access_denied&error_code=otp_expired"
+- extendedWaitUntil:
+    visible:
+      id: "auth-link-expired-banner"
+    timeout: 15000
+- assertVisible: "This link has expired or was opened on another phone.*"
+- tapOn:
+    id: "auth-link-expired-reset-btn"
+- assertVisible:
+    id: "auth-forgot-card"

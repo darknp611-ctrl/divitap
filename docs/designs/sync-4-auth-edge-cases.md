@@ -55,3 +55,13 @@ Status: reviewed (2 reviewers), findings resolved. Approved by the owner 2026-12
 
 ## Play / privacy
 No new permissions; custom scheme with PKCE needs no App Links.
+
+## Implementation notes
+- `parseAuthUrl`, `authErrorKey` and the shared `checkPassword` rule live in `packages/core/src/authLinks.ts`.
+- Deviation: the "Sign out of <email> and continue?" question shows whenever someone is signed in, since a
+  link does not say whose it is before the exchange (marked `shortcut:` in `App.tsx`).
+- Account deletion now ends the session as a user sign-out, so it never triggers the "You were signed
+  out" notice.
+- Not unit-tested: the sign-up `session: null` → "Check your email" branch lives in `AuthScreen`, which
+  has no component test setup; it is covered by step 4 of `docs/MANUAL_TEST_CHECKLIST.md` §7.
+

@@ -33,6 +33,8 @@ export interface SettingsScreenProps {
   onSyncNow: () => Promise<void>;
   onResolveConflict: (item: OutboxMutation, choice: 'mine' | 'theirs') => Promise<void>;
   onRetryFailed: (id: string) => Promise<void>;
+  /** The session expired without the user signing out (Design 4). */
+  signedOutNotice?: boolean;
   onExportData: () => Promise<string>;
   onDeleteAccount: () => Promise<void>;
   onChangeLocale: (locale: AppLocale) => Promise<void>;
@@ -59,6 +61,7 @@ export function SettingsScreen({
   onSyncNow,
   onResolveConflict,
   onRetryFailed,
+  signedOutNotice = false,
   onExportData,
   onDeleteAccount,
   onChangeLocale,
@@ -105,6 +108,10 @@ export function SettingsScreen({
           message={t(data.locale, 'identityOtherAccountMessage')}
           testID="settings-other-account-banner"
         />
+      ) : null}
+
+      {signedOutNotice ? (
+        <Banner tone="warning" title={t(data.locale, 'signedOutNotice')} testID="settings-signed-out-banner" />
       ) : null}
 
       <Card testID="settings-account-card">

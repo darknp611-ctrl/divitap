@@ -25,7 +25,8 @@ export type Route =
   | { name: 'onboardingGuide' }
   | { name: 'welcome' }
   | { name: 'tabs'; tab: MainTab; focusedCaptureId?: string }
-  | { name: 'auth'; initialMode?: 'signin' | 'create' | 'forgot' }
+  | { name: 'auth'; initialMode?: 'signin' | 'create' | 'forgot'; linkExpired?: boolean }
+  | { name: 'setPassword' }
   | { name: 'captureOnboarding' }
   | { name: 'captureHealth' }
   | { name: 'insights' }

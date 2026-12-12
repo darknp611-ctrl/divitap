@@ -15,3 +15,4 @@ export * from './identity';
 export * from './uploadOrder';
 export * from './pull';
 export * from './syncBackoff';
+export * from './authLinks';

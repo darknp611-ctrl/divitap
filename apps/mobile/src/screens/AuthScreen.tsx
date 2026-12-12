@@ -15,8 +15,10 @@ import {
   tokens,
   useTheme,
 } from '@juvaru/ui';
+import { authErrorKey, checkPassword } from '@juvaru/core';
 import {
   getSupabaseConfig,
+  resendSignupEmail,
   resetPasswordForEmail,
   signInWithEmail,
   signOut,
@@ -24,12 +26,14 @@ import {
 } from '../data/supabaseClient';
 import { t, type AppLocale } from '../i18n';
 
-export type AuthMode = 'signin' | 'create' | 'forgot';
+export type AuthMode = 'signin' | 'create' | 'forgot' | 'check-email';
 
 export interface AuthScreenProps {
   locale: AppLocale;
   authEmail: string | null;
   initialMode?: AuthMode;
+  /** Opened from a reset or confirmation link that expired or belongs to another phone (Design 4). */
+  linkExpired?: boolean;
   hasNotificationAccess: boolean;
   isDebugBuild: boolean;
   onAuthChanged: () => Promise<void>;
@@ -44,6 +48,7 @@ export function AuthScreen({
   locale,
   authEmail,
   initialMode = 'signin',
+  linkExpired = false,
   hasNotificationAccess,
   isDebugBuild,
   onAuthChanged,
@@ -76,8 +81,8 @@ export function AuthScreen({
   const hasBackend = getSupabaseConfig() !== null && !simulateOffline;
   const showDebug = __DEV__ || isDebugBuild;
 
-  const meetsLength = password.length >= 8;
-  const meetsComplexity = /[\d\W_]/.test(password);
+  const { meetsLength, meetsComplexity } = checkPassword(password);
+  const showError = (e: unknown) => setBannerError(t(locale, authErrorKey(e)));
 
   const clearErrors = () => {
     setNameError(undefined);
@@ -134,7 +139,12 @@ export function AuthScreen({
 
     setBusy(true);
     try {
-      await signUpWithEmail(email.trim(), password, fullName.trim());
+      const session = await signUpWithEmail(email.trim(), password, fullName.trim());
+      if (!session) {
+        // Email confirmation is on: the account exists but is not signed in until the link is opened.
+        setMode('check-email');
+        return;
+      }
       await onAuthChanged();
       if (!hasNotificationAccess) {
         setShowCapturePrompt(true);
@@ -142,7 +152,7 @@ export function AuthScreen({
         onBack();
       }
     } catch (e) {
-      setBannerError(e instanceof Error ? e.message : String(e));
+      showError(e);
     } finally {
       setBusy(false);
     }
@@ -172,7 +182,7 @@ export function AuthScreen({
         onBack();
       }
     } catch (e) {
-      setBannerError(e instanceof Error ? e.message : String(e));
+      showError(e);
     } finally {
       setBusy(false);
     }
@@ -190,9 +200,9 @@ export function AuthScreen({
     setBusy(true);
     try {
       await resetPasswordForEmail(email.trim());
-      setStatusMessage(t(locale, 'authResetSentMsg'));
+      setStatusMessage(`${t(locale, 'authResetSentMsg')} ${t(locale, 'authOpenOnThisPhone')}`);
     } catch (e) {
-      setBannerError(e instanceof Error ? e.message : String(e));
+      showError(e);
     } finally {
       setBusy(false);
     }
@@ -201,6 +211,8 @@ export function AuthScreen({
   const headerTitle =
     mode === 'create'
       ? t(locale, 'welcomeCreateAccountBtn')
+      : mode === 'check-email'
+      ? t(locale, 'authCheckEmailTitle')
       : mode === 'forgot'
       ? t(locale, 'authForgotPasswordTitle')
       : t(locale, 'welcomeSignInBtn');
@@ -235,7 +247,7 @@ export function AuthScreen({
       />
 
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        {mode !== 'forgot' ? (
+        {mode !== 'forgot' && mode !== 'check-email' ? (
           <View style={styles.modeRow}>
             <Chip
               label={t(locale, 'welcomeSignInBtn')}
@@ -260,6 +272,22 @@ export function AuthScreen({
             title={t(locale, 'authBackendMissingTitle')}
             message={t(locale, 'authBackendMissingBody')}
             testID="auth-backend-banner"
+          />
+        ) : null}
+
+        {linkExpired && !authEmail && mode !== 'forgot' ? (
+          <Banner
+            tone="warning"
+            title={t(locale, 'authLinkExpired')}
+            testID="auth-link-expired-banner"
+            action={
+              <Button
+                label={t(locale, 'authSendResetBtn')}
+                variant="text"
+                testID="auth-link-expired-reset-btn"
+                onPress={() => switchMode('forgot')}
+              />
+            }
           />
         ) : null}
 
@@ -311,6 +339,32 @@ export function AuthScreen({
               onPress={() => {
                 void signOut().then(onAuthChanged);
               }}
+            />
+          </Card>
+        ) : mode === 'check-email' ? (
+          <Card style={styles.card} testID="auth-check-email-card">
+            <Text style={[styles.helperText, { color: colors.text }]}>
+              {t(locale, 'authCheckEmailBody').replace('{email}', email.trim())}
+            </Text>
+            <Text style={[styles.helperText, { color: colors.textMuted }]}>{t(locale, 'authOpenOnThisPhone')}</Text>
+            <Button
+              label={t(locale, 'authResendEmailBtn')}
+              variant="secondary"
+              disabled={busy}
+              testID="auth-resend-email-btn"
+              onPress={() => {
+                setBusy(true);
+                resendSignupEmail(email.trim())
+                  .then(() => setStatusMessage(t(locale, 'authResendDone')))
+                  .catch(showError)
+                  .finally(() => setBusy(false));
+              }}
+            />
+            <Button
+              label={t(locale, 'authBackToSignInBtn')}
+              variant="text"
+              testID="auth-check-email-back-btn"
+              onPress={() => switchMode('signin')}
             />
           </Card>
         ) : mode === 'forgot' ? (
