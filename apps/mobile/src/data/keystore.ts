@@ -3,8 +3,13 @@ import { juvaruCapture } from '../native/juvaruCapture';
 
 const DB_KEY_ALIAS = 'juvaru_sqlcipher_key_v1';
 
-function fallbackRandomHex(): string {
-  const bytes = new Uint8Array(32);
+/** Hex string from a secure random source: the native generator first, then Web Crypto. Never Math.random. */
+export function secureRandomHex(byteCount = 32): string {
+  const native = juvaruCapture.generateRandomHexKey();
+  if (native && /^[0-9a-f]+$/i.test(native) && native.length >= byteCount * 2) {
+    return native.slice(0, byteCount * 2).toLowerCase();
+  }
+  const bytes = new Uint8Array(byteCount);
   if (typeof globalThis.crypto?.getRandomValues === 'function') {
     globalThis.crypto.getRandomValues(bytes);
     return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -18,7 +23,7 @@ export async function getOrCreateDatabaseKey(): Promise<string> {
     return existing;
   }
 
-  const generated = juvaruCapture.generateRandomHexKey() ?? fallbackRandomHex();
+  const generated = secureRandomHex(32);
   await SecureStore.setItemAsync(DB_KEY_ALIAS, generated, {
     keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
   });

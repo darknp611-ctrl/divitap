@@ -20,7 +20,7 @@ import {
   type UserDecision,
 } from '@juvaru/core';
 import { createUuidV4 } from '../utils/formatting';
-import { getOrCreateDatabaseKey } from './keystore';
+import { getOrCreateDatabaseKey, secureRandomHex } from './keystore';
 
 export interface LocalBalanceLink {
   readonly id: string;
@@ -1185,7 +1185,8 @@ export async function createLocalBalanceLink(params: {
   const db = await getLocalDb();
   const link: LocalBalanceLink = {
     id: createUuidV4(),
-    shareToken: `jvr_${createUuidV4().replaceAll('-', '').slice(0, 16)}`,
+    // The token alone unlocks the public balance view, so it needs 128 secure random bits.
+    shareToken: `jvr_${secureRandomHex(16)}`,
     groupId: params.groupId,
     title: params.title,
     currency: params.currency.toUpperCase(),
