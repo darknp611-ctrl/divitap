@@ -115,3 +115,4 @@
 - Owner approved all five sync designs; copied to `docs/designs/` (09c0d80).
 - Design 1 identity alias implemented: core rules + 6 tests, local table, `refreshAll` resolution, uploader resolution, other-account banner (en/fr). Checks: lint 0, typecheck 0, unit 14 files / 54 tests. Maestro `sync1_identity_link` passed on the owner's phone against local Supabase.
 - Design 2: server migration and DB tests (4 files pass); core upload order (5 tests); app-side queueing, row mapping (7 tests) and parent-first uploader. Unit 16 files / 66 tests, typecheck and lint clean. Not yet run on a device.
+- Design 2 complete: invitations UI, conflicts in Settings, inviter name fix, encrypted-DB transaction fix. Phone: sync2_invitations and sync1_identity_link pass. Unit 66, DB 4 files pass.

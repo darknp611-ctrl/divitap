@@ -14,6 +14,7 @@ import {
   listAllOutbox,
   listLocalFriends,
   listLocalGroups,
+  requeueOutboxItem,
   saveOutboxReconciliation,
   setOutboxNote,
 } from './localDb';
@@ -235,4 +236,86 @@ export async function publishRemoteBalanceLink(params: {
     summary_json: params.summary,
   });
   return !error;
+}
+
+export interface GroupInvitation {
+  readonly inviteId: string;
+  readonly groupName: string;
+  readonly inviterName: string;
+}
+
+function requireClient(): SupabaseClient {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Supabase URL/anon key not configured');
+  return sb;
+}
+
+/**
+ * Creates an invitation on the server (Design 2). Returns the code for a link invite, null for email or
+ * phone. The group must already be uploaded, so the caller syncs first.
+ */
+export async function createGroupInvite(params: {
+  groupId: string;
+  channel: 'link' | 'email' | 'phone';
+  target?: string | null;
+  memberId?: string | null;
+}): Promise<string | null> {
+  const { data, error } = await requireClient()
+    .schema('juvaru')
+    .rpc('create_group_invite', {
+      p_group_id: params.groupId,
+      p_channel: params.channel,
+      p_target: params.target ?? null,
+      p_member_id: params.memberId ?? null,
+    });
+  if (error) throw error;
+  return (data as string | null) ?? null;
+}
+
+export async function listMyInvitations(): Promise<GroupInvitation[]> {
+  const { data, error } = await requireClient().schema('juvaru').rpc('my_invitations');
+  if (error) throw error;
+  return ((data ?? []) as { invite_id: string; group_name: string; inviter_name: string }[]).map((r) => ({
+    inviteId: r.invite_id,
+    groupName: r.group_name,
+    inviterName: r.inviter_name,
+  }));
+}
+
+/** Accepts a link invite (by its code) or an email/phone invite (by id). Returns the group id. */
+export async function acceptGroupInvite(by: { code: string } | { inviteId: string }): Promise<string> {
+  const sb = requireClient().schema('juvaru');
+  const { data, error } =
+    'code' in by
+      ? await sb.rpc('accept_group_invite', { p_token: by.code })
+      : await sb.rpc('accept_group_invite_by_id', { p_invite_id: by.inviteId });
+  if (error) throw error;
+  return data as string;
+}
+
+export async function declineGroupInvite(inviteId: string): Promise<void> {
+  const { error } = await requireClient().schema('juvaru').rpc('decline_group_invite_by_id', { p_invite_id: inviteId });
+  if (error) throw error;
+}
+
+const UPDATE_TABLE: Partial<Record<OutboxMutation['entityType'], string>> = {
+  group_update: 'groups',
+  group_member_update: 'group_members',
+  friend_update: 'friends',
+};
+
+/** "Keep mine": re-queues the edit against the version the server has now, then uploads it. */
+export async function keepMineForConflict(item: OutboxMutation): Promise<void> {
+  const table = UPDATE_TABLE[item.entityType];
+  if (!table) return;
+  const { data, error } = await requireClient()
+    .schema('juvaru')
+    .from(table)
+    .select('version')
+    .eq('id', item.entityId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('This row is no longer available');
+  await requeueOutboxItem(item.id, (data as { version: number }).version);
+  await flushOutboxToSupabase();
 }

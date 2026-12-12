@@ -19,6 +19,7 @@ import {
   tokens,
   useTheme,
 } from '@juvaru/ui';
+import { InviteCard, JoinCard } from '../components/GroupInvites';
 import { ScreenHeader } from '../components/ScreenHeader';
 import type { GroupMode } from '../data/localDb';
 import { t, type AppLocale } from '../i18n';
@@ -56,6 +57,9 @@ export interface GroupsScreenProps {
     csvText: string
   ) => Promise<{ imported: number; warnings: string[] }>;
   onNavigate: (route: Route) => void;
+  /** Code from a juvaru://join/<code> link; joining still needs the user's tap. */
+  joinCode?: string | null;
+  onJoined: () => Promise<void>;
 }
 
 const SAMPLE_SPLITWISE_CSV = [
@@ -91,6 +95,8 @@ export function GroupsScreen({
   onRunDueRecurring,
   onImportSplitwiseCsv,
   onNavigate,
+  joinCode,
+  onJoined,
 }: GroupsScreenProps) {
   const { colors } = useTheme();
   const [groupName, setGroupName] = useState('');
@@ -298,6 +304,13 @@ export function GroupsScreen({
               })
             )}
           </Card>
+
+          <InviteCard
+            group={selectedGroup}
+            placeholders={members.filter((m) => !m.userId)}
+            locale={data.locale}
+            signedIn={Boolean(data.authEmail) && data.identityState !== 'other-account'}
+          />
 
           <Card testID="group-members-card">
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Members</Text>
@@ -523,6 +536,13 @@ export function GroupsScreen({
       <Text style={[styles.screenTitle, { color: colors.text }]}>
         {t(data.locale, 'navGroups')}
       </Text>
+
+      <JoinCard
+        locale={data.locale}
+        signedIn={Boolean(data.authEmail) && data.identityState !== 'other-account'}
+        initialCode={joinCode}
+        onJoined={onJoined}
+      />
 
       <Card testID="create-group-card">
         <Text style={[styles.sectionTitle, { color: colors.text }]}>New Shared Group</Text>

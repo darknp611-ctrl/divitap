@@ -314,10 +314,12 @@ STABLE
 SECURITY DEFINER
 SET search_path = juvaru, public
 AS $$
-  SELECT i.id, g.name, COALESCE(p.display_name, 'Someone'), i.expires_at
+  SELECT i.id, g.name, COALESCE(p.display_name, iu.raw_user_meta_data->>'full_name', 'Someone'), i.expires_at
   FROM juvaru.group_invites i
   JOIN juvaru.groups g ON g.id = i.group_id
   LEFT JOIN juvaru.profiles p ON p.id = i.invited_by
+  -- The app sets no profile row; sign-up keeps the name the user typed here.
+  LEFT JOIN auth.users iu ON iu.id = i.invited_by
   JOIN auth.users u ON u.id = auth.uid()
   WHERE i.expires_at > NOW()
     AND (
@@ -335,10 +337,11 @@ STABLE
 SECURITY DEFINER
 SET search_path = juvaru, public
 AS $$
-  SELECT g.name, COALESCE(p.display_name, 'Someone'), i.expires_at
+  SELECT g.name, COALESCE(p.display_name, iu.raw_user_meta_data->>'full_name', 'Someone'), i.expires_at
   FROM juvaru.group_invites i
   JOIN juvaru.groups g ON g.id = i.group_id
   LEFT JOIN juvaru.profiles p ON p.id = i.invited_by
+  LEFT JOIN auth.users iu ON iu.id = i.invited_by
   WHERE auth.uid() IS NOT NULL
     AND i.channel = 'link'
     AND i.token_hash = juvaru.invite_token_hash(p_token)

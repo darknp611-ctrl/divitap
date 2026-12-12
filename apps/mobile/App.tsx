@@ -49,6 +49,7 @@ import {
   getOrCreateDefaultPersonalSpace,
   learnLocalMerchantRule,
   linkLocalIdentity,
+  dropOutboxItem,
   listAllOutbox,
   listLocalBalanceLinks,
   listLocalBudgets,
@@ -82,6 +83,7 @@ import {
 import {
   deleteAndAnonymizeRemoteAccount,
   flushOutboxToSupabase,
+  keepMineForConflict,
   getCurrentSession,
   publishRemoteBalanceLink,
 } from './src/data/supabaseClient';
@@ -121,6 +123,7 @@ const INITIAL_SNAPSHOT: AppDataSnapshot = {
   allowlist: [],
   pendingOutboxCount: 0,
   conflictOutboxCount: 0,
+  conflictItems: [],
   captures: [],
   hasNotificationAccess: false,
   isDebugBuild: false,
@@ -152,6 +155,7 @@ function JuvaruAppShell() {
   const [data, setData] = useState<AppDataSnapshot>(INITIAL_SNAPSHOT);
   const [bootReady, setBootReady] = useState(false);
   const [activePopupCaptureId, setActivePopupCaptureId] = useState<string | null>(null);
+  const [joinCode, setJoinCode] = useState<string | null>(null);
   const dismissedPopupIdsRef = useRef<Set<string>>(new Set());
   const seenCaptureIdsRef = useRef<Set<string> | null>(null);
   const initialLaunchResolvedRef = useRef(false);
@@ -362,6 +366,8 @@ function JuvaruAppShell() {
         allowlist,
         pendingOutboxCount: outbox.filter((o) => o.status === 'PENDING').length,
         conflictOutboxCount: outbox.filter((o) => o.status === 'CONFLICT').length,
+        // Only edits to groups, members and friends can be dropped safely; ledger rows are never discarded.
+        conflictItems: outbox.filter((o) => o.status === 'CONFLICT' && o.entityType.endsWith('_update')),
         captures: mergedCaptures,
         hasNotificationAccess: juvaruCapture.isNotificationAccessEnabled(),
         isDebugBuild: juvaruCapture.isDebugBuild(),
@@ -426,6 +432,13 @@ function JuvaruAppShell() {
       }
     });
     const openCaptureUrl = (url: string | null | undefined) => {
+      const join = /^juvaru:\/\/join\/([A-Za-z0-9-]+)/.exec(url ?? '');
+      if (join) {
+        setJoinCode(join[1]);
+        setSelectedGroupId(null);
+        setRouteStack([{ name: 'tabs', tab: 'groups' }]);
+        return;
+      }
       const focusedCaptureId = parseCaptureIdFromUrl(url);
       if (focusedCaptureId) {
         setRouteStack([{ name: 'tabs', tab: 'home', focusedCaptureId }]);
@@ -821,6 +834,11 @@ function JuvaruAppShell() {
         return (
           <GroupsScreen
             data={data}
+            joinCode={joinCode}
+            onJoined={async () => {
+              setJoinCode(null);
+              await refreshAll();
+            }}
             selectedGroupId={selectedGroupId}
             onSelectGroup={setSelectedGroupId}
             onCreateGroup={async (name, extraMemberNames, groupMode, tripCurrency) => {
@@ -938,6 +956,11 @@ function JuvaruAppShell() {
         return (
           <SettingsScreen
             data={data}
+            onResolveConflict={async (item, choice) => {
+              if (choice === 'mine') await keepMineForConflict(item);
+              else await dropOutboxItem(item.id);
+              await refreshAll();
+            }}
             onToggleAllowlistPkg={async (pkg, enabled) => {
               const next = new Set(data.allowlist);
               if (enabled) next.add(pkg);

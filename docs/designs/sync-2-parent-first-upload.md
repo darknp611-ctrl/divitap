@@ -159,3 +159,14 @@ Account deletion also anonymizes the user's `group_members.display_name` rows.
   because the inviter can delete their own invites and would otherwise reset the count.
 - Account deletion stays one function (`delete_and_anonymize_account`), now also removing invitations
   sent by or addressed to the user, the send log, the phone, and the user's member names.
+- Local writes and their queue rows share `withTransactionAsync` on the keyed connection, not an
+  exclusive transaction: `withExclusiveTransactionAsync` opens a second connection without the
+  SQLCipher key, and every write failed on the phone.
+- Invitation screens: Groups list has "Join a group" (code) and the email Invitations list with
+  accept/decline; group detail has "Invite people" (share code, optionally for a placeholder, or email).
+  The phone channel stays hidden until an SMS provider is connected. Inviter names come from the
+  sign-up name, since the app writes no profile row.
+- Update conflicts show in Settings with "Keep mine" (re-sent against the server's version) and
+  "Use theirs" (the queued edit is dropped; Design 3's download brings their version). Only
+  group/member/friend edits can be dropped; ledger rows never are.
+

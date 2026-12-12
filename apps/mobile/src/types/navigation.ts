@@ -1,4 +1,4 @@
-import type { IdentityState } from '@juvaru/core';
+import type { IdentityState, OutboxMutation } from '@juvaru/core';
 import type {
   BudgetRule,
   CaptureRecord,
@@ -68,6 +68,8 @@ export interface AppDataSnapshot {
   readonly allowlist: readonly string[];
   readonly pendingOutboxCount: number;
   readonly conflictOutboxCount: number;
+  /** Edits the server refused because the row changed on another device (Design 2). */
+  readonly conflictItems: readonly OutboxMutation[];
   readonly captures: readonly CaptureRecord[];
   readonly hasNotificationAccess: boolean;
   readonly isDebugBuild: boolean;

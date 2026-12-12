@@ -1,0 +1,210 @@
+appId: com.juvaru.app
+tags:
+  - full
+  - sync
+---
+# Design 2 (docs/designs/sync-2-parent-first-upload.md): a group made on this phone uploads, its owner
+# invites by code and by email, and another account declines one invitation and joins with the code.
+# Needs the local Supabase stack and EXPO_PUBLIC_SUPABASE_* set. Run with -e JOIN_EMAIL=<an address never used>
+# (a flow-level default would override -e, so there is none).
+
+# Account A: offline group with Sam and a 30.00 dinner, then sign up (uploads the group).
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-skip-btn"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    id: "onboarding-skip-btn"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: "welcome-continue-offline-btn"
+    timeout: 15000
+- tapOn:
+    id: "welcome-continue-offline-btn"
+- tapOn:
+    id: "nav-tab-groups"
+- tapOn:
+    id: "group-name-input"
+- inputText: "Invite Trip"
+- hideKeyboard
+- tapOn:
+    id: "group-members-input"
+- inputText: "Sam"
+- hideKeyboard
+- tapOn:
+    id: "create-group-btn"
+- tapOn:
+    id: "group-item-0"
+- tapOn:
+    id: "group-add-expense-btn"
+- tapOn:
+    id: "expense-amount-input"
+- inputText: "30.00"
+- hideKeyboard
+- tapOn:
+    id: "expense-description-input"
+- inputText: "Dinner"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "save-expense-btn"
+    direction: DOWN
+- tapOn:
+    id: "save-expense-btn"
+- tapOn:
+    id: "nav-tab-settings"
+- tapOn:
+    id: "settings-auth-btn"
+- tapOn:
+    id: "auth-tab-create"
+- tapOn:
+    id: "auth-name-input"
+- inputText: "Owner Tester"
+- hideKeyboard
+- tapOn:
+    id: "auth-email-input"
+- inputRandomEmail
+- hideKeyboard
+- tapOn:
+    id: "auth-password-input"
+- inputText: "Juvaru-test-2026"
+- hideKeyboard
+- tapOn:
+    id: "auth-consent-checkbox"
+- tapOn:
+    id: "auth-signup-btn"
+- extendedWaitUntil:
+    visible:
+      id: "auth-signout-btn"
+    timeout: 20000
+- runFlow:
+    when:
+      visible:
+        id: "auth-capture-prompt-skip"
+    commands:
+      - tapOn:
+          id: "auth-capture-prompt-skip"
+- extendedWaitUntil:
+    visible:
+      id: "settings-screen"
+    timeout: 10000
+
+# Invite Sam with a code (the share sheet opens; close it), and someone new by email.
+- tapOn:
+    id: "nav-tab-groups"
+- tapOn:
+    id: "group-item-0"
+- scrollUntilVisible:
+    element:
+      id: "invite-share-code-btn"
+    direction: DOWN
+- tapOn:
+    id: "invite-as-0"
+- tapOn:
+    id: "invite-share-code-btn"
+- extendedWaitUntil:
+    visible: "Join \"Invite Trip\" on Juvaru.*"
+    timeout: 20000
+- back
+- scrollUntilVisible:
+    element:
+      id: "invite-code"
+    direction: DOWN
+- copyTextFrom:
+    id: "invite-code"
+- tapOn:
+    id: "invite-as-new"
+- scrollUntilVisible:
+    element:
+      id: "invite-email-btn"
+    direction: DOWN
+- tapOn:
+    id: "invite-email-input"
+- inputText: ${JOIN_EMAIL}
+- hideKeyboard
+- tapOn:
+    id: "invite-email-btn"
+- extendedWaitUntil:
+    visible: "Invitation saved.*"
+    timeout: 20000
+
+# Account B, on a fresh install: signs up with the invited email.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-skip-btn"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    id: "onboarding-skip-btn"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: "welcome-continue-offline-btn"
+    timeout: 15000
+- tapOn:
+    id: "welcome-continue-offline-btn"
+- tapOn:
+    id: "nav-tab-settings"
+- tapOn:
+    id: "settings-auth-btn"
+- tapOn:
+    id: "auth-tab-create"
+- tapOn:
+    id: "auth-name-input"
+- inputText: "Joiner Tester"
+- hideKeyboard
+- tapOn:
+    id: "auth-email-input"
+- inputText: ${JOIN_EMAIL}
+- hideKeyboard
+- tapOn:
+    id: "auth-password-input"
+- inputText: "Juvaru-test-2026"
+- hideKeyboard
+- tapOn:
+    id: "auth-consent-checkbox"
+- tapOn:
+    id: "auth-signup-btn"
+- extendedWaitUntil:
+    visible:
+      id: "auth-signout-btn"
+    timeout: 20000
+- runFlow:
+    when:
+      visible:
+        id: "auth-capture-prompt-skip"
+    commands:
+      - tapOn:
+          id: "auth-capture-prompt-skip"
+
+# The email invitation is listed; decline it, then join with Sam's code.
+- tapOn:
+    id: "nav-tab-groups"
+- extendedWaitUntil:
+    visible:
+      id: "invitation-item-0"
+    timeout: 20000
+- assertVisible: "Owner Tester invited you to Invite Trip"
+- tapOn:
+    id: "invitation-decline-0"
+- extendedWaitUntil:
+    notVisible:
+      id: "invitation-item-0"
+    timeout: 20000
+- tapOn:
+    id: "join-code-input"
+- pasteText
+- hideKeyboard
+- tapOn:
+    id: "join-code-btn"
+- extendedWaitUntil:
+    visible: "You joined the group."
+    timeout: 20000

@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { DEFAULT_WALLET_ALLOWLIST, SUPPORTED_CURRENCIES } from '@juvaru/core';
+import { DEFAULT_WALLET_ALLOWLIST, SUPPORTED_CURRENCIES, type OutboxMutation } from '@juvaru/core';
 import {
   Banner,
   BottomSheet,
   Button,
   Card,
   Chip,
+  ListItem,
   Toggle,
   tokens,
   useTheme,
@@ -15,11 +16,22 @@ import {
 import { t, type AppLocale } from '../i18n';
 import type { AppDataSnapshot, Route } from '../types/navigation';
 
+function conflictLabel(data: AppDataSnapshot, item: OutboxMutation): string {
+  const fill = (key: 'conflictGroup' | 'conflictMember' | 'conflictFriend', name: string) =>
+    t(data.locale, key).replace('{name}', name);
+  if (item.entityType === 'group_update')
+    return fill('conflictGroup', data.groups.find((g) => g.id === item.entityId)?.name ?? '');
+  if (item.entityType === 'group_member_update')
+    return fill('conflictMember', data.groupMembers.find((m) => m.id === item.entityId)?.displayName ?? '');
+  return fill('conflictFriend', data.friends.find((f) => f.id === item.entityId)?.displayName ?? '');
+}
+
 export interface SettingsScreenProps {
   data: AppDataSnapshot;
   onToggleAllowlistPkg: (pkg: string, enabled: boolean) => Promise<void>;
   onToggleTestPkg: (enabled: boolean) => void;
   onSyncNow: () => Promise<void>;
+  onResolveConflict: (item: OutboxMutation, choice: 'mine' | 'theirs') => Promise<void>;
   onExportData: () => Promise<string>;
   onDeleteAccount: () => Promise<void>;
   onChangeLocale: (locale: AppLocale) => Promise<void>;
@@ -44,6 +56,7 @@ export function SettingsScreen({
   onToggleAllowlistPkg,
   onToggleTestPkg,
   onSyncNow,
+  onResolveConflict,
   onExportData,
   onDeleteAccount,
   onChangeLocale,
@@ -115,6 +128,36 @@ export function SettingsScreen({
           />
         </View>
       </Card>
+
+      {data.conflictItems.length > 0 ? (
+        <Card testID="settings-conflicts-card">
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>{t(data.locale, 'conflictsTitle')}</Text>
+          <Text style={[styles.body, { color: colors.textMuted }]}>{t(data.locale, 'conflictsHint')}</Text>
+          {data.conflictItems.map((item, idx) => (
+            <ListItem
+              key={item.id}
+              title={conflictLabel(data, item)}
+              testID={`conflict-item-${idx}`}
+              right={
+                <View style={styles.btnStack}>
+                  <Button
+                    label={t(data.locale, 'conflictKeepMine')}
+                    variant="secondary"
+                    testID={`conflict-keep-mine-${idx}`}
+                    onPress={() => void onResolveConflict(item, 'mine')}
+                  />
+                  <Button
+                    label={t(data.locale, 'conflictUseTheirs')}
+                    variant="ghost"
+                    testID={`conflict-use-theirs-${idx}`}
+                    onPress={() => void onResolveConflict(item, 'theirs')}
+                  />
+                </View>
+              }
+            />
+          ))}
+        </Card>
+      ) : null}
 
       <Card testID="settings-capture-card">
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Payment Capture</Text>
