@@ -114,4 +114,4 @@
 - Release: fixed unsigned release builds (Groovy precedence in the signingConfig line), release tasks fail without an upload key, R8 keep rules for ML Kit registrars (found on a Samsung release install), duplicate rule removed. Commits a9a7693, 7fbc372.
 - Owner approved all five sync designs; copied to `docs/designs/` (09c0d80).
 - Design 1 identity alias implemented: core rules + 6 tests, local table, `refreshAll` resolution, uploader resolution, other-account banner (en/fr). Checks: lint 0, typecheck 0, unit 14 files / 54 tests. Maestro `sync1_identity_link` passed on the owner's phone against local Supabase.
-
+- Design 2: server migration and DB tests (4 files pass); core upload order (5 tests); app-side queueing, row mapping (7 tests) and parent-first uploader. Unit 16 files / 66 tests, typecheck and lint clean. Not yet run on a device.

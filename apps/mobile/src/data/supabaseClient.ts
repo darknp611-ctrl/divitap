@@ -1,13 +1,23 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import {
+  blockingParent,
   classifySyncError,
-  resolveLedgerEntry,
-  type LedgerEntry,
+  resolveCurrentIdentity,
+  sortForUpload,
   type OutboxMutation,
   type SyncTransportResult,
 } from '@juvaru/core';
-import { getLocalIdentity, getPendingOutbox, saveOutboxReconciliation } from './localDb';
+import {
+  backfillOutboxForAccount,
+  getLocalIdentity,
+  listAllOutbox,
+  listLocalFriends,
+  listLocalGroups,
+  saveOutboxReconciliation,
+  setOutboxNote,
+} from './localDb';
+import { toServerWrite, type ServerRowContext, type ServerWrite } from './serverRows';
 
 const secureAuthStorage = {
   async getItem(key: string): Promise<string | null> {
@@ -91,56 +101,50 @@ export async function signOut(): Promise<void> {
   await sb.auth.signOut();
 }
 
-export async function pushOutboxMutation(item: OutboxMutation): Promise<SyncTransportResult> {
+/** Sends one prepared write. Inserts are deduplicated by primary key; updates must match the version. */
+export async function pushServerWrite(write: ServerWrite, item: OutboxMutation): Promise<SyncTransportResult> {
   const sb = getSupabaseClient();
   if (!sb) {
     return { status: 'TRANSIENT_ERROR', errorMessage: 'Supabase client unavailable' };
   }
+  const table = sb.schema('juvaru').from(write.table);
 
-  if (item.entityType === 'ledger_entry') {
-    const entry = item.payload as LedgerEntry;
-    const { error } = await sb
-      .schema('juvaru')
-      .from('ledger_entries')
-      .insert({
-        id: entry.id,
-        idempotency_key: entry.idempotencyKey,
-        entry_kind: entry.kind,
-        target_entry_id: entry.targetEntryId ?? null,
-        group_id: entry.groupId ?? null,
-        friend_link_id: entry.friendLinkId ?? null,
-        created_by: entry.createdBy,
-        amount_minor: entry.amountMinor,
-        currency: entry.currency,
-        exchange_rate_micros: entry.exchangeRateMicros,
-        base_currency: entry.baseCurrency ?? null,
-        recurring_rule_id: entry.recurringRuleId ?? null,
-        split_type: entry.splitType ?? null,
-        splits_json: entry.splits,
-        description: entry.description,
-        version: entry.version,
-      });
-
-    if (!error) {
-      return { status: 'APPLIED', serverVersion: entry.version };
-    }
-    return classifySyncError(error.code, error.message, entry.version);
+  if (write.kind === 'insert') {
+    const { error } = await table.insert(write.row);
+    if (!error) return { status: 'APPLIED', serverVersion: Number(write.row.version ?? 1) };
+    return classifySyncError(error.code, error.message, Number(write.row.version ?? 1));
   }
 
-  // Only ledger entries are ever queued today; anything else would otherwise retry forever.
-  return { status: 'PERMANENT_ERROR', errorMessage: `Unsupported entityType: ${item.entityType}` };
+  const { data, error } = await table
+    .update(write.fields)
+    .eq('id', write.id)
+    .eq('version', item.expectedVersion)
+    .select('id');
+  if (error) return classifySyncError(error.code, error.message);
+  if (data && data.length > 0) return { status: 'APPLIED', serverVersion: item.expectedVersion + 1 };
+
+  // Nothing matched: either the row changed elsewhere (conflict) or we may not see or change it.
+  const { data: current } = await table.select('version').eq('id', write.id).maybeSingle();
+  if (!current) return { status: 'PERMANENT_ERROR', errorMessage: 'Not allowed to change this row' };
+  return {
+    status: 'CONFLICT',
+    serverVersion: (current as { version: number }).version,
+    errorMessage: 'Changed on another device',
+  };
 }
 
+/**
+ * Uploads the outbox parent-first (Design 2): groups, members, friends, their updates, then ledger rows.
+ * A child waits while its parent is still queued; if the parent was refused, the child says why.
+ */
 export async function flushOutboxToSupabase(): Promise<{
   attempted: number;
   synced: number;
   conflicts: number;
   pending: number;
 }> {
-  const pendingItems = await getPendingOutbox();
-  let synced = 0;
-  let conflicts = 0;
-  let remaining = 0;
+  let queue = await listAllOutbox();
+  const pendingItems = sortForUpload(queue.filter((q) => q.status === 'PENDING'));
 
   // Signed out: nothing can be uploaded, so do not burn retries on guaranteed rejections.
   const session = await getCurrentSession();
@@ -148,28 +152,53 @@ export async function flushOutboxToSupabase(): Promise<{
     return { attempted: 0, synced: 0, conflicts: 0, pending: pendingItems.length };
   }
 
-  // Rows keep the placeholder id they were written with; resolve it to the linked account on the way out.
+  const sessionUserId = session.user.id;
   const alias = await getLocalIdentity();
-  for (const item of pendingItems) {
-    const toSend =
-      item.entityType === 'ledger_entry'
-        ? { ...item, payload: resolveLedgerEntry(item.payload as LedgerEntry, alias) }
-        : item;
+  if (resolveCurrentIdentity(sessionUserId, alias).state === 'linked') {
+    await backfillOutboxForAccount(sessionUserId);
+    queue = await listAllOutbox();
+  }
+  const [groups, friends] = await Promise.all([listLocalGroups(), listLocalFriends()]);
+  const ctx: ServerRowContext = {
+    sessionUserId,
+    alias,
+    friendUserIdById: new Map(friends.map((f) => [f.id, f.friendUserId])),
+  };
+  const parentName = new Map<string, string>([
+    ...groups.map((g) => [`group:${g.id}`, g.name] as const),
+    ...friends.map((f) => [`friend:${f.id}`, f.displayName] as const),
+  ]);
+
+  let synced = 0;
+  let conflicts = 0;
+  let remaining = 0;
+  const toUpload = sortForUpload(queue.filter((q) => q.status === 'PENDING'));
+  for (const item of toUpload) {
+    const block = blockingParent(item, queue);
+    if (block) {
+      remaining += 1;
+      if (block.reason === 'failed') {
+        const name = parentName.get(block.parentKey) ?? 'an earlier change';
+        await setOutboxNote(item.id, `Waiting for ${name}, which could not sync`);
+      }
+      continue;
+    }
     // Never upload someone else's rows under this session (unlinked placeholder, or another account's data).
-    const createdBy = (toSend.payload as { createdBy?: string } | null)?.createdBy;
-    if (createdBy && createdBy !== session.user.id) {
+    const write = toServerWrite(item, ctx);
+    if (!write) {
       remaining += 1;
       continue;
     }
-    const result = await pushOutboxMutation(toSend);
+    const result = await pushServerWrite(write, item);
     const updated = await saveOutboxReconciliation(item, result, Date.now());
+    queue = queue.map((q) => (q.id === updated.id ? updated : q));
     if (updated.status === 'SYNCED') synced += 1;
     else if (updated.status === 'CONFLICT') conflicts += 1;
     else remaining += 1;
   }
 
   return {
-    attempted: pendingItems.length,
+    attempted: toUpload.length,
     synced,
     conflicts,
     pending: remaining,

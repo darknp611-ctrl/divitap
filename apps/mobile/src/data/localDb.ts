@@ -279,6 +279,10 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
     `ALTER TABLE local_ledger_entries ADD COLUMN recurring_rule_id TEXT;`,
     `ALTER TABLE local_groups ADD COLUMN group_mode TEXT NOT NULL DEFAULT 'standard';`,
     `ALTER TABLE local_groups ADD COLUMN trip_currency TEXT;`,
+    // Server row version each local edit expects (Design 2 optimistic updates).
+    `ALTER TABLE local_groups ADD COLUMN version INTEGER NOT NULL DEFAULT 1;`,
+    `ALTER TABLE local_group_members ADD COLUMN version INTEGER NOT NULL DEFAULT 1;`,
+    `ALTER TABLE local_friends ADD COLUMN version INTEGER NOT NULL DEFAULT 1;`,
   ];
   for (const sql of safeAlters) {
     try {
@@ -318,8 +322,8 @@ export async function appendLocalLedgerEntry(entry: LedgerEntry): Promise<void> 
     updatedAtMs: entry.createdAtMs,
   };
 
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await txn.runAsync(
       `INSERT OR IGNORE INTO local_ledger_entries (
         id, idempotency_key, kind, target_entry_id, group_id, friend_link_id,
         created_by, amount_minor, currency, exchange_rate_micros, base_currency,
@@ -347,7 +351,7 @@ export async function appendLocalLedgerEntry(entry: LedgerEntry): Promise<void> 
       ]
     );
 
-    const existingRows = await db.getAllAsync<{
+    const existingRows = await txn.getAllAsync<{
       id: string;
       idempotency_key: string;
       entity_type: OutboxMutation['entityType'];
@@ -377,7 +381,7 @@ export async function appendLocalLedgerEntry(entry: LedgerEntry): Promise<void> 
 
     const nextQueue = enqueueOutbox(existingQueue, outboxItem);
     if (nextQueue.length > existingQueue.length) {
-      await db.runAsync(
+      await txn.runAsync(
         `INSERT INTO sync_outbox (
           id, idempotency_key, entity_type, entity_id, expected_version,
           payload_json, status, attempts, last_error, created_at_ms, updated_at_ms
@@ -465,25 +469,43 @@ export async function createLocalGroup(params: {
     createdAtMs: now,
   };
 
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await txn.runAsync(
       `INSERT INTO local_groups (id, name, created_by, group_mode, trip_currency, archived_at, created_at_ms)
        VALUES (?, ?, ?, ?, ?, NULL, ?)`,
       [group.id, group.name, group.createdBy, group.groupMode, group.tripCurrency, group.createdAtMs]
     );
-    await db.runAsync(
-      `INSERT INTO local_group_members (id, group_id, user_id, display_name, role, left_at_ms, joined_at_ms)
-       VALUES (?, ?, ?, ?, 'owner', NULL, ?)`,
-      [createUuidV4(), group.id, params.createdBy, params.ownerDisplayName, now]
-    );
-    for (const memberName of params.extraMemberNames ?? []) {
-      const trimmed = memberName.trim();
-      if (!trimmed) continue;
-      await db.runAsync(
+    await queueOutbox(txn, 'group', group.id, group);
+    const members: LocalGroupMember[] = [
+      {
+        id: createUuidV4(),
+        groupId: group.id,
+        userId: params.createdBy,
+        displayName: params.ownerDisplayName,
+        role: 'owner',
+        leftAtMs: null,
+        joinedAtMs: now,
+      },
+      ...(params.extraMemberNames ?? [])
+        .map((n) => n.trim())
+        .filter((n) => n.length > 0)
+        .map((displayName) => ({
+          id: createUuidV4(),
+          groupId: group.id,
+          userId: null,
+          displayName,
+          role: 'member' as const,
+          leftAtMs: null,
+          joinedAtMs: now,
+        })),
+    ];
+    for (const m of members) {
+      await txn.runAsync(
         `INSERT INTO local_group_members (id, group_id, user_id, display_name, role, left_at_ms, joined_at_ms)
-         VALUES (?, ?, NULL, ?, 'member', NULL, ?)`,
-        [createUuidV4(), group.id, trimmed, now]
+         VALUES (?, ?, ?, ?, ?, NULL, ?)`,
+        [m.id, m.groupId, m.userId, m.displayName, m.role, m.joinedAtMs]
       );
+      await queueOutbox(txn, 'group_member', m.id, m);
     }
   });
 
@@ -518,16 +540,16 @@ export async function updateLocalGroupMode(
   groupMode: GroupMode,
   tripCurrency: string | null = null
 ): Promise<void> {
-  const db = await getLocalDb();
-  await db.runAsync(
-    `UPDATE local_groups SET group_mode = ?, trip_currency = ? WHERE id = ?`,
-    [groupMode, tripCurrency ? tripCurrency.trim().toUpperCase() : null, groupId]
-  );
+  const trip = tripCurrency ? tripCurrency.trim().toUpperCase() : null;
+  await updateWithOutbox('local_groups', 'group_update', groupId, 'group_mode = ?, trip_currency = ?', [groupMode, trip], {
+    groupMode,
+    tripCurrency: trip,
+  });
 }
 
 export async function archiveLocalGroup(groupId: string): Promise<void> {
-  const db = await getLocalDb();
-  await db.runAsync(`UPDATE local_groups SET archived_at = ? WHERE id = ?`, [Date.now(), groupId]);
+  const archivedAt = Date.now();
+  await updateWithOutbox('local_groups', 'group_update', groupId, 'archived_at = ?', [archivedAt], { archivedAt });
 }
 
 export async function listLocalGroupMembers(groupId?: string): Promise<LocalGroupMember[]> {
@@ -581,20 +603,22 @@ export async function addLocalGroupMember(
     leftAtMs: null,
     joinedAtMs: Date.now(),
   };
-  await db.runAsync(
-    `INSERT INTO local_group_members (id, group_id, user_id, display_name, role, left_at_ms, joined_at_ms)
-     VALUES (?, ?, ?, ?, 'member', NULL, ?)`,
-    [member.id, member.groupId, member.userId, member.displayName, member.joinedAtMs]
-  );
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await txn.runAsync(
+      `INSERT INTO local_group_members (id, group_id, user_id, display_name, role, left_at_ms, joined_at_ms)
+       VALUES (?, ?, ?, ?, 'member', NULL, ?)`,
+      [member.id, member.groupId, member.userId, member.displayName, member.joinedAtMs]
+    );
+    await queueOutbox(txn, 'group_member', member.id, member);
+  });
   return member;
 }
 
 export async function removeLocalGroupMember(memberId: string): Promise<void> {
-  const db = await getLocalDb();
-  await db.runAsync(`UPDATE local_group_members SET left_at_ms = ? WHERE id = ?`, [
-    Date.now(),
-    memberId,
-  ]);
+  const leftAtMs = Date.now();
+  await updateWithOutbox('local_group_members', 'group_member_update', memberId, 'left_at_ms = ?', [leftAtMs], {
+    leftAtMs,
+  });
 }
 
 export async function createLocalFriend(params: {
@@ -612,17 +636,14 @@ export async function createLocalFriend(params: {
     claimedAtMs: null,
     createdAtMs: Date.now(),
   };
-  await db.runAsync(
-    `INSERT INTO local_friends (id, owner_user_id, friend_user_id, display_name, placeholder_email, claimed_at_ms, created_at_ms)
-     VALUES (?, ?, NULL, ?, ?, NULL, ?)`,
-    [
-      friend.id,
-      friend.ownerUserId,
-      friend.displayName,
-      friend.placeholderEmail,
-      friend.createdAtMs,
-    ]
-  );
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await txn.runAsync(
+      `INSERT INTO local_friends (id, owner_user_id, friend_user_id, display_name, placeholder_email, claimed_at_ms, created_at_ms)
+       VALUES (?, ?, NULL, ?, ?, NULL, ?)`,
+      [friend.id, friend.ownerUserId, friend.displayName, friend.placeholderEmail, friend.createdAtMs]
+    );
+    await queueOutbox(txn, 'friend', friend.id, friend);
+  });
   return friend;
 }
 
@@ -649,11 +670,20 @@ export async function listLocalFriends(): Promise<LocalFriend[]> {
   }));
 }
 
+/**
+ * Records that a placeholder friend was matched to an email. friend_user_id stays null until a real
+ * account claims it (it used to hold 'claimed-<id>', which is not a user id and the server refuses).
+ */
 export async function claimLocalFriend(friendId: string, claimedEmail: string): Promise<void> {
-  const db = await getLocalDb();
-  await db.runAsync(
-    `UPDATE local_friends SET friend_user_id = ?, placeholder_email = ?, claimed_at_ms = ? WHERE id = ?`,
-    [`claimed-${friendId}`, claimedEmail.trim() || null, Date.now(), friendId]
+  const placeholderEmail = claimedEmail.trim() || null;
+  const claimedAtMs = Date.now();
+  await updateWithOutbox(
+    'local_friends',
+    'friend_update',
+    friendId,
+    'friend_user_id = NULL, placeholder_email = ?, claimed_at_ms = ?',
+    [placeholderEmail, claimedAtMs],
+    { placeholderEmail, claimedAtMs }
   );
 }
 
@@ -877,37 +907,6 @@ export async function setLocalAllowlist(packages: readonly string[]): Promise<vo
      ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json`,
     [JSON.stringify(Array.from(new Set(packages)))]
   );
-}
-
-export async function getPendingOutbox(): Promise<OutboxMutation[]> {
-  const db = await getLocalDb();
-  const rows = await db.getAllAsync<{
-    id: string;
-    idempotency_key: string;
-    entity_type: OutboxMutation['entityType'];
-    entity_id: string;
-    expected_version: number;
-    payload_json: string;
-    status: OutboxMutation['status'];
-    attempts: number;
-    last_error: string | null;
-    created_at_ms: number;
-    updated_at_ms: number;
-  }>(`SELECT * FROM sync_outbox WHERE status = 'PENDING' ORDER BY created_at_ms ASC`);
-
-  return rows.map((r) => ({
-    id: r.id,
-    idempotencyKey: r.idempotency_key,
-    entityType: r.entity_type,
-    entityId: r.entity_id,
-    expectedVersion: r.expected_version,
-    payload: JSON.parse(r.payload_json) as unknown,
-    status: r.status,
-    attempts: r.attempts,
-    lastError: r.last_error,
-    createdAtMs: r.created_at_ms,
-    updatedAtMs: r.updated_at_ms,
-  }));
 }
 
 export async function listAllOutbox(): Promise<OutboxMutation[]> {
@@ -1387,6 +1386,7 @@ export async function deleteAndAnonymizeLocalData(): Promise<void> {
       DELETE FROM local_friends;
       UPDATE local_group_members SET display_name = 'Deleted user', user_id = NULL WHERE role = 'owner';
       DELETE FROM local_identity;
+      DELETE FROM sync_outbox;
     `);
   });
 }
@@ -1509,4 +1509,93 @@ export async function linkLocalIdentity(userId: string): Promise<IdentityAlias> 
 async function placeholderOwnedBy(userId: string): Promise<string> {
   const alias = await getLocalIdentity();
   return alias?.userId === userId ? LOCAL_PLACEHOLDER_USER_ID : userId;
+}
+
+type OutboxWriter = Pick<SQLite.SQLiteDatabase, 'runAsync'>;
+
+/**
+ * Queues an upload in the caller's transaction, so the local write and its outbox row commit together.
+ * Ids are deterministic: a repeat (or the backfill) never queues the same change twice.
+ */
+async function queueOutbox(
+  db: OutboxWriter,
+  entityType: OutboxMutation['entityType'],
+  entityId: string,
+  payload: unknown,
+  expectedVersion = 0
+): Promise<void> {
+  const key = expectedVersion > 0 ? `${entityType}:${entityId}:v${expectedVersion}` : `${entityType}:${entityId}`;
+  const now = Date.now();
+  await db.runAsync(
+    `INSERT OR IGNORE INTO sync_outbox (
+      id, idempotency_key, entity_type, entity_id, expected_version,
+      payload_json, status, attempts, last_error, created_at_ms, updated_at_ms
+    ) VALUES (?, ?, ?, ?, ?, ?, 'PENDING', 0, NULL, ?, ?)`,
+    [`outbox-${key}`, key, entityType, entityId, expectedVersion, JSON.stringify(payload), now, now]
+  );
+}
+
+/** Updates one local row, bumps its version, and queues the change against the version it had. */
+async function updateWithOutbox(
+  table: 'local_groups' | 'local_group_members' | 'local_friends',
+  entityType: 'group_update' | 'group_member_update' | 'friend_update',
+  id: string,
+  setSql: string,
+  params: SQLite.SQLiteBindValue[],
+  payload: Record<string, unknown>
+): Promise<void> {
+  const db = await getLocalDb();
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    const row = await txn.getFirstAsync<{ version: number }>(`SELECT version FROM ${table} WHERE id = ?`, [id]);
+    if (!row) return;
+    await txn.runAsync(`UPDATE ${table} SET ${setSql}, version = version + 1 WHERE id = ?`, [...params, id]);
+    await queueOutbox(txn, entityType, id, payload, row.version);
+  });
+}
+
+/**
+ * Queues every local group, member and friend once per account, for data made before uploads existed.
+ * Safe to repeat: queue ids are deterministic.
+ */
+export async function backfillOutboxForAccount(userId: string): Promise<void> {
+  const db = await getLocalDb();
+  const flag = `backfill_done_${userId}`;
+  const done = await db.getFirstAsync(`SELECT 1 FROM local_app_settings WHERE key = ?`, [flag]);
+  if (done) return;
+  const [groups, members, friends] = await Promise.all([
+    listLocalGroups(),
+    db.getAllAsync<{
+      id: string;
+      group_id: string;
+      user_id: string | null;
+      display_name: string;
+      role: 'owner' | 'member';
+      left_at_ms: number | null;
+      joined_at_ms: number;
+    }>(`SELECT * FROM local_group_members`),
+    listLocalFriends(),
+  ]);
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    for (const g of groups) await queueOutbox(txn, 'group', g.id, g);
+    for (const m of members) {
+      const member: LocalGroupMember = {
+        id: m.id,
+        groupId: m.group_id,
+        userId: m.user_id,
+        displayName: m.display_name,
+        role: m.role,
+        leftAtMs: m.left_at_ms,
+        joinedAtMs: m.joined_at_ms,
+      };
+      await queueOutbox(txn, 'group_member', m.id, member);
+    }
+    for (const f of friends) await queueOutbox(txn, 'friend', f.id, f);
+    await txn.runAsync(`INSERT OR REPLACE INTO local_app_settings (key, value_json) VALUES (?, 'true')`, [flag]);
+  });
+}
+
+/** Explains why an item waits, without changing its status or attempts. */
+export async function setOutboxNote(id: string, note: string | null): Promise<void> {
+  const db = await getLocalDb();
+  await db.runAsync(`UPDATE sync_outbox SET last_error = ? WHERE id = ?`, [note, id]);
 }

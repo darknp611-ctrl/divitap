@@ -1,9 +1,20 @@
+/** Inserts, then `*_update` rows that change an already-queued or uploaded row by version. */
+export type OutboxEntityType =
+  | 'ledger_entry'
+  | 'personal_entry'
+  | 'group'
+  | 'group_member'
+  | 'friend'
+  | 'group_update'
+  | 'group_member_update'
+  | 'friend_update';
+
 export type OutboxStatus = 'PENDING' | 'IN_FLIGHT' | 'SYNCED' | 'CONFLICT' | 'FAILED';
 
 export interface OutboxMutation<TPayload = unknown> {
   readonly id: string;
   readonly idempotencyKey: string;
-  readonly entityType: 'ledger_entry' | 'personal_entry' | 'group' | 'friend';
+  readonly entityType: OutboxEntityType;
   readonly entityId: string;
   readonly expectedVersion: number;
   readonly payload: TPayload;

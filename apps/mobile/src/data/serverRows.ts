@@ -1,0 +1,146 @@
+import {
+  resolveLedgerEntry,
+  resolveParticipant,
+  type IdentityAlias,
+  type LedgerEntry,
+  type OutboxMutation,
+} from '@juvaru/core';
+import type { LocalFriend, LocalGroup, LocalGroupMember } from './localDb';
+
+/** What the uploader sends for one outbox item: an insert, or a versioned update of one row. */
+export type ServerWrite =
+  | { readonly kind: 'insert'; readonly table: string; readonly row: Record<string, unknown> }
+  | { readonly kind: 'update'; readonly table: string; readonly id: string; readonly fields: Record<string, unknown> };
+
+export interface ServerRowContext {
+  readonly sessionUserId: string;
+  readonly alias: IdentityAlias | null;
+  /** friend_link_id -> the friend's real user id, so 1:1 entries reach the friend (counterparty_user_id). */
+  readonly friendUserIdById: ReadonlyMap<string, string | null>;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const iso = (ms: number | null | undefined): string | null => (ms == null ? null : new Date(ms).toISOString());
+const realUserId = (id: string | null | undefined): string | null => (id && UUID.test(id) ? id : null);
+
+/**
+ * Maps one outbox item to its server write, or null when the row is not the session user's to upload
+ * (written before linking, or this phone's data belongs to another account). Ids are resolved first
+ * (Design 1).
+ */
+export function toServerWrite(item: OutboxMutation, ctx: ServerRowContext): ServerWrite | null {
+  const { sessionUserId, alias } = ctx;
+  switch (item.entityType) {
+    case 'ledger_entry': {
+      const e = resolveLedgerEntry(item.payload as LedgerEntry, alias);
+      if (e.createdBy !== sessionUserId) return null;
+      return {
+        kind: 'insert',
+        table: 'ledger_entries',
+        row: {
+          id: e.id,
+          idempotency_key: e.idempotencyKey,
+          entry_kind: e.kind,
+          target_entry_id: e.targetEntryId ?? null,
+          group_id: e.groupId ?? null,
+          friend_link_id: e.friendLinkId ?? null,
+          created_by: e.createdBy,
+          counterparty_user_id: e.friendLinkId ? realUserId(ctx.friendUserIdById.get(e.friendLinkId)) : null,
+          amount_minor: e.amountMinor,
+          currency: e.currency,
+          exchange_rate_micros: e.exchangeRateMicros,
+          base_currency: e.baseCurrency ?? null,
+          recurring_rule_id: e.recurringRuleId ?? null,
+          split_type: e.splitType ?? null,
+          payers_json: e.payers,
+          splits_json: e.splits,
+          description: e.description,
+          version: e.version,
+          created_at: iso(e.createdAtMs),
+        },
+      };
+    }
+    case 'group': {
+      const g = item.payload as LocalGroup;
+      const createdBy = resolveParticipant(g.createdBy, alias);
+      if (createdBy !== sessionUserId) return null;
+      return {
+        kind: 'insert',
+        table: 'groups',
+        row: {
+          id: g.id,
+          name: g.name,
+          created_by: createdBy,
+          group_mode: g.groupMode,
+          trip_currency: g.tripCurrency,
+          archived_at: iso(g.archivedAt),
+          created_at: iso(g.createdAtMs),
+        },
+      };
+    }
+    case 'group_member': {
+      const m = item.payload as LocalGroupMember;
+      // Only your own row carries a user id; everyone else is a placeholder until they accept an invite.
+      const userId = resolveParticipant(m.userId, alias) === sessionUserId ? sessionUserId : null;
+      return {
+        kind: 'insert',
+        table: 'group_members',
+        row: {
+          id: m.id,
+          group_id: m.groupId,
+          user_id: userId,
+          display_name: m.displayName,
+          placeholder_name: userId ? null : m.displayName,
+          role: userId ? m.role : 'member',
+          left_at: iso(m.leftAtMs),
+          joined_at: iso(m.joinedAtMs),
+        },
+      };
+    }
+    case 'friend': {
+      const f = item.payload as LocalFriend;
+      const owner = resolveParticipant(f.ownerUserId, alias);
+      if (owner !== sessionUserId) return null;
+      return {
+        kind: 'insert',
+        table: 'friends',
+        row: {
+          id: f.id,
+          owner_user_id: owner,
+          friend_user_id: realUserId(f.friendUserId),
+          display_name: f.displayName,
+          placeholder_email: f.placeholderEmail,
+          claimed_at: iso(f.claimedAtMs),
+          created_at: iso(f.createdAtMs),
+        },
+      };
+    }
+    case 'group_update': {
+      const p = item.payload as { groupMode?: string; tripCurrency?: string | null; archivedAt?: number };
+      return update('groups', item.entityId, {
+        group_mode: p.groupMode,
+        trip_currency: p.tripCurrency,
+        archived_at: p.archivedAt === undefined ? undefined : iso(p.archivedAt),
+      });
+    }
+    case 'group_member_update': {
+      const p = item.payload as { leftAtMs?: number };
+      return update('group_members', item.entityId, { left_at: p.leftAtMs === undefined ? undefined : iso(p.leftAtMs) });
+    }
+    case 'friend_update': {
+      const p = item.payload as { placeholderEmail?: string | null; claimedAtMs?: number };
+      return update('friends', item.entityId, {
+        placeholder_email: p.placeholderEmail,
+        claimed_at: p.claimedAtMs === undefined ? undefined : iso(p.claimedAtMs),
+      });
+    }
+    default:
+      // Personal data stays on the phone (decision D-b).
+      return null;
+  }
+}
+
+function update(table: string, id: string, fields: Record<string, unknown>): ServerWrite {
+  const set = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
+  return { kind: 'update', table, id, fields: set };
+}
