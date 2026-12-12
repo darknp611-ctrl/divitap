@@ -21,10 +21,12 @@
 - Apply all migrations including `20261208000005_api_grants_and_account_deletion.sql`.
 - Dashboard: **Settings > API > Exposed schemas** must include `juvaru`. Add `juvaru://reset-password` and `juvaru://auth-callback` to **Auth > URL Configuration > Redirect URLs**, set the real Site URL, and turn on **Confirm email** (Design 4 handles the check-email step).
 - Hosted projects require email confirmation by default; the sign-up screen must tell people to check their inbox.
+- Database > Extensions: enable `pg_cron` before applying migration 008 (it schedules the daily cleanup of expired invitations). Check `select * from cron.job` afterwards.
 
 ## Play Console checklist
 - Store listing: icon 512x512 and feature graphic 1024x500 are in `design/store/` (review them). Add at least 2 phone screenshots.
 - Short description (80 chars max), draft: `Split bills and track spending. Payments are captured as you pay.`
 - App content: Data safety (use `PLAY_STORE_DECLARATIONS.md`), Financial features declaration (Finance category), content rating, target audience, privacy policy URL, account deletion URL.
-- Testing: new personal developer accounts must run a closed test with enough testers for the required period before production. Check the current numbers in Play Console.
+- Testing: new personal developer accounts must run a closed test with enough opted-in testers for the required period before they can apply for production. Check the current numbers in Play Console, recruit testers early, and upload the first `bundleRelease` to the closed track, not production.
+- Before submitting: host `PRIVACY_POLICY.md` and `DELETE_ACCOUNT.md` (GitHub Pages or any public URL) and fill in the support email in both.
 - Target API: React Native 0.88 targets API 36.

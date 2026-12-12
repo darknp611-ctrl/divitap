@@ -1,6 +1,6 @@
 # Juvaru Privacy Policy
 
-**Effective Date:** December 8, 2026
+**Effective Date:** December 12, 2026
 
 Juvaru is a free, privacy-first personal and shared expense app built on a local-first architecture.
 
@@ -12,17 +12,27 @@ Juvaru is a free, privacy-first personal and shared expense app built on a local
 - **Signed Parser Updates:** Any remote parser template updates are verified on-device with an Ed25519 cryptographic signature and monotonic version check before use.
 
 ## 2. Data Storage & Encryption
-- **On-Device Database:** Your local database is encrypted using SQLCipher with a random 256-bit key stored in the Android Keystore (`EncryptedSharedPreferences` / Keystore-backed SecureStore).
-- **Cloud Sync (Optional):** If you sign in with an account, shared ledgers and synced personal spaces are transmitted over TLS to Supabase Postgres protected by Row-Level Security (RLS). Shared ledger tables are append-only (`INSERT`-only for authenticated participants) so edit/delete history remains auditable.
-- **Read-Only Balance Links:** If you generate a read-only balance share link for a group, only the group title, currency, and simplified settlement summary (`from`, `to`, `amount`) are included — never raw notifications or private personal spaces.
+- **On-Device Database:** Your local database is encrypted using SQLCipher with a random 256-bit key stored in the Android Keystore (Keystore-backed SecureStore).
+- **Personal spending stays on your phone:** personal spaces, their entries and budgets are never uploaded.
+- **Cloud Sync (Optional):** If you sign in, the groups, members, friends and shared expenses you create are sent over TLS to Supabase Postgres, protected by Row-Level Security (RLS). Shared ledger tables are append-only, so edit and delete history stays auditable.
+- **Read-Only Balance Links:** If you generate a read-only balance share link for a group, only the group title, currency, and simplified settlement summary (`from`, `to`, `amount`) are included — never raw notifications or personal spending.
 
-## 3. No Ads, No Tracking SDKs
+## 3. What other people see
+- **Group members** see the group's name, its members' names, and its expenses and settlements. Your name in a group is the name you entered when you created your account.
+- **Invitations:** when you invite someone by email, their email address is stored on our server only to show them the invitation. It is deleted when they accept or decline, when you delete your account, or within a day after the invitation expires (14 days). A record that an invitation was sent, used only for daily sending limits, is deleted after 2 days. Juvaru never tells you whether an address has an account, and never reads your contacts.
+- **Phone number (optional, not yet available):** a verified phone number would let people invite you by number. It is never shown to other members.
+
+## 4. Services on your phone
+- **Receipt scan** uses Google ML Kit text recognition, which runs on your phone; the receipt image is not uploaded. Per Google's ML Kit data disclosure, ML Kit may send Google anonymous device and performance information about its own use.
+- **Crash reports:** Juvaru includes no crash-reporting SDK. If you allow it in Android, Google Play shares anonymous crash and performance data (Android vitals) with us.
+
+## 5. No Ads, No Tracking SDKs
 - Juvaru contains **no third-party advertising SDKs, behavioral analytics SDKs, or cross-app trackers**.
 
-## 4. Your Controls: Export & Account Deletion
+## 6. Your Controls: Export & Account Deletion
 - **Export:** You can export all local data (groups, friends, ledger history, personal spaces, budgets, recurring rules, merchant rules, balance links, and consent records) as JSON at any time in **Settings -> Privacy & Data**.
-- **Delete & Anonymize:** You can delete your private data at any time in **Settings -> Privacy & Data**. Deleting your account permanently removes your private personal spaces, entries, budgets, merchant rules, balance links, and consent records, replaces your sign-in email with a placeholder, removes your password and active sessions so the account can no longer be used, and anonymizes your display name in shared ledgers to `"Deleted user"`. Expenses you shared with other people stay in their group history (with your name anonymized) so their balances remain correct.
+- **Delete & Anonymize:** You can delete your private data at any time in **Settings -> Privacy & Data**. Deleting your account permanently removes your private personal spaces, entries, budgets, merchant rules, balance links, consent records and the invitations you sent, replaces your sign-in email with a placeholder, removes your password and active sessions so the account can no longer be used, and anonymizes your display name in shared ledgers to `"Deleted user"`. Expenses you shared with other people stay in their group history (with your name anonymized) so their balances remain correct.
 - **Request deletion without the app:** see [Delete your account](DELETE_ACCOUNT.md).
 
-## 5. Contact
+## 7. Contact
 For privacy questions or data requests, email **[SUPPORT EMAIL: fill in before publishing]**.

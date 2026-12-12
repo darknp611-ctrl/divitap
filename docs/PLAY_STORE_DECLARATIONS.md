@@ -7,45 +7,68 @@ This document records the exact declarations required for Google Play Console su
 - **Real-Money Movement:** **None.** Juvaru records expenses and settlements for informational tracking only; it does not initiate bank transfers, card charges, or peer-to-peer payments.
 - **Pricing:** Free, no ads, no paid tiers or paywalls.
 
-## 2. Permissions Declaration: `BIND_NOTIFICATION_LISTENER_SERVICE`
-- **Permission:** `android.permission.BIND_NOTIFICATION_LISTENER_SERVICE` (`JuvaruNotificationListenerService`)
-- **Policy Justification:** Core user-facing feature — automatic, opt-in expense detection from wallet and banking payment alerts.
-- **User Consent Flow:** `CaptureOnboardingScreen` explains what is read and discarded *before* launching `android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS`.
-- **Data Minimization Guarantees:**
-  1. Drops any notification whose package name is not in the user-configured allowlist.
-  2. Ignores promotions, OTPs, and declined payment alerts.
-  3. Discards raw notification text immediately in memory after structured extraction (never written to SQLite, logs, or network).
-  4. Unconfirmed captures stay on-device; shared expenses require explicit user confirmation.
-  5. Release builds strip debug/shell test packages (`debuggableVariants = []`, `BuildConfig.DEBUG` gated).
+## 2. Notification access (no Play form; prominent disclosure)
+Play has no declaration form for `BIND_NOTIFICATION_LISTENER_SERVICE`. It falls under the
+"Permissions and APIs that access sensitive information" policy, which requires a **prominent
+in-app disclosure** before the system setting opens, and the use must match the store listing.
+- **Service:** `JuvaruNotificationListenerService` (bound by the system with `BIND_NOTIFICATION_LISTENER_SERVICE`).
+- **Purpose:** opt-in expense detection from the wallet and banking apps the person picks.
+- **Disclosure:** `CaptureOnboardingScreen` explains what is read and discarded *before* launching
+  `ACTION_NOTIFICATION_LISTENER_SETTINGS`. Record a short screen video of this for review questions.
+- **Data minimization:**
+  1. Drops any notification whose package is not in the user's allowlist.
+  2. Ignores promotions, OTPs and declined payments.
+  3. Discards raw notification text in memory after extraction (never written to SQLite, logs or network).
+  4. Unconfirmed captures stay on the device; a shared expense needs the person's confirmation.
+  5. Release builds strip the shell test package (`BuildConfig.DEBUG` guard).
 
-## 2b. Other permissions
+## 2b. Permissions in the release build
+Checked with `aapt2 dump permissions` on the release APK (2026-12-12):
 | Permission | Why | Notes |
 | :--- | :--- | :--- |
-| `POST_NOTIFICATIONS` | Show the capture prompt and the daily digest | Runtime prompt on Android 13+ |
+| `INTERNET`, `ACCESS_NETWORK_STATE` | Sync with the server when signed in | No ads or analytics |
+| `POST_NOTIFICATIONS` | Capture prompt and daily digest | Runtime prompt on Android 13+ |
 | `RECEIVE_BOOT_COMPLETED` | Re-bind the capture listener after a restart or update | No data read |
-| `SYSTEM_ALERT_WINDOW` | Optional quick-split popup over other apps right after a payment | Off by default; the app works without it and explains this before opening the system setting |
-| Battery optimization | The app opens the system battery list (`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`) so the person can allow background capture | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` is not requested, because Play restricts it |
-| `CAMERA`, photo picker | Receipt total scan on request | Images are processed on-device |
-| Removed | `RECORD_AUDIO`, `WRITE_EXTERNAL_STORAGE` | Blocked in `app.json` |
+| `SYSTEM_ALERT_WINDOW` | Optional quick-split popup over other apps right after a payment | Off by default; special app access the person grants in system settings, explained first |
+| `CAMERA` | Receipt total scan on request | Processed on the device |
+| `READ_EXTERNAL_STORAGE` (Android 12 and older) | Pick a receipt photo on older Android | Added by the image picker; newer Android uses the photo picker |
+| `VIBRATE` | Haptic feedback | |
+| Blocked | `RECORD_AUDIO`, `WRITE_EXTERNAL_STORAGE`, `USE_BIOMETRIC`, `USE_FINGERPRINT` | Blocked in `app.json` (biometrics came from a library and are unused) |
+| Not requested | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | The app opens the battery settings list instead, because Play restricts this permission |
 
-## 3. Data Safety Form Declarations
-### Data Collected (Only if User Signs In for Cloud Sync)
-| Data Type | Collected | Shared | Purpose | Ephemeral / Notes |
+## 3. Data Safety form
+Personal spending stays on the device and is not collected. Data below is collected only when the
+person signs in, except ML Kit diagnostics.
+| Data type | Collected | Shared | Purpose | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| **Email address** | Yes (Account sign-in only) | No | App functionality (Auth, claiming placeholder friends) | Optional; app works offline without sign-in |
-| **User IDs** | Yes (Account sign-in only) | With group/friend participants | App functionality (Shared ledger sync) | Anonymized to `"Deleted user"` on deletion |
-| **Financial info (Purchase history / expense entries)** | Yes (User-confirmed entries) | With explicit group/friend participants | App functionality (Expense splitting & personal tracking) | Unconfirmed captures & raw notification text are **never** collected/uploaded |
-| **App interactions / Diagnostics / Ads** | **No** | **No** | N/A | Zero ad or analytics SDKs |
+| Email address | Yes | No | Account management, app functionality | Sign-in; also addresses a person enters to invite someone (deleted on answer or within a day of expiry) |
+| Name | Yes | With members of the person's groups | App functionality | The name entered at sign-up, shown to group members |
+| User IDs | Yes | With group members | App functionality | Anonymized to "Deleted user" on deletion |
+| Financial info: other | Yes | With the group or friend the expense is shared with | App functionality | Only expenses the person confirms and shares; not personal spending, not unconfirmed captures, never raw notification text |
+| Phone number | Not yet | | | Add when phone invitations ship (needs an SMS provider) |
+| App info and performance: diagnostics | Yes | No | Analytics (by Google ML Kit) | Per Google's ML Kit data disclosure; **check Google's current ML Kit page before submitting** |
+| Crash logs | No | | | No crash SDK; Play Console Android vitals only |
+| Ads, location, contacts, messages | No | | | |
 
-### Security Practices
-- **Data encrypted in transit:** Yes (TLS 1.2+ for Supabase Auth/Postgres REST).
-- **Data encrypted at rest:** Yes (Android Keystore-backed SQLCipher local DB; AES-256 cloud storage with Postgres RLS).
-- **Data deletion request:** Yes. In-app **Settings -> Privacy & Data -> Delete & Anonymize Account** deletes private spaces, budgets, merchant rules, balance links and consents, replaces the sign-in email and removes the password and sessions, and anonymizes shared records. Web request path: `docs/DELETE_ACCOUNT.md` (host it and enter its URL in Play Console).
-- **Data export:** Yes — in-app **Settings -> Privacy & Data -> Export All Data (JSON)**.
+### Security practices
+- **Encrypted in transit:** Yes (TLS to Supabase Auth and REST).
+- **Deletion request:** Yes. In-app **Settings > Privacy & Data > Delete & Anonymize Account**, and the
+  hosted `DELETE_ACCOUNT.md` page for requests without the app (its URL goes in Play Console).
+- **Independent security review:** No.
+
+## 3b. Financial features declaration
+Answer that the app offers **none** of: banking, loans, payments or money transfer, stored value,
+crypto, insurance, trading. Juvaru records shared expenses and settlements; it never moves money.
+
+## 3c. Content rating
+Questionnaire: utility/finance app; no violence, sexual content, gambling, controlled substances or
+user-generated public content; users communicate only by invitation inside private groups. Expected
+rating: Everyone.
 
 ## 4. Build & Release Integrity Checklist
-- Target SDK: API 36 (React Native 0.88 default), above Play's minimum.
+- Target SDK: API 36 (checked in the release APK manifest).
 - `debuggableVariants = []` in release configuration.
 - `com.android.shell` capture test allowlist blocked in release builds (`!BuildConfig.DEBUG` guard in `CaptureStore` / `JuvaruCaptureModule`).
 - Remote parser config updates verified with RFC 8032 `Ed25519Verifier.kt` + version rollback protection.
 - Service-role keys excluded from mobile app bundle (enforced by automated Vitest check).
+- A release build without the upload key stops with an error (`allowDebugSignedRelease` guard).
