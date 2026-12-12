@@ -80,7 +80,7 @@ export function ExpenseDetailScreen({
     <View style={styles.root} testID="expense-detail-screen">
       <ScreenHeader
         title={effective.description}
-        subtitle={`${resolved.isDeleted ? 'DELETED' : 'ACTIVE'}${resolved.isDisputed ? ' • DISPUTED' : ''}`}
+        subtitle={`${resolved.isDeleted ? 'Deleted' : 'Active'}${resolved.isDisputed ? ' • Disputed' : ''}`}
         onBack={onBack}
       />
       <ScrollView contentContainerStyle={styles.container}>

@@ -96,7 +96,7 @@ export function CaptureOnboardingScreen({
               {t(locale, 'notifPermTitle')}
             </Text>
             {popupGranted !== null ? (
-              <Chip label={popupGranted ? 'GRANTED' : 'CHECK APP INFO'} selected={popupGranted} />
+              <Chip label={popupGranted ? 'Granted' : 'Check app info'} selected={popupGranted} />
             ) : null}
           </View>
           <Text style={[styles.bullet, { color: colors.textMuted }]}>
@@ -116,7 +116,7 @@ export function CaptureOnboardingScreen({
               {t(locale, 'notifAccessTitle')}
             </Text>
             <Chip
-              label={hasNotificationAccess ? 'ENABLED' : 'REQUIRED'}
+              label={hasNotificationAccess ? 'Enabled' : 'Required'}
               selected={hasNotificationAccess}
             />
           </View>
@@ -149,7 +149,7 @@ export function CaptureOnboardingScreen({
               {t(locale, 'batteryExemptTitle')}
             </Text>
             <Chip
-              label={isBatteryExempt ? 'UNRESTRICTED' : 'OPTIMIZED'}
+              label={isBatteryExempt ? 'Unrestricted' : 'Optimized'}
               selected={isBatteryExempt}
             />
           </View>
@@ -170,7 +170,7 @@ export function CaptureOnboardingScreen({
               {t(locale, 'overlayStepTitle')}
             </Text>
             <Chip
-              label={canDrawOverlays ? 'ENABLED' : 'OPTIONAL'}
+              label={canDrawOverlays ? 'Enabled' : 'Optional'}
               selected={canDrawOverlays}
             />
           </View>

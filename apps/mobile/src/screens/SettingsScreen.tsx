@@ -109,7 +109,7 @@ export function SettingsScreen({
       <Card testID="settings-capture-card">
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Payment Capture</Text>
         <Text style={[styles.body, { color: colors.textMuted }]}>
-          Notification Access: {data.hasNotificationAccess ? 'ENABLED' : 'DISABLED'}
+          Notification Access: {data.hasNotificationAccess ? 'on' : 'off'}
         </Text>
         <View style={styles.btnStack}>
           <Button

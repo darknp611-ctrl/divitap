@@ -5,18 +5,30 @@
 - **Capture-first Home:** Item box sits on top so unconfirmed payment captures are one tap away (`Personal`, `Split`, `Ignore`), followed by a balance summary and a prominent Add Expense action.
 - **Accessibility:**
   - Minimum **48dp** touch targets on buttons, chips, inputs, list items, and toggles.
-  - **WCAG AA** contrast (`>= 4.5:1` for body text, `>= 3:1` for large text and UI controls) verified in both light and dark modes. Dark ink (`#0A1915`) is used on vibrant fills (Emerald, Malachite, Amber, Pink, Azure, Blaze Orange), and darkened tints (`primary` `#047857`, `positive` `#037D36`, `negative` `#C81E4B`, `secondary` `#0066B8`, `warning` `#8A6200`, `accent` `#C23D00`) are used for body text and icons on light `#FFFFFF` surfaces.
+  - **WCAG AA** contrast (`>= 4.5:1`) for every text/fill pair in `packages/ui/src/__tests__/wcag.test.ts`, in light and dark.
   - Never rely on color alone: always include `"owes you"` / `"you owe"` or explicit `+` / `−` signs with tabular numbers (`tabular-nums`).
   - Respects OS font scaling and reduced-motion preferences (`AccessibilityInfo.isReduceMotionEnabled`).
 - **Token-only Styling:** `design/tokens.json` is the single source of truth. Run `npm run design:build` to generate `packages/ui/src/theme/tokens.ts`. Hardcoded hex colors and magic numeric `fontSize` values in `apps/mobile` screens are blocked by automated tests.
 
+## Direction (replaces the earlier six-color palette and Palette A/B wireframes)
+- **Product:** a free expense-sharing app that catches a payment the moment it happens and helps you split it.
+- **Character:** calm, exact, a little warm.
+- **World:** a ledger. Paper-toned neutrals, pen-ink blue, figures set like a statement.
+- **Moment:** the balance on Home. One large figure on a quiet card; everything else stays neutral.
+- **Signature:** the capture dot, a small filled dot beside the "J" mark that stands for a payment caught. It is also the Capture status dot.
+
 ## Palette & Color Roles
-- **Emerald (`#06D6A0`)**: brand primary fills (main buttons, active tab badge, floating add button, logo badge). Darkened light-mode text/icon tint: `#047857`.
-- **Malachite (`#04E762`)**: positive balances / `"owes you"` / settled / success states. Darkened light-mode text tint: `#037D36`.
-- **Bubblegum Pink (`#EF476F`)**: `"you owe"` / errors / destructive actions. Darkened light-mode text tint: `#C81E4B`; dark-mode text tint: `#FF7596`.
-- **Brilliant Azure (`#008BF8`)**: links, info banners, secondary buttons, selected filter chips. Darkened light-mode text tint: `#0066B8`; dark-mode text tint: `#4DAFFF`.
-- **Amber Flame (`#F5B700`)**: pending / needs attention / warnings (Item box badges, `"needs details"`). Darkened light-mode text tint: `#8A6200`.
-- **Blaze Orange (`#FB5607`)**: sparing highlight accent (new capture badges, celebratory highlights). Darkened light-mode text tint: `#C23D00`; dark-mode text tint: `#FF8447`.
+One brand color; everything else is a tinted neutral or a muted meaning color.
+- **Ink blue** (`primary` `#243FB0` text, `primaryFill` `#2A47C7` fills, `#9DB1FF` on dark): the only brand color. Primary buttons, selection, links, the logo. `accent*` reuses the same values on purpose.
+- **Paper neutrals** (`background` `#F6F6F3`, `surface` `#FFFFFF`, `border` `#E2E2DB`; dark `#0E0F12` / `#16181C` / `#2A2E35`): all surfaces and hairlines.
+- **Slate** (`secondary*`): neutral outline buttons and unselected chips. Not a second brand color.
+- **Green** (`positive*`): money owed to you, settled, success.
+- **Red** (`negative*`): money you owe, errors, destructive actions.
+- **Amber** (`warning*`): needs attention (pending captures, "needs details").
+- Fills are dark enough to carry white text (`onPrimary` is white in light mode, near-black ink on the light fills in dark mode).
+- Weights: 400, 500, 600 only (`bold` maps to 600). Hierarchy comes from size and color, not weight.
+- Radii: controls and cards `12`, sheets `16`, pills full.
+- The typeface is still the system font. A custom family (for example a humanist sans with tabular figures) needs the font files bundled and checked on a device first.
 
 ## Screen List (Page-by-Page Redesign Order)
 1. **Group 1 — Onboarding Guide, Welcome & Auth**: First-launch 4-slide guide (auto-capture, 1-tap split, connected loop, private by design), Welcome (`Create account`, `Sign in`, `Continue without an account`), Create account (name, email, password show/hide & rules, consent checkbox with privacy/terms modal), Sign in, Forgot password, optional post-sign-in automatic capture prompt.

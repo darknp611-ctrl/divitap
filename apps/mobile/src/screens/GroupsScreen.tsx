@@ -361,7 +361,7 @@ export function GroupsScreen({
                 <ListItem
                   key={res.rootId}
                   title={res.effectiveEntry.description}
-                  subtitle={`Split: ${res.effectiveEntry.splitType ?? 'equal'}${res.isDisputed ? ' • DISPUTED' : ''}`}
+                  subtitle={`Split: ${res.effectiveEntry.splitType ?? 'equal'}${res.isDisputed ? ' • Disputed' : ''}`}
                   testID={`group-expense-item-${idx}`}
                   right={
                     <Amount

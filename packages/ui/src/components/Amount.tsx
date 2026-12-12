@@ -9,6 +9,7 @@ export interface AmountProps {
   direction?: 'owed' | 'owe' | 'neutral';
   label?: string;
   size?: 'display' | 'title' | 'body';
+  align?: 'start' | 'end';
   testID?: string;
 }
 
@@ -18,6 +19,7 @@ export function Amount({
   direction = 'neutral',
   label,
   size = 'body',
+  align = 'end',
   testID,
 }: AmountProps) {
   const { colors } = useTheme();
@@ -37,7 +39,7 @@ export function Amount({
   const fontSize = tokens.typography.sizes[size];
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, align === 'start' && styles.containerStart]}>
       <Text
         testID={testID}
         accessibilityLabel={`${sign}${currency} ${absMajor}${resolvedLabel ? `, ${resolvedLabel}` : ''}`}
@@ -56,6 +58,9 @@ export function Amount({
 const styles = StyleSheet.create({
   container: {
     alignItems: 'flex-end',
+  },
+  containerStart: {
+    alignItems: 'flex-start',
   },
   amount: {
     fontWeight: tokens.typography.weights.bold,

@@ -47,7 +47,7 @@ export function Button({
         return {
           bg: colors.secondarySoft,
           fg: colors.secondary,
-          border: colors.secondary,
+          border: colors.border,
         };
       case 'destructive':
         return {
@@ -58,7 +58,7 @@ export function Button({
       case 'text':
         return {
           bg: 'transparent',
-          fg: disabled ? colors.disabledText : colors.secondary,
+          fg: disabled ? colors.disabledText : colors.primary,
           border: 'transparent',
         };
       case 'ghost':

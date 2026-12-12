@@ -13,6 +13,7 @@ export * from './components/EmptyState';
 export * from './components/FloatingActionButton';
 export * from './components/Input';
 export * from './components/ListItem';
+export * from './components/Logo';
 export * from './components/SkeletonLoader';
 export * from './components/Snackbar';
 export * from './components/Toggle';

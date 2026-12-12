@@ -343,57 +343,55 @@ export function HomeScreen({
       ) : (
         <>
           <Card testID="balance-summary-card" style={styles.heroCard}>
-            <View style={styles.balanceRow}>
-              <View style={styles.balanceCopy}>
-                <Text style={[styles.caption, { color: colors.textMuted }]}>
-                  {`${t(data.locale, 'homeBalanceOverallLabel')} (${data.homeCurrency})`}
-                </Text>
-                {netHome !== 0 ? (
-                  <Text style={[styles.heroStatusText, { color: colors.text }]}>{netLabel}</Text>
-                ) : null}
-              </View>
+            <View style={styles.balanceCopy}>
+              <Text style={[styles.caption, { color: colors.textMuted }]}>
+                {`${t(data.locale, 'homeBalanceOverallLabel')} (${data.homeCurrency})`}
+              </Text>
               <Amount
                 amountMinor={netHome}
                 currency={data.homeCurrency}
                 direction={netDirection}
                 label={netHome === 0 ? t(data.locale, 'homeAllSettledLabel') : ''}
-                size="title"
+                size="display"
+                align="start"
                 testID="home-net-balance-amount"
               />
+              {netHome !== 0 ? (
+                <Text style={[styles.heroStatusText, { color: colors.textMuted }]}>{netLabel}</Text>
+              ) : null}
             </View>
 
-            <View style={styles.splitSummaryRow}>
-              <View
-                style={[
-                  styles.splitSummaryBox,
-                  { backgroundColor: colors.positiveSoft, borderColor: colors.positive },
-                ]}
-              >
-                <Text style={[styles.caption, { color: colors.positive }]}>
-                  {t(data.locale, 'homeYouAreOwedLabel')}
-                </Text>
+            <View style={[styles.splitSummaryRow, { borderTopColor: colors.border }]}>
+              <View style={styles.splitSummaryBox}>
+                <View style={styles.splitLabelRow}>
+                  <View style={[styles.splitDot, { backgroundColor: colors.positive }]} />
+                  <Text style={[styles.caption, { color: colors.textMuted }]}>
+                    {t(data.locale, 'homeYouAreOwedLabel')}
+                  </Text>
+                </View>
                 <Amount
                   amountMinor={owedToYouMinor}
                   currency={data.homeCurrency}
                   direction={owedToYouMinor > 0 ? 'owed' : 'neutral'}
                   label=""
+                  align="start"
                   testID="home-owed-to-you-amount"
                 />
               </View>
-              <View
-                style={[
-                  styles.splitSummaryBox,
-                  { backgroundColor: colors.negativeSoft, borderColor: colors.negative },
-                ]}
-              >
-                <Text style={[styles.caption, { color: colors.negative }]}>
-                  {t(data.locale, 'homeYouOweLabel')}
-                </Text>
+              <View style={[styles.splitDivider, { backgroundColor: colors.border }]} />
+              <View style={styles.splitSummaryBox}>
+                <View style={styles.splitLabelRow}>
+                  <View style={[styles.splitDot, { backgroundColor: colors.negative }]} />
+                  <Text style={[styles.caption, { color: colors.textMuted }]}>
+                    {t(data.locale, 'homeYouOweLabel')}
+                  </Text>
+                </View>
                 <Amount
                   amountMinor={youOweMinor}
                   currency={data.homeCurrency}
                   direction={youOweMinor > 0 ? 'owe' : 'neutral'}
                   label=""
+                  align="start"
                   testID="home-you-owe-amount"
                 />
               </View>
@@ -645,7 +643,7 @@ export function HomeScreen({
                     key={resolved.rootId}
                     left={<Avatar name={entry.description} size={36} />}
                     title={entry.description}
-                    subtitle={`Split: ${entry.splitType ?? 'equal'}${resolved.isDisputed ? ' • DISPUTED' : ''}`}
+                    subtitle={`Split: ${entry.splitType ?? 'equal'}${resolved.isDisputed ? ' • Disputed' : ''}`}
                     testID={`home-activity-item-${idx}`}
                     right={
                       <Amount
@@ -818,31 +816,36 @@ const styles = StyleSheet.create({
   heroCard: {
     gap: tokens.spacing.md,
   },
-  balanceRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: tokens.spacing.md,
-  },
   balanceCopy: {
-    flex: 1,
     gap: tokens.spacing.xs,
   },
   heroStatusText: {
-    fontSize: tokens.typography.sizes.subtitle,
-    fontWeight: tokens.typography.weights.bold,
+    fontSize: tokens.typography.sizes.body,
+    fontWeight: tokens.typography.weights.medium,
   },
   splitSummaryRow: {
     flexDirection: 'row',
-    gap: tokens.spacing.sm,
+    borderTopWidth: 1,
+    paddingTop: tokens.spacing.md,
+    gap: tokens.spacing.md,
   },
   splitSummaryBox: {
     flex: 1,
-    borderRadius: tokens.radius.sm,
-    borderWidth: 1,
-    padding: tokens.spacing.sm,
     gap: tokens.spacing.xs,
     alignItems: 'flex-start',
+  },
+  splitLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.spacing.sm,
+  },
+  splitDot: {
+    width: tokens.spacing.sm,
+    height: tokens.spacing.sm,
+    borderRadius: tokens.radius.pill,
+  },
+  splitDivider: {
+    width: 1,
   },
   caption: {
     fontSize: tokens.typography.sizes.caption,
