@@ -36,6 +36,9 @@ describe('download paging', () => {
     const cursor = { at: '2026-12-12T10:00:00.000Z', id: 'z' };
     const start = pullStart(cursor);
     expect(Date.parse(cursor.at) - Date.parse(start!.at)).toBe(PULL_OVERLAP_MS);
+    // The id goes to a uuid column: it must be a uuid that sorts before every real one, never ''.
+    expect(start!.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    expect(isAfterCursor({ at: start!.at, id: '00000000-0000-4000-8000-000000000001' }, start)).toBe(true);
     // Keyed apply (INSERT OR IGNORE on the idempotency key): a repeat is a no-op, an existing row stays.
     const local = new Map([['k1', 'original']]);
     const apply = (page: [string, string][]) => page.forEach(([k, v]) => !local.has(k) && local.set(k, v));

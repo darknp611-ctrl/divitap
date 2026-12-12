@@ -5,23 +5,7 @@ tags:
 ---
 # Design 1 (docs/designs/sync-1-identity-migration.md): an expense written before sign-in and one written
 # after must belong to the same person. Needs the local Supabase stack and EXPO_PUBLIC_SUPABASE_* set.
-- launchApp:
-    clearState: true
-- extendedWaitUntil:
-    visible:
-      id: "onboarding-skip-btn"
-    timeout: 30000
-- waitForAnimationToEnd:
-    timeout: 5000
-- tapOn:
-    id: "onboarding-skip-btn"
-    retryTapIfNoChange: true
-- extendedWaitUntil:
-    visible:
-      id: "welcome-continue-offline-btn"
-    timeout: 15000
-- tapOn:
-    id: "welcome-continue-offline-btn"
+- runFlow: subflows/fresh_start_offline.yaml
 - assertVisible:
     id: "juvaru-home-screen"
 
@@ -81,10 +65,7 @@ tags:
     id: "auth-consent-checkbox"
 - tapOn:
     id: "auth-signup-btn"
-- extendedWaitUntil:
-    visible:
-      id: "auth-signout-btn"
-    timeout: 20000
+- runFlow: subflows/after_signup.yaml
 - runFlow:
     when:
       visible:

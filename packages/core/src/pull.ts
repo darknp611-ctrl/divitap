@@ -18,10 +18,13 @@ export function isAfterCursor(row: PullCursor, cursor: PullCursor | null): boole
   return a > c || (a === c && row.id > cursor.id);
 }
 
+/** Lowest uuid: every id compares after it. The server column is a uuid, so '' would be refused. */
+const MIN_UUID = '00000000-0000-0000-0000-000000000000';
+
 /** Start of a run: the saved cursor moved back by the overlap window. */
 export function pullStart(cursor: PullCursor | null): PullCursor | null {
   if (!cursor) return null;
-  return { at: new Date(Date.parse(cursor.at) - PULL_OVERLAP_MS).toISOString(), id: '' };
+  return { at: new Date(Date.parse(cursor.at) - PULL_OVERLAP_MS).toISOString(), id: MIN_UUID };
 }
 
 /** PostgREST `or` filter for rows after the cursor, keyed on `column` then `id`. */

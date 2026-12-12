@@ -5,23 +5,7 @@ tags:
 ---
 # Design 4 (docs/designs/sync-4-auth-edge-cases.md): an expired reset link explains itself and offers a
 # new one, instead of doing nothing. Works with or without a backend.
-- launchApp:
-    clearState: true
-- extendedWaitUntil:
-    visible:
-      id: "onboarding-skip-btn"
-    timeout: 30000
-- waitForAnimationToEnd:
-    timeout: 5000
-- tapOn:
-    id: "onboarding-skip-btn"
-    retryTapIfNoChange: true
-- extendedWaitUntil:
-    visible:
-      id: "welcome-continue-offline-btn"
-    timeout: 15000
-- tapOn:
-    id: "welcome-continue-offline-btn"
+- runFlow: subflows/fresh_start_offline.yaml
 - openLink: "juvaru://reset-password#error=access_denied&error_code=otp_expired"
 - extendedWaitUntil:
     visible:

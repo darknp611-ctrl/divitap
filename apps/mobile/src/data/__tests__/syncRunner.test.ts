@@ -39,13 +39,19 @@ describe('sync backoff', () => {
 });
 
 describe('sync runner', () => {
-  it('starts one run for overlapping requests (a trigger and the button)', async () => {
-    const h = harness([{ transient: 0 }]);
+  it('never overlaps runs, and folds requests made during a run into one follow-up', async () => {
+    const h = harness([{ transient: 0 }, { transient: 0 }]);
     const a = h.runner.request();
     const b = h.runner.request(true);
+    const c = h.runner.request();
     expect(a).toBe(b);
-    await h.finish(a);
+    expect(a).toBe(c);
     expect(h.runs()).toBe(1);
+    await h.finish(a);
+    // The follow-up started on its own once the first run ended: one more, not two.
+    expect(h.runs()).toBe(2);
+    await h.finish(Promise.resolve());
+    expect(h.runs()).toBe(2);
   });
 
   it('counts only transient failures, and a success resets the count', async () => {

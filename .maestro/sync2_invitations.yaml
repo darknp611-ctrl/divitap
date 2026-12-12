@@ -9,23 +9,7 @@ tags:
 # (a flow-level default would override -e, so there is none).
 
 # Account A: offline group with Sam and a 30.00 dinner, then sign up (uploads the group).
-- launchApp:
-    clearState: true
-- extendedWaitUntil:
-    visible:
-      id: "onboarding-skip-btn"
-    timeout: 30000
-- waitForAnimationToEnd:
-    timeout: 5000
-- tapOn:
-    id: "onboarding-skip-btn"
-    retryTapIfNoChange: true
-- extendedWaitUntil:
-    visible:
-      id: "welcome-continue-offline-btn"
-    timeout: 15000
-- tapOn:
-    id: "welcome-continue-offline-btn"
+- runFlow: subflows/fresh_start_offline.yaml
 - tapOn:
     id: "nav-tab-groups"
 - tapOn:
@@ -78,10 +62,7 @@ tags:
     id: "auth-consent-checkbox"
 - tapOn:
     id: "auth-signup-btn"
-- extendedWaitUntil:
-    visible:
-      id: "auth-signout-btn"
-    timeout: 20000
+- runFlow: subflows/after_signup.yaml
 - runFlow:
     when:
       visible:
@@ -134,23 +115,7 @@ tags:
     timeout: 20000
 
 # Account B, on a fresh install: signs up with the invited email.
-- launchApp:
-    clearState: true
-- extendedWaitUntil:
-    visible:
-      id: "onboarding-skip-btn"
-    timeout: 30000
-- waitForAnimationToEnd:
-    timeout: 5000
-- tapOn:
-    id: "onboarding-skip-btn"
-    retryTapIfNoChange: true
-- extendedWaitUntil:
-    visible:
-      id: "welcome-continue-offline-btn"
-    timeout: 15000
-- tapOn:
-    id: "welcome-continue-offline-btn"
+- runFlow: subflows/fresh_start_offline.yaml
 - tapOn:
     id: "nav-tab-settings"
 - tapOn:
@@ -173,10 +138,7 @@ tags:
     id: "auth-consent-checkbox"
 - tapOn:
     id: "auth-signup-btn"
-- extendedWaitUntil:
-    visible:
-      id: "auth-signout-btn"
-    timeout: 20000
+- runFlow: subflows/after_signup.yaml
 - runFlow:
     when:
       visible:
@@ -211,9 +173,10 @@ tags:
 
 # Design 3 + 5: with no button press, automatic sync downloads the group. B claimed Sam, so B owes
 # the owner half of the 30.00 dinner, shown with both account names.
-- extendedWaitUntil:
-    visible:
+- scrollUntilVisible:
+    element:
       id: "group-item-0"
+    direction: DOWN
     timeout: 30000
 - tapOn:
     id: "group-item-0"

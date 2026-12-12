@@ -461,7 +461,9 @@ function JuvaruAppShell() {
           await pullFromSupabase();
         } catch (err) {
           transient += 1;
-          error = err instanceof Error ? err.message : String(err);
+          // Server errors are plain objects ({ message, code }), not Error instances.
+          const e = err as { message?: unknown; code?: unknown };
+          error = typeof e?.message === 'string' ? e.message : JSON.stringify(err);
         }
         const session = await getCurrentSession();
         if (session) await setAppSetting('last_sync', { atMs: Date.now(), ok: transient === 0, error });

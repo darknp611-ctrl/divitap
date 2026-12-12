@@ -14,7 +14,8 @@ export interface SyncRunnerDeps {
 }
 
 /**
- * One sync at a time (Design 5): overlapping requests share the run in flight. After failed runs,
+ * One sync at a time (Design 5). A request during a run is not lost: all such requests collapse into one
+ * follow-up run, so a change made mid-run (joining a group) still syncs. After failed runs,
  * automatic requests wait with backoff and one timer retries; a forced request ("Sync now") skips the wait.
  */
 export function createSyncRunner(deps: SyncRunnerDeps) {
@@ -26,6 +27,7 @@ export function createSyncRunner(deps: SyncRunnerDeps) {
   let notBefore = 0;
   let timer: unknown = null;
   let paused = false;
+  let again: { force: boolean } | null = null;
 
   const schedule = () => {
     if (paused || timer !== null || failures === 0) return;
@@ -36,7 +38,10 @@ export function createSyncRunner(deps: SyncRunnerDeps) {
   };
 
   const request = (force = false): Promise<void> => {
-    if (inFlight) return inFlight;
+    if (inFlight) {
+      again = { force: force || (again?.force ?? false) };
+      return inFlight;
+    }
     if (!force && now() < notBefore) {
       schedule();
       return Promise.resolve();
@@ -56,6 +61,9 @@ export function createSyncRunner(deps: SyncRunnerDeps) {
       })
       .finally(() => {
         inFlight = null;
+        const next = again;
+        again = null;
+        if (next) void request(next.force);
       });
     return inFlight;
   };
