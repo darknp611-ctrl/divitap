@@ -94,3 +94,10 @@
 - Upgraded notification & popup routing (`App.tsx`, `CaptureStore.kt`, `JuvaruNotificationListenerService.kt`, `JuvaruQuickActionReceiver.kt`, `CaptureQuickPopupActivity.kt`, `NotificationParserTest.kt`) to pre-select ONLY the top 2 most-used groups (`SNA`, `Homs`), track headless & ledger usage counts, and filter/suggest matching groups & friends when typing a letter like `"M"` in `Split/Group` or the live-searchable quick popup.
 - Created interactive Phase 2 preview (`docs/PHASE2_WIREFRAMES.html`) comparing 2 teal-anchored palette options (Light & Dark) across all 9 wireframes (`Home`, `Item box item`, `Add/Split`, `Friends`, `Groups`, `Group detail`, `Personal`, `Settings`, `My ID`) ahead of Phase 2.
 - Verified `npm run lint`, `npm run typecheck`, `npm run test` (`11 files / 40 tests`), `:juvaru-capture:testDebugUnitTest` (`7/7`), `:app:assembleDebug`, and installed onto `R3CXB03JJ0F` (`Performing Streamed Install` -> `Success`, confirmed `Top groups: SNA, Homs`). Real physical purchase & post-reboot physical Samsung test remain with the user.
+
+
+## 2026-12-11 - Store readiness, backend sync/deletion fixes, redesign pass
+- Release signing via `JUVARU_UPLOAD_*`, new brand assets (`design/generate-brand-assets.py`, `design/store/`), permission cleanup, `allowBackup=false`, battery settings intent, `release.yml`.
+- Migration `20261208000005`: Data API grants, TEXT idempotency keys (capture-route keys were not UUIDs), account deletion also scrubs `auth.users`. DB tests extended.
+- Core: `classifySyncError`, `PERMANENT_ERROR` -> `FAILED`. Client: skip upload when signed out or when an entry predates sign-in.
+- UI: ink-blue single-brand palette, calmer Home hero, `Logo`, sentence-case statuses. All 45 unit tests pass.

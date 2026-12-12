@@ -21,7 +21,8 @@ Juvaru is a free, privacy-first personal and shared expense app built on a local
 
 ## 4. Your Controls: Export & Account Deletion
 - **Export:** You can export all local data (groups, friends, ledger history, personal spaces, budgets, recurring rules, merchant rules, balance links, and consent records) as JSON at any time in **Settings -> Privacy & Data**.
-- **Delete & Anonymize:** You can delete your private data at any time in **Settings -> Privacy & Data**. Deleting your account permanently removes your private personal spaces, entries, budgets, merchant rules, balance links, and consent records, and anonymizes your display name in shared ledgers to `"Deleted user"`.
+- **Delete & Anonymize:** You can delete your private data at any time in **Settings -> Privacy & Data**. Deleting your account permanently removes your private personal spaces, entries, budgets, merchant rules, balance links, and consent records, replaces your sign-in email with a placeholder, removes your password and active sessions so the account can no longer be used, and anonymizes your display name in shared ledgers to `"Deleted user"`. Expenses you shared with other people stay in their group history (with your name anonymized) so their balances remain correct.
+- **Request deletion without the app:** see [Delete your account](DELETE_ACCOUNT.md).
 
 ## 5. Contact
-For privacy questions or data requests, contact the Juvaru maintainers via the project support channel listed on the Google Play store listing.
+For privacy questions or data requests, email **[SUPPORT EMAIL: fill in before publishing]**.

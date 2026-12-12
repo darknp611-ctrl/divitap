@@ -1,10 +1,9 @@
 # Handoff
-- **Branch:** `phase/1-instant-capture-currency` (notification top-2 groups + `"M"` suggestion upgrade installed on `R3CXB03JJ0F`; Phase 2 design preview ready for choice).
-- **Implemented:**
-  - Notification & popup upgrade: pre-selects ONLY top 2 most-used groups (`CaptureStore.topMostUsedGroups(limit=2)` sorted by ledger + headless usage frequency), `Split/Group` inline `RemoteInput` matching (`findMatchingTargets` updates notification pills & opens live-filtered `CaptureQuickPopupActivity` with search box when 2+ or 0 matches).
-  - Verified after final edit: `npm run lint`, `npm run typecheck`, `npm run test` (`11 files / 40 tests`), `:juvaru-capture:testDebugUnitTest` (`7/7`), `:app:assembleDebug`, and APK install + notification verification on `R3CXB03JJ0F` (`Top groups: SNA, Homs (or tap Split/Group to search)`).
-  - Phase 2 preparation (no Phase 2 code written yet): `docs/PHASE2_WIREFRAMES.html` created with Palette Option A & Option B (Light + Dark) and all 9 screen wireframes.
-- **Exact Commands:**
-  - `npm run lint; npm run typecheck; npm run test`
-  - `cd apps/mobile/android && .\gradlew.bat :juvaru-capture:testDebugUnitTest :app:assembleDebug --no-daemon`
-- **Human To-Do:** Choose **Palette Option A or B** (and confirm wireframes in `docs/PHASE2_WIREFRAMES.html`), and run your real Samsung Wallet + phone restart test when ready to green-light Phase 2 coding.
+- **Branch:** `phase/2-splitwise-redesign` (uncommitted working tree; see "Changed" below).
+- **Done in this pass (verified: lint, typecheck, 45 unit tests, DB tests on embedded Postgres in both a plain and a Supabase-like setup):**
+  - Play Store blockers: release signing from env/gradle properties (`plugins/withJuvaruCapture.js`), new icon/adaptive icon/splash, permissions cleanup and `allowBackup=false` (`app.json`), battery settings intent instead of the restricted permission, `expo-splash-screen` added, account deletion scrubs the auth identity, CI permissions narrowed, `release.yml` builds a signed `.aab`.
+  - Backend: migration `20261208000005` (Data API grants for `juvaru`, idempotency keys as TEXT, account deletion), `supabase/config.jsonc` exposes the `juvaru` schema, sync errors classified (`classifySyncError`), signed-out and pre-sign-in entries no longer burn retries.
+  - Design: new palette and radii in `design/tokens.json`, Home balance hero, Welcome screen logo (`Logo` component), sentence-case status labels, `docs/DESIGN.md` rewritten.
+- **Human To-Do:** see `docs/RELEASE.md` (create upload key, secrets, Pages, support email, Supabase dashboard settings). Run `npx expo prebuild --platform android --clean` before the next build. Install the new dependency with `npm install`. Look at every screen on a device: the redesign has not been seen rendered.
+- **Known gaps (not fixed):** sign-in does not migrate `local-me` data to the real user id, groups/friends/members are never uploaded and nothing is pulled down (shared sync is one-way and ledger-only), password-reset deep link has no in-app handler, only `en` and `fr`, most screens use hardcoded English Title Case labels, list screens use `ScrollView`.
+- **Exact Commands:** `npm run lint; npm run typecheck; npm run test` and `npm run test:db` (needs `psql`).

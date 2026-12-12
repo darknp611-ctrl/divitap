@@ -17,3 +17,7 @@ supabase/.branches/
 *.keystore
 *.jks
 ~$*.docx
+
+# Local tooling: graphify map and EGM working drafts
+graphify-out/
+.dev/
