@@ -1,6 +1,6 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
-import type { LedgerEntry, OutboxMutation, SyncTransportResult } from '@juvaru/core';
+import { classifySyncError, type LedgerEntry, type OutboxMutation, type SyncTransportResult } from '@juvaru/core';
 import { getPendingOutbox, saveOutboxReconciliation } from './localDb';
 
 const secureAuthStorage = {
@@ -118,13 +118,11 @@ export async function pushOutboxMutation(item: OutboxMutation): Promise<SyncTran
     if (!error) {
       return { status: 'APPLIED', serverVersion: entry.version };
     }
-    if (error.code === '23505') {
-      return { status: 'DUPLICATE_IDEMPOTENCY', serverVersion: entry.version };
-    }
-    return { status: 'TRANSIENT_ERROR', errorMessage: error.message };
+    return classifySyncError(error.code, error.message, entry.version);
   }
 
-  return { status: 'TRANSIENT_ERROR', errorMessage: `Unsupported entityType: ${item.entityType}` };
+  // Only ledger entries are ever queued today; anything else would otherwise retry forever.
+  return { status: 'PERMANENT_ERROR', errorMessage: `Unsupported entityType: ${item.entityType}` };
 }
 
 export async function flushOutboxToSupabase(): Promise<{
@@ -138,7 +136,19 @@ export async function flushOutboxToSupabase(): Promise<{
   let conflicts = 0;
   let remaining = 0;
 
+  // Signed out: nothing can be uploaded, so do not burn retries on guaranteed rejections.
+  const session = await getCurrentSession();
+  if (!session) {
+    return { attempted: 0, synced: 0, conflicts: 0, pending: pendingItems.length };
+  }
+
   for (const item of pendingItems) {
+    // Entries written before sign-in carry the local placeholder user id, which the server rejects.
+    const createdBy = (item.payload as { createdBy?: string } | null)?.createdBy;
+    if (createdBy && createdBy !== session.user.id) {
+      remaining += 1;
+      continue;
+    }
     const result = await pushOutboxMutation(item);
     const updated = await saveOutboxReconciliation(item, result, Date.now());
     if (updated.status === 'SYNCED') synced += 1;

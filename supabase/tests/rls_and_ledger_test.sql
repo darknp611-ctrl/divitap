@@ -185,4 +185,30 @@ BEGIN
   IF lcount <> 1 THEN RAISE EXCEPTION 'Expected shared ledger history preserved on account deletion'; END IF;
 END $$;
 
+-- The login identity must no longer carry the person's email.
+RESET ROLE;
+DO $$
+DECLARE
+  remaining TEXT;
+BEGIN
+  SELECT email INTO remaining FROM auth.users WHERE id = '11111111-1111-1111-1111-111111111111';
+  IF remaining IS NULL OR remaining LIKE '%usera@example.com%' OR remaining NOT LIKE 'deleted-%@deleted.invalid' THEN
+    RAISE EXCEPTION 'Expected auth email scrubbed on account deletion, got %', remaining;
+  END IF;
+END $$;
+
+-- Data API grants: when the Supabase roles exist, the append-only tables must stay insert-only.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    IF has_table_privilege('authenticated', 'juvaru.ledger_entries', 'UPDATE')
+       OR has_table_privilege('authenticated', 'juvaru.audit_log', 'DELETE') THEN
+      RAISE EXCEPTION 'authenticated must not UPDATE/DELETE append-only tables';
+    END IF;
+    IF NOT has_table_privilege('authenticated', 'juvaru.ledger_entries', 'INSERT') THEN
+      RAISE EXCEPTION 'authenticated must be able to INSERT ledger entries';
+    END IF;
+  END IF;
+END $$;
+
 ROLLBACK;
