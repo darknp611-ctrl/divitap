@@ -3,6 +3,7 @@
 - Step 1 (colours): spec `.dev/docs/color-roles.md` reviewed, preview `.dev/docs/color-preview.html`, **waiting for owner approval**. Electric aqua = #7DF9FF.
 - Step 2 (backend/sync): attack test + RLS fix committed; share-token fix committed. Five designs in `.dev/docs/sync-*.md` reviewed, **waiting for owner approval**. Owner decided 2026-12-11: personal data stays local (D-b); people join groups only by accepting an invitation sent by link/code, email or phone number, with an optional verified phone on the account (D-a). Owner setup needed: email confirmation on + SMTP provider, SMS provider for phone.
 - Known open security issue: `group_members_insert` / `group_members_update` are too loose (see sync-2 D-a). Fix ships with Design 2.
+- Owner request for Step 3 (2026-12-11): replace Home's "Add expense" button with a round + button at the bottom right; tapping it lists the user's three most-used groups (existing `groupUsage` ranking in `App.tsx`) plus "Other". Use the existing `FloatingActionButton` from `packages/ui`.
 - Next: owner approvals, then implement colours and designs 1 -> 5 in order; Steps 3 and 4 after.
 
 # Handoff
