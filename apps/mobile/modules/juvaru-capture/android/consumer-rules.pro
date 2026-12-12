@@ -3,4 +3,7 @@
 # Expo calls JuvaruCaptureModule through its module registry, and CaptureStore persists enum
 # names (status, decision) in SQLite and reads them back with valueOf.
 -keep class com.juvaru.capture.** { *; }
--keepclassmembers enum com.juvaru.capture.** { *; }
+
+# ML Kit text recognition (receipt scan) creates its component registrars by reflection; R8 full mode
+# strips their unused no-arg constructors, and scanning then fails only in release builds.
+-keep class com.google.mlkit.**.*Registrar { public <init>(); }

@@ -15,7 +15,7 @@
 3. Run the workflow **Release bundle** (Actions tab) and download `juvaru-release-aab`.
 4. Local alternative (Windows PowerShell):
    `$env:JUVARU_UPLOAD_STORE_FILE="C:\path\juvaru-upload.keystore"; $env:JUVARU_UPLOAD_STORE_PASSWORD="..."; $env:JUVARU_UPLOAD_KEY_ALIAS="juvaru"; $env:JUVARU_UPLOAD_KEY_PASSWORD="..."; cd apps\mobile\android; .\gradlew.bat bundleRelease`
-   Without those variables the build silently falls back to the debug key, and Play will reject it.
+   Without those variables `bundleRelease` and `assembleRelease` stop with an error. For a local test build only, add `-PallowDebugSignedRelease=true`: it signs with the debug key, and Play rejects it. Never upload or share that build.
 
 ## Supabase before going live
 - Apply all migrations including `20261208000005_api_grants_and_account_deletion.sql`.

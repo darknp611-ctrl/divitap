@@ -221,7 +221,7 @@ function withJuvaruCapture(config) {
     }
     if (!contents.includes('JUVARU_UPLOAD_STORE_FILE')) {
       // Release signing: reads the upload key from gradle properties or env, never from git.
-      // shortcut: falls back to the debug key when no upload key is set, so local release builds still run; Play rejects those.
+      // Without an upload key the release build uses the debug key, but only when -PallowDebugSignedRelease=true (guard below).
       contents = contents.replace(
         'signingConfigs {',
         `signingConfigs {
@@ -237,8 +237,22 @@ function withJuvaruCapture(config) {
       );
       contents = contents.replace(
         /(release \{\s*\/\/ Caution![^]*?)signingConfig signingConfigs\.debug/,
-        '$1signingConfig (findProperty(\'JUVARU_UPLOAD_STORE_FILE\') ?: System.getenv(\'JUVARU_UPLOAD_STORE_FILE\')) ? signingConfigs.release : signingConfigs.debug'
+        '$1signingConfig((findProperty(\'JUVARU_UPLOAD_STORE_FILE\') ?: System.getenv(\'JUVARU_UPLOAD_STORE_FILE\')) ? signingConfigs.release : signingConfigs.debug)'
       );
+    }
+    if (!contents.includes('allowDebugSignedRelease')) {
+      // Never produce a debug-signed release by accident: fail before any work unless the upload key
+      // is set, or a local smoke test opts in with -PallowDebugSignedRelease=true.
+      contents += `
+gradle.taskGraph.whenReady { graph ->
+    def hasUploadKey = findProperty('JUVARU_UPLOAD_STORE_FILE') ?: System.getenv('JUVARU_UPLOAD_STORE_FILE')
+    def allowDebugSigned = (findProperty('allowDebugSignedRelease') ?: 'false').toString().toBoolean()
+    def buildsRelease = graph.allTasks.any { it.project == project && it.name ==~ /(bundle|assemble|package)Release/ }
+    if (buildsRelease && !hasUploadKey && !allowDebugSigned) {
+        throw new GradleException('Release build has no upload key. Set JUVARU_UPLOAD_STORE_FILE and the other JUVARU_UPLOAD_* values (docs/RELEASE.md), or pass -PallowDebugSignedRelease=true for a local test build that must never be uploaded.')
+    }
+}
+`;
     }
     if (!contents.includes('testInstrumentationRunner')) {
       contents = contents.replace(
