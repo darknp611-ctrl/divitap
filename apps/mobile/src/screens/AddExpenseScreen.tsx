@@ -79,9 +79,9 @@ export function AddExpenseScreen({
   const { colors } = useTheme();
 
   const initialAmount = editTarget
-    ? formatMinorPlain(editTarget.amountMinor)
+    ? formatMinorPlain(editTarget.amountMinor, editTarget.currency)
     : prefillAmountMinor !== undefined && prefillAmountMinor > 0
-    ? formatMinorPlain(prefillAmountMinor)
+    ? formatMinorPlain(prefillAmountMinor, prefillCurrency ?? data.homeCurrency)
     : '';
 
   const [amountText, setAmountText] = useState(initialAmount);
@@ -210,7 +210,7 @@ export function AddExpenseScreen({
   };
 
   const handleAddItemLine = () => {
-    const minor = parseMajorToMinor(draftItemAmount);
+    const minor = parseMajorToMinor(draftItemAmount, currency, data.locale);
     if (minor === null || minor <= 0) {
       setErrorMsg('Enter a positive item amount.');
       return;
@@ -225,7 +225,7 @@ export function AddExpenseScreen({
   };
 
   const splitComputation = useMemo((): { shares: SplitShare[]; error: string | null } => {
-    const parsedTotal = parseMajorToMinor(amountText);
+    const parsedTotal = parseMajorToMinor(amountText, currency, data.locale);
     if (parsedTotal === null || parsedTotal <= 0) {
       return { shares: [], error: 'Enter a valid positive total amount.' };
     }
@@ -240,15 +240,15 @@ export function AddExpenseScreen({
         case 'exact': {
           const allocs = effectiveSelectedIds.map((pid) => ({
             participantId: pid,
-            amountMinor: parseMajorToMinor(exactTexts[pid] ?? '0') ?? -1,
+            amountMinor: parseMajorToMinor(exactTexts[pid] ?? '0', currency, data.locale) ?? -1,
           }));
           return { shares: splitExact(parsedTotal, allocs), error: null };
         }
         case 'percent': {
           const allocs = effectiveSelectedIds.map((pid) => ({
             participantId: pid,
-            // parseMajorToMinor("50") -> 5000 bps = 50.00% without floats
-            basisPoints: parseMajorToMinor(percentTexts[pid] ?? '0') ?? -1,
+            // Percent as basis points: two decimals whatever the currency, "50" -> 5000 = 50.00%
+            basisPoints: parseMajorToMinor(percentTexts[pid] ?? '0', 'USD', data.locale) ?? -1,
           }));
           return { shares: splitPercent(parsedTotal, allocs), error: null };
         }
@@ -263,7 +263,7 @@ export function AddExpenseScreen({
           const allocs = effectiveSelectedIds.map((pid) => {
             const raw = (adjustTexts[pid] ?? '0').trim();
             const isNeg = raw.startsWith('-');
-            const absMinor = parseMajorToMinor(isNeg ? raw.slice(1) : raw);
+            const absMinor = parseMajorToMinor(isNeg ? raw.slice(1) : raw, currency, data.locale);
             return {
               participantId: pid,
               adjustmentMinor: absMinor === null ? Number.NaN : isNeg ? -absMinor : absMinor,
@@ -272,13 +272,13 @@ export function AddExpenseScreen({
           return { shares: splitAdjustment(parsedTotal, allocs), error: null };
         }
         case 'manual_itemized': {
-          const extraMinor = parseMajorToMinor(extraTaxText) ?? 0;
+          const extraMinor = parseMajorToMinor(extraTaxText, currency, data.locale) ?? 0;
           const shares = splitManualItemized(itemLines, extraMinor, effectiveSelectedIds);
           const sum = shares.reduce((acc, s) => acc + s.shareMinor, 0);
           if (sum !== parsedTotal) {
             return {
               shares,
-              error: `Itemized total (${formatMinorPlain(sum)}) must equal ${formatMinorPlain(parsedTotal)}.`,
+              error: `Itemized total (${formatMinorPlain(sum, currency)}) must equal ${formatMinorPlain(parsedTotal, currency)}.`,
             };
           }
           return { shares, error: null };
@@ -325,7 +325,7 @@ export function AddExpenseScreen({
   }, [currency, data.homeCurrency, exchangeRateMicrosText]);
 
   const convertedHomePreviewMinor = useMemo(() => {
-    const parsedTotal = parseMajorToMinor(amountText);
+    const parsedTotal = parseMajorToMinor(amountText, currency, data.locale);
     if (parsedTotal === null || parsedTotal <= 0 || parsedRateMicros === null) return null;
     return convertAmountMinor(parsedTotal, parsedRateMicros);
   }, [amountText, parsedRateMicros]);
@@ -336,7 +336,7 @@ export function AddExpenseScreen({
   );
 
   const handleSave = async () => {
-    const totalMinor = parseMajorToMinor(amountText);
+    const totalMinor = parseMajorToMinor(amountText, currency, data.locale);
     if (totalMinor === null || totalMinor <= 0) {
       setErrorMsg('Enter a positive amount first.');
       return;

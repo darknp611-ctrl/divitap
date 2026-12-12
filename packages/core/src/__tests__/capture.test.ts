@@ -205,3 +205,13 @@ describe('capture state machine and dedup', () => {
     }
   });
 });
+
+describe('capture amounts with thousands separators', () => {
+  const parse = (text: string) =>
+    parseNotification({ packageName: 'com.google.android.apps.walletnfcrel', title: 'Paid', text, timestampMs: 0 });
+  it('reads $1,234.56 and 1.234,56 € in full instead of the first digits', () => {
+    expect(parse('You paid $1,234.56 at Best Buy')).toMatchObject({ shouldCapture: true, capture: { amountMinor: 123456 } });
+    expect(parse('Zahlung 1.234,56 € bei MediaMarkt')).toMatchObject({ shouldCapture: true, capture: { amountMinor: 123456 } });
+    expect(parse('You paid $14.50 at Cafe')).toMatchObject({ capture: { amountMinor: 1450 } });
+  });
+});

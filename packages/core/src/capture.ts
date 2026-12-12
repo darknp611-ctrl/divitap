@@ -1,3 +1,5 @@
+import { currencyExponent, parseAmountToMinor } from './money';
+
 export type CaptureStatus =
   | 'DETECTED'
   | 'PENDING'
@@ -113,13 +115,13 @@ const AMOUNT_PATTERNS: ReadonlyArray<{
   readonly regex: RegExp;
   readonly defaultCurrency?: string;
 }> = [
-  // e.g. CA$28.40, US$14.50, $14.50, £6.80, €18.50
+  // e.g. CA$28.40, US$14.50, $14.50, £6.80, €18.50, $1,234.56 (thousands separators allowed)
   {
-    regex: /(CA\$|CAD|US\$|USD|\$|£|GBP|€|EUR)\s*([0-9]+(?:[.,][0-9]{2}))/i,
+    regex: /(CA\$|CAD|US\$|USD|\$|£|GBP|€|EUR)\s*([0-9]{1,3}(?:[.,\u00a0\u202f][0-9]{3})+(?:[.,][0-9]{2})?|[0-9]+(?:[.,][0-9]{2}))/i,
   },
   // e.g. 18,50 € or 42,90 $ CAD or 12,00 EUR
   {
-    regex: /([0-9]+(?:[.,][0-9]{2}))\s*(€|EUR|£|GBP|\$\s*CAD|CAD|\$|USD)/i,
+    regex: /([0-9]{1,3}(?:[.,\u00a0\u202f][0-9]{3})+(?:[.,][0-9]{2})?|[0-9]+(?:[.,][0-9]{2}))\s*(€|EUR|£|GBP|\$\s*CAD|CAD|\$|USD)/i,
   },
 ];
 
@@ -140,11 +142,6 @@ function resolveCurrency(
   return fallbackCurrency.trim().toUpperCase() || 'USD';
 }
 
-function parseAmountMinor(rawAmount: string): number {
-  const normalized = rawAmount.replace(',', '.');
-  const [wholePart, fracPart = '00'] = normalized.split('.');
-  return Number.parseInt(wholePart, 10) * 100 + Number.parseInt(fracPart.padEnd(2, '0').slice(0, 2), 10);
-}
 
 function detectStatus(text: string): CaptureStatus {
   if (/\b(refund|refunded|remboursement)\b/i.test(text)) return 'REFUNDED';
@@ -267,8 +264,8 @@ export function parseNotification(
         const firstIsAmount = /^[0-9]/.test(m[1]);
         const rawAmount = firstIsAmount ? m[1] : m[2];
         const rawCurrency = firstIsAmount ? m[2] : m[1];
-        amountMinor = parseAmountMinor(rawAmount);
         currency = resolveCurrency(rawCurrency, source, fallbackCurrency);
+        amountMinor = parseAmountToMinor(rawAmount, { exponent: currencyExponent(currency) });
         break;
       }
     }

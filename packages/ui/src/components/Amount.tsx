@@ -1,4 +1,5 @@
 import React from 'react';
+import { currencyExponent, formatMinorUnits } from '@juvaru/core';
 import { StyleSheet, Text, View } from 'react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
@@ -23,7 +24,7 @@ export function Amount({
   testID,
 }: AmountProps) {
   const { colors } = useTheme();
-  const absMajor = (Math.abs(amountMinor) / 100).toFixed(2);
+  const absMajor = formatMinorUnits(Math.abs(amountMinor), currencyExponent(currency));
   const sign = direction === 'owed' ? '+' : direction === 'owe' ? '−' : '';
   const defaultLabel =
     direction === 'owed' ? 'owed to you' : direction === 'owe' ? 'you owe' : '';

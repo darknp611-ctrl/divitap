@@ -1,4 +1,5 @@
 import React from 'react';
+import { currencyExponent, formatMinorUnits } from '@juvaru/core';
 import { StyleSheet, Text, View } from 'react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
@@ -22,7 +23,7 @@ export function BalanceChip({
   const resolvedDirection =
     direction ?? (amountMinor > 0 ? 'owed' : amountMinor < 0 ? 'owe' : 'settled');
 
-  const absMajor = (Math.abs(amountMinor) / 100).toFixed(2);
+  const absMajor = formatMinorUnits(Math.abs(amountMinor), currencyExponent(currency));
   const sign = resolvedDirection === 'owed' ? '+' : resolvedDirection === 'owe' ? '−' : '';
   const defaultLabel =
     resolvedDirection === 'owed'

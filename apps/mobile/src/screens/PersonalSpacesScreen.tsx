@@ -132,7 +132,7 @@ export function PersonalSpacesScreen({
 
   const handleAddEntry = async () => {
     if (!activeSpace) return;
-    const amountMinor = parseMajorToMinor(amountText);
+    const amountMinor = parseMajorToMinor(amountText, spaceCurrency, data.locale);
     if (amountMinor === null || amountMinor <= 0) {
       setErrorMsg('Enter a positive amount (e.g. 18.50).');
       return;
@@ -168,7 +168,7 @@ export function PersonalSpacesScreen({
 
   const handleSaveBudget = async () => {
     if (!activeSpace) return;
-    const limitMinor = parseMajorToMinor(budgetLimitText);
+    const limitMinor = parseMajorToMinor(budgetLimitText, spaceCurrency, data.locale);
     if (limitMinor === null || limitMinor <= 0) {
       setErrorMsg('Enter a positive budget limit (e.g. 200.00).');
       return;

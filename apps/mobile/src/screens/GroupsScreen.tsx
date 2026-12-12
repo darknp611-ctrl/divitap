@@ -21,6 +21,7 @@ import {
 } from '@juvaru/ui';
 import { InviteCard, JoinCard } from '../components/GroupInvites';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { formatMinorPlain } from '../utils/formatting';
 import type { GroupMode } from '../data/localDb';
 import { t, type AppLocale } from '../i18n';
 import type { AppDataSnapshot, Route } from '../types/navigation';
@@ -444,7 +445,7 @@ export function GroupsScreen({
                 <View key={rule.id} style={styles.recurringRow} testID={`group-recurring-item-${idx}`}>
                   <Toggle
                     label={`${rule.description} (${rule.frequency})`}
-                    description={`${rule.currency} ${(rule.amountMinor / 100).toFixed(2)}`}
+                    description={`${rule.currency} ${formatMinorPlain(rule.amountMinor, rule.currency)}`}
                     value={rule.active}
                     testID={`group-recurring-toggle-${idx}`}
                     onValueChange={(next) => void onToggleRecurringRule(rule.id, next)}

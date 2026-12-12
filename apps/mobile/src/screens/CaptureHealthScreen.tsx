@@ -84,7 +84,8 @@ export function CaptureHealthScreen({
         if (onRefreshCaptures) await onRefreshCaptures();
         setScanStatus(
           `${res.merchant} • ${res.currency ?? data.homeCurrency} ${formatMinorPlain(
-            res.amountMinor ?? 0
+            res.amountMinor ?? 0,
+            res.currency ?? data.homeCurrency
           )} — ${t(data.locale, 'receiptScanSuccess')}`
         );
       } else {
@@ -133,7 +134,8 @@ export function CaptureHealthScreen({
           }
           setScanStatus(
             `${nativeRes.merchant} • ${nativeRes.currency} ${formatMinorPlain(
-              nativeRes.amountMinor
+              nativeRes.amountMinor,
+              nativeRes.currency
             )} — ${t(data.locale, 'receiptScanSuccess')}`
           );
           return;
@@ -156,7 +158,8 @@ export function CaptureHealthScreen({
       await onQueueParsedCapture(parsed.capture);
       setScanStatus(
         `${parsed.capture.merchant} • ${parsed.capture.currency} ${formatMinorPlain(
-          parsed.capture.amountMinor
+          parsed.capture.amountMinor,
+          parsed.capture.currency
         )} — ${t(data.locale, 'receiptScanSuccess')}`
       );
     } finally {

@@ -12,5 +12,8 @@
     "react": "*",
     "react-native": "*",
     "react-native-svg": "*"
+  },
+  "dependencies": {
+    "@juvaru/core": "*"
   }
 }
