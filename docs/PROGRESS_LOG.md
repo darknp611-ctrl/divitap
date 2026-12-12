@@ -108,3 +108,4 @@
 - Five sync/auth designs drafted in `.dev/docs/sync-1..5-*.md` and reviewed by six goldfish reviewers. All findings resolved. Waiting for owner approval; nothing implemented.
 - Open issue in the live schema (not yet fixed, needs owner decision D-a in sync-2): a group creator can insert a member row with any user id, and any member can rewrite other members' rows. Harmless while groups never upload; must be fixed before Design 2 ships.
 - Checks: lint 0, typecheck 0, unit 13 files / 48 tests, test:db 3 files pass.
+- Owner decisions recorded in sync-2: personal data stays on the phone; group joining by invitation (link/code, email, optional verified phone). Invitation design reviewed; 3 blockers fixed in the doc (email confirmation is off locally, accept must not let the caller pick the member row, invites readable only by the inviter). Colour preview page added in `.dev/docs/color-preview.html`.
