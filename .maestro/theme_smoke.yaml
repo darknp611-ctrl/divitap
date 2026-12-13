@@ -3,8 +3,10 @@ tags:
   - smoke
 ---
 - launchApp
-- assertVisible:
-    id: "juvaru-home-screen"
+- extendedWaitUntil:
+    visible:
+      id: "juvaru-home-screen"
+    timeout: 30000
 - tapOn:
     id: "nav-tab-settings"
 - assertVisible:

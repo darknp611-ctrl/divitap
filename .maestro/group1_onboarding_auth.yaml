@@ -26,8 +26,17 @@ tags:
 - tapOn:
     id: "welcome-locale-chip"
 - assertVisible: "Créer un compte"
+# The chip now cycles through 8 languages, so restart fresh to get back to English.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-skip-btn"
+    timeout: 30000
 - tapOn:
-    id: "welcome-locale-chip"
+    id: "onboarding-skip-btn"
+- assertVisible:
+    id: "welcome-screen"
 - assertVisible: "Create account"
 - tapOn:
     id: "welcome-replay-guide-btn"

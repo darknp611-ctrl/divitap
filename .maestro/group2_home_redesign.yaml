@@ -19,8 +19,10 @@ tags:
 - assertVisible:
     id: "home-receipt-ocr-btn"
 - pressKey: back
-- assertVisible:
-    id: "home-empty-activity"
+- scrollUntilVisible:
+    element:
+      id: "home-empty-activity"
+    direction: DOWN
 - scrollUntilVisible:
     element:
       id: "home-debug-toggle-header"
