@@ -74,7 +74,8 @@ export function Button({
   const palette = resolveColors();
 
   return (
-    <View>
+    // `style` sizes the whole button (e.g. flex: 1 in a row); on the inner Pressable alone it had no effect.
+    <View style={style}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={
@@ -93,7 +94,6 @@ export function Button({
             borderColor: palette.border,
             opacity: disabled ? 0.72 : pressed ? 0.85 : 1,
           },
-          style,
         ]}
       >
         {icon}

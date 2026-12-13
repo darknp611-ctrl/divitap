@@ -438,7 +438,7 @@ export function FriendsScreen({
           testID="friend-email-input"
         />
         <View style={styles.sheetActions}>
-          <Button label="Cancel" variant="secondary" style={styles.flex} onPress={() => setAddOpen(false)} testID="add-friend-cancel-btn" />
+          <Button label="Cancel" variant="destructive" onPress={() => setAddOpen(false)} testID="add-friend-cancel-btn" />
           <Button
             label="Add Friend"
             disabled={busy || !name.trim()}
