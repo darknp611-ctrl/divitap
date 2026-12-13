@@ -25,7 +25,7 @@
         "android.permission.USE_FINGERPRINT"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#2A47C7",
+        "backgroundColor": "#40D8EC",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -56,11 +56,11 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
-          "imageWidth": 160,
-          "backgroundColor": "#F6F6F3",
+          "imageWidth": 220,
+          "backgroundColor": "#40D8EC",
           "dark": {
             "image": "./assets/splash-icon-dark.png",
-            "backgroundColor": "#0E0F12"
+            "backgroundColor": "#40D8EC"
           }
         }
       ]

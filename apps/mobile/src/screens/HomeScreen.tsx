@@ -39,6 +39,7 @@ import {
   Toggle,
   tokens,
   useTheme,
+  Logo,
 } from '@divitap/ui';
 import { t } from '../i18n';
 import type { AppDataSnapshot, Route } from '../types/navigation';
@@ -268,7 +269,7 @@ export function HomeScreen({
             colors={[colors.heroStart, colors.heroMid, colors.heroEnd]}
             style={[styles.logoTile, { shadowColor: colors.primaryFill }]}
           >
-            <Text style={[styles.logoLetter, { color: colors.onTile }]}>D</Text>
+            <Logo size={40} markOnly />
           </GradientSurface>
           <View
             style={[styles.logoDot, { backgroundColor: colors.badge, borderColor: colors.background }]}
