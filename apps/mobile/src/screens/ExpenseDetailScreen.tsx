@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Flag, Pencil, SendHorizontal } from 'lucide-react-native';
 import { resolveEffectiveExpenses, type LedgerEntry } from '@divitap/core';
-import { Amount, Button, Card, Input, ListItem, tokens, useTheme } from '@divitap/ui';
+import { Amount, Button, tokens, useTheme } from '@divitap/ui';
 import { t } from '../i18n';
 import { ScreenHeader } from '../components/ScreenHeader';
 import type { AppDataSnapshot, Route } from '../types/navigation';
@@ -97,6 +98,8 @@ export function ExpenseDetailScreen({
   const splitLabel = SPLIT_LABELS[effective.splitType ?? 'equal'] ?? 'Equal';
   const status = `${resolved.isDeleted ? 'Deleted' : 'Active'}${resolved.isDisputed ? ' • Disputed' : ''}`;
 
+  const comments = history.filter((h) => h.kind === 'COMMENT');
+
   const roleText = (participantId: string): string => {
     if (payerIds.has(participantId)) return 'Covered upfront';
     if (!firstPayer) return '';
@@ -122,9 +125,12 @@ export function ExpenseDetailScreen({
             <View style={styles.tagRow}>
               <View style={[styles.tag, { backgroundColor: colors.primarySoft, borderColor: colors.primaryFill }]}>
                 <Text style={[styles.tagText, { color: colors.primaryFill }]} numberOfLines={1}>
-                  {groupLabel}
+                  {effective.category ?? 'General'}
                 </Text>
               </View>
+              <Text style={[styles.meta, styles.flex, { color: colors.textMuted }]} numberOfLines={1}>
+                {groupLabel}
+              </Text>
             </View>
             <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
               {effective.description}
@@ -143,7 +149,7 @@ export function ExpenseDetailScreen({
           <InfoBox label="Paid By & Freq" value={`${payerName} • ${effective.recurringRuleId ? 'Recurring' : 'One-time'}`} />
         </View>
 
-        <Card>
+        <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>Split Breakdown ({splitLabel})</Text>
           {effective.splits.map((s, idx) => {
             const name = nameOf(s.participantId);
@@ -172,63 +178,71 @@ export function ExpenseDetailScreen({
               </View>
             );
           })}
-        </Card>
+        </View>
 
         {!resolved.isDeleted ? (
-          <View style={styles.actionsRow}>
-            <Button
-              label="Edit"
-              variant="secondary"
-              style={styles.flex}
-              testID="expense-edit-btn"
+          <View style={styles.quickRow}>
+            <Pressable
+              accessibilityRole="button"
               onPress={() => onNavigate({ name: 'addExpense', editTarget: effective })}
-            />
-            <Button
-              label={resolved.isDisputed ? 'Resolve Dispute' : 'Dispute'}
-              variant="secondary"
-              style={styles.flex}
+              style={[styles.quickBtn, { borderColor: colors.border, backgroundColor: colors.surface }]}
+              testID="expense-edit-btn"
+            >
+              <Pencil color={colors.text} size={15} strokeWidth={2} />
+              <Text style={[styles.quickText, { color: colors.text }]}>Edit</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
               disabled={busy}
-              testID="expense-dispute-btn"
               onPress={() =>
                 void appendAction(
                   resolved.isDisputed ? 'DISPUTE_RESOLVE' : 'DISPUTE_OPEN',
                   resolved.isDisputed ? 'Dispute resolved' : 'Flagged for review'
                 )
               }
-            />
+              style={[styles.quickBtn, { borderColor: colors.border, backgroundColor: colors.surface }]}
+              testID="expense-dispute-btn"
+            >
+              <Flag color={resolved.isDisputed ? colors.warning : colors.text} size={15} strokeWidth={2} />
+              <Text style={[styles.quickText, { color: colors.text }]}>
+                {resolved.isDisputed ? 'Resolve Dispute' : 'Dispute'}
+              </Text>
+            </Pressable>
           </View>
         ) : null}
 
-        <Card>
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Comments</Text>
-          <Input
-            label="Add Comment"
-            value={commentText}
-            onChangeText={setCommentText}
-            placeholder="Ask a question or leave a note"
-            testID="expense-comment-input"
-          />
-          <Button
-            label="Post Comment"
-            variant="secondary"
-            disabled={busy || !commentText.trim()}
-            testID="expense-comment-btn"
-            onPress={() => void appendAction('COMMENT', commentText.trim())}
-          />
-        </Card>
-
-        <Card testID="expense-history-card">
-          <Text style={[styles.cardTitle, { color: colors.text }]}>History ({history.length})</Text>
-          {history.map((h, idx) => (
-            <ListItem
-              key={h.id}
-              title={`${h.kind} (v${h.version})`}
-              subtitle={h.description}
-              testID={`expense-history-item-${idx}`}
-              right={h.amountMinor > 0 ? <Amount amountMinor={h.amountMinor} currency={h.currency} /> : undefined}
-            />
+        <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>
+            Comments{comments.length > 0 ? ` (${comments.length})` : ''}
+          </Text>
+          {comments.map((c, idx) => (
+            <View key={c.id} style={styles.commentRow} testID={`expense-comment-${idx}`}>
+              <Text style={[styles.commentAuthor, { color: colors.primaryFill }]}>{nameOf(c.createdBy)}</Text>
+              <Text style={[styles.commentText, { color: colors.text }]}>{c.description}</Text>
+            </View>
           ))}
-        </Card>
+          <View style={[styles.commentBox, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
+            <TextInput
+              value={commentText}
+              onChangeText={setCommentText}
+              placeholder="Add a comment"
+              placeholderTextColor={colors.textMuted}
+              accessibilityLabel="Add Comment"
+              style={[styles.commentInput, { color: colors.text }]}
+              testID="expense-comment-input"
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Post Comment"
+              disabled={busy || !commentText.trim()}
+              onPress={() => void appendAction('COMMENT', commentText.trim())}
+              style={[styles.sendBtn, { backgroundColor: commentText.trim() ? colors.primaryFill : colors.border }]}
+              testID="expense-comment-btn"
+            >
+              <SendHorizontal color={colors.onPrimary} size={16} strokeWidth={2} />
+            </Pressable>
+          </View>
+        </View>
 
         <View style={styles.actionsRow}>
           {!resolved.isDeleted ? (
@@ -262,8 +276,66 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
   container: {
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.md,
+    paddingHorizontal: tokens.spacing.md,
+    paddingTop: tokens.spacing.xs,
+    paddingBottom: tokens.spacing.xl,
+    gap: tokens.spacing.sm + tokens.spacing.xs,
+  },
+  panel: {
+    borderWidth: 1,
+    borderRadius: tokens.radius.lg,
+    paddingHorizontal: tokens.spacing.md,
+    paddingVertical: tokens.spacing.sm + tokens.spacing.xs,
+  },
+  quickRow: {
+    flexDirection: 'row',
+    gap: tokens.spacing.sm,
+  },
+  quickBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: tokens.spacing.xs + 2,
+    minHeight: 40,
+    borderWidth: 1,
+    borderRadius: tokens.radius.pill,
+  },
+  quickText: {
+    fontSize: tokens.typography.sizes.body - 1,
+    fontWeight: tokens.typography.weights.semibold,
+  },
+  commentRow: {
+    paddingVertical: tokens.spacing.xs,
+    gap: 2,
+  },
+  commentAuthor: {
+    fontSize: tokens.typography.sizes.caption,
+    fontWeight: tokens.typography.weights.bold,
+  },
+  commentText: {
+    fontSize: tokens.typography.sizes.body - 1,
+  },
+  commentBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: tokens.radius.pill,
+    paddingLeft: tokens.spacing.md,
+    paddingRight: tokens.spacing.xs,
+    marginTop: tokens.spacing.xs,
+  },
+  commentInput: {
+    flex: 1,
+    fontSize: tokens.typography.sizes.body - 1,
+    paddingVertical: tokens.spacing.sm,
+  },
+  sendBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   topRow: {
     flexDirection: 'row',
@@ -306,8 +378,9 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     borderWidth: 1,
     borderRadius: tokens.radius.md,
-    padding: tokens.spacing.md,
-    gap: tokens.spacing.xs,
+    paddingHorizontal: tokens.spacing.sm + tokens.spacing.xs,
+    paddingVertical: tokens.spacing.sm + 2,
+    gap: 2,
   },
   infoLabel: {
     fontSize: tokens.typography.sizes.caption,
@@ -324,8 +397,8 @@ const styles = StyleSheet.create({
   splitRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: tokens.spacing.md,
-    paddingVertical: tokens.spacing.md,
+    gap: tokens.spacing.sm + tokens.spacing.xs,
+    paddingVertical: tokens.spacing.sm + 2,
   },
   initial: {
     width: 32,

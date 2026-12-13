@@ -53,6 +53,7 @@ export function toServerWrite(item: OutboxMutation, ctx: ServerRowContext): Serv
           exchange_rate_micros: e.exchangeRateMicros,
           base_currency: e.baseCurrency ?? null,
           recurring_rule_id: e.recurringRuleId ?? null,
+          category: e.category ?? null,
           split_type: e.splitType ?? null,
           payers_json: e.payers,
           splits_json: e.splits,

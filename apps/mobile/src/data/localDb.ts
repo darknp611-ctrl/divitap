@@ -279,6 +279,7 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
     `ALTER TABLE local_friends ADD COLUMN claimed_at_ms INTEGER;`,
     `ALTER TABLE local_ledger_entries ADD COLUMN base_currency TEXT;`,
     `ALTER TABLE local_ledger_entries ADD COLUMN recurring_rule_id TEXT;`,
+    `ALTER TABLE local_ledger_entries ADD COLUMN category TEXT;`,
     `ALTER TABLE local_groups ADD COLUMN group_mode TEXT NOT NULL DEFAULT 'standard';`,
     `ALTER TABLE local_groups ADD COLUMN trip_currency TEXT;`,
     // Server row version each local edit expects (Design 2 optimistic updates).
@@ -330,8 +331,8 @@ export async function appendLocalLedgerEntry(entry: LedgerEntry): Promise<void> 
       `INSERT OR IGNORE INTO local_ledger_entries (
         id, idempotency_key, kind, target_entry_id, group_id, friend_link_id,
         created_by, amount_minor, currency, exchange_rate_micros, base_currency,
-        recurring_rule_id, split_type, payers_json, splits_json, description, version, created_at_ms
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        recurring_rule_id, split_type, payers_json, splits_json, description, version, created_at_ms, category
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         entry.id,
         entry.idempotencyKey,
@@ -351,6 +352,7 @@ export async function appendLocalLedgerEntry(entry: LedgerEntry): Promise<void> 
         entry.description,
         entry.version,
         entry.createdAtMs,
+        entry.category ?? null,
       ]
     );
 
@@ -422,6 +424,7 @@ export async function listLocalLedgerEntries(): Promise<LedgerEntry[]> {
     exchange_rate_micros: number;
     base_currency: string | null;
     recurring_rule_id: string | null;
+    category: string | null;
     split_type: LedgerEntry['splitType'];
     payers_json: string;
     splits_json: string;
@@ -443,6 +446,7 @@ export async function listLocalLedgerEntries(): Promise<LedgerEntry[]> {
     exchangeRateMicros: r.exchange_rate_micros,
     baseCurrency: r.base_currency ?? null,
     recurringRuleId: r.recurring_rule_id ?? null,
+    category: r.category ?? null,
     splitType: r.split_type,
     payers: JSON.parse(r.payers_json) as LedgerEntry['payers'],
     splits: JSON.parse(r.splits_json) as LedgerEntry['splits'],
@@ -1708,8 +1712,8 @@ export async function applyPulledLedgerEntries(entries: readonly LedgerEntry[]):
         `INSERT OR IGNORE INTO local_ledger_entries (
           id, idempotency_key, kind, target_entry_id, group_id, friend_link_id, created_by, amount_minor, currency,
           exchange_rate_micros, base_currency, recurring_rule_id, split_type, payers_json, splits_json, description,
-          version, created_at_ms
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          version, created_at_ms, category
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           e.id,
           e.idempotencyKey,
@@ -1729,6 +1733,7 @@ export async function applyPulledLedgerEntries(entries: readonly LedgerEntry[]):
           e.description,
           e.version,
           e.createdAtMs,
+          e.category ?? null,
         ]
       );
       applied += res.changes;

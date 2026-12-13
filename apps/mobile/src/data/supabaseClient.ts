@@ -488,6 +488,7 @@ export async function pullFromSupabase(): Promise<number> {
           exchangeRateMicros: Number(r.exchange_rate_micros),
           baseCurrency: (r.base_currency as string) ?? null,
           recurringRuleId: (r.recurring_rule_id as string) ?? null,
+          category: (r.category as string) ?? null,
           splitType: (r.split_type as LedgerEntry['splitType']) ?? null,
           // Rows uploaded before payers were sent (Design 2) were always paid in full by their author.
           payers: payers && payers.length > 0 ? payers : [{ participantId: String(r.created_by), paidMinor: amountMinor }],

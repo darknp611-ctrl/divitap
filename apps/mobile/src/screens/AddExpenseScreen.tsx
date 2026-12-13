@@ -1,6 +1,19 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { ChevronDown } from 'lucide-react-native';
+import {
+  Briefcase,
+  Car,
+  ChevronDown,
+  Clapperboard,
+  HeartPulse,
+  House,
+  Plane,
+  ShoppingCart,
+  Sparkles,
+  Utensils,
+  Zap,
+  type LucideIcon,
+} from 'lucide-react-native';
 import {
   computeNextDueMs,
   convertAmountMinor,
@@ -20,7 +33,7 @@ import {
   type SplitShare,
   type SplitType,
 } from '@divitap/core';
-import { Amount, Button, Card, Chip, Input, ListItem, tokens, useTheme } from '@divitap/ui';
+import { Amount, Button, Card, Input, ListItem, tokens, useTheme } from '@divitap/ui';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { t, type TranslationKey } from '../i18n';
 import type { AppDataSnapshot } from '../types/navigation';
@@ -113,6 +126,7 @@ export function AddExpenseScreen({
   );
   const [quickFriendName, setQuickFriendName] = useState('');
   const [showCurrencies, setShowCurrencies] = useState(false);
+  const [category, setCategory] = useState(editTarget?.category ?? 'General');
   const [shareTab, setShareTab] = useState<'groups' | 'friends'>(() =>
     selectedFriendId || data.groups.every((g) => g.archivedAt) ? 'friends' : 'groups'
   );
@@ -379,6 +393,7 @@ export function AddExpenseScreen({
         payers: [{ participantId: payerId, paidMinor: totalMinor }],
         splits: splitComputation.shares,
         description: description.trim(),
+        category,
         version: editTarget ? editTarget.version + 1 : 1,
         createdAtMs: nowMs,
       };
@@ -430,13 +445,13 @@ export function AddExpenseScreen({
         subtitle={captureId ? 'Review and confirm before sharing' : 'Amount first • 6 split modes'}
         onBack={onBack}
         right={
-          <View style={[styles.pill, { borderColor: colors.primaryFill, backgroundColor: colors.primarySoft }]}>
+          <View style={[styles.headerPill, { borderColor: colors.primaryFill, backgroundColor: colors.primarySoft }]}>
             <Text style={[styles.pillText, { color: colors.primaryFill }]}>{data.homeCurrency}</Text>
           </View>
         }
       />
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <Card>
+        <Card style={styles.card}>
           <View style={styles.sectionHead}>
             <Text style={[styles.cardLabel, { color: colors.text }]}>Total Amount</Text>
             <View style={styles.inlineRow}>
@@ -462,7 +477,7 @@ export function AddExpenseScreen({
           {showCurrencies ? (
             <View style={styles.chipRow}>
               {CURRENCIES.map((c) => (
-                <Chip
+                <Pill
                   key={c}
                   label={c}
                   selected={currency === c}
@@ -521,7 +536,7 @@ export function AddExpenseScreen({
           />
           {merchantSuggestion ? (
             <View style={styles.chipRow}>
-              <Chip
+              <Pill
                 label={`${t(data.locale, 'suggestedLabel')}: ${merchantSuggestion.suggestedCategory}`}
                 selected={false}
                 testID="expense-merchant-suggestion"
@@ -533,9 +548,25 @@ export function AddExpenseScreen({
               />
             </View>
           ) : null}
+          <View style={[styles.sectionHead, styles.categoryHead]}>
+            <Text style={[styles.rowLabel, { color: colors.textMuted }]}>Category</Text>
+            <Text style={[styles.sectionNote, { color: colors.primaryFill }]}>{category}</Text>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+            {EXPENSE_CATEGORIES.map(({ name, Icon }) => (
+              <Pill
+                key={name}
+                label={name}
+                Icon={Icon}
+                selected={category === name}
+                testID={`expense-category-${name}`}
+                onPress={() => setCategory(name)}
+              />
+            ))}
+          </ScrollView>
         </Card>
 
-        <Card>
+        <Card style={styles.card}>
           <View style={styles.sectionHead}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Share With</Text>
             {activeGroups.length > 0 && data.friends.length > 0 ? (
@@ -564,7 +595,7 @@ export function AddExpenseScreen({
           {shareTab === 'groups' && activeGroups.length > 0 ? (
             <View style={styles.chipRow}>
               {activeGroups.map((g, idx) => (
-                <Chip
+                <Pill
                   key={g.id}
                   label={g.name}
                   selected={selectedGroupId === g.id}
@@ -578,7 +609,7 @@ export function AddExpenseScreen({
           {(shareTab === 'friends' || activeGroups.length === 0) && data.friends.length > 0 ? (
             <View style={styles.chipRow}>
               {data.friends.map((f, idx) => (
-                <Chip
+                <Pill
                   key={f.id}
                   label={f.displayName}
                   selected={selectedFriendId === f.id}
@@ -613,7 +644,7 @@ export function AddExpenseScreen({
             <Text style={[styles.rowLabel, { color: colors.textMuted }]}>Paid By</Text>
             <View style={[styles.chipRow, styles.rowChips]}>
               {availableParticipants.map((p, idx) => (
-                <Chip
+                <Pill
                   key={p.id}
                   label={p.label}
                   selected={payerId === p.id}
@@ -654,7 +685,7 @@ export function AddExpenseScreen({
           </View>
         </Card>
 
-        <Card>
+        <Card style={styles.card}>
           <SectionHead title="Split Mode" note={SPLIT_NOTES[splitType]} />
           <View style={styles.grid}>
             {SPLIT_TYPES.map((st) => {
@@ -752,7 +783,7 @@ export function AddExpenseScreen({
                 {effectiveSelectedIds.map((pid, idx) => {
                   const chosen = draftItemParticipants.includes(pid);
                   return (
-                    <Chip
+                    <Pill
                       key={pid}
                       label={nameById.get(pid) ?? pid}
                       selected={chosen}
@@ -785,11 +816,11 @@ export function AddExpenseScreen({
         </Card>
 
         {!editTarget ? (
-          <Card testID="recurring-schedule-card">
+          <Card style={styles.card} testID="recurring-schedule-card">
             <SectionHead title={t(data.locale, 'recurringTitle')} note={recurrenceLabel} />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
               {RECURRENCE_OPTIONS.map((opt) => (
-                <Chip
+                <Pill
                   key={opt.id}
                   label={t(data.locale, opt.labelKey)}
                   selected={recurrence === opt.id}
@@ -801,7 +832,7 @@ export function AddExpenseScreen({
           </Card>
         ) : null}
 
-        <Card testID="split-preview-card">
+        <Card style={styles.card} testID="split-preview-card">
           <SectionHead
             title="Split Preview"
             note={previewStatus}
@@ -840,6 +871,55 @@ export function AddExpenseScreen({
   );
 }
 
+const EXPENSE_CATEGORIES: ReadonlyArray<{ name: string; Icon: LucideIcon }> = [
+  { name: 'General', Icon: Sparkles },
+  { name: 'Food', Icon: Utensils },
+  { name: 'Groceries', Icon: ShoppingCart },
+  { name: 'Transport', Icon: Car },
+  { name: 'Utilities', Icon: Zap },
+  { name: 'Rent', Icon: House },
+  { name: 'Fun', Icon: Clapperboard },
+  { name: 'Travel', Icon: Plane },
+  { name: 'Health', Icon: HeartPulse },
+  { name: 'Work', Icon: Briefcase },
+];
+
+/** Compact selectable pill used across this screen (the shared Chip is 48 tall). */
+function Pill({
+  label,
+  selected,
+  onPress,
+  testID,
+  Icon,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  testID?: string;
+  Icon?: LucideIcon;
+}) {
+  const { colors } = useTheme();
+  const fg = selected ? colors.onPrimary : colors.text;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      accessibilityLabel={label}
+      onPress={onPress}
+      testID={testID}
+      style={[
+        styles.pill,
+        selected
+          ? { backgroundColor: colors.primaryFill, borderColor: colors.primaryFill }
+          : { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+      ]}
+    >
+      {Icon ? <Icon color={fg} size={14} strokeWidth={2} /> : null}
+      <Text style={[styles.pillLabel, { color: fg }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const SPLIT_NOTES: Record<SplitType, string> = {
   equal: 'Divided equally',
   exact: 'Exact amounts',
@@ -854,8 +934,29 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   container: {
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.md,
+    paddingHorizontal: tokens.spacing.md,
+    paddingTop: tokens.spacing.xs,
+    paddingBottom: tokens.spacing.xl,
+    gap: tokens.spacing.sm + tokens.spacing.xs,
+  },
+  card: {
+    padding: tokens.spacing.md,
+  },
+  categoryHead: {
+    marginTop: tokens.spacing.md,
+  },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.spacing.xs + 2,
+    minHeight: 34,
+    borderWidth: 1,
+    borderRadius: tokens.radius.pill,
+    paddingHorizontal: tokens.spacing.sm + tokens.spacing.xs,
+  },
+  pillLabel: {
+    fontSize: tokens.typography.sizes.body - 1,
+    fontWeight: tokens.typography.weights.semibold,
   },
   sectionHead: {
     flexDirection: 'row',
@@ -886,7 +987,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: tokens.spacing.xs,
   },
-  pill: {
+  headerPill: {
     borderWidth: 1,
     borderRadius: tokens.radius.pill,
     paddingHorizontal: tokens.spacing.md,
@@ -932,13 +1033,13 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: tokens.typography.sizes.display,
     fontWeight: tokens.typography.weights.bold,
-    paddingVertical: tokens.spacing.md,
+    paddingVertical: tokens.spacing.sm,
   },
   descInput: {
     borderWidth: 1,
     borderRadius: tokens.radius.lg,
     paddingHorizontal: tokens.spacing.md,
-    paddingVertical: tokens.spacing.md,
+    paddingVertical: tokens.spacing.sm + tokens.spacing.xs,
     fontSize: tokens.typography.sizes.body,
     marginTop: tokens.spacing.sm,
   },
@@ -964,7 +1065,7 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    marginVertical: tokens.spacing.md,
+    marginVertical: tokens.spacing.sm + tokens.spacing.xs,
   },
   rowLine: {
     flexDirection: 'row',
@@ -983,11 +1084,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: tokens.radius.pill,
     paddingHorizontal: tokens.spacing.md,
-    minHeight: 40,
+    minHeight: 34,
     justifyContent: 'center',
   },
   checkChipText: {
-    fontSize: tokens.typography.sizes.body,
+    fontSize: tokens.typography.sizes.body - 1,
     fontWeight: tokens.typography.weights.bold,
   },
   grid: {
@@ -998,13 +1099,13 @@ const styles = StyleSheet.create({
   gridCell: {
     flexBasis: '30%',
     flexGrow: 1,
-    minHeight: 48,
+    minHeight: 40,
     borderRadius: tokens.radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   gridText: {
-    fontSize: tokens.typography.sizes.body,
+    fontSize: tokens.typography.sizes.body - 1,
     fontWeight: tokens.typography.weights.bold,
   },
   inlineFriend: {

@@ -28,6 +28,8 @@ export interface LedgerEntry {
   readonly exchangeRateMicros: number;
   readonly baseCurrency?: string | null;
   readonly recurringRuleId?: string | null;
+  /** Spending category, e.g. 'Food'. Null on entries made before categories. */
+  readonly category?: string | null;
   readonly splitType?: SplitType | null;
   readonly payers: readonly PayerContribution[];
   readonly splits: readonly SplitShare[];

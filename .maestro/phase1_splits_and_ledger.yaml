@@ -76,7 +76,7 @@ tags:
     id: "expense-comment-btn"
 - scrollUntilVisible:
     element:
-      id: "expense-history-card"
+      id: "expense-comment-0"
     direction: DOWN
 - assertVisible: "Split check"
 - tapOn:
