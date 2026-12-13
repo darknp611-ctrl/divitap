@@ -28,7 +28,7 @@ import {
   type LedgerEntry,
   type RecurringRule,
 } from '@divitap/core';
-import { Amount, BottomSheet, Button, DesignPlayground, SkeletonLoader, ThemeProvider, tokens, useTheme } from '@divitap/ui';
+import { Amount, BottomSheet, BottomSheetHost, Button, DesignPlayground, SkeletonLoader, ThemeProvider, tokens, useTheme } from '@divitap/ui';
 import { t, type AppLocale } from './src/i18n';
 import { applyLayoutDirection } from './src/i18n/direction';
 import { BottomNav } from './src/components/BottomNav';
@@ -1284,6 +1284,7 @@ function DiviTapAppShell() {
         ) : null}
       </BottomSheet>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <BottomSheetHost />
     </SafeAreaView>
   );
 }
