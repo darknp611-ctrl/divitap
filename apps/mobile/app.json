@@ -64,6 +64,20 @@
           }
         }
       ]
-    ]
+    ],
+    "owner": "divitap",
+    "extra": {
+      "eas": {
+        "projectId": "d4d2ee75-2d9a-485d-89d6-94197846ff1b"
+      }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/d4d2ee75-2d9a-485d-89d6-94197846ff1b",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }
