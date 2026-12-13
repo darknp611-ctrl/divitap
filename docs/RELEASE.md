@@ -1,21 +1,28 @@
 # Releasing DiviTap to Google Play
 
-## One-time setup
-1. **Create the upload key** (keep the file and passwords out of git; `*.keystore` and `*.jks` are already ignored):
-   `keytool -genkeypair -v -storetype PKCS12 -keystore divitap-upload.keystore -alias divitap -keyalg RSA -keysize 2048 -validity 10000`
-2. In Play Console create the app, then under **Setup > App signing** use **Play App Signing** and upload the first bundle signed with this key. Back the keystore up somewhere safe: losing it means a support request to reset the upload key.
-3. Add these GitHub repository secrets for `.github/workflows/release.yml`:
-   `DIVITAP_UPLOAD_KEYSTORE_B64` (output of `base64 -w0 divitap-upload.keystore`), `DIVITAP_UPLOAD_STORE_PASSWORD`, `DIVITAP_UPLOAD_KEY_ALIAS`, `DIVITAP_UPLOAD_KEY_PASSWORD`, `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
-4. Turn on GitHub Pages for the `/docs` folder of `main`. Your policy URLs become `.../PRIVACY_POLICY` and `.../DELETE_ACCOUNT`; use them in Play Console.
-5. Replace every `[SUPPORT EMAIL: fill in before publishing]` in `docs/` with a real address.
+## How builds and updates work
+- Builds run on Expo (EAS Build), project `@divitap/divitap`. Expo keeps the Android signing key; it is the
+  upload key for Play too, so there is no keystore file or password to look after. Commands run from `apps/mobile`.
+- Over-the-air updates come from EAS Update, channel `production`. A phone downloads a new update when the app
+  opens and uses it from the next launch.
+- An update only reaches builds with the same `expo.version` in `app.json` (runtime policy `appVersion`).
 
-## Every release
-1. Regenerate native files so config changes apply: `cd apps/mobile && npx expo prebuild --platform android --clean`
-2. Raise `versionCode` (the workflow input does this) and, for a user-visible change, `version` in `app.json`.
-3. Run the workflow **Release bundle** (Actions tab) and download `divitap-release-aab`.
-4. Local alternative (Windows PowerShell):
-   `$env:DIVITAP_UPLOAD_STORE_FILE="C:\path\divitap-upload.keystore"; $env:DIVITAP_UPLOAD_STORE_PASSWORD="..."; $env:DIVITAP_UPLOAD_KEY_ALIAS="divitap"; $env:DIVITAP_UPLOAD_KEY_PASSWORD="..."; cd apps\mobile\android; .\gradlew.bat bundleRelease`
-   Without those variables `bundleRelease` and `assembleRelease` stop with an error. For a local test build only, add `-PallowDebugSignedRelease=true`: it signs with the debug key, and Play rejects it. Never upload or share that build.
+## Ship a fix to everyone (JavaScript only: screens, text, logic)
+`npx eas-cli update --channel production --environment production --message "what changed"`
+
+## Ship a native change (Kotlin, notification layout, new native library, app.json plugins)
+1. Raise `expo.version` in `app.json` (for example 0.1.0 to 0.2.0) and `android.versionCode` by one.
+2. Friends' APK: `npx eas-cli build -p android --profile preview` and share the download link.
+3. Play Store bundle: `npx eas-cli build -p android --profile production`.
+Phones still on the old version keep running it until they install the new build.
+
+## Play Store, first time
+1. In Play Console create the app, choose **Play App Signing**, and upload the first bundle from the
+   `production` profile (`npx eas-cli submit -p android` can upload it once a Play service account is set up).
+2. Turn on GitHub Pages for the `/docs` folder of `main`. Your policy URLs become `.../PRIVACY_POLICY` and
+   `.../DELETE_ACCOUNT`; use them in Play Console.
+3. Replace every `[SUPPORT EMAIL: fill in before publishing]` in `docs/` with a real address.
+4. Phones that installed the APK must uninstall it once before installing from Play (Play re-signs the app).
 
 ## Supabase before going live
 - Apply all migrations including `20261208000005_api_grants_and_account_deletion.sql`.

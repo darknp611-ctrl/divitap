@@ -125,3 +125,6 @@
 - Groups/Friends/Personal: large titles with count/month badges; Personal monthly total is a gradient card. Settings: collapsible sections with icon tiles and Expand All.
 - No behaviour changed. Maestro flows updated only to open the + sheet / expand Settings sections first.
 - Checked on the emulator (light mode) with `.dev/redesign/design_check.yaml`; dark mode and the full Maestro suite not run yet.
+
+## 2026-12-13: Over-the-air updates
+- Expo project `@divitap/divitap`; EAS Update channel `production`, runtime = `expo.version`; EAS keeps the Android signing key. Steps in `docs/RELEASE.md`.
