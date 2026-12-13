@@ -88,6 +88,8 @@ tags:
 - assertVisible:
     id: "groups-screen"
 - tapOn:
+    id: "groups-new-open-btn"
+- tapOn:
     id: "group-name-input"
 - inputText: "Paris Trip"
 - hideKeyboard
@@ -116,6 +118,8 @@ tags:
     id: "group-item-0"
 - assertVisible:
     id: "group-detail-screen"
+- tapOn:
+    id: "group-tab-settings"
 - assertVisible:
     id: "group-trip-summary"
 - tapOn:
@@ -123,7 +127,7 @@ tags:
 - assertVisible:
     id: "group-household-summary"
 - tapOn:
-    id: "screen-back-btn"
+    id: "group-detail-back-btn"
 - tapOn:
     id: "nav-tab-settings"
 - assertVisible:

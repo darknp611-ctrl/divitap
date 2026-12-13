@@ -21,11 +21,14 @@ export function InviteCard({
   placeholders,
   locale,
   signedIn,
+  bare = false,
 }: {
   group: LocalGroup;
   placeholders: readonly LocalGroupMember[];
   locale: AppLocale;
   signedIn: boolean;
+  /** Content only, for a bottom sheet that has its own title. */
+  bare?: boolean;
 }) {
   const { colors } = useTheme();
   const [memberId, setMemberId] = useState<string | null>(null);
@@ -58,9 +61,10 @@ export function InviteCard({
     }
   };
 
+  const Wrap = bare ? View : Card;
   return (
-    <Card testID="group-invite-card">
-      <Text style={[styles.title, { color: colors.text }]}>{t(locale, 'inviteTitle')}</Text>
+    <Wrap testID="group-invite-card">
+      {bare ? null : <Text style={[styles.title, { color: colors.text }]}>{t(locale, 'inviteTitle')}</Text>}
       {!signedIn ? (
         <Text style={[styles.body, { color: colors.textMuted }]}>{t(locale, 'inviteSignIn')}</Text>
       ) : (
@@ -121,7 +125,7 @@ export function InviteCard({
           {message}
         </Text>
       ) : null}
-    </Card>
+    </Wrap>
   );
 }
 
@@ -131,11 +135,17 @@ export function JoinCard({
   signedIn,
   initialCode,
   onJoined,
+  section = 'all',
+  onCancel,
 }: {
   locale: AppLocale;
   signedIn: boolean;
   initialCode?: string | null;
   onJoined: () => Promise<void>;
+  /** 'code': bare code form for a sheet. 'invitations': a card shown only when there are some. */
+  section?: 'all' | 'code' | 'invitations';
+  /** Shows Cancel next to Join (sheet use). */
+  onCancel?: () => void;
 }) {
   const { colors } = useTheme();
   const [code, setCode] = useState(initialCode ?? '');
@@ -176,25 +186,41 @@ export function JoinCard({
     }
   };
 
-  if (!signedIn) return null;
+  if (!signedIn) {
+    return section === 'code' ? (
+      <Text style={[styles.body, { color: colors.textMuted }]}>{t(locale, 'inviteSignIn')}</Text>
+    ) : null;
+  }
+  if (section === 'invitations' && invitations.length === 0 && !message) return null;
+  const Wrap = section === 'code' ? View : Card;
   return (
-    <Card testID="join-group-card">
-      <Text style={[styles.title, { color: colors.text }]}>{t(locale, 'joinTitle')}</Text>
-      <Input
-        label={t(locale, 'joinCodeLabel')}
-        value={code}
-        onChangeText={setCode}
-        autoCapitalize="characters"
-        placeholder="ABCD-EFGH-JKMN-PQRS"
-        testID="join-code-input"
-      />
-      <Button
-        label={t(locale, 'joinBtn')}
-        disabled={busy || code.trim().length < 16}
-        testID="join-code-btn"
-        onPress={() => void run(() => acceptGroupInvite({ code }), t(locale, 'joinDoneNoName'))}
-      />
-      {invitations.length > 0 ? (
+    <Wrap testID="join-group-card">
+      {section === 'all' ? <Text style={[styles.title, { color: colors.text }]}>{t(locale, 'joinTitle')}</Text> : null}
+      {section !== 'invitations' ? (
+        <>
+          <Input
+            label={t(locale, 'joinCodeLabel')}
+            value={code}
+            onChangeText={setCode}
+            autoCapitalize="characters"
+            placeholder="ABCD-EFGH-JKMN-PQRS"
+            testID="join-code-input"
+          />
+          <View style={styles.actions}>
+            {onCancel ? (
+              <Button label="Cancel" variant="destructive" onPress={onCancel} testID="join-cancel-btn" />
+            ) : null}
+            <Button
+              label={t(locale, 'joinBtn')}
+              style={styles.flex}
+              disabled={busy || code.trim().length < 16}
+              testID="join-code-btn"
+              onPress={() => void run(() => acceptGroupInvite({ code }), t(locale, 'joinDoneNoName'))}
+            />
+          </View>
+        </>
+      ) : null}
+      {section !== 'code' && invitations.length > 0 ? (
         <View style={styles.stack}>
           <Text style={[styles.title, { color: colors.text }]}>{t(locale, 'invitationsTitle')}</Text>
           {invitations.map((inv, i) => (
@@ -233,7 +259,7 @@ export function JoinCard({
           {message}
         </Text>
       ) : null}
-    </Card>
+    </Wrap>
   );
 }
 
@@ -243,4 +269,6 @@ const styles = StyleSheet.create({
   stack: { gap: tokens.spacing.sm, marginTop: tokens.spacing.sm },
   code: { fontSize: tokens.typography.sizes.title, fontWeight: tokens.typography.weights.bold, marginTop: tokens.spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.sm },
+  actions: { flexDirection: 'row', gap: tokens.spacing.sm, marginTop: tokens.spacing.sm },
+  flex: { flex: 1 },
 });

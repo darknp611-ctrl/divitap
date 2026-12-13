@@ -20,6 +20,8 @@ tags:
 - assertVisible:
     id: "groups-screen"
 - tapOn:
+    id: "groups-new-open-btn"
+- tapOn:
     id: "group-name-input"
 - inputText: "Import Group"
 - hideKeyboard
@@ -29,6 +31,8 @@ tags:
     id: "group-item-0"
 - assertVisible:
     id: "group-detail-screen"
+- tapOn:
+    id: "group-tab-settings"
 - scrollUntilVisible:
     element:
       id: "splitwise-load-sample-btn"

@@ -13,6 +13,8 @@ tags:
 - tapOn:
     id: "nav-tab-groups"
 - tapOn:
+    id: "groups-new-open-btn"
+- tapOn:
     id: "group-name-input"
 - inputText: "Invite Trip"
 - hideKeyboard
@@ -89,6 +91,8 @@ tags:
       id: "group-item-0"
 - tapOn:
     id: "group-item-0"
+- tapOn:
+    id: "group-share-btn"
 - scrollUntilVisible:
     element:
       id: "invite-share-code-btn"
@@ -171,6 +175,8 @@ tags:
       id: "invitation-item-0"
     timeout: 20000
 - tapOn:
+    id: "groups-join-open-btn"
+- tapOn:
     id: "join-code-input"
 - pasteText
 - hideKeyboard
@@ -179,6 +185,8 @@ tags:
 - extendedWaitUntil:
     visible: "You joined the group."
     timeout: 20000
+- tapOn:
+    id: "join-cancel-btn"
 
 # Design 3 + 5: with no button press, automatic sync downloads the group. B claimed Sam, so B owes
 # the owner half of the 30.00 dinner, shown with both account names.
@@ -195,6 +203,8 @@ tags:
 - extendedWaitUntil:
     visible: "Dinner"
     timeout: 15000
+- tapOn:
+    id: "group-tab-balances"
 - assertVisible:
     id: "group-transfer-0"
     text: "Joiner Tester pays Owner Tester"

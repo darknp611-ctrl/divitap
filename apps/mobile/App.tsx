@@ -983,6 +983,7 @@ function DiviTapAppShell() {
             }}
             selectedGroupId={selectedGroupId}
             onSelectGroup={setSelectedGroupId}
+            onQuickAddExpense={(entry) => handleSaveExpense(entry)}
             onCreateGroup={async (name, extraMemberNames, groupMode, tripCurrency) => {
               await createLocalGroup({
                 name,
