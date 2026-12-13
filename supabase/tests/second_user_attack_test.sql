@@ -10,7 +10,8 @@ INSERT INTO auth.users (id, email) VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- A's data, seeded as the superuser so the attack starts from a known state.
-INSERT INTO divitap.profiles (id, display_name) VALUES ('a0000000-0000-0000-0000-00000000000a', 'Alice');
+INSERT INTO divitap.profiles (id, display_name) VALUES ('a0000000-0000-0000-0000-00000000000a', 'Alice')
+ON CONFLICT (id) DO UPDATE SET display_name = EXCLUDED.display_name; -- sign-up trigger already made the profile
 INSERT INTO divitap.friends (id, owner_user_id, display_name, placeholder_email)
   VALUES ('a1000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-00000000000a', 'Carol', 'carol@example.com');
 INSERT INTO divitap.groups (id, name, created_by) VALUES ('a2000000-0000-0000-0000-000000000002', 'Alice flat', 'a0000000-0000-0000-0000-00000000000a');

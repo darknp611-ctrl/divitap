@@ -12,7 +12,8 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO divitap.profiles (id, display_name) VALUES
   ('a0000000-0000-0000-0000-0000000000a1', 'Ana'),
   ('b0000000-0000-0000-0000-0000000000b1', 'Ben'),
-  ('c0000000-0000-0000-0000-0000000000c1', 'Cai');
+  ('c0000000-0000-0000-0000-0000000000c1', 'Cai')
+ON CONFLICT (id) DO UPDATE SET display_name = EXCLUDED.display_name; -- sign-up trigger already made the profile
 
 CREATE FUNCTION pg_temp.as_user(uid TEXT) RETURNS VOID LANGUAGE plpgsql AS $$
 BEGIN

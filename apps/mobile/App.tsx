@@ -478,6 +478,16 @@ function DiviTapAppShell() {
     void refreshAll();
   }, [refreshAll]);
 
+  // While the app is open, fetch other members' changes every 30 s; otherwise they only arrive
+  // when you reopen the app or change something yourself. Paused in the background.
+  // shortcut: polling, not Supabase Realtime; switch to Realtime if the request volume matters.
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (AppState.currentState === 'active') void syncRunnerRef.current?.request();
+    }, 30_000);
+    return () => clearInterval(id);
+  }, []);
+
   useEffect(
     () =>
       subscribeUnexpectedSignOut(() => {

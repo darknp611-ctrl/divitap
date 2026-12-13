@@ -36,7 +36,8 @@ SET LOCAL ROLE divitap_rls_tester;
 SELECT set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
 
 INSERT INTO divitap.profiles (id, display_name, default_currency)
-VALUES ('11111111-1111-1111-1111-111111111111', 'Alice', 'USD');
+VALUES ('11111111-1111-1111-1111-111111111111', 'Alice', 'USD')
+ON CONFLICT (id) DO UPDATE SET display_name = EXCLUDED.display_name; -- sign-up trigger already made the profile
 
 INSERT INTO divitap.personal_spaces (id, owner_user_id, name, currency)
 VALUES ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '11111111-1111-1111-1111-111111111111', 'Alice Private', 'USD');
