@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextSyncDelayMs } from '@juvaru/core';
+import { nextSyncDelayMs } from '@divitap/core';
 import { createSyncRunner, type SyncRunResult } from '../syncRunner';
 
 function harness(results: SyncRunResult[]) {

@@ -39,14 +39,14 @@ included, can see targets or tokens. The invitee sees invitations only through t
   Returns group name and inviter name only.
 - `preview_invite_link(token)`: hashes the token and returns the same, for a link.
 
-1. **Invite link and code.** A random 128-bit token, shared as `juvaru://join/<token>` through the
+1. **Invite link and code.** A random 128-bit token, shared as `divitap://join/<token>` through the
    Android share sheet, and also as a short readable code the other person can type into
    "Join with code" (custom-scheme links are often not clickable in chat apps and do nothing if the app
    is not installed). An https link that opens the Play Store first needs a domain; deferred.
 2. **By email.** The inviter types an address; the person sees it under "Invitations" once they sign in
-   with that address and it is confirmed. Juvaru sends no invite email in this phase.
+   with that address and it is confirmed. DiviTap sends no invite email in this phase.
 3. **By phone number.** The inviter types a number (country picker); the person sees it once they have
-   added that number to their account and verified it. Juvaru never reads contacts (no contacts permission).
+   added that number to their account and verified it. DiviTap never reads contacts (no contacts permission).
 
 **Accepting:** `accept_group_invite(token)` for links, `accept_group_invite_by_id(invite_id)` for email
 and phone invites. One atomic statement deletes the invite `WHERE` it is open, unexpired and (for
@@ -66,7 +66,7 @@ SMS: captcha on, allowed countries limited, `rate_limit.sms_sent` kept low, prov
 because `updateUser({ phone })` lets any signed-in user trigger a paid SMS.
 
 **The inviter learns nothing:** the app always says "Invitation saved. They'll see it when they open
-Juvaru with this email/number", whether or not an account exists.
+DiviTap with this email/number", whether or not an account exists.
 
 **Account deletion:** deletes invites sent by the user and invites addressed to their email or phone
 (before the email is overwritten), and clears their phone.

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
-import { Button, Card, Chip, Input, ListItem, tokens, useTheme } from '@juvaru/ui';
+import { Button, Card, Chip, Input, ListItem, tokens, useTheme } from '@divitap/ui';
 import type { LocalGroup, LocalGroupMember } from '../data/localDb';
 import {
   acceptGroupInvite,

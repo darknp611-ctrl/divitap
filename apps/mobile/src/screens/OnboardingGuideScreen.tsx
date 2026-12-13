@@ -10,7 +10,7 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 import { BellRing, CheckCircle2, Lock, ShieldCheck, Users } from 'lucide-react-native';
-import { Button, Chip, tokens, useTheme } from '@juvaru/ui';
+import { Button, Chip, tokens, useTheme } from '@divitap/ui';
 import { nextLocale, t, type AppLocale } from '../i18n';
 
 export interface OnboardingGuideScreenProps {
@@ -149,7 +149,7 @@ export function OnboardingGuideScreen({
       <View style={styles.topRow}>
         <View style={styles.brandRow}>
           <View style={[styles.logoTile, { backgroundColor: colors.primaryFill }]}>
-            <Text style={[styles.logoLetter, { color: colors.onPrimary }]}>J</Text>
+            <Text style={[styles.logoLetter, { color: colors.onPrimary }]}>D</Text>
           </View>
           <Text style={[styles.brandName, { color: colors.text }]}>{t(locale, 'appName')}</Text>
         </View>

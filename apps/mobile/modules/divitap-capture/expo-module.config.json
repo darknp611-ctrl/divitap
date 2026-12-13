@@ -1,0 +1,9 @@
+{
+  "platforms": ["android", "ios"],
+  "android": {
+    "modules": ["com.divitap.capture.DiviTapCaptureModule"]
+  },
+  "ios": {
+    "modules": ["DiviTapCaptureModule"]
+  }
+}

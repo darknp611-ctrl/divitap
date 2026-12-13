@@ -98,7 +98,7 @@ jobs:
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: juvaru-debug-apk
+          name: divitap-debug-apk
           path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           # Debug builds accept test notifications; keep them short-lived and out of public releases.

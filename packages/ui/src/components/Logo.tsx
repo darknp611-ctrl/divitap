@@ -19,7 +19,7 @@ export function Logo({ size = 96, testID }: LogoProps) {
       height={size}
       viewBox="158 260 468 564"
       accessibilityRole="image"
-      accessibilityLabel="Juvaru"
+      accessibilityLabel="DiviTap"
       testID={testID}
     >
       <Path d="M562 260 V590 A170 170 0 0 1 222 590" stroke={colors.primaryFill} strokeWidth={128} fill="none" />

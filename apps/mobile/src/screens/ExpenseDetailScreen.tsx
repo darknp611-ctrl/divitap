@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { resolveEffectiveExpenses, type LedgerEntry } from '@juvaru/core';
-import { Amount, Button, Card, Input, ListItem, tokens, useTheme } from '@juvaru/ui';
+import { resolveEffectiveExpenses, type LedgerEntry } from '@divitap/core';
+import { Amount, Button, Card, Input, ListItem, tokens, useTheme } from '@divitap/ui';
 import { ScreenHeader } from '../components/ScreenHeader';
 import type { AppDataSnapshot, Route } from '../types/navigation';
 import { createUuidV4 } from '../utils/formatting';

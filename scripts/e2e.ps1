@@ -1,5 +1,5 @@
 param(
-    [string]$AvdName = "juvaru_test",
+    [string]$AvdName = "divitap_test",
     [string]$FlowsPath = ".maestro"
 )
 
@@ -82,7 +82,7 @@ try {
     Write-Output "Preparing capture test on $serial..."
     & maestro --device $serial test "$FlowsPath\capture_prepare.yaml" --format=JUNIT --output="$resultsDir\junit-capture-prep.xml" --test-output-dir="$resultsDir"
     if ($LASTEXITCODE -ne 0) { $failed++ }
-    & $adb -s $serial shell "cmd notification allow_listener com.juvaru.app/com.juvaru.capture.JuvaruNotificationListenerService" | Out-Null
+    & $adb -s $serial shell "cmd notification allow_listener com.divitap.app/com.divitap.capture.DiviTapNotificationListenerService" | Out-Null
     $bindDeadline = (Get-Date).AddSeconds(15)
     $isLive = $false
     while ((Get-Date) -lt $bindDeadline -and -not $isLive) {
@@ -92,11 +92,11 @@ try {
             $tail = $dump.Substring($idx, [Math]::Min(2500, $dump.Length - $idx))
             $endIdx = $tail.IndexOf("Snoozed notification listeners")
             $liveSection = if ($endIdx -gt 0) { $tail.Substring(0, $endIdx) } else { $tail }
-            if ($liveSection -match "JuvaruNotificationListenerService") { $isLive = $true; break }
+            if ($liveSection -match "DiviTapNotificationListenerService") { $isLive = $true; break }
         }
         Start-Sleep -Milliseconds 500
     }
-    $tag = "juvaru_e2e_" + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    $tag = "divitap_e2e_" + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
     & $adb -s $serial shell "cmd notification post -t 'Google Wallet' $tag 'Paid `$24.50 at Sweetgreen with Visa *4242'" | Out-Null
     Start-Sleep -Seconds 2
     & maestro --device $serial test "$FlowsPath\capture_smoke.yaml" --format=JUNIT --output="$resultsDir\junit-capture.xml" --test-output-dir="$resultsDir"

@@ -1,13 +1,13 @@
-# Juvaru Privacy Policy
+# DiviTap Privacy Policy
 
 **Effective Date:** December 12, 2026
 
-Juvaru is a free, privacy-first personal and shared expense app built on a local-first architecture.
+DiviTap is a free, privacy-first personal and shared expense app built on a local-first architecture.
 
 ## 1. Payment Notification Capture (Android)
 - **Explicit Opt-In:** Notification reading is disabled by default and requires your explicit in-app consent and Android Notification Access permission.
-- **Strict Allowlist:** Juvaru reads notifications **only** from payment, wallet, or banking apps you choose in Settings. Notifications from all other apps (messages, email, social media, etc.) are dropped immediately in memory.
-- **Zero Raw Text Storage:** When an allowlisted payment notification arrives, Juvaru parses structured fields on your device (amount in integer minor units, currency, merchant name, card last 4 digits, timestamp, and a one-way fingerprint hash). **The raw notification text is discarded immediately in memory and is never saved to disk or uploaded.**
+- **Strict Allowlist:** DiviTap reads notifications **only** from payment, wallet, or banking apps you choose in Settings. Notifications from all other apps (messages, email, social media, etc.) are dropped immediately in memory.
+- **Zero Raw Text Storage:** When an allowlisted payment notification arrives, DiviTap parses structured fields on your device (amount in integer minor units, currency, merchant name, card last 4 digits, timestamp, and a one-way fingerprint hash). **The raw notification text is discarded immediately in memory and is never saved to disk or uploaded.**
 - **Private Until Confirmed:** Unconfirmed captures stay strictly on your device in the Pending Inbox. A captured payment never creates a shared debt unless you explicitly confirm and share it.
 - **Signed Parser Updates:** Any remote parser template updates are verified on-device with an Ed25519 cryptographic signature and monotonic version check before use.
 
@@ -19,15 +19,15 @@ Juvaru is a free, privacy-first personal and shared expense app built on a local
 
 ## 3. What other people see
 - **Group members** see the group's name, its members' names, and its expenses and settlements. Your name in a group is the name you entered when you created your account.
-- **Invitations:** when you invite someone by email, their email address is stored on our server only to show them the invitation. It is deleted when they accept or decline, when you delete your account, or within a day after the invitation expires (14 days). A record that an invitation was sent, used only for daily sending limits, is deleted after 2 days. Juvaru never tells you whether an address has an account, and never reads your contacts.
+- **Invitations:** when you invite someone by email, their email address is stored on our server only to show them the invitation. It is deleted when they accept or decline, when you delete your account, or within a day after the invitation expires (14 days). A record that an invitation was sent, used only for daily sending limits, is deleted after 2 days. DiviTap never tells you whether an address has an account, and never reads your contacts.
 - **Phone number (optional, not yet available):** a verified phone number would let people invite you by number. It is never shown to other members.
 
 ## 4. Services on your phone
 - **Receipt scan** uses Google ML Kit text recognition, which runs on your phone; the receipt image is not uploaded. Per Google's ML Kit data disclosure, ML Kit may send Google anonymous device and performance information about its own use.
-- **Crash reports:** Juvaru includes no crash-reporting SDK. If you allow it in Android, Google Play shares anonymous crash and performance data (Android vitals) with us.
+- **Crash reports:** DiviTap includes no crash-reporting SDK. If you allow it in Android, Google Play shares anonymous crash and performance data (Android vitals) with us.
 
 ## 5. No Ads, No Tracking SDKs
-- Juvaru contains **no third-party advertising SDKs, behavioral analytics SDKs, or cross-app trackers**.
+- DiviTap contains **no third-party advertising SDKs, behavioral analytics SDKs, or cross-app trackers**.
 
 ## 6. Your Controls: Export & Account Deletion
 - **Export:** You can export all local data (groups, friends, ledger history, personal spaces, budgets, recurring rules, merchant rules, balance links, and consent records) as JSON at any time in **Settings -> Privacy & Data**.

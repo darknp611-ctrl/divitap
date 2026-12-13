@@ -9,11 +9,11 @@ const FLOWS: Record<string, 'reset' | 'confirm'> = {
 };
 
 /**
- * Reads juvaru://reset-password and juvaru://auth-callback links. Supabase reports an expired or used
+ * Reads divitap://reset-password and divitap://auth-callback links. Supabase reports an expired or used
  * link as error / error_code in the query or the fragment, without a code. Anything else is null.
  */
 export function parseAuthUrl(url: string | null | undefined): AuthLink | null {
-  const m = /^juvaru:\/\/([a-z-]+)\/?([?#].*)?$/i.exec(url ?? '');
+  const m = /^divitap:\/\/([a-z-]+)\/?([?#].*)?$/i.exec(url ?? '');
   const flow = m ? FLOWS[m[1].toLowerCase()] : undefined;
   if (!m || !flow) return null;
   const params = new URLSearchParams((m[2] ?? '').replace(/^[?#]/, '').replace('#', '&'));

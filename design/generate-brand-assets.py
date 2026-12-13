@@ -1,4 +1,4 @@
-"""Generates Juvaru brand assets: app icon, Android adaptive layers, splash, favicon, Play Store graphics.
+"""Generates DiviTap brand assets: app icon, Android adaptive layers, splash, favicon, Play Store graphics.
 
 Run from the repo root: python3 design/generate-brand-assets.py
 Needs: pip install cairocffi pillow
@@ -100,7 +100,7 @@ def main():
     base = Image.new('RGBA', (w, h), tuple(round(v * 255) for v in INK) + (255,))
     base.alpha_composite(tile(380, WHITE, DOT, scale=0.9), (48, 60))
     d = ImageDraw.Draw(base)
-    d.text((440, 150), 'Juvaru', font=font(112, 'SemiBold'), fill=(255, 255, 255, 255))
+    d.text((440, 150), 'DiviTap', font=font(112, 'SemiBold'), fill=(255, 255, 255, 255))
     d.text((446, 296), 'Shared expenses, captured as you pay', font=font(28, 'Regular'), fill=tuple(round(v * 255) for v in DOT) + (255,))
     os.makedirs(STORE, exist_ok=True)
     base.convert('RGB').save(os.path.join(STORE, 'feature-graphic-1024x500.png'))

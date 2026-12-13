@@ -1,4 +1,4 @@
-# Juvaru Design System
+# DiviTap Design System
 
 ## Principles
 - **Tone:** Calm, trustworthy, friendly money app — clean light and dark surfaces, tabular amounts, minimal borders and subtle elevation, 16px rounded corners.

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { authErrorKey, checkPassword } from '@juvaru/core';
-import { Banner, Button, Card, Input, TopBar, tokens, useTheme } from '@juvaru/ui';
+import { authErrorKey, checkPassword } from '@divitap/core';
+import { Banner, Button, Card, Input, TopBar, tokens, useTheme } from '@divitap/ui';
 import { updatePassword } from '../data/supabaseClient';
 import { t, type AppLocale } from '../i18n';
 

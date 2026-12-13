@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChevronDown, ChevronUp, type LucideIcon } from 'lucide-react-native';
-import { Card, GradientSurface, tokens, useTheme } from '@juvaru/ui';
+import { Card, GradientSurface, tokens, useTheme } from '@divitap/ui';
 
 export interface SettingsSectionProps {
   title: string;

@@ -1,4 +1,4 @@
-# Juvaru: agent rules (read every session; keep short)
+# DiviTap: agent rules (read every session; keep short)
 ## Product
 Free expense-sharing app (Splitwise-style) with automatic payment capture. Android first, iPhone later. Spec: docs/SPEC.md. Roadmap: docs/ROADMAP.md. Design: docs/DESIGN.md. Current state: docs/HANDOFF.md. Read HANDOFF.md first, then only files you need.
 ## Stack
@@ -15,7 +15,7 @@ React Native + TypeScript; native Kotlin (Android capture); Swift (iOS, Phase 3)
 1 Plan in 10 lines or fewer. 2 Smallest change. 3 Tests alongside. 4 Run lint, typecheck, unit tests. 5 Commit (conventional commits) and push. 6 Append docs/PROGRESS_LOG.md and update docs/HANDOFF.md. Prefer small diffs.
 ## Testing rules
 - Every interactive UI element has a stable testID/accessibilityLabel for Maestro.
-- E2E flows live in .maestro/ and run on the juvaru_test emulator. Run relevant flows before committing UI changes.
+- E2E flows live in .maestro/ and run on the divitap_test emulator. Run relevant flows before committing UI changes.
 - Fake payment notifications are injected with adb cmd notification post. Debug builds may add that test package to the capture allowlist; never in release builds.
 - Never claim a real wallet payment works unless the human verified it via docs/MANUAL_TEST_CHECKLIST.md.
 ## Design & Safety

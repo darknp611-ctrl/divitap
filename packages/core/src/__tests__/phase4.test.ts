@@ -177,7 +177,7 @@ describe('Phase 4 employer reimbursement CSV and PDF reports', () => {
     const pdfRes = generateReimbursementPdf(samplePersonal, '2026-12', 'Alice Demo');
     expect(pdfRes.itemCount).toBe(1);
     expect(pdfRes.pdfContent.startsWith('%PDF-1.4\n')).toBe(true);
-    expect(pdfRes.pdfContent).toContain('Juvaru Employer Reimbursement Report - 2026-12');
+    expect(pdfRes.pdfContent).toContain('DiviTap Employer Reimbursement Report - 2026-12');
     expect(pdfRes.pdfContent).toContain('TOTAL \\(USD\\): 15.99 USD');
     expect(pdfRes.pdfContent.trimEnd().endsWith('%%EOF')).toBe(true);
   });

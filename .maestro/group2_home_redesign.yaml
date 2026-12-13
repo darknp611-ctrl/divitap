@@ -1,4 +1,4 @@
-appId: com.juvaru.app
+appId: com.divitap.app
 tags:
   - smoke
   - group2
@@ -7,7 +7,7 @@ tags:
 - runFlow: subflows/fresh_start_offline.yaml
 - extendedWaitUntil:
     visible:
-      id: "juvaru-home-screen"
+      id: "divitap-home-screen"
     timeout: 15000
 - assertVisible:
     id: "balance-summary-card"

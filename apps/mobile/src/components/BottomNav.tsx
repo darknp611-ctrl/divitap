@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Home, Settings, UserCheck, Users, Wallet } from 'lucide-react-native';
-import { tokens, useTheme } from '@juvaru/ui';
+import { tokens, useTheme } from '@divitap/ui';
 import { t, type AppLocale, type TranslationKey } from '../i18n';
 import type { MainTab } from '../types/navigation';
 

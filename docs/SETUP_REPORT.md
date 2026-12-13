@@ -1,7 +1,7 @@
-# Juvaru Development Environment Setup Report
+# DiviTap Development Environment Setup Report
 
 - **Machine:** Windows (`10.0.26300.0`), `AMD64` (64-bit), 7.9 GB RAM
-- **Workspace:** `C:\Users\dppar\Downloads\Project Juvaru`
+- **Workspace:** `C:\Users\dppar\Downloads\Project DiviTap`
 - **iOS / Xcode:** Not applicable (Windows host; nothing installed for iOS)
 
 ## What Was Installed
@@ -32,6 +32,6 @@
 - `scripts/verify-e2e-setup.ps1` — dedicated 8-item E2E check.
 
 ## What You Still Need to Do
-- Open `C:\Users\dppar\Downloads\Project Juvaru` as your active workspace in Antigravity if it is not open yet.
+- Open `C:\Users\dppar\Downloads\Project DiviTap` as your active workspace in Antigravity if it is not open yet.
 - Whenever you want to stop local Supabase containers to free RAM on this 7.9 GB laptop, run `npx supabase stop` in the project folder.
 - You may optionally delete the saved installers in `C:\Users\dppar\Downloads\android-studio-rabbit3-windows.exe` and `C:\Users\dppar\Downloads\Docker Desktop Installer.exe`.

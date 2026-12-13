@@ -1,11 +1,11 @@
 import * as SecureStore from 'expo-secure-store';
-import { juvaruCapture } from '../native/juvaruCapture';
+import { divitapCapture } from '../native/divitapCapture';
 
-const DB_KEY_ALIAS = 'juvaru_sqlcipher_key_v1';
+const DB_KEY_ALIAS = 'divitap_sqlcipher_key_v1';
 
 /** Hex string from a secure random source: the native generator first, then Web Crypto. Never Math.random. */
 export function secureRandomHex(byteCount = 32): string {
-  const native = juvaruCapture.generateRandomHexKey();
+  const native = divitapCapture.generateRandomHexKey();
   if (native && /^[0-9a-f]+$/i.test(native) && native.length >= byteCount * 2) {
     return native.slice(0, byteCount * 2).toLowerCase();
   }

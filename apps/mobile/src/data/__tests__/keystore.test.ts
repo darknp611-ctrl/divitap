@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const native = vi.hoisted(() => ({ key: null as string | null }));
 vi.mock('expo-secure-store', () => ({}));
-vi.mock('../../native/juvaruCapture', () => ({
-  juvaruCapture: { generateRandomHexKey: () => native.key },
+vi.mock('../../native/divitapCapture', () => ({
+  divitapCapture: { generateRandomHexKey: () => native.key },
 }));
 
 import { secureRandomHex } from '../keystore';

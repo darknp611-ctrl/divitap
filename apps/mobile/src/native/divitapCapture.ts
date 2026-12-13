@@ -1,0 +1,213 @@
+import { requireOptionalNativeModule } from 'expo-modules-core';
+import type { CaptureRecord, NotificationDebugLogEntry, UserDecision } from '@divitap/core';
+
+interface DiviTapCaptureNative {
+  isDebugBuild(): boolean;
+  isNotificationAccessEnabled(): boolean;
+  openNotificationAccessSettings(): boolean;
+  openAppDetailsSettings?(): boolean;
+  isIgnoringBatteryOptimizations?(): boolean;
+  requestIgnoreBatteryOptimizations?(): boolean;
+  canDrawOverlays?(): boolean;
+  openOverlaySettings?(): boolean;
+  setRoutingTargets?(targetsJson: string): boolean;
+  getPendingRouteCommands?(): Array<{
+    id: string;
+    captureId: string;
+    amountMinor: number;
+    currency: string;
+    merchant: string;
+    decision: string;
+    targetType: string;
+    targetId: string | null;
+    targetName: string | null;
+    participantIdsJson: string;
+    createdAtMs: number;
+  }>;
+  ackRouteCommand?(commandId: string): boolean;
+  isTestPackageAllowed(): boolean;
+  setTestPackageAllowed(enabled: boolean): boolean;
+  getAllowlist?(): string[];
+  setAllowlist?(packages: string[]): string[];
+  getFallbackCurrency?(): string;
+  setFallbackCurrency?(currency: string): string;
+  getPendingInbox(): CaptureRecord[];
+  getDebugLogs?(): NotificationDebugLogEntry[];
+  clearDebugLogs?(): boolean;
+  applyDecision(captureId: string, decision: UserDecision): boolean;
+  clearInbox(): boolean;
+  generateRandomHexKey(): string;
+  getParserConfigVersion(): number;
+  applySignedParserConfig(
+    envelopeJson: string,
+    publicKeyHex?: string
+  ): { valid: boolean; version?: number; templateCount?: number; reason?: string };
+  setShortcutsConfigured?(configured: boolean): boolean;
+  ingestStructuredPayment?(
+    amountMinor: number,
+    currency: string,
+    merchant: string,
+    cardLast4: string | null,
+    source: string
+  ): { id: string; amountMinor: number; currency: string; merchant: string };
+  scanTotalOnlyReceipt?(
+    imageUri: string
+  ): Promise<{ ok: boolean; id?: string; amountMinor?: number; currency?: string; merchant?: string; needsDetails?: boolean; reason?: string }>;
+  isDigestModeEnabled?(): boolean;
+  setDigestModeEnabled?(enabled: boolean): boolean;
+  scanReceiptTextTotalOnly?(
+    rawText: string
+  ): { ok: boolean; id?: string; amountMinor?: number; currency?: string; merchant?: string; needsDetails?: boolean; reason?: string };
+  scanReceiptImageUri?(
+    imageUri: string
+  ): Promise<{ ok: boolean; id?: string; amountMinor?: number; currency?: string; merchant?: string; needsDetails?: boolean; reason?: string }>;
+  addListener?(
+    eventName: string,
+    listener: (payload: { captureId?: string }) => void
+  ): { remove: () => void };
+}
+
+const nativeModule = requireOptionalNativeModule<DiviTapCaptureNative>('DiviTapCapture');
+
+export const divitapCapture = {
+  isAvailable(): boolean {
+    return nativeModule !== null;
+  },
+  isDebugBuild(): boolean {
+    return nativeModule ? nativeModule.isDebugBuild() : false;
+  },
+  isNotificationAccessEnabled(): boolean {
+    return nativeModule ? nativeModule.isNotificationAccessEnabled() : false;
+  },
+  openNotificationAccessSettings(): boolean {
+    return nativeModule ? nativeModule.openNotificationAccessSettings() : false;
+  },
+  openAppDetailsSettings(): boolean {
+    return nativeModule?.openAppDetailsSettings ? nativeModule.openAppDetailsSettings() : false;
+  },
+  isIgnoringBatteryOptimizations(): boolean {
+    return nativeModule?.isIgnoringBatteryOptimizations
+      ? nativeModule.isIgnoringBatteryOptimizations()
+      : true;
+  },
+  requestIgnoreBatteryOptimizations(): boolean {
+    return nativeModule?.requestIgnoreBatteryOptimizations
+      ? nativeModule.requestIgnoreBatteryOptimizations()
+      : false;
+  },
+  canDrawOverlays(): boolean {
+    return nativeModule?.canDrawOverlays ? nativeModule.canDrawOverlays() : false;
+  },
+  openOverlaySettings(): boolean {
+    return nativeModule?.openOverlaySettings ? nativeModule.openOverlaySettings() : false;
+  },
+  setRoutingTargets(
+    targets: ReadonlyArray<{ id: string; name: string; kind: 'group' | 'friend'; participantIds: string[] }>
+  ): boolean {
+    return nativeModule?.setRoutingTargets
+      ? nativeModule.setRoutingTargets(JSON.stringify(targets))
+      : false;
+  },
+  getPendingRouteCommands() {
+    return nativeModule?.getPendingRouteCommands ? nativeModule.getPendingRouteCommands() : [];
+  },
+  ackRouteCommand(commandId: string): boolean {
+    return nativeModule?.ackRouteCommand ? nativeModule.ackRouteCommand(commandId) : false;
+  },
+  isTestPackageAllowed(): boolean {
+    return nativeModule ? nativeModule.isTestPackageAllowed() : false;
+  },
+  setTestPackageAllowed(enabled: boolean): boolean {
+    return nativeModule ? nativeModule.setTestPackageAllowed(enabled) : false;
+  },
+  getAllowlist(): string[] | null {
+    return nativeModule?.getAllowlist ? nativeModule.getAllowlist() : null;
+  },
+  setAllowlist(packages: readonly string[]): string[] {
+    return nativeModule?.setAllowlist ? nativeModule.setAllowlist([...packages]) : [...packages];
+  },
+  getFallbackCurrency(): string | null {
+    return nativeModule?.getFallbackCurrency ? nativeModule.getFallbackCurrency() : null;
+  },
+  setFallbackCurrency(currency: string): string {
+    return nativeModule?.setFallbackCurrency ? nativeModule.setFallbackCurrency(currency) : currency;
+  },
+  getPendingInbox(): CaptureRecord[] {
+    return nativeModule ? nativeModule.getPendingInbox() : [];
+  },
+  getDebugLogs(): NotificationDebugLogEntry[] {
+    return nativeModule?.getDebugLogs ? nativeModule.getDebugLogs() : [];
+  },
+  clearDebugLogs(): boolean {
+    return nativeModule?.clearDebugLogs ? nativeModule.clearDebugLogs() : false;
+  },
+  applyDecision(captureId: string, decision: UserDecision): boolean {
+    return nativeModule ? nativeModule.applyDecision(captureId, decision) : false;
+  },
+  clearInbox(): boolean {
+    return nativeModule ? nativeModule.clearInbox() : false;
+  },
+  generateRandomHexKey(): string | null {
+    return nativeModule ? nativeModule.generateRandomHexKey() : null;
+  },
+  getParserConfigVersion(): number {
+    return nativeModule ? nativeModule.getParserConfigVersion() : 0;
+  },
+  applySignedParserConfig(
+    envelopeJson: string,
+    publicKeyHex?: string
+  ): { valid: boolean; version?: number; templateCount?: number; reason?: string } {
+    if (!nativeModule) {
+      return { valid: false, reason: 'native_module_unavailable' };
+    }
+    return nativeModule.applySignedParserConfig(envelopeJson, publicKeyHex);
+  },
+  setShortcutsConfigured(configured: boolean): boolean {
+    if (!nativeModule?.setShortcutsConfigured) return false;
+    return nativeModule.setShortcutsConfigured(configured);
+  },
+  ingestStructuredPayment(
+    amountMinor: number,
+    currency: string,
+    merchant: string,
+    cardLast4: string | null,
+    source: string
+  ) {
+    if (!nativeModule?.ingestStructuredPayment) return null;
+    return nativeModule.ingestStructuredPayment(amountMinor, currency, merchant, cardLast4, source);
+  },
+  async scanTotalOnlyReceipt(imageUri: string) {
+    if (!nativeModule?.scanTotalOnlyReceipt) {
+      return { ok: false, reason: 'vision_native_unavailable' };
+    }
+    return nativeModule.scanTotalOnlyReceipt(imageUri);
+  },
+  isDigestModeEnabled(): boolean {
+    return nativeModule?.isDigestModeEnabled ? nativeModule.isDigestModeEnabled() : false;
+  },
+  setDigestModeEnabled(enabled: boolean): boolean {
+    return nativeModule?.setDigestModeEnabled ? nativeModule.setDigestModeEnabled(enabled) : false;
+  },
+  scanReceiptTextTotalOnly(rawText: string) {
+    if (!nativeModule?.scanReceiptTextTotalOnly) {
+      return { ok: false, reason: 'native_receipt_unavailable' };
+    }
+    return nativeModule.scanReceiptTextTotalOnly(rawText);
+  },
+  async scanReceiptImageUri(imageUri: string) {
+    if (nativeModule?.scanReceiptImageUri) {
+      return nativeModule.scanReceiptImageUri(imageUri);
+    }
+    if (nativeModule?.scanTotalOnlyReceipt) {
+      return nativeModule.scanTotalOnlyReceipt(imageUri);
+    }
+    return { ok: false, reason: 'ocr_native_unavailable' };
+  },
+  subscribeCaptureEvents(listener: (captureId?: string) => void): () => void {
+    if (!nativeModule?.addListener) return () => {};
+    const sub = nativeModule.addListener('onCaptureEvent', (payload) => {
+      listener(payload?.captureId);
+    });
+    return () => sub.remove();
+  },
+};

@@ -22,7 +22,7 @@ import {
   suggestForMerchant,
   type CaptureRecord,
   type LedgerEntry,
-} from '@juvaru/core';
+} from '@divitap/core';
 import {
   Amount,
   Avatar,
@@ -39,7 +39,7 @@ import {
   Toggle,
   tokens,
   useTheme,
-} from '@juvaru/ui';
+} from '@divitap/ui';
 import { t } from '../i18n';
 import type { AppDataSnapshot, Route } from '../types/navigation';
 
@@ -253,7 +253,7 @@ export function HomeScreen({
     <ScrollView
       style={styles.screenBg}
       contentContainerStyle={styles.container}
-      testID="juvaru-home-screen"
+      testID="divitap-home-screen"
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -268,7 +268,7 @@ export function HomeScreen({
             colors={[colors.heroStart, colors.heroMid, colors.heroEnd]}
             style={[styles.logoTile, { shadowColor: colors.primaryFill }]}
           >
-            <Text style={[styles.logoLetter, { color: colors.onTile }]}>J</Text>
+            <Text style={[styles.logoLetter, { color: colors.onTile }]}>D</Text>
           </GradientSurface>
           <View
             style={[styles.logoDot, { backgroundColor: colors.badge, borderColor: colors.background }]}
@@ -277,7 +277,7 @@ export function HomeScreen({
             <Text style={[styles.welcome, { color: colors.primary }]}>
               {t(data.locale, 'homeWelcomeBack')}
             </Text>
-            <Text style={[styles.title, { color: colors.text }]} testID="juvaru-app-title">
+            <Text style={[styles.title, { color: colors.text }]} testID="divitap-app-title">
               {t(data.locale, 'appName')}
             </Text>
           </View>

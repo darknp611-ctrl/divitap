@@ -12,7 +12,7 @@ import {
   type OutboxMutation,
   type PullCursor,
   type SyncTransportResult,
-} from '@juvaru/core';
+} from '@divitap/core';
 import {
   applyPulledLedgerEntries,
   applyPulledRows,
@@ -62,7 +62,7 @@ export function getSupabaseClient(): SupabaseClient | null {
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
-      // Reset and confirmation links come back as juvaru://...?code=; the app exchanges the code (Design 4).
+      // Reset and confirmation links come back as divitap://...?code=; the app exchanges the code (Design 4).
       flowType: 'pkce',
     },
   });
@@ -104,7 +104,7 @@ export async function signUpWithEmail(
     email,
     password,
     options: {
-      emailRedirectTo: 'juvaru://auth-callback',
+      emailRedirectTo: 'divitap://auth-callback',
       ...(trimmedName ? { data: { full_name: trimmedName } } : {}),
     },
   });
@@ -115,7 +115,7 @@ export async function signUpWithEmail(
 export async function resetPasswordForEmail(email: string): Promise<void> {
   const sb = getSupabaseClient();
   if (!sb) throw new Error('Supabase URL/anon key not configured');
-  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: 'juvaru://reset-password' });
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: 'divitap://reset-password' });
   if (error) throw error;
 }
 
@@ -137,7 +137,7 @@ export async function updatePassword(password: string): Promise<void> {
 export async function resendSignupEmail(email: string): Promise<void> {
   const sb = getSupabaseClient();
   if (!sb) throw new Error('Supabase URL/anon key not configured');
-  const { error } = await sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: 'juvaru://auth-callback' } });
+  const { error } = await sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: 'divitap://auth-callback' } });
   if (error) throw error;
 }
 
@@ -169,7 +169,7 @@ export async function pushServerWrite(write: ServerWrite, item: OutboxMutation):
   if (!sb) {
     return { status: 'TRANSIENT_ERROR', errorMessage: 'Supabase client unavailable' };
   }
-  const table = sb.schema('juvaru').from(write.table);
+  const table = sb.schema('divitap').from(write.table);
 
   if (write.kind === 'insert') {
     const { error } = await table.insert(write.row);
@@ -277,7 +277,7 @@ export async function deleteAndAnonymizeRemoteAccount(userId: string): Promise<v
   const sb = getSupabaseClient();
   if (!sb) return;
   const { error } = await sb
-    .schema('juvaru')
+    .schema('divitap')
     .rpc('delete_and_anonymize_account', { target_uid: userId });
   if (error) throw error;
   // The account is gone: end the session as a sign-out the user asked for.
@@ -295,7 +295,7 @@ export async function publishRemoteBalanceLink(params: {
 }): Promise<boolean> {
   const sb = getSupabaseClient();
   if (!sb) return false;
-  const { error } = await sb.schema('juvaru').from('balance_share_links').insert({
+  const { error } = await sb.schema('divitap').from('balance_share_links').insert({
     id: params.id,
     share_token: params.shareToken,
     owner_user_id: params.ownerUserId,
@@ -330,7 +330,7 @@ export async function createGroupInvite(params: {
   memberId?: string | null;
 }): Promise<string | null> {
   const { data, error } = await requireClient()
-    .schema('juvaru')
+    .schema('divitap')
     .rpc('create_group_invite', {
       p_group_id: params.groupId,
       p_channel: params.channel,
@@ -342,7 +342,7 @@ export async function createGroupInvite(params: {
 }
 
 export async function listMyInvitations(): Promise<GroupInvitation[]> {
-  const { data, error } = await requireClient().schema('juvaru').rpc('my_invitations');
+  const { data, error } = await requireClient().schema('divitap').rpc('my_invitations');
   if (error) throw error;
   return ((data ?? []) as { invite_id: string; group_name: string; inviter_name: string }[]).map((r) => ({
     inviteId: r.invite_id,
@@ -353,7 +353,7 @@ export async function listMyInvitations(): Promise<GroupInvitation[]> {
 
 /** Accepts a link invite (by its code) or an email/phone invite (by id). Returns the group id. */
 export async function acceptGroupInvite(by: { code: string } | { inviteId: string }): Promise<string> {
-  const sb = requireClient().schema('juvaru');
+  const sb = requireClient().schema('divitap');
   const { data, error } =
     'code' in by
       ? await sb.rpc('accept_group_invite', { p_token: by.code })
@@ -363,7 +363,7 @@ export async function acceptGroupInvite(by: { code: string } | { inviteId: strin
 }
 
 export async function declineGroupInvite(inviteId: string): Promise<void> {
-  const { error } = await requireClient().schema('juvaru').rpc('decline_group_invite_by_id', { p_invite_id: inviteId });
+  const { error } = await requireClient().schema('divitap').rpc('decline_group_invite_by_id', { p_invite_id: inviteId });
   if (error) throw error;
 }
 
@@ -378,7 +378,7 @@ export async function keepMineForConflict(item: OutboxMutation): Promise<void> {
   const table = UPDATE_TABLE[item.entityType];
   if (!table) return;
   const { data, error } = await requireClient()
-    .schema('juvaru')
+    .schema('divitap')
     .from(table)
     .select('version')
     .eq('id', item.entityId)
@@ -403,7 +403,7 @@ async function pullTable(
   const key = `pull_cursor_${table}`;
   let cursor = pullStart(await getAppSetting<PullCursor>(key));
   for (;;) {
-    let q = sb.schema('juvaru').from(table).select('*');
+    let q = sb.schema('divitap').from(table).select('*');
     if (cursor) q = q.or(cursorFilter(sortColumn, cursor));
     const { data, error } = await q.order(sortColumn, { ascending: true }).order('id', { ascending: true }).limit(PULL_PAGE_SIZE);
     if (error) throw error;
@@ -500,7 +500,7 @@ export async function pullFromSupabase(): Promise<number> {
     );
   });
 
-  const { data: ids, error } = await sb.schema('juvaru').from('groups').select('id');
+  const { data: ids, error } = await sb.schema('divitap').from('groups').select('id');
   if (error) throw error;
   await archiveGroupsMissingFromServer(new Set((ids ?? []).map((g: { id: string }) => g.id)));
   return newEntries;

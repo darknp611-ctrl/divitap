@@ -15,8 +15,8 @@ Status: reviewed (2 reviewers), findings resolved. Approved by the owner 2026-12
 - **PKCE:** set `flowType: 'pkce'` in `getSupabaseClient`. Stored sessions in SecureStore are
   unaffected (flowType only changes new redirects). Links sent before the update carry fragment
   tokens and land in the error path below.
-- **Redirects:** `resetPasswordForEmail(email, { redirectTo: 'juvaru://reset-password' })` and
-  `signUp(..., { emailRedirectTo: 'juvaru://auth-callback' })`. Add `juvaru://auth-callback` to
+- **Redirects:** `resetPasswordForEmail(email, { redirectTo: 'divitap://reset-password' })` and
+  `signUp(..., { emailRedirectTo: 'divitap://auth-callback' })`. Add `divitap://auth-callback` to
   `supabase/config.jsonc` and both URLs to the hosted dashboard checklist in `docs/RELEASE.md`.
 - **Parser** `parseAuthUrl(url)` next to `parseCaptureIdFromUrl` (`App.tsx:134`):
   - `{ kind: 'code', flow: 'reset' | 'confirm', code }` when a `code` query param is present;
@@ -43,13 +43,13 @@ Status: reviewed (2 reviewers), findings resolved. Approved by the owner 2026-12
 - **Limit (accepted):** with PKCE the link works only on the phone that asked. The reset-sent and
   check-email screens say "Open the link on this phone."
 - All new strings in `src/i18n`, sentence case; every new control has a testID. URLs and codes are
-  never logged (`juvaruCapture` debug log included).
+  never logged (`divitapCapture` debug log included).
 
 ## Tests
 - unit: `parseAuthUrl` for code (reset, confirm), error in query, error in fragment, capture link, junk.
 - unit: error mapping for each listed code and a network failure.
 - unit: sign-up with `session: null` yields the check-email state.
-- Maestro (no backend): open `juvaru://reset-password#error_code=otp_expired` → expired-link message.
+- Maestro (no backend): open `divitap://reset-password#error_code=otp_expired` → expired-link message.
 - Manual on the hosted project: full reset and confirmation round trip, recorded in
   `docs/MANUAL_TEST_CHECKLIST.md` (local config has confirmations off).
 

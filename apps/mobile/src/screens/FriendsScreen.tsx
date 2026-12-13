@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { UserPlus } from 'lucide-react-native';
-import { computeConvertedNetBalances, resolveEffectiveExpenses } from '@juvaru/core';
+import { computeConvertedNetBalances, resolveEffectiveExpenses } from '@divitap/core';
 import {
   Amount,
   Avatar,
@@ -12,7 +12,7 @@ import {
   ListItem,
   tokens,
   useTheme,
-} from '@juvaru/ui';
+} from '@divitap/ui';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { PageTitle } from '../components/PageTitle';
 import { t } from '../i18n';
@@ -141,7 +141,7 @@ export function FriendsScreen({
                 onPress={() =>
                   void onClaimFriend(
                     selectedFriend.id,
-                    claimEmail.trim() || selectedFriend.placeholderEmail || 'claimed@juvaru.app'
+                    claimEmail.trim() || selectedFriend.placeholderEmail || 'claimed@divitap.app'
                   )
                 }
               />

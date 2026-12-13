@@ -14,7 +14,7 @@ let nextId = 0;
 
 /** A view with a diagonal linear-gradient fill (drawn with react-native-svg, no extra native module). */
 export function GradientSurface({ colors, children, style, testID }: GradientSurfaceProps) {
-  const id = React.useMemo(() => `juvaru-grad-${nextId++}`, []);
+  const id = React.useMemo(() => `divitap-grad-${nextId++}`, []);
   return (
     <View style={[styles.clip, style]} testID={testID}>
       <Svg style={StyleSheet.absoluteFill} preserveAspectRatio="none" viewBox="0 0 100 100">

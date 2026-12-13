@@ -2,18 +2,18 @@
 -- as needed: unanswered invites expire after 14 days, and the send log only counts the last day for
 -- the daily limits. Runs daily; also callable by the service role.
 
-CREATE OR REPLACE FUNCTION juvaru.purge_expired_invites()
+CREATE OR REPLACE FUNCTION divitap.purge_expired_invites()
 RETURNS VOID
 LANGUAGE sql
 SECURITY DEFINER
-SET search_path = juvaru, public
+SET search_path = divitap, public
 AS $$
-  DELETE FROM juvaru.group_invites WHERE expires_at <= NOW();
-  DELETE FROM juvaru.invite_send_log WHERE sent_at < NOW() - INTERVAL '2 days';
+  DELETE FROM divitap.group_invites WHERE expires_at <= NOW();
+  DELETE FROM divitap.invite_send_log WHERE sent_at < NOW() - INTERVAL '2 days';
 $$;
 
-REVOKE ALL ON FUNCTION juvaru.purge_expired_invites() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION divitap.purge_expired_invites() FROM PUBLIC, anon, authenticated;
 
 CREATE EXTENSION IF NOT EXISTS pg_cron;
 -- Scheduling by name replaces an existing job of the same name, so re-running this is safe.
-SELECT cron.schedule('juvaru-purge-expired-invites', '17 3 * * *', 'SELECT juvaru.purge_expired_invites()');
+SELECT cron.schedule('divitap-purge-expired-invites', '17 3 * * *', 'SELECT divitap.purge_expired_invites()');

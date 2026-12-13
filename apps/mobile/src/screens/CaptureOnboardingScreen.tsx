@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { PermissionsAndroid, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ShieldCheck } from 'lucide-react-native';
-import { Button, Card, Chip, Toggle, tokens, useTheme } from '@juvaru/ui';
+import { Button, Card, Chip, Toggle, tokens, useTheme } from '@divitap/ui';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { t, type AppLocale } from '../i18n';
 
@@ -68,7 +68,7 @@ export function CaptureOnboardingScreen({
           <View style={styles.iconRow}>
             <ShieldCheck color={colors.primary} size={24} />
             <Text style={[styles.heading, { color: colors.text }]}>
-              What Juvaru Reads & Discards
+              What DiviTap Reads & Discards
             </Text>
           </View>
           <Text style={[styles.bullet, { color: colors.text }]}>
@@ -100,7 +100,7 @@ export function CaptureOnboardingScreen({
             ) : null}
           </View>
           <Text style={[styles.bullet, { color: colors.textMuted }]}>
-            Required on Android 13+ so Juvaru can show the instant "Paid X at Y. Tap to split" popup banner.
+            Required on Android 13+ so DiviTap can show the instant "Paid X at Y. Tap to split" popup banner.
           </Text>
           <Button
             label={t(locale, 'grantPopupBtn')}
@@ -154,7 +154,7 @@ export function CaptureOnboardingScreen({
             />
           </View>
           <Text style={[styles.bullet, { color: colors.textMuted }]}>
-            Samsung One UI sleeping-app limits can pause background capture unless Juvaru is exempted.
+            Samsung One UI sleeping-app limits can pause background capture unless DiviTap is exempted.
           </Text>
           <Button
             label={t(locale, 'allowBatteryBtn')}

@@ -24,7 +24,7 @@ import {
   type SyncTransportResult,
   type UserDecision,
   shouldTakeRemote,
-} from '@juvaru/core';
+} from '@divitap/core';
 import { createUuidV4 } from '../utils/formatting';
 import { getOrCreateDatabaseKey, secureRandomHex } from './keystore';
 
@@ -299,7 +299,7 @@ export async function getLocalDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
     dbPromise = (async () => {
       const key = await getOrCreateDatabaseKey();
-      const db = await SQLite.openDatabaseAsync('juvaru_local.db');
+      const db = await SQLite.openDatabaseAsync('divitap_local.db');
       await db.execAsync(`PRAGMA key = '${key}';`);
       await initSchema(db);
       return db;
@@ -1235,7 +1235,7 @@ export async function revokeLocalBalanceLink(id: string): Promise<void> {
   ]);
 }
 
-/** The chosen app language; until the person picks one, the phone's language if Juvaru has it. */
+/** The chosen app language; until the person picks one, the phone's language if DiviTap has it. */
 export async function getLocalLocale(): Promise<AppLocale> {
   const db = await getLocalDb();
   const rows = await db.getAllAsync<{ value_json: string }>(

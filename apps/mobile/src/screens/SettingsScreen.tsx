@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Bell, CircleDollarSign, Globe, Palette, Shield, User, Watch } from 'lucide-react-native';
-import { DEFAULT_WALLET_ALLOWLIST, SUPPORTED_CURRENCIES, type OutboxMutation } from '@juvaru/core';
+import { DEFAULT_WALLET_ALLOWLIST, SUPPORTED_CURRENCIES, type OutboxMutation } from '@divitap/core';
 import {
   Banner,
   BottomSheet,
@@ -13,7 +13,7 @@ import {
   tokens,
   useTheme,
   type ThemeMode,
-} from '@juvaru/ui';
+} from '@divitap/ui';
 import { LOCALES, t, type AppLocale } from '../i18n';
 import type { AppDataSnapshot, Route } from '../types/navigation';
 import { SettingsSection } from '../components/SettingsSection';

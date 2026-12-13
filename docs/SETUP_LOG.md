@@ -1,6 +1,6 @@
-# Juvaru Development Environment Setup Log
+# DiviTap Development Environment Setup Log
 
-- **Workspace:** `C:\Users\dppar\Downloads\Project Juvaru`
+- **Workspace:** `C:\Users\dppar\Downloads\Project DiviTap`
 - **OS / Architecture:** Windows (`10.0.26300.0`) / `AMD64` (64-bit)
 - **Package Manager:** `winget` (`v1.29.380`)
 - **iOS / Xcode:** Skipped (Windows machine, not macOS)
@@ -43,7 +43,7 @@
 - Verified `docker version` (Client/Engine `29.10.1`) and `docker run --rm hello-world` ("Hello from Docker!").
 
 ### Step 7: Supabase CLI (Done)
-- Initialized `package.json` (`juvaru`, `private: true`) and installed `supabase` (`--save-dev`) in the workspace.
+- Initialized `package.json` (`divitap`, `private: true`) and installed `supabase` (`--save-dev`) in the workspace.
 - Verified `npx supabase --version` -> `3.5.0`.
 - Running `npx supabase init` and `npx supabase start` per user request.
 
@@ -65,16 +65,16 @@
 - Added `C:\Users\dppar\AppData\Local\Programs\maestro-cli\maestro\bin` to User `Path`.
 - Verified `maestro --version` (`2.13.0`) and `maestro --help` in a new PowerShell process.
 
-### E2E Steps 4–5: Android API 34 System Image & `juvaru_test` AVD (Done)
+### E2E Steps 4–5: Android API 34 System Image & `divitap_test` AVD (Done)
 - Per `docs.maestro.dev`, Maestro supports API levels 29, 30, 31, 33, 34; chose **API 34** (`system-images;android-34;google_apis;x86_64`).
 - Installed `system-images;android-34;google_apis;x86_64` via `sdkmanager`.
-- Created `juvaru_test` AVD (`pixel_7`) via `avdmanager`; configured `hw.gpu.enabled=yes`, `hw.gpu.mode=auto`, `hw.keyboard=yes`, and `hw.ramSize=2048` (safe for 7.9 GB total PC RAM with Docker/Supabase running; free RAM before boot was ~1.19 GB).
+- Created `divitap_test` AVD (`pixel_7`) via `avdmanager`; configured `hw.gpu.enabled=yes`, `hw.gpu.mode=auto`, `hw.keyboard=yes`, and `hw.ramSize=2048` (safe for 7.9 GB total PC RAM with Docker/Supabase running; free RAM before boot was ~1.19 GB).
 
 ### E2E Steps 6–8: Emulator Script, Smoke Test & Notification Test (Done)
 - Created `scripts/start-emulator.ps1` and `.maestro/smoke_settings.yaml`.
-- Booted `juvaru_test` -> printed `emulator ready`.
+- Booted `divitap_test` -> printed `emulator ready`.
 - Ran `maestro test .maestro\smoke_settings.yaml`: `Launch app "com.android.settings"` and `Assert that "Network & internet" is visible` both **COMPLETED**.
-- Ran `adb -e shell cmd notification post -t "Test" juvaru_test "Hello from adb"`, confirmed `NotificationRecord(... tag=juvaru_test ...)` in `dumpsys notification`, and verified the notification visually on the emulator via `screencap`.
+- Ran `adb -e shell cmd notification post -t "Test" divitap_test "Hello from adb"`, confirmed `NotificationRecord(... tag=divitap_test ...)` in `dumpsys notification`, and verified the notification visually on the emulator via `screencap`.
 
 ### E2E Step 9: Maestro Studio (Done - Skipped Install)
 - Already installed at `C:\Users\dppar\AppData\Local\Programs\Maestro Studio\Maestro Studio.exe` (`Start Menu\Programs\Maestro Studio.lnk`); skipped reinstall.
@@ -90,16 +90,16 @@
 
 ### Part 2: Project Rules, Docs & Private GitHub Repo (Done)
 - Created `AGENTS.md`, `.agents/workflows/{checkpoint,resume,gate}.md`, `docs/{SPEC,ROADMAP,HANDOFF,PROGRESS_LOG,DECISIONS,TEST_PLAN,MANUAL_TEST_CHECKLIST}.md`.
-- Committed `chore: project rules and docs`, created private GitHub repo `juvaru`, and pushed `main`.
+- Committed `chore: project rules and docs`, created private GitHub repo `divitap`, and pushed `main`.
 
 ### Part 3: Project Scaffold - Step 0 (Done)
 - Created monorepo (`apps/mobile` Expo SDK 58, `packages/core`, `supabase/migrations`, `supabase/tests`, `tests/fixtures/notifications`, `.github/workflows/ci.yml`, `.env.example`).
 - Recorded RN decision in `docs/DECISIONS.md` and test layers in `docs/TEST_PLAN.md`.
 - Verified `npm run lint`, `npm run typecheck`, `npm run test`, `npm run test:db`, and `scripts/verify-setup.ps1` (15/15 PASS).
-- Added `workflow` scope to `gh` and pushed `main` to `darknp611-ctrl/juvaru`.
+- Added `workflow` scope to `gh` and pushed `main` to `darknp611-ctrl/divitap`.
 
 ### Part 4: Phase 0 Capture PoC & Gate (Done)
-- Built 24-fixture notification corpus (`tests/fixtures/notifications/corpus.json`) + `@juvaru/core` parser/dedup/state machine (`24/24` = 100%, 0 false positives).
-- Built `apps/mobile/modules/juvaru-capture` Kotlin module (`NotificationListenerService`, SQLite `CaptureStore`, `JuvaruQuickActionReceiver`) + `withJuvaruCapture.js` config plugin + Pending Inbox UI.
+- Built 24-fixture notification corpus (`tests/fixtures/notifications/corpus.json`) + `@divitap/core` parser/dedup/state machine (`24/24` = 100%, 0 false positives).
+- Built `apps/mobile/modules/divitap-capture` Kotlin module (`NotificationListenerService`, SQLite `CaptureStore`, `DiviTapQuickActionReceiver`) + `withDiviTapCapture.js` config plugin + Pending Inbox UI.
 - Verified Kotlin unit tests, Android instrumentation tests (`3/3` across module + app), Maestro E2E (`2/2` flows via `scripts/e2e.ps1`), and wrote `docs/IOS_POC_PLAN.md`, `docs/POC_RESULTS.md`, `docs/MANUAL_TEST_CHECKLIST.md`, and `docs/GATE_REPORT.md`.
 - Tagged `phase-0-done` and pushed `main` + tag; waiting at Phase 0 gate for user approval.

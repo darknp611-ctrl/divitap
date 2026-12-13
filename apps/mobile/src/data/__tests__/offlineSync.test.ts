@@ -6,7 +6,7 @@ import {
   splitEqual,
   type LedgerEntry,
   type OutboxMutation,
-} from '@juvaru/core';
+} from '@divitap/core';
 
 describe('Phase 1 Task 3 mobile offline outbox invariants', () => {
   it('supports offline queue -> retry idempotency -> sync reconciliation', () => {

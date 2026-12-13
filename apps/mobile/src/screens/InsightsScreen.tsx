@@ -7,7 +7,7 @@ import {
   generateReimbursementCsv,
   generateReimbursementPdf,
   type ReimbursementStatus,
-} from '@juvaru/core';
+} from '@divitap/core';
 import {
   Amount,
   Button,
@@ -17,7 +17,7 @@ import {
   ListItem,
   tokens,
   useTheme,
-} from '@juvaru/ui';
+} from '@divitap/ui';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { t } from '../i18n';
 import type { AppDataSnapshot } from '../types/navigation';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LOCAL_PLACEHOLDER_USER_ID as LOCAL, type OutboxMutation } from '@juvaru/core';
+import { LOCAL_PLACEHOLDER_USER_ID as LOCAL, type OutboxMutation } from '@divitap/core';
 import { toServerWrite, type ServerRowContext } from '../serverRows';
 
 const ME = '11111111-1111-4111-8111-111111111111';

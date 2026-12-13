@@ -9,9 +9,9 @@
 3. **Database & Migration Tests (`npm run test:db` / `scripts/test-db.sh`)**:
    - Applies `supabase/migrations/*.sql` from scratch and executes `supabase/tests/*.sql` against Postgres 17.
 4. **Android Native & Instrumentation Tests (`./gradlew testDebugUnitTest connectedDebugAndroidTest`)**:
-   - Verifies Kotlin `NotificationListenerService` capture, allowlist filtering, parser, dedup, and quick actions (including killed-app / headless delivery) on the `juvaru_test` emulator.
+   - Verifies Kotlin `NotificationListenerService` capture, allowlist filtering, parser, dedup, and quick actions (including killed-app / headless delivery) on the `divitap_test` emulator.
 5. **Maestro E2E Flows (`scripts/e2e.ps1`)**:
-   - Runs `.maestro/` flows against `juvaru_test` (API 34 Google APIs) and saves JUnit/artifact results to `test-results/`.
-   - **CI note:** GitHub Actions runs lint, typecheck, unit tests, DB tests, and builds/uploads `juvaru-debug-apk` on every push; full Maestro emulator E2E runs locally via `scripts/e2e.ps1` to avoid slow nested-virtualization CI flakes.
+   - Runs `.maestro/` flows against `divitap_test` (API 34 Google APIs) and saves JUnit/artifact results to `test-results/`.
+   - **CI note:** GitHub Actions runs lint, typecheck, unit tests, DB tests, and builds/uploads `divitap-debug-apk` on every push; full Maestro emulator E2E runs locally via `scripts/e2e.ps1` to avoid slow nested-virtualization CI flakes.
 6. **Security Checks**:
    - Verify no secrets in git, no service-role key in `apps/mobile`, and no raw notification text stored in logs or database.

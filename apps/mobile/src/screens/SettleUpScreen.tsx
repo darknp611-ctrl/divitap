@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { LedgerEntry } from '@juvaru/core';
-import { SUPPORTED_CURRENCIES } from '@juvaru/core';
-import { Button, Card, Chip, Input, tokens, useTheme } from '@juvaru/ui';
+import type { LedgerEntry } from '@divitap/core';
+import { SUPPORTED_CURRENCIES } from '@divitap/core';
+import { Button, Card, Chip, Input, tokens, useTheme } from '@divitap/ui';
 import { ScreenHeader } from '../components/ScreenHeader';
 import type { AppDataSnapshot } from '../types/navigation';
 import { createUuidV4, formatMinorPlain, parseMajorToMinor } from '../utils/formatting';

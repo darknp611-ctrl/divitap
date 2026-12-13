@@ -1,4 +1,4 @@
-# Delete your Juvaru account
+# Delete your DiviTap account
 
 ## In the app
 1. Open **Settings**.
@@ -6,7 +6,7 @@
 3. Choose **Delete & Anonymize Account** and confirm.
 
 ## Without the app
-Email **[SUPPORT EMAIL: fill in before publishing]** from the address you signed up with, with the subject "Delete my Juvaru account". We delete the account within 30 days and confirm by reply.
+Email **[SUPPORT EMAIL: fill in before publishing]** from the address you signed up with, with the subject "Delete my DiviTap account". We delete the account within 30 days and confirm by reply.
 
 ## What happens
 - Deleted: your personal spaces and entries, budgets, merchant rules, balance links, consent records and preferences.

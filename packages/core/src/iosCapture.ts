@@ -43,22 +43,22 @@ export interface IosShortcutTemplate {
 export const IOS_SHORTCUT_TEMPLATES: readonly IosShortcutTemplate[] = [
   {
     id: 'wallet_transaction',
-    intentName: 'RecordJuvaruPaymentIntent',
-    deepLinkUrl: 'juvaru://capture?source=wallet',
+    intentName: 'RecordDiviTapPaymentIntent',
+    deepLinkUrl: 'divitap://capture?source=wallet',
     titleKey: 'iosTemplateWalletTitle',
     descKey: 'iosTemplateWalletDesc',
   },
   {
     id: 'action_button',
-    intentName: 'RecordJuvaruPaymentIntent',
-    deepLinkUrl: 'juvaru://capture?source=action_button',
+    intentName: 'RecordDiviTapPaymentIntent',
+    deepLinkUrl: 'divitap://capture?source=action_button',
     titleKey: 'iosTemplateActionTitle',
     descKey: 'iosTemplateActionDesc',
   },
   {
     id: 'share_sheet_receipt',
-    intentName: 'ScanJuvaruReceiptTotalIntent',
-    deepLinkUrl: 'juvaru://capture?source=share_sheet',
+    intentName: 'ScanDiviTapReceiptTotalIntent',
+    deepLinkUrl: 'divitap://capture?source=share_sheet',
     titleKey: 'iosTemplateShareTitle',
     descKey: 'iosTemplateShareDesc',
   },

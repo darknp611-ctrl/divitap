@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ArrowLeft } from 'lucide-react-native';
-import { tokens, useTheme } from '@juvaru/ui';
+import { tokens, useTheme } from '@divitap/ui';
 
 export interface ScreenHeaderProps {
   title: string;

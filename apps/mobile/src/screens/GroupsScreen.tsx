@@ -5,7 +5,7 @@ import {
   computeConvertedNetBalances,
   resolveEffectiveExpenses,
   simplifyDebts,
-} from '@juvaru/core';
+} from '@divitap/core';
 import {
   Amount,
   Avatar,
@@ -18,7 +18,7 @@ import {
   Toggle,
   tokens,
   useTheme,
-} from '@juvaru/ui';
+} from '@divitap/ui';
 import { InviteCard, JoinCard } from '../components/GroupInvites';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { formatMinorPlain } from '../utils/formatting';
@@ -59,7 +59,7 @@ export interface GroupsScreenProps {
     csvText: string
   ) => Promise<{ imported: number; warnings: string[] }>;
   onNavigate: (route: Route) => void;
-  /** Code from a juvaru://join/<code> link; joining still needs the user's tap. */
+  /** Code from a divitap://join/<code> link; joining still needs the user's tap. */
   joinCode?: string | null;
   onJoined: () => Promise<void>;
 }
@@ -416,7 +416,7 @@ export function GroupsScreen({
             {groupLinks.map((lnk, idx) => (
               <ListItem
                 key={lnk.id}
-                title={`https://juvaru.app/s/${lnk.shareToken}`}
+                title={`https://divitap.app/s/${lnk.shareToken}`}
                 subtitle={lnk.revokedAtMs ? 'Revoked' : 'Read-only active'}
                 testID={`balance-link-item-${idx}`}
                 right={

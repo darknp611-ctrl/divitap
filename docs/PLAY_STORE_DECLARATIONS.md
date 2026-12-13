@@ -1,17 +1,17 @@
-# Google Play Console Declarations — Juvaru (Phase 2 Public Launch)
+# Google Play Console Declarations — DiviTap (Phase 2 Public Launch)
 
-This document records the exact declarations required for Google Play Console submission of Juvaru (`com.juvaru.app`).
+This document records the exact declarations required for Google Play Console submission of DiviTap (`com.divitap.app`).
 
 ## 1. App Access & Core Purpose
 - **Category:** Finance (Personal & Shared Expense Tracking)
-- **Real-Money Movement:** **None.** Juvaru records expenses and settlements for informational tracking only; it does not initiate bank transfers, card charges, or peer-to-peer payments.
+- **Real-Money Movement:** **None.** DiviTap records expenses and settlements for informational tracking only; it does not initiate bank transfers, card charges, or peer-to-peer payments.
 - **Pricing:** Free, no ads, no paid tiers or paywalls.
 
 ## 2. Notification access (no Play form; prominent disclosure)
 Play has no declaration form for `BIND_NOTIFICATION_LISTENER_SERVICE`. It falls under the
 "Permissions and APIs that access sensitive information" policy, which requires a **prominent
 in-app disclosure** before the system setting opens, and the use must match the store listing.
-- **Service:** `JuvaruNotificationListenerService` (bound by the system with `BIND_NOTIFICATION_LISTENER_SERVICE`).
+- **Service:** `DiviTapNotificationListenerService` (bound by the system with `BIND_NOTIFICATION_LISTENER_SERVICE`).
 - **Purpose:** opt-in expense detection from the wallet and banking apps the person picks.
 - **Disclosure:** `CaptureOnboardingScreen` explains what is read and discarded *before* launching
   `ACTION_NOTIFICATION_LISTENER_SETTINGS`. Record a short screen video of this for review questions.
@@ -58,7 +58,7 @@ person signs in, except ML Kit diagnostics.
 
 ## 3b. Financial features declaration
 Answer that the app offers **none** of: banking, loans, payments or money transfer, stored value,
-crypto, insurance, trading. Juvaru records shared expenses and settlements; it never moves money.
+crypto, insurance, trading. DiviTap records shared expenses and settlements; it never moves money.
 
 ## 3c. Content rating
 Questionnaire: utility/finance app; no violence, sexual content, gambling, controlled substances or
@@ -68,7 +68,7 @@ rating: Everyone.
 ## 4. Build & Release Integrity Checklist
 - Target SDK: API 36 (checked in the release APK manifest).
 - `debuggableVariants = []` in release configuration.
-- `com.android.shell` capture test allowlist blocked in release builds (`!BuildConfig.DEBUG` guard in `CaptureStore` / `JuvaruCaptureModule`).
+- `com.android.shell` capture test allowlist blocked in release builds (`!BuildConfig.DEBUG` guard in `CaptureStore` / `DiviTapCaptureModule`).
 - Remote parser config updates verified with RFC 8032 `Ed25519Verifier.kt` + version rollback protection.
 - Service-role keys excluded from mobile app bundle (enforced by automated Vitest check).
 - A release build without the upload key stops with an error (`allowDebugSignedRelease` guard).

@@ -1,10 +1,10 @@
-appId: com.juvaru.app
+appId: com.divitap.app
 tags:
   - capture
 ---
 - launchApp
 - assertVisible:
-    id: "juvaru-home-screen"
+    id: "divitap-home-screen"
 - assertVisible:
     id: "notification-access-status"
 - swipe:

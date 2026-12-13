@@ -1,4 +1,4 @@
-appId: com.juvaru.app
+appId: com.divitap.app
 ---
 # Fresh install, skip onboarding, continue without an account. Taps Skip again if the first tap did not land.
 - launchApp:

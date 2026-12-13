@@ -1,21 +1,21 @@
 {
   "expo": {
-    "name": "Juvaru",
-    "slug": "juvaru",
-    "scheme": "juvaru",
+    "name": "DiviTap",
+    "slug": "divitap",
+    "scheme": "divitap",
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.juvaru.app",
+      "bundleIdentifier": "com.divitap.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "com.juvaru.app",
+      "package": "com.divitap.app",
       "versionCode": 1,
       "allowBackup": false,
       "blockedPermissions": [
@@ -36,7 +36,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "./plugins/withJuvaruCapture",
+      "./plugins/withDiviTapCapture",
       [
         "expo-sqlite",
         {
@@ -47,8 +47,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Juvaru reads receipt photos you choose, only on this device.",
-          "cameraPermission": "Juvaru uses the camera only when you scan a receipt total.",
+          "photosPermission": "DiviTap reads receipt photos you choose, only on this device.",
+          "cameraPermission": "DiviTap uses the camera only when you scan a receipt total.",
           "microphonePermission": false
         }
       ],

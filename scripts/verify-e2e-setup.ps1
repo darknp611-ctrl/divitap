@@ -48,8 +48,8 @@ if ($maestroCmd) {
 
 # 5. AVD exists
 $avds = if (Test-Path $emulator) { (& $emulator -list-avds 2>&1 | Out-String) } else { "" }
-$hasAvd = $avds -match "(?m)^juvaru_test\r?$"
-Add-Check "AVD exists" $hasAvd $(if ($hasAvd) { "juvaru_test" } else { "juvaru_test missing" })
+$hasAvd = $avds -match "(?m)^divitap_test\r?$"
+Add-Check "AVD exists" $hasAvd $(if ($hasAvd) { "divitap_test" } else { "divitap_test missing" })
 
 # 6. emulator boots
 Push-Location $repoRoot
@@ -78,11 +78,11 @@ try {
 
     # 8. notification injection works
     if ($bootOk -and (Test-Path $adb)) {
-        & $adb -e shell "cmd notification post -t 'Test' juvaru_test 'Hello from adb'" 2>&1 | Out-Null
+        & $adb -e shell "cmd notification post -t 'Test' divitap_test 'Hello from adb'" 2>&1 | Out-Null
         Start-Sleep -Seconds 1
         $nList = (& $adb -e shell cmd notification list 2>&1 | Out-String)
-        $nOk = $nList -match "juvaru_test"
-        Add-Check "notification injection works" $nOk $(if ($nOk) { "juvaru_test active in notification list" } else { "juvaru_test not found" })
+        $nOk = $nList -match "divitap_test"
+        Add-Check "notification injection works" $nOk $(if ($nOk) { "divitap_test active in notification list" } else { "divitap_test not found" })
     } else {
         Add-Check "notification injection works" $false "Skipped because emulator or adb failed"
     }

@@ -1,4 +1,4 @@
-appId: com.juvaru.app
+appId: com.divitap.app
 ---
 # After tapping sign up or sign in: the phone's own "save password" sheet (Samsung Pass, Google autofill)
 # can cover the app, and the app is unreadable while it is open. Close it, then wait for the signed-in card.

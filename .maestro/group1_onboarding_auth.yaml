@@ -1,4 +1,4 @@
-appId: com.juvaru.app
+appId: com.divitap.app
 tags:
   - smoke
   - group1
@@ -77,4 +77,4 @@ tags:
 - tapOn:
     id: "welcome-continue-offline-btn"
 - assertVisible:
-    id: "juvaru-home-screen"
+    id: "divitap-home-screen"

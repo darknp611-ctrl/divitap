@@ -1,4 +1,4 @@
-appId: com.juvaru.app
+appId: com.divitap.app
 tags:
   - full
   - sync
@@ -7,7 +7,7 @@ tags:
 # after must belong to the same person. Needs the local Supabase stack and EXPO_PUBLIC_SUPABASE_* set.
 - runFlow: subflows/fresh_start_offline.yaml
 - assertVisible:
-    id: "juvaru-home-screen"
+    id: "divitap-home-screen"
 
 # Signed out: a group with Sam and a 30.00 dinner, so Sam owes 15.00.
 - tapOn:
@@ -59,7 +59,7 @@ tags:
 - hideKeyboard
 - tapOn:
     id: "auth-password-input"
-- inputText: "Juvaru-test-2026"
+- inputText: "DiviTap-test-2026"
 - hideKeyboard
 - tapOn:
     id: "auth-consent-checkbox"

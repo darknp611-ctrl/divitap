@@ -4,7 +4,7 @@ import {
   type IdentityAlias,
   type LedgerEntry,
   type OutboxMutation,
-} from '@juvaru/core';
+} from '@divitap/core';
 import type { LocalFriend, LocalGroup, LocalGroupMember } from './localDb';
 
 /** What the uploader sends for one outbox item: an insert, or a versioned update of one row. */

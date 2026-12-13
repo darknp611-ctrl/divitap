@@ -90,7 +90,7 @@ export function generateReimbursementPdf(
   );
 
   const reportLines: string[] = [
-    `Juvaru Employer Reimbursement Report - ${monthKey}`,
+    `DiviTap Employer Reimbursement Report - ${monthKey}`,
     `Prepared for: ${employeeName}`,
     `Generated: ${new Date().toISOString().slice(0, 10)}`,
     '------------------------------------------------------------',

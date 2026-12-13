@@ -1,4 +1,4 @@
-# Juvaru spec (condensed)
+# DiviTap spec (condensed)
 ## Core sharing
 Friends, groups (any size; editable members; archive/leave), expenses with payer(s) and participants. Splits: equal, exact, percent, shares, adjustment, manual itemized. Balances per friend and group, simplified debts, partial and full record-only settlements (no real money movement), recurring expenses, comments, dispute flag, activity feed, audit log. No limits on expenses, groups or members; no premium tier. Placeholder members for people without accounts (claimable later). Friends and groups are separate concepts sharing one balance engine.
 ## Capture (Android first)

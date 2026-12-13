@@ -1,4 +1,4 @@
-appId: com.juvaru.app
+appId: com.divitap.app
 tags:
   - capture-prep
 ---
@@ -7,7 +7,7 @@ tags:
 - runFlow: subflows/fresh_start_offline.yaml
 - extendedWaitUntil:
     visible:
-      id: "juvaru-home-screen"
+      id: "divitap-home-screen"
     timeout: 15000
 - tapOn:
     id: "nav-tab-settings"
@@ -23,4 +23,4 @@ tags:
 - tapOn:
     id: "nav-tab-home"
 - assertVisible:
-    id: "juvaru-home-screen"
+    id: "divitap-home-screen"

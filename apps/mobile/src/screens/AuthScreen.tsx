@@ -14,8 +14,8 @@ import {
   TopBar,
   tokens,
   useTheme,
-} from '@juvaru/ui';
-import { authErrorKey, checkPassword } from '@juvaru/core';
+} from '@divitap/ui';
+import { authErrorKey, checkPassword } from '@divitap/core';
 import {
   getSupabaseConfig,
   resendSignupEmail,
@@ -110,7 +110,7 @@ export function AuthScreen({
     }
     setFullName('Maya Patel');
     setEmail('maya.patel@example.com');
-    setPassword('Juvaru2026!');
+    setPassword('DiviTap2026!');
     setAcceptedTerms(true);
     setSamplePreviewActive(true);
   };

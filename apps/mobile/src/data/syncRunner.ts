@@ -1,4 +1,4 @@
-import { nextSyncDelayMs } from '@juvaru/core';
+import { nextSyncDelayMs } from '@divitap/core';
 
 export interface SyncRunResult {
   /** Pushes or pulls that failed for a reason that may pass (network, server busy). Skips do not count. */

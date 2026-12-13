@@ -1,4 +1,4 @@
-appId: com.juvaru.app
+appId: com.divitap.app
 tags:
   - full
   - sync
@@ -56,7 +56,7 @@ tags:
 - hideKeyboard
 - tapOn:
     id: "auth-password-input"
-- inputText: "Juvaru-test-2026"
+- inputText: "DiviTap-test-2026"
 - hideKeyboard
 - tapOn:
     id: "auth-consent-checkbox"
@@ -92,7 +92,7 @@ tags:
 - tapOn:
     id: "invite-share-code-btn"
 - extendedWaitUntil:
-    visible: "Join \"Invite Trip\" on Juvaru.*"
+    visible: "Join \"Invite Trip\" on DiviTap.*"
     timeout: 20000
 - back
 - scrollUntilVisible:
@@ -135,7 +135,7 @@ tags:
 - hideKeyboard
 - tapOn:
     id: "auth-password-input"
-- inputText: "Juvaru-test-2026"
+- inputText: "DiviTap-test-2026"
 - hideKeyboard
 - tapOn:
     id: "auth-consent-checkbox"

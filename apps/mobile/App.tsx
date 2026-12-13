@@ -27,8 +27,8 @@ import {
   type CaptureRecord,
   type LedgerEntry,
   type RecurringRule,
-} from '@juvaru/core';
-import { Amount, BottomSheet, Button, DesignPlayground, SkeletonLoader, ThemeProvider, tokens, useTheme } from '@juvaru/ui';
+} from '@divitap/core';
+import { Amount, BottomSheet, Button, DesignPlayground, SkeletonLoader, ThemeProvider, tokens, useTheme } from '@divitap/ui';
 import { t, type AppLocale } from './src/i18n';
 import { applyLayoutDirection } from './src/i18n/direction';
 import { BottomNav } from './src/components/BottomNav';
@@ -103,7 +103,7 @@ import {
 } from './src/data/supabaseClient';
 import { SetPasswordScreen } from './src/screens/SetPasswordScreen';
 import { createSyncRunner } from './src/data/syncRunner';
-import { juvaruCapture } from './src/native/juvaruCapture';
+import { divitapCapture } from './src/native/divitapCapture';
 import { AddExpenseScreen } from './src/screens/AddExpenseScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { CaptureHealthScreen } from './src/screens/CaptureHealthScreen';
@@ -165,7 +165,7 @@ function parseCaptureIdFromUrl(url: string | null | undefined): string | undefin
   return match ? decodeURIComponent(match[1]) : undefined;
 }
 
-function JuvaruAppShell() {
+function DiviTapAppShell() {
   const { mode, setMode, colors, scheme } = useTheme();
   const [routeStack, setRouteStack] = useState<Route[]>([{ name: 'tabs', tab: 'home' }]);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
@@ -202,8 +202,8 @@ function JuvaruAppShell() {
       const defaultSpace = await getOrCreateDefaultPersonalSpace(userId, homeCurrency);
       await runDueRecurringRules(Date.now());
 
-      if (juvaruCapture.isAvailable()) {
-        const routeCmds = juvaruCapture.getPendingRouteCommands();
+      if (divitapCapture.isAvailable()) {
+        const routeCmds = divitapCapture.getPendingRouteCommands();
         for (const cmd of routeCmds) {
           if (cmd.targetType === 'personal') {
             await appendLocalPersonalEntry({
@@ -260,7 +260,7 @@ function JuvaruAppShell() {
               });
             }
           }
-          juvaruCapture.ackRouteCommand(cmd.id);
+          divitapCapture.ackRouteCommand(cmd.id);
         }
       }
 
@@ -319,10 +319,10 @@ function JuvaruAppShell() {
       const consents = resolveIdFields(rawConsents, ['userId'], alias);
       const recurringRules = resolveIdFields(rawRecurringRules, ['createdBy', 'payerId', 'participantIds'], alias);
 
-      if (juvaruCapture.isAvailable()) {
-        juvaruCapture.setDigestModeEnabled(digestSettings.enabled);
-        juvaruCapture.setFallbackCurrency(homeCurrency);
-        juvaruCapture.setAllowlist(allowlist);
+      if (divitapCapture.isAvailable()) {
+        divitapCapture.setDigestModeEnabled(digestSettings.enabled);
+        divitapCapture.setFallbackCurrency(homeCurrency);
+        divitapCapture.setAllowlist(allowlist);
         const groupUsage = new Map<string, number>();
         const friendUsage = new Map<string, number>();
         for (const entry of ledgerEntries) {
@@ -356,10 +356,10 @@ function JuvaruAppShell() {
             participantIds: [userId, f.id],
           })),
         ];
-        juvaruCapture.setRoutingTargets(routingTargets);
+        divitapCapture.setRoutingTargets(routingTargets);
       }
 
-      const nativeCaptures = juvaruCapture.getPendingInbox();
+      const nativeCaptures = divitapCapture.getPendingInbox();
       const seenIds = new Set(nativeCaptures.map((c) => c.id));
       const mergedCaptures = [
         ...supplementalCaptures.filter((c) => !seenIds.has(c.id)),
@@ -404,15 +404,15 @@ function JuvaruAppShell() {
         lastSync,
         conflictItems: outbox.filter((o) => o.status === 'CONFLICT' && o.entityType.endsWith('_update')),
         captures: mergedCaptures,
-        hasNotificationAccess: juvaruCapture.isNotificationAccessEnabled(),
-        isDebugBuild: juvaruCapture.isDebugBuild(),
-        testPkgAllowed: juvaruCapture.isTestPackageAllowed(),
-        signedConfigVersion: juvaruCapture.getParserConfigVersion(),
+        hasNotificationAccess: divitapCapture.isNotificationAccessEnabled(),
+        isDebugBuild: divitapCapture.isDebugBuild(),
+        testPkgAllowed: divitapCapture.isTestPackageAllowed(),
+        signedConfigVersion: divitapCapture.getParserConfigVersion(),
         locale,
         homeCurrency,
-        isBatteryExempt: juvaruCapture.isIgnoringBatteryOptimizations(),
-        canDrawOverlays: juvaruCapture.canDrawOverlays(),
-        debugLogs: juvaruCapture.getDebugLogs(),
+        isBatteryExempt: divitapCapture.isIgnoringBatteryOptimizations(),
+        canDrawOverlays: divitapCapture.canDrawOverlays(),
+        debugLogs: divitapCapture.getDebugLogs(),
         budgets,
         recurringRules,
         merchantRules,
@@ -440,7 +440,7 @@ function JuvaruAppShell() {
         }
       }
     } catch (err) {
-      console.error('[Juvaru] refreshAll failed:', err);
+      console.error('[DiviTap] refreshAll failed:', err);
       if (!initialLaunchResolvedRef.current) {
         initialLaunchResolvedRef.current = true;
         setRouteStack([{ name: 'onboardingGuide' }]);
@@ -488,7 +488,7 @@ function JuvaruAppShell() {
   );
 
   useEffect(() => {
-    const unsubNative = juvaruCapture.subscribeCaptureEvents((captureId) => {
+    const unsubNative = divitapCapture.subscribeCaptureEvents((captureId) => {
       if (captureId && !dismissedPopupIdsRef.current.has(captureId)) {
         setActivePopupCaptureId(captureId);
       }
@@ -508,7 +508,7 @@ function JuvaruAppShell() {
         void handleAuthLink(authLink);
         return;
       }
-      const join = /^juvaru:\/\/join\/([A-Za-z0-9-]+)/.exec(url ?? '');
+      const join = /^divitap:\/\/join\/([A-Za-z0-9-]+)/.exec(url ?? '');
       if (join) {
         setJoinCode(join[1]);
         setSelectedGroupId(null);
@@ -589,7 +589,7 @@ function JuvaruAppShell() {
   };
 
   const handleToggleTestPkg = (enabled: boolean) => {
-    juvaruCapture.setTestPackageAllowed(enabled);
+    divitapCapture.setTestPackageAllowed(enabled);
     void refreshAll();
   };
 
@@ -597,7 +597,7 @@ function JuvaruAppShell() {
     captureId: string,
     decision: 'PERSONAL' | 'SHARED' | 'IGNORED'
   ) => {
-    const updatedNative = juvaruCapture.applyDecision(captureId, decision);
+    const updatedNative = divitapCapture.applyDecision(captureId, decision);
     if (!updatedNative) {
       await updateLocalSupplementalCaptureDecision(captureId, decision);
     }
@@ -853,10 +853,10 @@ function JuvaruAppShell() {
             await recordLocalConsent(data.currentUserId, 'notification_capture', granted);
             await refreshAll();
           }}
-          onOpenSystemSettings={() => juvaruCapture.openNotificationAccessSettings()}
-          onOpenAppDetailsSettings={() => juvaruCapture.openAppDetailsSettings()}
-          onRequestBatteryExemption={() => juvaruCapture.requestIgnoreBatteryOptimizations()}
-          onOpenOverlaySettings={() => juvaruCapture.openOverlaySettings()}
+          onOpenSystemSettings={() => divitapCapture.openNotificationAccessSettings()}
+          onOpenAppDetailsSettings={() => divitapCapture.openAppDetailsSettings()}
+          onRequestBatteryExemption={() => divitapCapture.requestIgnoreBatteryOptimizations()}
+          onOpenOverlaySettings={() => divitapCapture.openOverlaySettings()}
           onBack={goBack}
         />
       );
@@ -875,15 +875,15 @@ function JuvaruAppShell() {
             else next.delete(pkg);
             const arr = Array.from(next);
             await setLocalAllowlist(arr);
-            juvaruCapture.setAllowlist(arr);
+            divitapCapture.setAllowlist(arr);
             await refreshAll();
           }}
           onClearDebugLogs={async () => {
-            juvaruCapture.clearDebugLogs();
+            divitapCapture.clearDebugLogs();
             await refreshAll();
           }}
           onRefreshCaptures={refreshAll}
-          onOpenSystemSettings={() => juvaruCapture.openNotificationAccessSettings()}
+          onOpenSystemSettings={() => divitapCapture.openNotificationAccessSettings()}
           onBack={goBack}
         />
       );
@@ -950,7 +950,7 @@ function JuvaruAppShell() {
             onToggleTestPkg={handleToggleTestPkg}
             onDisableDigestMode={async () => {
               await setLocalDigestSettings({ enabled: false, hour: data.digestSettings.hour });
-              juvaruCapture.setDigestModeEnabled(false);
+              divitapCapture.setDigestModeEnabled(false);
               await refreshAll();
             }}
             onCapturePersonal={(c) => void handleCapturePersonal(c)}
@@ -1103,7 +1103,7 @@ function JuvaruAppShell() {
               else next.delete(pkg);
               const arr = Array.from(next);
               await setLocalAllowlist(arr);
-              juvaruCapture.setAllowlist(arr);
+              divitapCapture.setAllowlist(arr);
               await refreshAll();
             }}
             onToggleTestPkg={handleToggleTestPkg}
@@ -1113,12 +1113,12 @@ function JuvaruAppShell() {
             onChangeLocale={changeLocale}
             onChangeHomeCurrency={async (cur) => {
               await setLocalHomeCurrency(cur);
-              juvaruCapture.setFallbackCurrency(cur);
+              divitapCapture.setFallbackCurrency(cur);
               await refreshAll();
             }}
             onToggleDigestMode={async (enabled) => {
               await setLocalDigestSettings({ enabled, hour: data.digestSettings.hour });
-              juvaruCapture.setDigestModeEnabled(enabled);
+              divitapCapture.setDigestModeEnabled(enabled);
               await refreshAll();
             }}
             onNavigate={navigate}
@@ -1276,7 +1276,7 @@ function JuvaruAppShell() {
 export default function App() {
   return (
     <ThemeProvider>
-      <JuvaruAppShell />
+      <DiviTapAppShell />
     </ThemeProvider>
   );
 }

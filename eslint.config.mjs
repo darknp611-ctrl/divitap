@@ -34,7 +34,7 @@ export default tseslint.config(
         'error',
         {
           selector: 'Literal[value=/^#[0-9a-fA-F]{3,8}$/]',
-          message: 'Use design tokens from @juvaru/ui instead of hardcoded hex colors.',
+          message: 'Use design tokens from @divitap/ui instead of hardcoded hex colors.',
         },
         {
           selector: 'Property[key.name="fontSize"] > Literal[value=/^\\d+$/]',

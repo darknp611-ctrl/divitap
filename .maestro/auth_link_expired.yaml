@@ -1,4 +1,4 @@
-appId: com.juvaru.app
+appId: com.divitap.app
 tags:
   - full
   - auth
@@ -6,7 +6,7 @@ tags:
 # Design 4 (docs/designs/sync-4-auth-edge-cases.md): an expired reset link explains itself and offers a
 # new one, instead of doing nothing. Works with or without a backend.
 - runFlow: subflows/fresh_start_offline.yaml
-- openLink: "juvaru://reset-password#error=access_denied&error_code=otp_expired"
+- openLink: "divitap://reset-password#error=access_denied&error_code=otp_expired"
 - extendedWaitUntil:
     visible:
       id: "auth-link-expired-banner"

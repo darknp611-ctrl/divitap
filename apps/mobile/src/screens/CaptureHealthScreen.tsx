@@ -6,11 +6,11 @@ import {
   IOS_SHORTCUT_TEMPLATES,
   parseTotalOnlyReceiptText,
   type ParsedCapture,
-} from '@juvaru/core';
-import { Button, Card, Chip, EmptyState, Input, ListItem, tokens, useTheme } from '@juvaru/ui';
+} from '@divitap/core';
+import { Button, Card, Chip, EmptyState, Input, ListItem, tokens, useTheme } from '@divitap/ui';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { t } from '../i18n';
-import { juvaruCapture } from '../native/juvaruCapture';
+import { divitapCapture } from '../native/divitapCapture';
 import type { AppDataSnapshot } from '../types/navigation';
 import { formatMinorPlain } from '../utils/formatting';
 
@@ -79,7 +79,7 @@ export function CaptureHealthScreen({
       if (picked.canceled || picked.assets.length === 0) return;
 
       const assetUri = picked.assets[0].uri;
-      const res = await juvaruCapture.scanReceiptImageUri(assetUri);
+      const res = await divitapCapture.scanReceiptImageUri(assetUri);
       if (res.ok && res.merchant) {
         if (onRefreshCaptures) await onRefreshCaptures();
         setScanStatus(
@@ -126,8 +126,8 @@ export function CaptureHealthScreen({
 
     setBusy(true);
     try {
-      if (Platform.OS === 'android' && juvaruCapture.isAvailable()) {
-        const nativeRes = juvaruCapture.scanReceiptTextTotalOnly(raw);
+      if (Platform.OS === 'android' && divitapCapture.isAvailable()) {
+        const nativeRes = divitapCapture.scanReceiptTextTotalOnly(raw);
         if (nativeRes.ok && nativeRes.amountMinor && nativeRes.currency && nativeRes.merchant) {
           if (onRefreshCaptures) {
             await onRefreshCaptures();
@@ -216,7 +216,7 @@ export function CaptureHealthScreen({
           </Text>
           <View style={styles.chipRow}>
             <Chip
-              label="AppIntent: RecordJuvaruPaymentIntent"
+              label="AppIntent: RecordDiviTapPaymentIntent"
               selected
               testID="ios-intent-chip"
             />

@@ -4,7 +4,7 @@ import {
   parseAmountToMinor,
   resolveEffectiveExpenses,
   type LedgerEntry,
-} from '@juvaru/core';
+} from '@divitap/core';
 
 /** Languages that write 12,50 rather than 12.50. */
 const COMMA_DECIMAL = new Set(['fr', 'de', 'es', 'pt-BR', 'id']);

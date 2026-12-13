@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { tokens, useTheme } from '@juvaru/ui';
+import { tokens, useTheme } from '@divitap/ui';
 
 export interface PageTitleProps {
   title: string;

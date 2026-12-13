@@ -6,7 +6,7 @@ import {
   computeBudgetProgress,
   suggestForMerchant,
   type BudgetRule,
-} from '@juvaru/core';
+} from '@divitap/core';
 import {
   Amount,
   GradientSurface,
@@ -19,7 +19,7 @@ import {
   Toggle,
   tokens,
   useTheme,
-} from '@juvaru/ui';
+} from '@divitap/ui';
 import type { PersonalEntryRecord } from '../data/localDb';
 import { t } from '../i18n';
 import { PageTitle } from '../components/PageTitle';

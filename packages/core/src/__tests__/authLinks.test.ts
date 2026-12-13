@@ -3,26 +3,26 @@ import { authErrorKey, checkPassword, parseAuthUrl } from '../authLinks';
 
 describe('auth links', () => {
   it('reads reset and confirmation codes', () => {
-    expect(parseAuthUrl('juvaru://reset-password?code=abc')).toEqual({ kind: 'code', flow: 'reset', code: 'abc' });
-    expect(parseAuthUrl('juvaru://auth-callback?code=xyz')).toEqual({ kind: 'code', flow: 'confirm', code: 'xyz' });
+    expect(parseAuthUrl('divitap://reset-password?code=abc')).toEqual({ kind: 'code', flow: 'reset', code: 'abc' });
+    expect(parseAuthUrl('divitap://auth-callback?code=xyz')).toEqual({ kind: 'code', flow: 'confirm', code: 'xyz' });
   });
 
   it('reads an expired link from the query or the fragment', () => {
-    expect(parseAuthUrl('juvaru://reset-password?error=access_denied&error_code=otp_expired')).toEqual({
+    expect(parseAuthUrl('divitap://reset-password?error=access_denied&error_code=otp_expired')).toEqual({
       kind: 'error',
       reason: 'otp_expired',
     });
-    expect(parseAuthUrl('juvaru://reset-password#error=access_denied&error_code=otp_expired')).toEqual({
+    expect(parseAuthUrl('divitap://reset-password#error=access_denied&error_code=otp_expired')).toEqual({
       kind: 'error',
       reason: 'otp_expired',
     });
     // An old link with fragment tokens and no code cannot be finished with PKCE.
-    expect(parseAuthUrl('juvaru://reset-password#access_token=t&type=recovery')?.kind).toBe('error');
+    expect(parseAuthUrl('divitap://reset-password#access_token=t&type=recovery')?.kind).toBe('error');
   });
 
   it('ignores capture links and junk', () => {
-    expect(parseAuthUrl('juvaru://capture/123')).toBeNull();
-    expect(parseAuthUrl('juvaru://join/ABCD')).toBeNull();
+    expect(parseAuthUrl('divitap://capture/123')).toBeNull();
+    expect(parseAuthUrl('divitap://join/ABCD')).toBeNull();
     expect(parseAuthUrl('https://example.com/reset-password?code=1')).toBeNull();
     expect(parseAuthUrl(null)).toBeNull();
   });

@@ -18,8 +18,8 @@ import {
   type RecurringRule,
   type SplitShare,
   type SplitType,
-} from '@juvaru/core';
-import { Amount, Button, Card, Chip, Input, ListItem, tokens, useTheme } from '@juvaru/ui';
+} from '@divitap/core';
+import { Amount, Button, Card, Chip, Input, ListItem, tokens, useTheme } from '@divitap/ui';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { t, type TranslationKey } from '../i18n';
 import type { AppDataSnapshot } from '../types/navigation';

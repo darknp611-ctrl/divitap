@@ -1,6 +1,6 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button, Card, Chip, Logo, tokens, useTheme, type ThemeMode } from '@juvaru/ui';
+import { Button, Card, Chip, Logo, tokens, useTheme, type ThemeMode } from '@divitap/ui';
 import { nextLocale, t, type AppLocale } from '../i18n';
 
 export interface WelcomeScreenProps {

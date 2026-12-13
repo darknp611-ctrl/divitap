@@ -1,4 +1,4 @@
-import type { IdentityState, OutboxMutation } from '@juvaru/core';
+import type { IdentityState, OutboxMutation } from '@divitap/core';
 import type {
   BudgetRule,
   CaptureRecord,
@@ -6,7 +6,7 @@ import type {
   MerchantRule,
   NotificationDebugLogEntry,
   RecurringRule,
-} from '@juvaru/core';
+} from '@divitap/core';
 import type {
   DigestSettings,
   LocalBalanceLink,
