@@ -40,6 +40,9 @@ export function authErrorKey(err: unknown): AuthErrorKey {
   if (code === 'over_email_send_rate_limit' || code === 'over_request_rate_limit') return 'authErrorRateLimit';
   if (code === 'weak_password') return 'authErrorWeakPassword';
   if (code === 'otp_expired' || code === 'flow_state_expired' || code === 'flow_state_not_found') return 'authErrorLinkExpired';
+  // supabase-js also reports server 5xx replies (e.g. the email sender refused) as AuthRetryableFetchError.
+  const status = typeof e.status === 'number' ? e.status : 0;
+  if (status >= 500) return 'authErrorGeneric';
   if (e.name === 'AuthRetryableFetchError' || /network request failed|failed to fetch/i.test(message)) return 'authErrorNetwork';
   return 'authErrorGeneric';
 }

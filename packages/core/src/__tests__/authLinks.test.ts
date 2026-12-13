@@ -32,6 +32,8 @@ describe('auth error text', () => {
   it('maps each known code and network failures', () => {
     expect(authErrorKey({ code: 'invalid_credentials' })).toBe('authErrorInvalidCredentials');
     expect(authErrorKey({ code: 'over_email_send_rate_limit' })).toBe('authErrorRateLimit');
+    expect(authErrorKey({ name: 'AuthRetryableFetchError', status: 0 })).toBe('authErrorNetwork');
+    expect(authErrorKey({ name: 'AuthRetryableFetchError', status: 500, message: '535 Authentication failed' })).toBe('authErrorGeneric');
     expect(authErrorKey({ code: 'weak_password' })).toBe('authErrorWeakPassword');
     expect(authErrorKey({ code: 'otp_expired' })).toBe('authErrorLinkExpired');
     expect(authErrorKey({ name: 'AuthRetryableFetchError', message: 'Network request failed' })).toBe('authErrorNetwork');
