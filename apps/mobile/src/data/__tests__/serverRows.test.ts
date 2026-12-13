@@ -95,6 +95,15 @@ describe('server rows for upload', () => {
     });
   });
 
+  it('sends a friend removal as removed_at only', () => {
+    expect(toServerWrite(item('friend_update', { removedAtMs: 0 }, 'f1', 1), ctx)).toEqual({
+      kind: 'update',
+      table: 'friends',
+      id: 'f1',
+      fields: { removed_at: new Date(0).toISOString() },
+    });
+  });
+
   it('keeps personal entries on the phone', () => {
     expect(toServerWrite(item('personal_entry', { id: 'p1' }), ctx)).toBeNull();
   });

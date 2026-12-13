@@ -465,7 +465,7 @@ export async function pullFromSupabase(): Promise<number> {
       mine.map((r) => ({
         id: String(r.id),
         version: Number(r.version),
-        values: [r.owner_user_id as string, (r.friend_user_id as string) ?? null, r.display_name as string, (r.placeholder_email as string) ?? null, ms(r.claimed_at as string), ms(r.created_at as string) ?? Date.now()],
+        values: [r.owner_user_id as string, (r.friend_user_id as string) ?? null, r.display_name as string, (r.placeholder_email as string) ?? null, ms(r.claimed_at as string), ms(r.created_at as string) ?? Date.now(), ms(r.removed_at as string)],
       }))
     );
   });

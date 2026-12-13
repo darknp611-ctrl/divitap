@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { UserPlus } from 'lucide-react-native';
 import { computeConvertedNetBalances, resolveEffectiveExpenses } from '@divitap/core';
 import {
@@ -24,6 +24,7 @@ export interface FriendsScreenProps {
   onSelectFriend: (friendId: string | null) => void;
   onAddFriend: (displayName: string, placeholderEmail: string | null) => Promise<void>;
   onClaimFriend: (friendId: string, email: string) => Promise<void>;
+  onRemoveFriend: (friendId: string) => Promise<void>;
   onNavigate: (route: Route) => void;
 }
 
@@ -33,6 +34,7 @@ export function FriendsScreen({
   onSelectFriend,
   onAddFriend,
   onClaimFriend,
+  onRemoveFriend,
   onNavigate,
 }: FriendsScreenProps) {
   const { colors } = useTheme();
@@ -66,6 +68,22 @@ export function FriendsScreen({
     const friendBal = balances[selectedFriend.id] ?? 0;
     // If friend's balance is negative, friend owes us (so we are owed); if positive, we owe friend.
     const myPerspective = -friendBal;
+    const handleRemove = () => {
+      const friend = selectedFriend;
+      // Removing hides the friend; an open balance would then be impossible to settle.
+      if (myPerspective !== 0) {
+        Alert.alert('Settle up first', `You and ${friend.displayName} still have a balance. Settle it before removing them.`);
+        return;
+      }
+      Alert.alert('Remove friend?', `${friend.displayName} will disappear from your friends. Past expenses stay in your history.`, [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: () => void onRemoveFriend(friend.id).then(() => onSelectFriend(null)),
+        },
+      ]);
+    };
     const resolved = resolveEffectiveExpenses(friendEntries)
       .filter((r) => !r.isDeleted)
       .reverse();
@@ -172,6 +190,13 @@ export function FriendsScreen({
               ))
             )}
           </Card>
+
+          <Button
+            label="Remove friend"
+            variant="destructive"
+            testID="friend-detail-remove-btn"
+            onPress={handleRemove}
+          />
         </ScrollView>
       </View>
     );

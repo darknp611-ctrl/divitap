@@ -38,6 +38,7 @@ import {
   appendLocalPersonalEntry,
   archiveLocalGroup,
   claimLocalFriend,
+  removeLocalFriend,
   createLocalBalanceLink,
   createLocalFriend,
   createLocalGroup,
@@ -1053,6 +1054,10 @@ function DiviTapAppShell() {
                 displayName,
                 placeholderEmail,
               });
+              await refreshAll();
+            }}
+            onRemoveFriend={async (friendId) => {
+              await removeLocalFriend(friendId);
               await refreshAll();
             }}
             onClaimFriend={async (friendId, email) => {

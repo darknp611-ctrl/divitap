@@ -53,4 +53,17 @@ BEGIN
   RAISE NOTICE 'member_names_test: all checks passed';
 END $$;
 
+-- Removing a friend: the owner can set removed_at; the row stays for past expenses.
+INSERT INTO divitap.friends (id, owner_user_id, display_name) VALUES ('e4000000-0000-0000-0000-0000000000e5', 'e0000000-0000-0000-0000-0000000000e1', 'Sam');
+SELECT pg_temp.as_user('e0000000-0000-0000-0000-0000000000e1');
+UPDATE divitap.friends SET removed_at = NOW() WHERE id = 'e4000000-0000-0000-0000-0000000000e5';
+RESET ROLE;
+DO $$
+BEGIN
+  IF (SELECT removed_at FROM divitap.friends WHERE id = 'e4000000-0000-0000-0000-0000000000e5') IS NULL THEN
+    RAISE EXCEPTION 'FAIL: owner could not remove a friend';
+  END IF;
+  RAISE NOTICE 'remove friend: passed';
+END $$;
+
 ROLLBACK;

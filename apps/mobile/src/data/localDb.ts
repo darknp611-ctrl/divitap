@@ -285,6 +285,7 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
     `ALTER TABLE local_groups ADD COLUMN version INTEGER NOT NULL DEFAULT 1;`,
     `ALTER TABLE local_group_members ADD COLUMN version INTEGER NOT NULL DEFAULT 1;`,
     `ALTER TABLE local_friends ADD COLUMN version INTEGER NOT NULL DEFAULT 1;`,
+    `ALTER TABLE local_friends ADD COLUMN removed_at_ms INTEGER;`,
   ];
   for (const sql of safeAlters) {
     try {
@@ -659,7 +660,7 @@ export async function listLocalFriends(): Promise<LocalFriend[]> {
     placeholder_email: string | null;
     claimed_at_ms: number | null;
     created_at_ms: number;
-  }>(`SELECT * FROM local_friends ORDER BY created_at_ms DESC`);
+  }>(`SELECT * FROM local_friends WHERE removed_at_ms IS NULL ORDER BY created_at_ms DESC`);
 
   return rows.map((r) => ({
     id: r.id,
@@ -670,6 +671,12 @@ export async function listLocalFriends(): Promise<LocalFriend[]> {
     claimedAtMs: r.claimed_at_ms,
     createdAtMs: r.created_at_ms,
   }));
+}
+
+/** Removes a friend from your lists (kept on record so past expenses stay intact). Settle the balance first. */
+export async function removeLocalFriend(friendId: string): Promise<void> {
+  const removedAtMs = Date.now();
+  await updateWithOutbox('local_friends', 'friend_update', friendId, 'removed_at_ms = ?', [removedAtMs], { removedAtMs });
 }
 
 /**
@@ -1651,7 +1658,7 @@ export async function setAppSetting(key: string, value: unknown): Promise<void> 
 const PULLED_COLUMNS = {
   local_groups: ['name', 'created_by', 'group_mode', 'trip_currency', 'archived_at', 'created_at_ms'],
   local_group_members: ['group_id', 'user_id', 'display_name', 'role', 'left_at_ms', 'joined_at_ms'],
-  local_friends: ['owner_user_id', 'friend_user_id', 'display_name', 'placeholder_email', 'claimed_at_ms', 'created_at_ms'],
+  local_friends: ['owner_user_id', 'friend_user_id', 'display_name', 'placeholder_email', 'claimed_at_ms', 'created_at_ms', 'removed_at_ms'],
 } as const;
 const UPDATE_TYPE = {
   local_groups: 'group_update',

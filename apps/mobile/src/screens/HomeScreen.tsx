@@ -278,8 +278,8 @@ export function HomeScreen({
             <Text style={[styles.welcome, { color: colors.primary }]}>
               {t(data.locale, 'homeWelcomeBack')}
             </Text>
-            <Text style={[styles.title, { color: colors.text }]} testID="divitap-app-title">
-              {t(data.locale, 'appName')}
+            <Text style={[styles.title, { color: colors.text }]} numberOfLines={1} testID="divitap-app-title">
+              {data.authEmail ? data.currentUserName : t(data.locale, 'appName')}
             </Text>
           </View>
         </View>
@@ -857,8 +857,6 @@ const styles = StyleSheet.create({
   title: {
     fontSize: tokens.typography.sizes.subtitle,
     fontWeight: tokens.typography.weights.bold,
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
   },
   statusPill: {
     minHeight: 36,

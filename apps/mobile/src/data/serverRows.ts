@@ -130,10 +130,11 @@ export function toServerWrite(item: OutboxMutation, ctx: ServerRowContext): Serv
       return update('group_members', item.entityId, { left_at: p.leftAtMs === undefined ? undefined : iso(p.leftAtMs) });
     }
     case 'friend_update': {
-      const p = item.payload as { placeholderEmail?: string | null; claimedAtMs?: number };
+      const p = item.payload as { placeholderEmail?: string | null; claimedAtMs?: number; removedAtMs?: number };
       return update('friends', item.entityId, {
         placeholder_email: p.placeholderEmail,
         claimed_at: p.claimedAtMs === undefined ? undefined : iso(p.claimedAtMs),
+        removed_at: p.removedAtMs === undefined ? undefined : iso(p.removedAtMs),
       });
     }
     default:
