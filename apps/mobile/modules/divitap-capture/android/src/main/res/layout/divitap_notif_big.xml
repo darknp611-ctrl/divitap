@@ -24,7 +24,4 @@
       android:paddingRight="14dp" android:maxLines="1" android:ellipsize="end" android:maxWidth="130dp"
       android:textSize="13sp" android:textStyle="bold" />
   </LinearLayout>
-  <ImageView android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="12dp" android:importantForAccessibility="no"
-    android:background="#26808080" />
-  <include layout="@layout/divitap_notif_actions" />
 </LinearLayout>

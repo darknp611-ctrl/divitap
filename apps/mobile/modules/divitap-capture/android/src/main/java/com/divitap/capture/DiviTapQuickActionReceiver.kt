@@ -4,7 +4,6 @@ import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.RemoteInput
 import com.divitap.capture.core.CaptureStore
@@ -49,7 +48,13 @@ class DiviTapQuickActionReceiver : BroadcastReceiver() {
         val exactMatch = if (cleanReply.isNotEmpty()) {
           targets.firstOrNull { it.name.trim().equals(cleanReply, ignoreCase = true) }
         } else null
-        val matches = if (exactMatch != null) listOf(exactMatch) else CaptureStore.findMatchingTargets(reply, targets)
+        // "A" routes to Agni when Agni is the only name starting with A; otherwise the alert shows the matches.
+        val startsWith = targets.filter { it.name.trim().startsWith(cleanReply, ignoreCase = true) }
+        val matches = when {
+          exactMatch != null -> listOf(exactMatch)
+          cleanReply.isNotEmpty() && startsWith.isNotEmpty() -> startsWith
+          else -> CaptureStore.findMatchingTargets(cleanReply, targets)
+        }
 
         if (cleanReply.equals("Personal", ignoreCase = true)) {
           val updated = store.routeCaptureHeadless(
@@ -84,12 +89,12 @@ class DiviTapQuickActionReceiver : BroadcastReceiver() {
           val record = store.findCaptureById(captureId)
           val filteredChoices = matches
             .take(5)
-            .map { "${if (it.kind == "group") "Group" else "Person"}: ${it.name}" as CharSequence }
+            .map { "${if (it.kind == "group") "Group" else "Friend"}: ${it.name}" as CharSequence }
             .toTypedArray()
           if (record != null) {
             val prompt = when {
               matches.size > 1 && cleanReply.isNotEmpty() ->
-                "Matches for \"$cleanReply\": pick ${matches.take(5).joinToString(", ") { it.name }}"
+                "Pick one for \"$cleanReply\": ${matches.take(5).joinToString(", ") { it.name }}"
               cleanReply.isNotEmpty() ->
                 "No group/person named \"$cleanReply\" — pick or search again"
               else ->
@@ -102,22 +107,6 @@ class DiviTapQuickActionReceiver : BroadcastReceiver() {
               customChoices = if (filteredChoices.isNotEmpty()) filteredChoices else null,
               customPromptText = prompt
             )
-            if (Settings.canDrawOverlays(appCtx)) {
-              val popupIntent = Intent(appCtx, CaptureQuickPopupActivity::class.java).apply {
-                putExtra(EXTRA_CAPTURE_ID, captureId)
-                putExtra(CaptureQuickPopupActivity.EXTRA_INITIAL_QUERY, cleanReply)
-                addFlags(
-                  Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP
-                )
-              }
-              try {
-                appCtx.startActivity(popupIntent)
-              } catch (_: Exception) {
-                // Notification shade chips already updated above.
-              }
-            }
           }
         }
       }

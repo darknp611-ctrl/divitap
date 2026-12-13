@@ -13,6 +13,7 @@ import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
+import androidx.core.app.RemoteInput
 import android.view.View
 import android.widget.RemoteViews
 import com.divitap.capture.core.CaptureDebugLogEntry
@@ -204,23 +205,35 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
 
       val targets = store.listRoutingTargets()
       val topGroups = CaptureStore.topMostUsedGroups(targets, limit = 6).distinctBy { it.name.trim().lowercase() }
-      // Reply chips under Quick Route: Personal first, then the most used groups.
+      // Chips (in the alert and under Quick Route): Personal, the most used groups, then friends.
+      val friendTargets = targets.filter { it.kind == "friend" }.distinctBy { it.name.trim().lowercase() }
       val choices = customChoices ?: (listOf<CharSequence>("Personal") +
-        topGroups.take(4).map { "Group: ${it.name}" as CharSequence })
+        topGroups.take(3).map { "Group: ${it.name}" as CharSequence } +
+        friendTargets.take(2).map { "Friend: ${it.name}" as CharSequence })
         .toTypedArray()
 
-      // Quick Route opens a small card over the current screen where typing filters groups and friends live.
-      val routeIntent = Intent(context, CaptureQuickPopupActivity::class.java).apply {
+      // Quick Route is an inline reply inside this alert: tap a chip, or type a name (or its first letter).
+      val routeIntent = Intent(context, DiviTapQuickActionReceiver::class.java).apply {
+        action = DiviTapQuickActionReceiver.ACTION_SPLIT_IN_SHADE
         putExtra(DiviTapQuickActionReceiver.EXTRA_CAPTURE_ID, record.id)
-        putExtra(CaptureQuickPopupActivity.EXTRA_FOCUS_INPUT, true)
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        putExtra(DiviTapQuickActionReceiver.EXTRA_NOTIF_ID, notifId)
       }
-      val routePending = PendingIntent.getActivity(
+      val routePending = PendingIntent.getBroadcast(
         context,
         notifId + 2,
         routeIntent,
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        PendingIntent.FLAG_UPDATE_CURRENT or
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
       )
+      val routeInput = RemoteInput.Builder(DiviTapQuickActionReceiver.EXTRA_ROUTE_INPUT)
+        .setLabel("Type group or friend name...")
+        .setChoices(choices)
+        .setAllowFreeFormInput(true)
+        .build()
+      val routeAction = NotificationCompat.Action.Builder(R.drawable.divitap_ic_notif, "Quick Route", routePending)
+        .addRemoteInput(routeInput)
+        .setAllowGeneratedReplies(false)
+        .build()
 
       val choosePending = PendingIntent.getActivity(
         context,
@@ -247,7 +260,7 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
         "Payment at ${record.merchant} ($amountFormatted)"
       }
       val targetsPreview = customPromptText ?: if (topGroups.isNotEmpty()) {
-        "Top groups: ${topGroups.joinToString(", ") { it.name }} • Tap Quick Route to search without opening app"
+        "Top groups: ${topGroups.joinToString(", ") { it.name }} • Tap a name, or Quick Route to type one"
       } else {
         "Tap Quick Route to pick a group or friend, or Personal to keep it yours"
       }
@@ -255,9 +268,6 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
       fun bindActions(view: RemoteViews) {
         view.setTextViewText(R.id.divitap_title, titleText)
         view.setTextViewText(R.id.divitap_text, targetsPreview)
-        view.setOnClickPendingIntent(R.id.divitap_action_route, routePending)
-        view.setOnClickPendingIntent(R.id.divitap_action_personal, personalPending)
-        view.setOnClickPendingIntent(R.id.divitap_action_ignore, ignorePending)
       }
 
       val small = RemoteViews(context.packageName, R.layout.divitap_notif_small).apply {
@@ -273,7 +283,7 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
         if (label == null) {
           big.setViewVisibility(viewId, View.GONE)
         } else {
-          big.setTextViewText(viewId, label.removePrefix("Group: ").removePrefix("Person: "))
+          big.setTextViewText(viewId, label.removePrefix("Group: ").removePrefix("Person: ").removePrefix("Friend: "))
           val chipIntent = Intent(context, DiviTapQuickActionReceiver::class.java).apply {
             action = DiviTapQuickActionReceiver.ACTION_SPLIT_IN_SHADE
             putExtra(DiviTapQuickActionReceiver.EXTRA_CAPTURE_ID, record.id)
@@ -309,6 +319,9 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
         .setGroup("divitap_instant_${record.id}")
         .setAutoCancel(true)
         .setContentIntent(choosePending)
+        .addAction(routeAction)
+        .addAction(NotificationCompat.Action.Builder(0, "Personal", personalPending).build())
+        .addAction(NotificationCompat.Action.Builder(0, "Ignore", ignorePending).build())
 
       try {
         manager.cancel(DIGEST_NOTIF_ID)
