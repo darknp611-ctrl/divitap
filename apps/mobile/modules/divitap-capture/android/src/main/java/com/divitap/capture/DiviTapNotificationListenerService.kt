@@ -110,6 +110,10 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
         if (!wasDuplicate || stillWaiting) {
           if (store.isDigestModeEnabled()) {
             if (!wasDuplicate) postDailyDigestSummary(applicationContext, store.countUnreviewed())
+          } else if (CaptureBanner.canShow(applicationContext)) {
+            // DiviTap's own banner (live suggestions) replaces the heads-up; the shade copy arrives quietly.
+            postQuickActionPrompt(applicationContext, record, store, headsUp = false)
+            CaptureBanner.show(applicationContext, record)
           } else {
             postQuickActionPrompt(applicationContext, record, store)
           }
@@ -133,7 +137,16 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
 
   companion object {
     const val INSTANT_CHANNEL_ID = "divitap_captures_instant_v2"
+    const val QUIET_CHANNEL_ID = "divitap_captures_quiet"
     const val DIGEST_CHANNEL_ID = "divitap_captures_digest"
+
+    /** Opens the app's Item box at this capture (used by the notification body). */
+    fun inboxIntent(context: Context, captureId: String): Intent =
+      (context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent()).apply {
+        action = Intent.ACTION_VIEW
+        data = Uri.parse("divitap://inbox?captureId=$captureId")
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+      }
     const val DIGEST_NOTIF_ID = 7077
 
     fun postDailyDigestSummary(context: Context, unreviewedCount: Int) {
@@ -172,8 +185,8 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
       store: CaptureStore = CaptureStore(context),
       customChoices: Array<CharSequence>? = null,
       customPromptText: String? = null,
-      /** Re-post into the shade without sound or a heads-up (after Quick Route is closed). */
-      silent: Boolean = false
+      /** false: sound but no pop-down, used while DiviTap's own banner is on screen. */
+      headsUp: Boolean = true
     ) {
       val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -186,6 +199,9 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
           enableVibration(true)
         }
         manager.createNotificationChannel(channel)
+        manager.createNotificationChannel(
+          NotificationChannel(QUIET_CHANNEL_ID, "Payment Alerts (with banner)", NotificationManager.IMPORTANCE_DEFAULT)
+        )
       }
 
       val notifId = record.id.hashCode()
@@ -227,7 +243,6 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
       )
       val routeInput = RemoteInput.Builder(DiviTapQuickActionReceiver.EXTRA_ROUTE_INPUT)
         .setLabel("Type group or friend name...")
-        .setChoices(choices)
         .setAllowFreeFormInput(true)
         .build()
       val routeAction = NotificationCompat.Action.Builder(R.drawable.divitap_ic_notif, "Quick Route", routePending)
@@ -238,7 +253,7 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
       val choosePending = PendingIntent.getActivity(
         context,
         notifId + 3,
-        CaptureQuickPopupActivity.inboxIntent(context, record.id),
+        inboxIntent(context, record.id),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
       )
 
@@ -274,7 +289,7 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
         setTextViewText(R.id.divitap_title, titleText)
         setTextViewText(R.id.divitap_text, targetsPreview)
       }
-      val headsUp = RemoteViews(context.packageName, R.layout.divitap_notif_headsup).also { bindActions(it) }
+      val headsUpView = RemoteViews(context.packageName, R.layout.divitap_notif_headsup).also { bindActions(it) }
       val big = RemoteViews(context.packageName, R.layout.divitap_notif_big).also { bindActions(it) }
       // One-tap chips: Personal and the most used groups (or the matches after a search).
       val chipIds = intArrayOf(R.id.divitap_chip_0, R.id.divitap_chip_1, R.id.divitap_chip_2)
@@ -302,20 +317,19 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
         }
       }
 
-      val builder = NotificationCompat.Builder(context, INSTANT_CHANNEL_ID)
+      val builder = NotificationCompat.Builder(context, if (headsUp) INSTANT_CHANNEL_ID else QUIET_CHANNEL_ID)
         .setSmallIcon(R.drawable.divitap_ic_notif)
         .setColor(0xFF14B8C4.toInt())
         .setContentTitle(titleText)
         .setContentText(targetsPreview)
         .setStyle(NotificationCompat.DecoratedCustomViewStyle())
         .setCustomContentView(small)
-        .setCustomHeadsUpContentView(headsUp)
+        .setCustomHeadsUpContentView(headsUpView)
         .setCustomBigContentView(big)
         .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-        .setPriority(NotificationCompat.PRIORITY_MAX)
+        .setPriority(if (headsUp) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_DEFAULT)
         .setDefaults(NotificationCompat.DEFAULT_ALL)
         .setOnlyAlertOnce(true)
-        .setSilent(silent)
         .setGroup("divitap_instant_${record.id}")
         .setAutoCancel(true)
         .setContentIntent(choosePending)

@@ -136,21 +136,10 @@ function withDiviTapCapture(config) {
 
     const app = manifest.manifest.application[0];
     app.activity = app.activity || [];
-    const popupActName = 'com.divitap.capture.CaptureQuickPopupActivity';
-    if (!app.activity.some((a) => a.$['android:name'] === popupActName)) {
-      app.activity.push({
-        $: {
-          'android:name': popupActName,
-          'android:theme': '@android:style/Theme.Translucent.NoTitleBar',
-          'android:excludeFromRecents': 'true',
-          'android:launchMode': 'singleInstance',
-          'android:exported': 'false',
-        },
-      });
-    }
-    // Quick Route draws its own card, so the window stays see-through (also on existing manifests).
-    const popupAct = app.activity.find((a) => a.$['android:name'] === popupActName);
-    popupAct.$['android:theme'] = '@android:style/Theme.Translucent.NoTitleBar';
+    // The old Quick Route card screen is gone (the banner is drawn by the service); drop it from old manifests.
+    app.activity = app.activity.filter(
+      (a) => a.$['android:name'] !== 'com.divitap.capture.CaptureQuickPopupActivity'
+    );
     app.service = app.service || [];
     const svcName = 'com.divitap.capture.DiviTapNotificationListenerService';
     if (!app.service.some((s) => s.$['android:name'] === svcName)) {
