@@ -141,13 +141,16 @@ function withDiviTapCapture(config) {
       app.activity.push({
         $: {
           'android:name': popupActName,
-          'android:theme': '@android:style/Theme.DeviceDefault.Dialog.Alert',
+          'android:theme': '@android:style/Theme.Translucent.NoTitleBar',
           'android:excludeFromRecents': 'true',
           'android:launchMode': 'singleInstance',
           'android:exported': 'false',
         },
       });
     }
+    // Quick Route draws its own card, so the window stays see-through (also on existing manifests).
+    const popupAct = app.activity.find((a) => a.$['android:name'] === popupActName);
+    popupAct.$['android:theme'] = '@android:style/Theme.Translucent.NoTitleBar';
     app.service = app.service || [];
     const svcName = 'com.divitap.capture.DiviTapNotificationListenerService';
     if (!app.service.some((s) => s.$['android:name'] === svcName)) {

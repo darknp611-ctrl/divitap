@@ -37,13 +37,15 @@ class DiviTapQuickActionReceiver : BroadcastReceiver() {
         }
       }
       ACTION_SPLIT_IN_SHADE -> {
-        val reply = RemoteInput.getResultsFromIntent(intent)
-          ?.getCharSequence(EXTRA_ROUTE_INPUT)
-          ?.toString()
+        // A chip on the alert sends its label directly; older alerts send a typed reply.
+        val reply = (
+          intent.getStringExtra(EXTRA_DIRECT_ROUTE)
+            ?: RemoteInput.getResultsFromIntent(intent)?.getCharSequence(EXTRA_ROUTE_INPUT)?.toString()
+          )
           ?.trim()
           .orEmpty()
         val targets = store.listRoutingTargets()
-        val cleanReply = reply.removePrefix("Group:").removePrefix("Person:").trim()
+        val cleanReply = reply.removePrefix("Group:").removePrefix("Person:").removePrefix("Friend:").trim()
         val exactMatch = if (cleanReply.isNotEmpty()) {
           targets.firstOrNull { it.name.trim().equals(cleanReply, ignoreCase = true) }
         } else null
@@ -170,5 +172,6 @@ class DiviTapQuickActionReceiver : BroadcastReceiver() {
     const val EXTRA_CAPTURE_ID = "capture_id"
     const val EXTRA_NOTIF_ID = "notif_id"
     const val EXTRA_ROUTE_INPUT = "route_target_input"
+    const val EXTRA_DIRECT_ROUTE = "direct_route_label"
   }
 }

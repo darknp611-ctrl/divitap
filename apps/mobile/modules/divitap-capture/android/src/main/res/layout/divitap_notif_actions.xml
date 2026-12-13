@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/divitap_actions" android:layout_width="match_parent" android:layout_height="40dp"
+  android:orientation="horizontal" android:gravity="center_vertical">
+  <TextView android:id="@+id/divitap_action_route" android:layout_width="0dp" android:layout_weight="1"
+    android:layout_height="match_parent" android:gravity="center" android:text="Quick Route"
+    android:textSize="14sp" android:textStyle="bold" android:textColor="#14B8C4" />
+  <TextView android:id="@+id/divitap_action_personal" style="@style/TextAppearance.Compat.Notification.Title"
+    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+    android:gravity="center" android:text="Personal" android:textSize="14sp" android:textStyle="bold" />
+  <TextView android:id="@+id/divitap_action_ignore" android:layout_width="0dp" android:layout_weight="1"
+    android:layout_height="match_parent" android:gravity="center" android:text="Ignore"
+    android:textSize="14sp" android:textStyle="bold" android:textColor="#E0A21B" />
+</LinearLayout>
