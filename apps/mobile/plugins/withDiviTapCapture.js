@@ -237,7 +237,8 @@ function withDiviTapCapture(config) {
       // is set, or a local smoke test opts in with -PallowDebugSignedRelease=true.
       contents += `
 gradle.taskGraph.whenReady { graph ->
-    def hasUploadKey = findProperty('DIVITAP_UPLOAD_STORE_FILE') ?: System.getenv('DIVITAP_UPLOAD_STORE_FILE')
+    // EAS Build signs release builds with the keystore it keeps on Expo's servers.
+    def hasUploadKey = findProperty('DIVITAP_UPLOAD_STORE_FILE') ?: System.getenv('DIVITAP_UPLOAD_STORE_FILE') ?: System.getenv('EAS_BUILD')
     def allowDebugSigned = (findProperty('allowDebugSignedRelease') ?: 'false').toString().toBoolean()
     def buildsRelease = graph.allTasks.any { it.project == project && it.name ==~ /(bundle|assemble|package)Release/ }
     if (buildsRelease && !hasUploadKey && !allowDebugSigned) {
