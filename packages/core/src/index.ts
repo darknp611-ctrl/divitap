@@ -16,3 +16,4 @@ export * from './uploadOrder';
 export * from './pull';
 export * from './syncBackoff';
 export * from './authLinks';
+export * from './pairwise';

@@ -1,6 +1,6 @@
 appId: com.divitap.app
 ---
-# Add a friend, open them and remove them; the friends list is empty again.
+# Add a friend from the sheet, check the quick-add + is there, then remove them from Profile & Settings.
 - runFlow: subflows/fresh_start_offline.yaml
 - extendedWaitUntil:
     visible:
@@ -9,17 +9,23 @@ appId: com.divitap.app
 - tapOn:
     id: "nav-tab-friends"
 - tapOn:
+    id: "friends-add-open-btn"
+- tapOn:
     id: "friend-name-input"
 - inputText: "Remy"
 - hideKeyboard
 - tapOn:
     id: "add-friend-btn"
+- assertVisible:
+    id: "friend-quick-add-0"
 - tapOn:
     id: "friend-item-0"
 - extendedWaitUntil:
     visible:
       id: "friend-detail-screen"
     timeout: 10000
+- tapOn:
+    id: "friend-tab-profile"
 - scrollUntilVisible:
     element:
       id: "friend-detail-remove-btn"
