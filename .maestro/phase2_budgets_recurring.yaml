@@ -107,6 +107,8 @@ tags:
 - inputText: "10.00"
 - hideKeyboard
 - tapOn:
+    id: "expense-currency-toggle"
+- tapOn:
     id: "expense-currency-EUR"
 - scrollUntilVisible:
     element:
