@@ -968,6 +968,7 @@ function DiviTapAppShell() {
             onCapturePerson={handleCapturePerson}
             onCaptureShare={handleCaptureShare}
             onCaptureIgnore={handleCaptureIgnore}
+            onSaveCaptureExpense={(entry, captureId) => handleSaveExpense(entry, captureId)}
             onNavigate={navigate}
             onSyncNow={() => void handleSyncNow()}
           />

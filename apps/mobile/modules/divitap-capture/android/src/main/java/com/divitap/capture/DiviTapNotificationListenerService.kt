@@ -216,7 +216,7 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
       }
 
       val notifId = record.id.hashCode()
-      val amountFormatted = "%.2f %s".format(record.amountMinor / 100.0, record.currency)
+      val amountFormatted = "%s %.2f".format(record.currency, record.amountMinor / 100.0)
 
       val personalIntent = Intent(context, DiviTapQuickActionReceiver::class.java).apply {
         action = DiviTapQuickActionReceiver.ACTION_MARK_PERSONAL
@@ -231,9 +231,10 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
       )
 
       val targets = store.listRoutingTargets()
-      val topGroups = CaptureStore.topMostUsedGroups(targets, limit = 2)
-      val choices = customChoices ?: topGroups
-        .map { "Group: ${it.name}" as CharSequence }
+      val topGroups = CaptureStore.topMostUsedGroups(targets, limit = 6)
+      // Reply chips under Quick Route: Personal first, then the most used groups.
+      val choices = customChoices ?: (listOf<CharSequence>("Personal") +
+        topGroups.take(4).map { "Group: ${it.name}" as CharSequence })
         .toTypedArray()
 
       val splitShadeIntent = Intent(context, DiviTapQuickActionReceiver::class.java).apply {
@@ -251,16 +252,12 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
       )
 
       val remoteInput = RemoteInput.Builder(DiviTapQuickActionReceiver.EXTRA_ROUTE_INPUT)
-        .setLabel("Type letter or name (e.g. M)")
+        .setLabel("Type group or friend name...")
         .setChoices(if (choices.isNotEmpty()) choices else arrayOf("Personal"))
         .setAllowFreeFormInput(true)
         .build()
 
-      val splitAction = NotificationCompat.Action.Builder(
-        0,
-        if (targets.isNotEmpty()) "Split/Group" else "Quick Route",
-        splitShadePending
-      )
+      val splitAction = NotificationCompat.Action.Builder(0, "Quick Route", splitShadePending)
         .addRemoteInput(remoteInput)
         .setAllowGeneratedReplies(true)
         .build()
@@ -298,12 +295,12 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
       val titleText = if (record.needsDetails) {
         "Payment at ${record.merchant} (needs details)"
       } else {
-        "Paid $amountFormatted at ${record.merchant}"
+        "Payment at ${record.merchant} ($amountFormatted)"
       }
       val targetsPreview = customPromptText ?: if (topGroups.isNotEmpty()) {
-        "Top groups: ${topGroups.joinToString(", ") { it.name }} (or tap Split/Group to search)"
+        "Top groups: ${topGroups.joinToString(", ") { it.name }} • Tap Quick Route to search without opening app"
       } else {
-        "Tap Personal or Split/Group to pick where to save"
+        "Tap Quick Route to pick a group or friend, or Personal to keep it yours"
       }
 
       val builder = NotificationCompat.Builder(context, INSTANT_CHANNEL_ID)
@@ -313,7 +310,7 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
         .setStyle(
           NotificationCompat.BigTextStyle()
             .setBigContentTitle(titleText)
-            .bigText("$targetsPreview\nNo need to open app unless you want custom splits.")
+            .bigText(targetsPreview)
         )
         .setCategory(NotificationCompat.CATEGORY_MESSAGE)
         .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -323,7 +320,7 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
         .setContentIntent(choosePending)
         .addAction(splitAction)
         .addAction(0, "Personal", personalPending)
-        .addAction(0, "Open App", choosePending)
+        .addAction(0, "Ignore", ignorePending)
         .extend(wearExtender)
 
       try {

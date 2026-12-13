@@ -69,4 +69,5 @@ tags:
 - assertVisible: "BLUE BOTTLE COFFEE"
 - tapOn:
     id: "action-personal-0"
-- assertVisible: "Status: POSTED | Decision: PERSONAL"
+# Handled captures leave the Item box.
+- assertNotVisible: "BLUE BOTTLE COFFEE"

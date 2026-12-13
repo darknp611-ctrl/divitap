@@ -32,8 +32,8 @@ class DiviTapQuickActionReceiver : BroadcastReceiver() {
         )
         CaptureEventBridge.emit(captureId)
         if (notifId != 0 && updated != null) {
-          val amt = "%.2f %s".format(updated.amountMinor / 100.0, updated.currency)
-          postConfirmation(appCtx, manager, notifId, "Saved $amt (${updated.merchant}) to Personal")
+          val amt = "%s %.2f".format(updated.currency, updated.amountMinor / 100.0)
+          postConfirmation(appCtx, manager, notifId, "Saved $amt to Personal (${updated.merchant})")
         }
       }
       ACTION_SPLIT_IN_SHADE -> {
@@ -60,8 +60,8 @@ class DiviTapQuickActionReceiver : BroadcastReceiver() {
           )
           CaptureEventBridge.emit(captureId)
           if (notifId != 0 && updated != null) {
-            val amt = "%.2f %s".format(updated.amountMinor / 100.0, updated.currency)
-            postConfirmation(appCtx, manager, notifId, "Saved $amt (${updated.merchant}) to Personal")
+            val amt = "%s %.2f".format(updated.currency, updated.amountMinor / 100.0)
+            postConfirmation(appCtx, manager, notifId, "Saved $amt to Personal (${updated.merchant})")
           }
         } else if (matches.size == 1 && cleanReply.isNotEmpty()) {
           val matched = matches.first()
@@ -75,8 +75,8 @@ class DiviTapQuickActionReceiver : BroadcastReceiver() {
           )
           CaptureEventBridge.emit(captureId)
           if (notifId != 0 && updated != null) {
-            val amt = "%.2f %s".format(updated.amountMinor / 100.0, updated.currency)
-            postConfirmation(appCtx, manager, notifId, "Split $amt (${updated.merchant}) -> ${matched.name}")
+            val amt = "%s %.2f".format(updated.currency, updated.amountMinor / 100.0)
+            postConfirmation(appCtx, manager, notifId, "Routed ${updated.merchant} to ${if (matched.kind == "group") "Group" else "Friend"}: ${matched.name}")
           }
         } else {
           val record = store.findCaptureById(captureId)
@@ -137,9 +137,8 @@ class DiviTapQuickActionReceiver : BroadcastReceiver() {
         if (notifId != 0) manager.cancel(notifId)
       }
       ACTION_MARK_IGNORE -> {
-        store.updateDecision(captureId, UserDecision.IGNORED)
-        CaptureEventBridge.emit(captureId)
-        if (notifId != 0) manager.cancel(notifId)
+        // Ignore on the alert only dismisses it; the payment waits in the Item box for later.
+        if (notifId != 0) postConfirmation(appCtx, manager, notifId, "Ignored notification • Added to Item box")
       }
     }
   }

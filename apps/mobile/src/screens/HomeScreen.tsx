@@ -14,18 +14,19 @@ import {
   ChevronUp,
   Plus,
   Users,
+  X,
 } from 'lucide-react-native';
 import {
   buildDigestSummary,
   computeConvertedNetBalances,
   resolveEffectiveExpenses,
+  splitEqual,
   suggestForMerchant,
   type CaptureRecord,
   type LedgerEntry,
 } from '@divitap/core';
 import {
   Amount,
-  Avatar,
   Banner,
   BottomSheet,
   Button,
@@ -34,7 +35,6 @@ import {
   EmptyState,
   FloatingActionButton,
   GradientSurface,
-  ListItem,
   SkeletonLoader,
   Toggle,
   tokens,
@@ -42,6 +42,7 @@ import {
   Logo,
 } from '@divitap/ui';
 import { t } from '../i18n';
+import { createUuidV4 } from '../utils/formatting';
 import type { AppDataSnapshot, Route } from '../types/navigation';
 
 export interface HomeScreenProps {
@@ -54,6 +55,8 @@ export interface HomeScreenProps {
   onCapturePerson: (capture: CaptureRecord) => void;
   onCaptureShare: (capture: CaptureRecord) => void;
   onCaptureIgnore: (captureId: string) => void;
+  /** One-tap split from the Route & Split sheet: saves the expense and marks the capture shared. */
+  onSaveCaptureExpense: (entry: LedgerEntry, captureId: string) => Promise<void>;
   onNavigate: (route: Route) => void;
   onSyncNow: () => void;
 }
@@ -141,6 +144,26 @@ function buildSampleLedgerEntries(userId: string, currency: string): LedgerEntry
   ];
 }
 
+function Initials({ label, size = 40 }: { label: string; size?: number }) {
+  const { colors } = useTheme();
+  const letters = label
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w.charAt(0).toUpperCase())
+    .join('') || '?';
+  return (
+    <View
+      style={[
+        styles.initials,
+        { width: size, height: size, borderRadius: size / 2, borderColor: colors.primaryFill },
+      ]}
+    >
+      <Text style={[styles.initialsText, { color: colors.primaryFill }]}>{letters}</Text>
+    </View>
+  );
+}
+
 export function HomeScreen({
   data,
   focusedCaptureId,
@@ -148,9 +171,9 @@ export function HomeScreen({
   onToggleTestPkg,
   onDisableDigestMode,
   onCapturePersonal,
-  onCapturePerson,
   onCaptureShare,
   onCaptureIgnore,
+  onSaveCaptureExpense,
   onNavigate,
   onSyncNow,
 }: HomeScreenProps) {
@@ -179,12 +202,10 @@ export function HomeScreen({
     const source = sampleMode
       ? buildSampleCaptures(data.homeCurrency)
       : data.captures;
-    return [...source].sort((a, b) => {
-      const aUnreviewed = a.decision === 'UNREVIEWED' ? 0 : 1;
-      const bUnreviewed = b.decision === 'UNREVIEWED' ? 0 : 1;
-      if (aUnreviewed !== bUnreviewed) return aUnreviewed - bUnreviewed;
-      return b.createdAtMs - a.createdAtMs;
-    });
+    // Only captures still waiting for a decision belong in the Item box.
+    return source
+      .filter((c) => c.decision === 'UNREVIEWED')
+      .sort((a, b) => b.createdAtMs - a.createdAtMs);
   }, [sampleMode, data.captures, data.homeCurrency]);
 
   const unreviewedCount = useMemo(
@@ -513,41 +534,37 @@ export function HomeScreen({
                 {activeCaptures.map((item, idx) => {
                   const suggestion = suggestForMerchant(item.merchant, data.merchantRules);
                   const isFocused = focusedCaptureId === item.id;
-                  const isUnreviewed = item.decision === 'UNREVIEWED';
                   return (
-                    <Card
+                    <View
                       key={item.id}
                       testID={`capture-card-${idx}`}
                       style={[
                         styles.captureCard,
                         {
                           width: captureCardWidth,
-                          borderColor: isFocused
-                            ? colors.primary
-                            : item.needsDetails
-                            ? colors.warning
-                            : colors.border,
+                          backgroundColor: colors.surface,
+                          borderColor: isFocused ? colors.primary : colors.warning,
                         },
                       ]}
                     >
                       <View style={styles.cardTop}>
-                        <Avatar name={item.merchant} size={40} />
+                        <Initials label={item.merchant} />
                         <View style={styles.captureHeadCopy}>
+                          <View style={styles.merchantRow}>
+                            <Text
+                              style={[styles.merchant, styles.shrink, { color: colors.text }]}
+                              numberOfLines={1}
+                              testID={`capture-merchant-${idx}`}
+                            >
+                              {item.merchant}
+                            </Text>
+                            <Text style={[styles.counter, { color: colors.textMuted }]}>
+                              {idx + 1}/{activeCaptures.length}
+                            </Text>
+                          </View>
                           <Text
-                            style={[
-                              styles.merchant,
-                              { color: isFocused ? colors.primary : colors.text },
-                            ]}
-                            numberOfLines={1}
-                            testID={`capture-merchant-${idx}`}
-                          >
-                            {item.merchant}
-                          </Text>
-                          <Text
-                            style={[
-                              styles.caption,
-                              { color: item.needsDetails ? colors.warning : colors.textMuted },
-                            ]}
+                            style={[styles.statusText, { color: colors.warning }]}
+                            numberOfLines={2}
                             testID={`capture-decision-${idx}`}
                           >
                             {item.needsDetails ? `${t(data.locale, 'needsDetailsBadge')} • ` : ''}
@@ -558,62 +575,70 @@ export function HomeScreen({
                           amountMinor={item.amountMinor}
                           currency={item.currency}
                           direction="neutral"
+                          size="body"
+                          align="end"
+                          smallCurrency
                           testID={`capture-amount-${idx}`}
                         />
                       </View>
 
-                      {suggestion ? (
-                        <View
-                          style={[
-                            styles.suggestionPill,
-                            { backgroundColor: colors.secondarySoft, borderColor: colors.secondary },
-                          ]}
+                      <View style={[styles.suggestionPill, { borderColor: colors.warning, backgroundColor: colors.warningSoft }]}>
+                        <Text
+                          style={[styles.suggestionText, { color: colors.warning }]}
+                          numberOfLines={1}
+                          testID={suggestion ? `capture-suggestion-${idx}` : undefined}
                         >
-                          <Text
-                            style={[styles.suggestionText, { color: colors.secondary }]}
-                            testID={`capture-suggestion-${idx}`}
-                          >
-                            {`${t(data.locale, 'suggestedLabel')}: ${suggestion.suggestedDecision} • ${suggestion.suggestedCategory}`}
-                          </Text>
-                        </View>
-                      ) : null}
+                          {suggestion
+                            ? `${t(data.locale, 'suggestedLabel')}: ${suggestion.suggestedDecision} • ${suggestion.suggestedCategory}`
+                            : 'Tap Split or Personal'}
+                        </Text>
+                      </View>
 
                       <View style={styles.actionsRow}>
-                        <Button
-                          label={t(data.locale, 'personalBtn')}
-                          variant="secondary"
-                          style={styles.actionBtn}
+                        <Pressable
+                          accessibilityRole="button"
                           disabled={sampleMode}
-                          testID={`action-personal-${idx}`}
                           onPress={() => onCapturePersonal(item)}
-                        />
-                        <Button
-                          label={t(data.locale, 'homeSplitBtn')}
-                          variant="primary"
-                          style={styles.actionBtn}
+                          style={[styles.capBtn, { borderColor: colors.primaryFill }]}
+                          testID={`action-personal-${idx}`}
+                        >
+                          <Text style={[styles.capBtnText, { color: colors.primaryFill }]}>{t(data.locale, 'personalBtn')}</Text>
+                        </Pressable>
+                        <Pressable
+                          accessibilityRole="button"
                           disabled={sampleMode}
-                          testID={`action-share-${idx}`}
                           onPress={() => setSplitTargetCapture(item)}
-                        />
-                        <Button
-                          label={t(data.locale, 'ignoreBtn')}
-                          variant="text"
-                          disabled={sampleMode || !isUnreviewed}
-                          testID={`action-ignore-${idx}`}
+                          style={[styles.capBtn, { backgroundColor: colors.primaryFill, borderColor: colors.primaryFill }]}
+                          testID={`action-share-${idx}`}
+                        >
+                          <Text style={[styles.capBtnText, { color: colors.onPrimary }]}>{t(data.locale, 'homeSplitBtn')}</Text>
+                        </Pressable>
+                        <Pressable
+                          accessibilityRole="button"
+                          disabled={sampleMode}
                           onPress={() => onCaptureIgnore(item.id)}
-                        />
+                          style={styles.capIgnore}
+                          testID={`action-ignore-${idx}`}
+                        >
+                          <Text style={[styles.capBtnText, { color: colors.textMuted }]}>{t(data.locale, 'ignoreBtn')}</Text>
+                        </Pressable>
                       </View>
-                    </Card>
+                    </View>
                   );
                 })}
               </ScrollView>
             )}
           </View>
 
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+          <View style={styles.activityHead}>
+            <Text style={[styles.sectionTitle, styles.flex, { color: colors.text }]}>
               {t(data.locale, 'homeRecentActivityTitle')}
             </Text>
+            {recentExpenses.length > 0 ? (
+              <View style={[styles.roundBadge, { backgroundColor: colors.primarySoft }]}>
+                <Text style={[styles.roundBadgeText, { color: colors.primaryFill }]}>{recentExpenses.length}</Text>
+              </View>
+            ) : null}
           </View>
 
           {recentExpenses.length === 0 ? (
@@ -625,7 +650,7 @@ export function HomeScreen({
               />
             </Card>
           ) : (
-            <Card testID="home-activity-card">
+            <View style={styles.activityList} testID="home-activity-card">
               {recentExpenses.map((resolved, idx) => {
                 const entry = resolved.effectiveEntry;
                 const paidByMe = entry.payers
@@ -636,37 +661,52 @@ export function HomeScreen({
                   .reduce((acc, s) => acc + s.shareMinor, 0);
                 const netEntry = paidByMe - myShare;
                 const rowDirection = netEntry > 0 ? 'owed' : netEntry < 0 ? 'owe' : 'neutral';
+                const rowColor = netEntry > 0 ? colors.positive : netEntry < 0 ? colors.negative : colors.textMuted;
                 const rowLabel =
                   netEntry > 0
                     ? t(data.locale, 'homeYouLentLabel')
                     : netEntry < 0
                     ? t(data.locale, 'homeYouBorrowedLabel')
                     : t(data.locale, 'homeNotInvolvedLabel');
-
+                const scope = entry.groupId
+                  ? data.groups.find((g) => g.id === entry.groupId)?.name ?? 'Group'
+                  : entry.friendLinkId
+                  ? data.friends.find((f) => f.id === entry.friendLinkId)?.displayName ?? 'Friend'
+                  : 'Direct';
                 return (
-                  <ListItem
+                  <Pressable
                     key={resolved.rootId}
-                    left={<Avatar name={entry.description} size={36} />}
-                    title={entry.description}
-                    subtitle={`Split: ${entry.splitType ?? 'equal'}${resolved.isDisputed ? ' • Disputed' : ''}`}
+                    accessibilityRole="button"
+                    disabled={sampleMode}
+                    onPress={() => onNavigate({ name: 'expenseDetail', rootEntryId: resolved.rootId })}
+                    style={[styles.activityRow, { backgroundColor: colors.surface, borderColor: colors.border }]}
                     testID={`home-activity-item-${idx}`}
-                    right={
+                  >
+                    <Initials label={entry.description} />
+                    <View style={styles.flex}>
+                      <Text style={[styles.merchant, { color: colors.text }]} numberOfLines={1}>
+                        {entry.description}
+                      </Text>
+                      <Text style={[styles.caption, { color: colors.textMuted }]} numberOfLines={1}>
+                        {scope} • Split: {entry.splitType ?? 'equal'}
+                        {resolved.isDisputed ? ' • Disputed' : ''}
+                      </Text>
+                    </View>
+                    <View style={styles.activityRight}>
                       <Amount
-                        amountMinor={netEntry !== 0 ? netEntry : entry.amountMinor}
+                        amountMinor={Math.abs(netEntry !== 0 ? netEntry : entry.amountMinor)}
                         currency={entry.currency}
                         direction={rowDirection}
-                        label={rowLabel}
+                        size="body"
+                        align="end"
+                        smallCurrency
                       />
-                    }
-                    onPress={
-                      sampleMode
-                        ? undefined
-                        : () => onNavigate({ name: 'expenseDetail', rootEntryId: resolved.rootId })
-                    }
-                  />
+                      <Text style={[styles.activityLabel, { color: rowColor }]}>{rowLabel}</Text>
+                    </View>
+                  </Pressable>
                 );
               })}
-            </Card>
+            </View>
           )}
         </>
       )}
@@ -735,34 +775,163 @@ export function HomeScreen({
 
       <BottomSheet
         visible={splitTargetCapture !== null}
-        title={t(data.locale, 'homeSplitBtn')}
+        title="Route & Split Expense"
         onClose={() => setSplitTargetCapture(null)}
+        hideDone
         testID="home-split-choice-sheet"
       >
-        {splitTargetCapture ? (
-          <View style={styles.debugBody}>
-            <Button
-              label={t(data.locale, 'shareBtn')}
-              variant="primary"
-              testID="home-split-choice-group"
-              onPress={() => {
-                const cap = splitTargetCapture;
-                setSplitTargetCapture(null);
-                onCaptureShare(cap);
-              }}
-            />
-            <Button
-              label={t(data.locale, 'personBtn')}
-              variant="secondary"
-              testID="home-split-choice-person"
-              onPress={() => {
-                const cap = splitTargetCapture;
-                setSplitTargetCapture(null);
-                onCapturePerson(cap);
-              }}
-            />
-          </View>
-        ) : null}
+        {splitTargetCapture ? (() => {
+          const cap = splitTargetCapture;
+          const suggestion = suggestForMerchant(cap.merchant, data.merchantRules);
+          // One-tap splits save at rate 1.0, so a foreign-currency capture goes to the full screen.
+          const oneTap = cap.currency === data.homeCurrency && cap.merchant !== 'Needs details';
+          const groups = data.groups.filter((g) => !g.archivedAt);
+          const quickSplit = async (target: { groupId?: string; friendId?: string }) => {
+            const ids = [data.currentUserId];
+            if (target.groupId) {
+              for (const m of data.groupMembers.filter((gm) => gm.groupId === target.groupId)) {
+                const pid = m.userId ?? m.id;
+                if (!ids.includes(pid)) ids.push(pid);
+              }
+            } else if (target.friendId) {
+              ids.push(target.friendId);
+            }
+            setSplitTargetCapture(null);
+            await onSaveCaptureExpense(
+              {
+                id: createUuidV4(),
+                idempotencyKey: createUuidV4(),
+                kind: 'EXPENSE',
+                targetEntryId: null,
+                groupId: target.groupId ?? null,
+                friendLinkId: target.friendId ?? null,
+                createdBy: data.currentUserId,
+                amountMinor: cap.amountMinor,
+                currency: cap.currency,
+                exchangeRateMicros: 1_000_000,
+                baseCurrency: data.homeCurrency,
+                splitType: 'equal',
+                payers: [{ participantId: data.currentUserId, paidMinor: cap.amountMinor }],
+                splits: splitEqual(cap.amountMinor, ids),
+                description: cap.merchant,
+                category: suggestion?.suggestedCategory ?? 'General',
+                version: 1,
+                createdAtMs: Date.now(),
+              },
+              cap.id
+            );
+          };
+          const Tile = ({ label, sub, onPress, testID }: { label: string; sub: string; onPress: () => void; testID: string }) => (
+            <Pressable
+              accessibilityRole="button"
+              onPress={onPress}
+              style={[styles.routeTile, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
+              testID={testID}
+            >
+              <Initials label={label} size={32} />
+              <View style={styles.flex}>
+                <Text style={[styles.merchant, { color: colors.text }]} numberOfLines={1}>
+                  {label}
+                </Text>
+                <Text style={[styles.caption, { color: colors.textMuted }]} numberOfLines={1}>
+                  {sub}
+                </Text>
+              </View>
+            </Pressable>
+          );
+          return (
+            <View style={styles.routeBody}>
+              <View style={styles.routeHead}>
+                <Text style={[styles.caption, styles.flex, { color: colors.textMuted }]}>
+                  One-tap equal split or custom breakdown
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Close"
+                  onPress={() => setSplitTargetCapture(null)}
+                  style={[styles.closeBtn, { backgroundColor: colors.primarySoft }]}
+                  testID="home-split-close-btn"
+                >
+                  <X color={colors.primaryFill} size={16} />
+                </Pressable>
+              </View>
+              <View style={[styles.routeMerchant, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
+                <Initials label={cap.merchant} />
+                <View style={styles.flex}>
+                  <Text style={[styles.merchant, { color: colors.text }]} numberOfLines={1}>
+                    {cap.merchant}
+                  </Text>
+                  <Text style={[styles.caption, { color: colors.textMuted }]}>
+                    {suggestion?.suggestedCategory ?? 'General'}
+                  </Text>
+                </View>
+                <Amount amountMinor={cap.amountMinor} currency={cap.currency} size="title" align="end" smallCurrency color={colors.primaryFill} />
+              </View>
+
+              {oneTap && groups.length > 0 ? (
+                <>
+                  <Text style={[styles.routeLabel, { color: colors.textMuted }]}>Groups (split equally)</Text>
+                  <View style={styles.routeGrid}>
+                    {groups.map((g, idx) => (
+                      <Tile
+                        key={g.id}
+                        label={g.name}
+                        sub={`${data.groupMembers.filter((m) => m.groupId === g.id).length} members`}
+                        onPress={() => void quickSplit({ groupId: g.id })}
+                        testID={`home-route-group-${idx}`}
+                      />
+                    ))}
+                  </View>
+                </>
+              ) : null}
+
+              {oneTap && data.friends.length > 0 ? (
+                <>
+                  <Text style={[styles.routeLabel, { color: colors.textMuted }]}>Friends (50/50)</Text>
+                  <View style={styles.routeGrid}>
+                    {data.friends.map((f, idx) => (
+                      <Tile
+                        key={f.id}
+                        label={f.displayName}
+                        sub="1:1 Split"
+                        onPress={() => void quickSplit({ friendId: f.id })}
+                        testID={`home-route-friend-${idx}`}
+                      />
+                    ))}
+                  </View>
+                </>
+              ) : null}
+
+              <Button
+                label="Custom Split (Exact / % / Itemized)"
+                testID="home-split-choice-group"
+                onPress={() => {
+                  setSplitTargetCapture(null);
+                  onCaptureShare(cap);
+                }}
+              />
+              <View style={styles.routeActions}>
+                <Button
+                  label="Personal Only"
+                  variant="secondary"
+                  style={styles.flex}
+                  testID="home-split-choice-personal"
+                  onPress={() => {
+                    setSplitTargetCapture(null);
+                    onCapturePersonal(cap);
+                  }}
+                />
+                <Button
+                  label="Review Later"
+                  variant="ghost"
+                  style={styles.flex}
+                  testID="home-split-choice-later"
+                  onPress={() => setSplitTargetCapture(null)}
+                />
+              </View>
+            </View>
+          );
+        })() : null}
       </BottomSheet>
     </ScrollView>
 
@@ -986,8 +1155,115 @@ const styles = StyleSheet.create({
     gap: tokens.spacing.sm,
   },
   captureCard: {
-    gap: tokens.spacing.sm,
+    gap: tokens.spacing.sm + tokens.spacing.xs,
+    borderWidth: 1,
+    borderRadius: tokens.radius.xl,
+    padding: tokens.spacing.md,
   },
+  merchantRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: tokens.spacing.xs + 2,
+  },
+  counter: {
+    fontSize: tokens.typography.sizes.caption - 1,
+    fontWeight: tokens.typography.weights.semibold,
+  },
+  statusText: {
+    fontSize: tokens.typography.sizes.caption,
+    fontWeight: tokens.typography.weights.semibold,
+  },
+  shrink: { flexShrink: 1 },
+  flex: { flex: 1 },
+  initials: {
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  initialsText: {
+    fontSize: tokens.typography.sizes.caption + 1,
+    fontWeight: tokens.typography.weights.bold,
+  },
+  capBtn: {
+    flex: 1,
+    minHeight: 38,
+    borderWidth: 1,
+    borderRadius: tokens.radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  capIgnore: {
+    minHeight: 38,
+    paddingHorizontal: tokens.spacing.sm + tokens.spacing.xs,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  capBtnText: {
+    fontSize: tokens.typography.sizes.body - 1,
+    fontWeight: tokens.typography.weights.bold,
+  },
+  activityHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.spacing.sm,
+    marginTop: tokens.spacing.sm,
+  },
+  roundBadge: {
+    minWidth: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: tokens.spacing.xs + 2,
+  },
+  roundBadgeText: {
+    fontSize: tokens.typography.sizes.caption,
+    fontWeight: tokens.typography.weights.bold,
+  },
+  activityList: { gap: tokens.spacing.sm },
+  activityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.spacing.sm + tokens.spacing.xs,
+    paddingHorizontal: tokens.spacing.md,
+    paddingVertical: tokens.spacing.sm + tokens.spacing.xs,
+    borderWidth: 1,
+    borderRadius: tokens.radius.lg,
+  },
+  activityRight: { alignItems: 'flex-end' },
+  activityLabel: {
+    fontSize: tokens.typography.sizes.caption,
+    fontWeight: tokens.typography.weights.semibold,
+  },
+  routeBody: { gap: tokens.spacing.sm + tokens.spacing.xs },
+  routeHead: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm },
+  closeBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  routeMerchant: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.spacing.sm + tokens.spacing.xs,
+    padding: tokens.spacing.md,
+    borderWidth: 1,
+    borderRadius: tokens.radius.lg,
+  },
+  routeLabel: {
+    fontSize: tokens.typography.sizes.caption,
+    fontWeight: tokens.typography.weights.bold,
+    letterSpacing: 0.5,
+  },
+  routeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.sm },
+  routeTile: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.spacing.sm,
+    paddingHorizontal: tokens.spacing.sm + tokens.spacing.xs,
+    paddingVertical: tokens.spacing.sm + 2,
+    borderWidth: 1,
+    borderRadius: tokens.radius.md,
+  },
+  routeActions: { flexDirection: 'row', gap: tokens.spacing.sm },
   cardTop: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1014,8 +1290,7 @@ const styles = StyleSheet.create({
   },
   actionsRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: tokens.spacing.xs,
+    gap: tokens.spacing.sm,
     alignItems: 'center',
   },
   actionBtn: {
