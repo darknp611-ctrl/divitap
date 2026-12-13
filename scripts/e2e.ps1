@@ -62,28 +62,9 @@ try {
         $ErrorActionPreference = 'Stop'
         if ($installExit -ne 0) { throw "adb install failed with exit code $installExit" }
 
-        # Grant NotificationListenerService access, wait for live bind, and inject a synthetic test payment
+        # Let the app reach the local Supabase at 127.0.0.1:54321 from the emulator.
         $ErrorActionPreference = 'Continue'
-        & $adb -s $serial shell "cmd notification allow_listener com.juvaru.app/com.juvaru.capture.JuvaruNotificationListenerService" | Out-Null
-        $bindDeadline = (Get-Date).AddSeconds(15)
-        $isLive = $false
-        while ((Get-Date) -lt $bindDeadline -and -not $isLive) {
-            $dump = (& $adb -s $serial shell "dumpsys notification --noredact" | Out-String)
-            $idx = $dump.IndexOf("Live notification listeners")
-            if ($idx -ge 0) {
-                $tail = $dump.Substring($idx, [Math]::Min(2500, $dump.Length - $idx))
-                $endIdx = $tail.IndexOf("Snoozed notification listeners")
-                $liveSection = if ($endIdx -gt 0) { $tail.Substring(0, $endIdx) } else { $tail }
-                if ($liveSection -match "JuvaruNotificationListenerService") {
-                    $isLive = $true
-                    break
-                }
-            }
-            Start-Sleep -Milliseconds 500
-        }
-        $tag = "juvaru_e2e_" + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-        & $adb -s $serial shell "cmd notification post -t 'Google Wallet' $tag 'Paid `$24.50 at Sweetgreen with Visa *4242'" | Out-Null
-        Start-Sleep -Seconds 2
+        & $adb -s $serial reverse tcp:54321 tcp:54321 | Out-Null
         $ErrorActionPreference = 'Stop'
     } else {
         Write-Output "No debug APK found; skipping APK install."
@@ -94,10 +75,38 @@ try {
         New-Item -ItemType Directory -Path $resultsDir -Force | Out-Null
     }
 
-    Write-Output "Running Maestro flows in '$FlowsPath' on $serial..."
     $ErrorActionPreference = 'Continue'
-    & maestro --device $serial test $FlowsPath --format=JUNIT --output="$resultsDir\junit.xml" --test-output-dir="$resultsDir"
-    $maestroExit = $LASTEXITCODE
+    $failed = 0
+
+    # 1. Capture: fresh install with the adb test package allowed, then post one fake payment, then check it.
+    Write-Output "Preparing capture test on $serial..."
+    & maestro --device $serial test "$FlowsPath\capture_prepare.yaml" --format=JUNIT --output="$resultsDir\junit-capture-prep.xml" --test-output-dir="$resultsDir"
+    if ($LASTEXITCODE -ne 0) { $failed++ }
+    & $adb -s $serial shell "cmd notification allow_listener com.juvaru.app/com.juvaru.capture.JuvaruNotificationListenerService" | Out-Null
+    $bindDeadline = (Get-Date).AddSeconds(15)
+    $isLive = $false
+    while ((Get-Date) -lt $bindDeadline -and -not $isLive) {
+        $dump = (& $adb -s $serial shell "dumpsys notification --noredact" | Out-String)
+        $idx = $dump.IndexOf("Live notification listeners")
+        if ($idx -ge 0) {
+            $tail = $dump.Substring($idx, [Math]::Min(2500, $dump.Length - $idx))
+            $endIdx = $tail.IndexOf("Snoozed notification listeners")
+            $liveSection = if ($endIdx -gt 0) { $tail.Substring(0, $endIdx) } else { $tail }
+            if ($liveSection -match "JuvaruNotificationListenerService") { $isLive = $true; break }
+        }
+        Start-Sleep -Milliseconds 500
+    }
+    $tag = "juvaru_e2e_" + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    & $adb -s $serial shell "cmd notification post -t 'Google Wallet' $tag 'Paid `$24.50 at Sweetgreen with Visa *4242'" | Out-Null
+    Start-Sleep -Seconds 2
+    & maestro --device $serial test "$FlowsPath\capture_smoke.yaml" --format=JUNIT --output="$resultsDir\junit-capture.xml" --test-output-dir="$resultsDir"
+    if ($LASTEXITCODE -ne 0) { $failed++ }
+
+    # 2. Everything else. Each flow starts from its own known state.
+    Write-Output "Running Maestro flows in '$FlowsPath' on $serial..."
+    & maestro --device $serial test $FlowsPath --exclude-tags=capture,capture-prep --format=JUNIT --output="$resultsDir\junit.xml" --test-output-dir="$resultsDir"
+    if ($LASTEXITCODE -ne 0) { $failed++ }
+    $maestroExit = if ($failed -gt 0) { 1 } else { 0 }
     $ErrorActionPreference = 'Stop'
 
     Write-Output "Saved results to $resultsDir"

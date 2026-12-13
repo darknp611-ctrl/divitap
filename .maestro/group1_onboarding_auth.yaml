@@ -50,7 +50,8 @@ tags:
     id: "welcome-create-account-btn"
 - assertVisible:
     id: "auth-screen"
-- assertVisible:
+# This build has a server address, so the "no server set up" banner must stay hidden.
+- assertNotVisible:
     id: "auth-backend-banner"
 - tapOn:
     id: "auth-toggle-password-btn"

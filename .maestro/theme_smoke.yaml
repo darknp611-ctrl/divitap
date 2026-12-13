@@ -2,7 +2,8 @@ appId: com.juvaru.app
 tags:
   - smoke
 ---
-- launchApp
+# Starts from a fresh install so it does not depend on the flow before it.
+- runFlow: subflows/fresh_start_offline.yaml
 - extendedWaitUntil:
     visible:
       id: "juvaru-home-screen"

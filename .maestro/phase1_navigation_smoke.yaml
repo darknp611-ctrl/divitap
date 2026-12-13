@@ -2,9 +2,12 @@ appId: com.juvaru.app
 tags:
   - smoke
 ---
-- launchApp
-- assertVisible:
-    id: "juvaru-home-screen"
+# Starts from a fresh install so it does not depend on the flow before it.
+- runFlow: subflows/fresh_start_offline.yaml
+- extendedWaitUntil:
+    visible:
+      id: "juvaru-home-screen"
+    timeout: 15000
 - tapOn:
     id: "nav-tab-groups"
 - assertVisible:

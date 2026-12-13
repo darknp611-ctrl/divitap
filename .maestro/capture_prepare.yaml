@@ -1,0 +1,26 @@
+appId: com.juvaru.app
+tags:
+  - capture-prep
+---
+# Run by scripts/e2e.ps1 before it posts a fake wallet notification and runs capture_smoke.
+# Fresh install, then let the debug build accept notifications posted from adb.
+- runFlow: subflows/fresh_start_offline.yaml
+- extendedWaitUntil:
+    visible:
+      id: "juvaru-home-screen"
+    timeout: 15000
+- tapOn:
+    id: "nav-tab-settings"
+- tapOn:
+    id: "settings-expand-all-btn"
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: "settings-debug-allowlist-toggle"
+    direction: DOWN
+- tapOn:
+    id: "settings-debug-allowlist-toggle"
+- tapOn:
+    id: "nav-tab-home"
+- assertVisible:
+    id: "juvaru-home-screen"
