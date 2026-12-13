@@ -68,6 +68,8 @@ tags:
     direction: DOWN
 - tapOn:
     id: "expense-comment-input"
+- waitForAnimationToEnd:
+    timeout: 3000
 - inputText: "Split check"
 - hideKeyboard
 - tapOn:

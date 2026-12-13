@@ -36,7 +36,7 @@ export function SettleUpScreen({
 
   const participants = useMemo(() => {
     const list: Array<{ id: string; label: string }> = [
-      { id: data.currentUserId, label: `${data.currentUserName} (You)` },
+      { id: data.currentUserId, label: data.authEmail ? `${data.currentUserName} (You)` : 'You' },
     ];
     if (groupId) {
       for (const m of data.groupMembers.filter((gm) => gm.groupId === groupId)) {

@@ -22,6 +22,9 @@ tags:
 - hideKeyboard
 - tapOn:
     id: "create-group-btn"
+- scrollUntilVisible:
+    element:
+      id: "group-item-0"
 - tapOn:
     id: "group-item-0"
 - tapOn:
@@ -86,6 +89,9 @@ tags:
 # Signed in: a 10.00 taxi. One person owes 15.00 + 5.00 = 20.00, in one row.
 - tapOn:
     id: "nav-tab-groups"
+- scrollUntilVisible:
+    element:
+      id: "group-item-0"
 - tapOn:
     id: "group-item-0"
 - tapOn:

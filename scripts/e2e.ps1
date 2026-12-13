@@ -1,6 +1,8 @@
 param(
     [string]$AvdName = "divitap_test",
-    [string]$FlowsPath = ".maestro"
+    [string]$FlowsPath = ".maestro",
+    # adb serial of a real phone to test on instead of the emulator (wipes the app's data on it).
+    [string]$Device = ""
 )
 
 $ErrorActionPreference = 'Stop'
@@ -20,19 +22,21 @@ Refresh-Env
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $repoRoot
 try {
-    & "$PSScriptRoot\start-emulator.ps1" -AvdName $AvdName
-    if ($LASTEXITCODE -ne 0) { throw "Failed to start emulator '$AvdName'." }
+    if (-not $Device) {
+        & "$PSScriptRoot\start-emulator.ps1" -AvdName $AvdName
+        if ($LASTEXITCODE -ne 0) { throw "Failed to start emulator '$AvdName'." }
+    }
 
     $sdk = $env:ANDROID_HOME
     if (-not $sdk) { $sdk = Join-Path $env:LOCALAPPDATA "Android\Sdk" }
     $adb = Join-Path $sdk "platform-tools\adb.exe"
 
-    $serial = $null
+    $serial = if ($Device) { $Device } else { $null }
     $ErrorActionPreference = 'Continue'
     $devLines = & $adb devices 2>&1 | Out-String
     $ErrorActionPreference = 'Stop'
     foreach ($line in ($devLines -split "`r?`n")) {
-        if ($line.Trim() -match '^(emulator-\d+)\s+device$') {
+        if (-not $serial -and $line.Trim() -match '^(emulator-\d+)\s+device$') {
             $serial = $Matches[1]
             break
         }
@@ -75,6 +79,7 @@ try {
         New-Item -ItemType Directory -Path $resultsDir -Force | Out-Null
     }
 
+    $excludeTags = if ($Device) { 'capture,capture-prep,emulator-only' } else { 'capture,capture-prep' }
     $ErrorActionPreference = 'Continue'
     $failed = 0
 
@@ -104,7 +109,7 @@ try {
 
     # 2. Everything else. Each flow starts from its own known state.
     Write-Output "Running Maestro flows in '$FlowsPath' on $serial..."
-    & maestro --device $serial test $FlowsPath --exclude-tags=capture,capture-prep --format=JUNIT --output="$resultsDir\junit.xml" --test-output-dir="$resultsDir"
+    & maestro --device $serial test $FlowsPath --exclude-tags=$excludeTags --format=JUNIT --output="$resultsDir\junit.xml" --test-output-dir="$resultsDir"
     if ($LASTEXITCODE -ne 0) { $failed++ }
     $maestroExit = if ($failed -gt 0) { 1 } else { 0 }
     $ErrorActionPreference = 'Stop'

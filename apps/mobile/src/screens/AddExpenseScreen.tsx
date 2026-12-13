@@ -114,7 +114,7 @@ export function AddExpenseScreen({
 
   const availableParticipants = useMemo(() => {
     const list: Array<{ id: string; label: string }> = [
-      { id: data.currentUserId, label: `${data.currentUserName} (You)` },
+      { id: data.currentUserId, label: data.authEmail ? `${data.currentUserName} (You)` : 'You' },
     ];
     if (selectedGroupId) {
       for (const m of data.groupMembers.filter((gm) => gm.groupId === selectedGroupId)) {

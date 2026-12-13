@@ -815,7 +815,7 @@ const styles = StyleSheet.create({
   container: {
     paddingHorizontal: tokens.spacing.md + tokens.spacing.xs,
     paddingTop: tokens.spacing.md,
-    paddingBottom: tokens.spacing.xxl * 2,
+    paddingBottom: tokens.spacing.xxl * 3, // clears the floating + button
     gap: tokens.spacing.lg,
   },
   header: {

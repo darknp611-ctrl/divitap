@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { resolveEffectiveExpenses, type LedgerEntry } from '@divitap/core';
 import { Amount, Button, Card, Input, ListItem, tokens, useTheme } from '@divitap/ui';
+import { t } from '../i18n';
 import { ScreenHeader } from '../components/ScreenHeader';
 import type { AppDataSnapshot, Route } from '../types/navigation';
 import { createUuidV4 } from '../utils/formatting';
@@ -28,6 +29,15 @@ export function ExpenseDetailScreen({
   const resolved = resolveEffectiveExpenses(data.ledgerEntries).find(
     (r) => r.rootId === rootEntryId
   );
+
+  // Splits hold participant ids: a member's account id (or member id) or a friend id.
+  const nameOf = (participantId: string): string => {
+    if (participantId === data.currentUserId) return 'You';
+    const member = data.groupMembers.find((m) => (m.userId ?? m.id) === participantId || m.id === participantId);
+    if (member) return member.displayName;
+    const friend = data.friends.find((f) => f.id === participantId || f.friendUserId === participantId);
+    return friend?.displayName ?? t(data.locale, 'unknownMember');
+  };
 
   const history = data.ledgerEntries.filter(
     (e) => e.id === rootEntryId || e.targetEntryId === rootEntryId
@@ -99,7 +109,7 @@ export function ExpenseDetailScreen({
           {effective.splits.map((s, idx) => (
             <ListItem
               key={s.participantId}
-              title={s.participantId === data.currentUserId ? `${data.currentUserName} (You)` : s.participantId}
+              title={nameOf(s.participantId)}
               testID={`detail-split-${idx}`}
               right={<Amount amountMinor={s.shareMinor} currency={effective.currency} />}
             />
