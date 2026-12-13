@@ -1,5 +1,5 @@
-import React from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Keyboard, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 
@@ -13,6 +13,20 @@ export interface BottomSheetProps {
 
 export function BottomSheet({ visible, title, onClose, children, testID }: BottomSheetProps) {
   const { colors, reduceMotion } = useTheme();
+  // A Modal window is not resized for the keyboard, so lift the sheet by the keyboard's height ourselves.
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  useEffect(() => {
+    if (!visible) return;
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const show = Keyboard.addListener(showEvent, (e) => setKeyboardHeight(e.endCoordinates.height));
+    const hide = Keyboard.addListener(hideEvent, () => setKeyboardHeight(0));
+    return () => {
+      show.remove();
+      hide.remove();
+      setKeyboardHeight(0);
+    };
+  }, [visible]);
 
   return (
     <Modal
@@ -35,6 +49,7 @@ export function BottomSheet({ visible, title, onClose, children, testID }: Botto
             {
               backgroundColor: colors.surface,
               borderColor: colors.border,
+              marginBottom: keyboardHeight,
             },
           ]}
         >
