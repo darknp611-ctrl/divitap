@@ -8,6 +8,8 @@ export interface BottomSheetProps {
   title: string;
   onClose: () => void;
   children: React.ReactNode;
+  /** Hide the Done link; the sheet still closes from the scrim or the back button. */
+  hideDone?: boolean;
   testID?: string;
 }
 
@@ -38,7 +40,7 @@ export function BottomSheetHost() {
   );
 }
 
-function SheetLayer({ title, onClose, children, testID }: Omit<BottomSheetProps, 'visible'>) {
+function SheetLayer({ title, onClose, children, hideDone, testID }: Omit<BottomSheetProps, 'visible'>) {
   const { colors } = useTheme();
   const layerRef = useRef<React.ComponentRef<typeof View>>(null);
   const [lift, setLift] = useState(0);
@@ -69,11 +71,16 @@ function SheetLayer({ title, onClose, children, testID }: Omit<BottomSheetProps,
         testID={testID}
         style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border, marginBottom: lift }]}
       >
+        <View style={[styles.handle, { backgroundColor: colors.border }]} />
         <View style={styles.header}>
-          <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.closeBtn}>
-            <Text style={[styles.closeText, { color: colors.primary }]}>Done</Text>
-          </Pressable>
+          <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+            {title}
+          </Text>
+          {hideDone ? null : (
+            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.closeBtn}>
+              <Text style={[styles.closeText, { color: colors.primary }]}>Done</Text>
+            </Pressable>
+          )}
         </View>
         {children}
       </View>
@@ -81,11 +88,11 @@ function SheetLayer({ title, onClose, children, testID }: Omit<BottomSheetProps,
   );
 }
 
-export function BottomSheet({ visible, title, onClose, children, testID }: BottomSheetProps) {
+export function BottomSheet({ visible, title, onClose, children, hideDone, testID }: BottomSheetProps) {
   const id = useId();
   // Runs on every render so the sheet shows the screen's current state; it only re-renders the host.
   useLayoutEffect(() => {
-    setSheet(id, visible ? <SheetLayer title={title} onClose={onClose} testID={testID}>{children}</SheetLayer> : null);
+    setSheet(id, visible ? <SheetLayer title={title} onClose={onClose} hideDone={hideDone} testID={testID}>{children}</SheetLayer> : null);
   });
   useLayoutEffect(() => () => setSheet(id, null), [id]);
   return null;
@@ -106,29 +113,38 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sheet: {
-    borderTopLeftRadius: tokens.radius.lg,
-    borderTopRightRadius: tokens.radius.lg,
+    borderTopLeftRadius: tokens.radius.xl,
+    borderTopRightRadius: tokens.radius.xl,
     borderWidth: 1,
-    padding: tokens.spacing.xl,
+    paddingHorizontal: tokens.spacing.lg,
+    paddingTop: tokens.spacing.sm,
+    paddingBottom: tokens.spacing.lg,
+    gap: tokens.spacing.sm,
+  },
+  handle: {
+    alignSelf: 'center',
+    width: 40,
+    height: 4,
+    borderRadius: tokens.radius.pill,
+    marginBottom: tokens.spacing.md,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: tokens.spacing.md,
-  },
-  title: {
-    fontSize: tokens.typography.sizes.title,
-    fontWeight: tokens.typography.weights.bold,
   },
   closeBtn: {
-    minHeight: 48,
-    minWidth: 48,
+    minHeight: 44,
+    minWidth: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
   closeText: {
     fontSize: tokens.typography.sizes.body,
     fontWeight: tokens.typography.weights.semibold,
+  },
+  title: {
+    fontSize: tokens.typography.sizes.subtitle,
+    fontWeight: tokens.typography.weights.bold,
   },
 });

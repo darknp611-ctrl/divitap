@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { ArrowLeft, Check, Plus, Search, UserPlus } from 'lucide-react-native';
+import { ArrowLeft, Check, Plus, Search } from 'lucide-react-native';
 import { computePairwiseLedger, type PairwiseLedger } from '@divitap/core';
 import {
   Amount,
@@ -169,6 +169,7 @@ export function FriendsScreen({
                   amountMinor={Math.abs(net)}
                   currency={data.homeCurrency}
                   size="display"
+                  align="start"
                   color={colors.onHero}
                   smallCurrency
                   testID="friend-balance-amount"
@@ -422,7 +423,7 @@ export function FriendsScreen({
         )}
       </ScrollView>
 
-      <BottomSheet visible={addOpen} title="Add Friend" onClose={() => setAddOpen(false)} testID="add-friend-sheet">
+      <BottomSheet visible={addOpen} title="Add Friend" onClose={() => setAddOpen(false)} hideDone testID="add-friend-sheet">
         <Text style={[styles.subtle, { color: colors.textMuted }]}>
           Track 1:1 expenses and direct settlements in {data.homeCurrency}
         </Text>
@@ -441,7 +442,6 @@ export function FriendsScreen({
           <Button
             label="Add Friend"
             disabled={busy || !name.trim()}
-            icon={<UserPlus color={colors.onPrimary} size={18} />}
             style={styles.flex}
             testID="add-friend-btn"
             onPress={() => void handleAdd()}
