@@ -1,6 +1,5 @@
 package com.divitap.capture
 
-import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -10,7 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.os.PowerManager
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -113,7 +111,6 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
             if (!wasDuplicate) postDailyDigestSummary(applicationContext, store.countUnreviewed())
           } else {
             postQuickActionPrompt(applicationContext, record, store)
-            if (!wasDuplicate) maybeLaunchQuickPopupOverScreen(applicationContext, record)
           }
         }
       }
@@ -137,37 +134,6 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
     const val INSTANT_CHANNEL_ID = "divitap_captures_instant_v2"
     const val DIGEST_CHANNEL_ID = "divitap_captures_digest"
     const val DIGEST_NOTIF_ID = 7077
-
-    private fun isAppInForeground(context: Context): Boolean {
-      val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return false
-      val procs = am.runningAppProcesses ?: return false
-      return procs.any {
-        it.processName == context.packageName &&
-          it.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
-      }
-    }
-
-    private fun maybeLaunchQuickPopupOverScreen(context: Context, record: CaptureRecord) {
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
-        return
-      }
-      val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
-      if (pm != null && !pm.isInteractive) {
-        return
-      }
-      if (isAppInForeground(context)) {
-        return
-      }
-      val popupIntent = Intent(context, CaptureQuickPopupActivity::class.java).apply {
-        putExtra(DiviTapQuickActionReceiver.EXTRA_CAPTURE_ID, record.id)
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-      }
-      try {
-        context.startActivity(popupIntent)
-      } catch (_: Exception) {
-        // Fallback heads-up notification remains active in the shade.
-      }
-    }
 
     fun postDailyDigestSummary(context: Context, unreviewedCount: Int) {
       val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -204,7 +170,9 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
       record: CaptureRecord,
       store: CaptureStore = CaptureStore(context),
       customChoices: Array<CharSequence>? = null,
-      customPromptText: String? = null
+      customPromptText: String? = null,
+      /** Re-post into the shade without sound or a heads-up (after Quick Route is closed). */
+      silent: Boolean = false
     ) {
       val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -235,7 +203,7 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
       )
 
       val targets = store.listRoutingTargets()
-      val topGroups = CaptureStore.topMostUsedGroups(targets, limit = 6)
+      val topGroups = CaptureStore.topMostUsedGroups(targets, limit = 6).distinctBy { it.name.trim().lowercase() }
       // Reply chips under Quick Route: Personal first, then the most used groups.
       val choices = customChoices ?: (listOf<CharSequence>("Personal") +
         topGroups.take(4).map { "Group: ${it.name}" as CharSequence })
@@ -305,7 +273,7 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
         if (label == null) {
           big.setViewVisibility(viewId, View.GONE)
         } else {
-          big.setTextViewText(viewId, label)
+          big.setTextViewText(viewId, label.removePrefix("Group: ").removePrefix("Person: "))
           val chipIntent = Intent(context, DiviTapQuickActionReceiver::class.java).apply {
             action = DiviTapQuickActionReceiver.ACTION_SPLIT_IN_SHADE
             putExtra(DiviTapQuickActionReceiver.EXTRA_CAPTURE_ID, record.id)
@@ -337,6 +305,7 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
         .setPriority(NotificationCompat.PRIORITY_MAX)
         .setDefaults(NotificationCompat.DEFAULT_ALL)
         .setOnlyAlertOnce(true)
+        .setSilent(silent)
         .setGroup("divitap_instant_${record.id}")
         .setAutoCancel(true)
         .setContentIntent(choosePending)

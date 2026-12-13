@@ -43,11 +43,13 @@ class CaptureQuickPopupActivity : Activity() {
   private var targets: List<RoutingTarget> = emptyList()
   private lateinit var chipRow: LinearLayout
   private var firstMatch: Choice? = null
+  /** Opened from Quick Route: the alert is hidden while the card is up and comes back quietly if closed. */
+  private var restoreAlertOnClose = false
 
   private sealed class Choice(val label: String) {
     object Personal : Choice("Personal")
-    class Target(val target: RoutingTarget) :
-      Choice("${if (target.kind == "group") "Group" else "Friend"}: ${target.name}")
+    class Target(val target: RoutingTarget, suffix: String = "") :
+      Choice("${if (target.kind == "group") "Group" else "Friend"}: ${target.name}$suffix")
   }
 
   private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -78,6 +80,9 @@ class CaptureQuickPopupActivity : Activity() {
     window.setDimAmount(0.35f)
     if (focusInput) {
       window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+      // Hide the heads-up alert so it does not sit on top of this card.
+      (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(record.id.hashCode())
+      restoreAlertOnClose = true
     }
 
     val root = FrameLayout(this).apply {
@@ -142,7 +147,7 @@ class CaptureQuickPopupActivity : Activity() {
       typeface = Typeface.DEFAULT_BOLD
       setPadding(0, dp(10), 0, dp(2))
     })
-    val topGroups = CaptureStore.topMostUsedGroups(targets, limit = 6)
+    val topGroups = CaptureStore.topMostUsedGroups(targets, limit = 6).distinctBy { it.name.trim().lowercase() }
     card.addView(TextView(this).apply {
       text = if (topGroups.isNotEmpty()) {
         "Top groups: ${topGroups.joinToString(", ") { it.name }} • Type to search groups and friends"
@@ -237,7 +242,12 @@ class CaptureQuickPopupActivity : Activity() {
     val choices = mutableListOf<Choice>()
     val matches = CaptureStore.findMatchingTargets(q, targets)
     if (q.isEmpty() || "personal".startsWith(q.lowercase())) choices.add(Choice.Personal)
-    matches.forEach { choices.add(Choice.Target(it)) }
+    // Two groups with the same name get their member count so they can be told apart.
+    val dupNames = targets.groupBy { it.name.trim().lowercase() }.filterValues { it.size > 1 }.keys
+    matches.forEach { t ->
+      val suffix = if (t.name.trim().lowercase() in dupNames) " · ${t.participantIds.size}" else ""
+      choices.add(Choice.Target(t, suffix))
+    }
     // With a query, a real name match goes first so Send picks it ("A" -> Agni).
     if (q.isNotEmpty() && matches.isNotEmpty()) {
       choices.remove(Choice.Personal)
@@ -301,9 +311,19 @@ class CaptureQuickPopupActivity : Activity() {
       }
     }
     CaptureEventBridge.emit(record.id)
+    restoreAlertOnClose = false
     (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(record.id.hashCode())
     Toast.makeText(applicationContext, message, Toast.LENGTH_SHORT).show()
     finish()
+  }
+
+  override fun finish() {
+    if (restoreAlertOnClose) {
+      restoreAlertOnClose = false
+      // Closed without choosing: the payment stays in the shade (quietly) and in the Item box.
+      DiviTapNotificationListenerService.postQuickActionPrompt(applicationContext, record, store, silent = true)
+    }
+    super.finish()
   }
 
   companion object {

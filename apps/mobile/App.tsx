@@ -8,7 +8,6 @@ import {
   SafeAreaView,
   StatusBar as RNStatusBar,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import {
@@ -28,7 +27,7 @@ import {
   type LedgerEntry,
   type RecurringRule,
 } from '@divitap/core';
-import { Amount, BottomSheet, BottomSheetHost, Button, DesignPlayground, SkeletonLoader, ThemeProvider, tokens, useTheme } from '@divitap/ui';
+import { BottomSheetHost, DesignPlayground, SkeletonLoader, ThemeProvider, tokens, useTheme } from '@divitap/ui';
 import { t, type AppLocale } from './src/i18n';
 import { applyLayoutDirection } from './src/i18n/direction';
 import { BottomNav } from './src/components/BottomNav';
@@ -178,9 +177,7 @@ function DiviTapAppShell() {
   // The session ended without the user signing out (expired or revoked): Settings says so (Design 4).
   const [signedOutNotice, setSignedOutNotice] = useState(false);
   const [bootReady, setBootReady] = useState(false);
-  const [activePopupCaptureId, setActivePopupCaptureId] = useState<string | null>(null);
   const [joinCode, setJoinCode] = useState<string | null>(null);
-  const dismissedPopupIdsRef = useRef<Set<string>>(new Set());
   const seenCaptureIdsRef = useRef<Set<string> | null>(null);
   const initialLaunchResolvedRef = useRef(false);
 
@@ -371,17 +368,8 @@ function DiviTapAppShell() {
         // Seed baseline IDs on cold boot so existing items don't auto-pop modal over startup tests.
         seenCaptureIdsRef.current = new Set(mergedCaptures.map((c) => c.id));
       } else {
-        const newlyArrived = mergedCaptures.find(
-          (c) =>
-            c.decision === 'UNREVIEWED' &&
-            !seenCaptureIdsRef.current?.has(c.id) &&
-            !dismissedPopupIdsRef.current.has(c.id)
-        );
         for (const c of mergedCaptures) {
           seenCaptureIdsRef.current.add(c.id);
-        }
-        if (newlyArrived) {
-          setActivePopupCaptureId(newlyArrived.id);
         }
       }
 
@@ -499,10 +487,8 @@ function DiviTapAppShell() {
   );
 
   useEffect(() => {
-    const unsubNative = divitapCapture.subscribeCaptureEvents((captureId) => {
-      if (captureId && !dismissedPopupIdsRef.current.has(captureId)) {
-        setActivePopupCaptureId(captureId);
-      }
+    // New captures land quietly in the Item box; no sheet pops up over the app.
+    const unsubNative = divitapCapture.subscribeCaptureEvents(() => {
       void refreshAll();
     });
     const appStateSub = AppState.addEventListener('change', (state) => {
@@ -529,7 +515,6 @@ function DiviTapAppShell() {
       const focusedCaptureId = parseCaptureIdFromUrl(url);
       if (focusedCaptureId) {
         setRouteStack([{ name: 'tabs', tab: 'home', focusedCaptureId }]);
-        setActivePopupCaptureId(focusedCaptureId);
         void refreshAll();
       }
     };
@@ -1144,53 +1129,6 @@ function DiviTapAppShell() {
     }
   };
 
-  const popupCapture = activePopupCaptureId
-    ? data.captures.find(
-        (c) => c.id === activePopupCaptureId && c.decision === 'UNREVIEWED'
-      ) ?? null
-    : null;
-
-  const dismissPopup = () => {
-    if (activePopupCaptureId) {
-      dismissedPopupIdsRef.current.add(activePopupCaptureId);
-    }
-    setActivePopupCaptureId(null);
-  };
-
-  const quickRouteCapture = async (
-    capture: CaptureRecord,
-    target: { kind: 'group' | 'friend'; id: string; participantIds: string[] }
-  ) => {
-    await applyCaptureDecisionEverywhere(capture.id, 'SHARED');
-    if (capture.amountMinor > 0 && target.participantIds.length >= 2) {
-      await appendLocalLedgerEntry({
-        id: createUuidV4(),
-        idempotencyKey: `popup-route-${capture.id}`,
-        kind: 'EXPENSE',
-        groupId: target.kind === 'group' ? target.id : null,
-        friendLinkId: target.kind === 'friend' ? target.id : null,
-        createdBy: data.currentUserId,
-        amountMinor: capture.amountMinor,
-        currency: capture.currency,
-        exchangeRateMicros: DEFAULT_EXCHANGE_RATE_MICROS,
-        baseCurrency: data.homeCurrency,
-        splitType: 'equal',
-        payers: [{ participantId: data.currentUserId, paidMinor: capture.amountMinor }],
-        splits: splitEqual(capture.amountMinor, target.participantIds),
-        description: capture.merchant === 'Needs details' ? 'Captured Expense' : capture.merchant,
-        version: 1,
-        createdAtMs: Date.now(),
-      });
-      await learnLocalMerchantRule({
-        merchant: capture.merchant,
-        category: 'Shared',
-        defaultDecision: 'SHARED',
-        targetGroupId: target.kind === 'group' ? target.id : null,
-      });
-    }
-    dismissPopup();
-    await refreshAll();
-  };
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
@@ -1198,93 +1136,6 @@ function DiviTapAppShell() {
       {bootReady && currentRoute.name === 'tabs' ? (
         <BottomNav activeTab={currentRoute.tab} locale={data.locale} onSelectTab={selectTab} />
       ) : null}
-      <BottomSheet
-        visible={popupCapture !== null}
-        title={t(data.locale, 'quickPopupTitle')}
-        onClose={dismissPopup}
-        testID="quick-capture-popup-modal"
-      >
-        {popupCapture ? (
-          <View style={styles.popupBody}>
-            <View style={styles.popupSummary}>
-              <Text style={[styles.popupMerchant, { color: colors.text }]}>
-                {popupCapture.merchant}
-              </Text>
-              <Amount
-                amountMinor={popupCapture.amountMinor}
-                currency={popupCapture.currency}
-                direction="neutral"
-              />
-            </View>
-            <Button
-              label={t(data.locale, 'personalBtn')}
-              variant="secondary"
-              testID="popup-route-personal"
-              onPress={() => {
-                dismissPopup();
-                void handleCapturePersonal(popupCapture);
-              }}
-            />
-            {data.groups
-              .filter((g) => !g.archivedAt)
-              .map((g, idx) => {
-                const pids = Array.from(
-                  new Set([
-                    data.currentUserId,
-                    ...data.groupMembers
-                      .filter((m) => m.groupId === g.id)
-                      .map((m) => m.userId ?? m.id),
-                  ])
-                );
-                return (
-                  <Button
-                    key={g.id}
-                    label={`${t(data.locale, 'shareBtn')}: ${g.name}`}
-                    variant="secondary"
-                    testID={`popup-route-group-${idx}`}
-                    onPress={() =>
-                      void quickRouteCapture(popupCapture, {
-                        kind: 'group',
-                        id: g.id,
-                        participantIds: pids,
-                      })
-                    }
-                  />
-                );
-              })}
-            {data.friends.map((f, idx) => (
-              <Button
-                key={f.id}
-                label={`${t(data.locale, 'personBtn')}: ${f.displayName}`}
-                variant="secondary"
-                testID={`popup-route-friend-${idx}`}
-                onPress={() =>
-                  void quickRouteCapture(popupCapture, {
-                    kind: 'friend',
-                    id: f.id,
-                    participantIds: [data.currentUserId, f.id],
-                  })
-                }
-              />
-            ))}
-            <Button
-              label={t(data.locale, 'quickPopupCustomBtn')}
-              testID="popup-route-custom"
-              onPress={() => {
-                const cap = popupCapture;
-                dismissPopup();
-                handleCaptureShare(cap);
-              }}
-            />
-            <Button
-              label={t(data.locale, 'laterBtn')}
-              variant="ghost"
-              testID="popup-route-dismiss"
-              onPress={dismissPopup}
-            />
-          </View>
-        ) : null}
-      </BottomSheet>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <BottomSheetHost />
     </SafeAreaView>
@@ -1312,20 +1163,5 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     padding: tokens.spacing.lg,
-  },
-  popupBody: {
-    gap: tokens.spacing.sm,
-  },
-  popupSummary: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: tokens.spacing.xs,
-  },
-  popupMerchant: {
-    fontSize: tokens.typography.sizes.title,
-    fontWeight: tokens.typography.weights.bold,
-    flex: 1,
-    marginRight: tokens.spacing.sm,
   },
 });
