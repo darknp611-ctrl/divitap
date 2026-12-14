@@ -39,6 +39,8 @@ Rules:
 
 - [`design-system.md`](design-system.md) — typography, color roles, spacing, components.
 - [`wireframes.html`](wireframes.html) — browser preview of the main screens.
+- [`handoff.md`](handoff.md) — how prototypes and screen contracts reach the app.
+- [`prototypes/redesign-2027/`](prototypes/redesign-2027/README.md) — HTML prototype home (mock data only).
 - [`../../packages/ui/README.md`](../../packages/ui/README.md) — component usage.
 - [`../../CONTRIBUTING.md`](../../CONTRIBUTING.md) — styling rules for pull requests.
 
