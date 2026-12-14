@@ -1,0 +1,173 @@
+import * as SQLite from 'expo-sqlite';
+import { LOCAL_PLACEHOLDER_USER_ID, reconcileOutboxItem, type OutboxMutation, type SyncTransportResult } from '@divitap/core';
+import { listLocalFriends, listLocalGroups } from './groups';
+import { getLocalIdentity } from './identity';
+import { getLocalDb } from './schema';
+import { type LocalGroupMember } from './types';
+
+export async function listAllOutbox(): Promise<OutboxMutation[]> {
+  const db = await getLocalDb();
+  const rows = await db.getAllAsync<{
+    id: string;
+    idempotency_key: string;
+    entity_type: OutboxMutation['entityType'];
+    entity_id: string;
+    expected_version: number;
+    payload_json: string;
+    status: OutboxMutation['status'];
+    attempts: number;
+    last_error: string | null;
+    created_at_ms: number;
+    updated_at_ms: number;
+  }>(`SELECT * FROM sync_outbox ORDER BY created_at_ms DESC`);
+
+  return rows.map((r) => ({
+    id: r.id,
+    idempotencyKey: r.idempotency_key,
+    entityType: r.entity_type,
+    entityId: r.entity_id,
+    expectedVersion: r.expected_version,
+    payload: JSON.parse(r.payload_json) as unknown,
+    status: r.status,
+    attempts: r.attempts,
+    lastError: r.last_error,
+    createdAtMs: r.created_at_ms,
+    updatedAtMs: r.updated_at_ms,
+  }));
+}
+
+export async function saveOutboxReconciliation(
+  item: OutboxMutation,
+  result: SyncTransportResult,
+  nowMs: number
+): Promise<OutboxMutation> {
+  const updated = reconcileOutboxItem(item, result, nowMs);
+  const db = await getLocalDb();
+  await db.runAsync(
+    `UPDATE sync_outbox SET status = ?, attempts = ?, last_error = ?, updated_at_ms = ? WHERE id = ?`,
+    [updated.status, updated.attempts, updated.lastError ?? null, updated.updatedAtMs, updated.id]
+  );
+  return updated;
+}
+
+
+/** The placeholder id when it belongs to userId (rows written before sign-in), else userId itself. */
+export async function placeholderOwnedBy(userId: string): Promise<string> {
+  const alias = await getLocalIdentity();
+  return alias?.userId === userId ? LOCAL_PLACEHOLDER_USER_ID : userId;
+}
+
+type OutboxWriter = Pick<SQLite.SQLiteDatabase, 'runAsync'>;
+
+/**
+ * Callers use withTransactionAsync, never withExclusiveTransactionAsync: the exclusive one opens a
+ * second connection without PRAGMA key, and every write then fails on the encrypted file.
+ * Queues an upload in the caller's transaction, so the local write and its outbox row commit together.
+ * Ids are deterministic: a repeat (or the backfill) never queues the same change twice.
+ */
+export async function queueOutbox(
+  db: OutboxWriter,
+  entityType: OutboxMutation['entityType'],
+  entityId: string,
+  payload: unknown,
+  expectedVersion = 0
+): Promise<void> {
+  const key = expectedVersion > 0 ? `${entityType}:${entityId}:v${expectedVersion}` : `${entityType}:${entityId}`;
+  const now = Date.now();
+  await db.runAsync(
+    `INSERT OR IGNORE INTO sync_outbox (
+      id, idempotency_key, entity_type, entity_id, expected_version,
+      payload_json, status, attempts, last_error, created_at_ms, updated_at_ms
+    ) VALUES (?, ?, ?, ?, ?, ?, 'PENDING', 0, NULL, ?, ?)`,
+    [`outbox-${key}`, key, entityType, entityId, expectedVersion, JSON.stringify(payload), now, now]
+  );
+}
+
+/** Updates one local row, bumps its version, and queues the change against the version it had. */
+export async function updateWithOutbox(
+  table: 'local_groups' | 'local_group_members' | 'local_friends',
+  entityType: 'group_update' | 'group_member_update' | 'friend_update',
+  id: string,
+  setSql: string,
+  params: SQLite.SQLiteBindValue[],
+  payload: Record<string, unknown>
+): Promise<void> {
+  const db = await getLocalDb();
+  await db.withTransactionAsync(async () => {
+    const row = await db.getFirstAsync<{ version: number }>(`SELECT version FROM ${table} WHERE id = ?`, [id]);
+    if (!row) return;
+    await db.runAsync(`UPDATE ${table} SET ${setSql}, version = version + 1 WHERE id = ?`, [...params, id]);
+    await queueOutbox(db, entityType, id, payload, row.version);
+  });
+}
+
+/**
+ * Queues every local group, member and friend once per account, for data made before uploads existed.
+ * Safe to repeat: queue ids are deterministic.
+ */
+export async function backfillOutboxForAccount(userId: string): Promise<void> {
+  const db = await getLocalDb();
+  const flag = `backfill_done_${userId}`;
+  const done = await db.getFirstAsync(`SELECT 1 FROM local_app_settings WHERE key = ?`, [flag]);
+  if (done) return;
+  const [groups, members, friends] = await Promise.all([
+    listLocalGroups(),
+    db.getAllAsync<{
+      id: string;
+      group_id: string;
+      user_id: string | null;
+      display_name: string;
+      role: 'owner' | 'member';
+      left_at_ms: number | null;
+      joined_at_ms: number;
+    }>(`SELECT * FROM local_group_members`),
+    listLocalFriends(),
+  ]);
+  await db.withTransactionAsync(async () => {
+    for (const g of groups) await queueOutbox(db, 'group', g.id, g);
+    for (const m of members) {
+      const member: LocalGroupMember = {
+        id: m.id,
+        groupId: m.group_id,
+        userId: m.user_id,
+        displayName: m.display_name,
+        role: m.role,
+        leftAtMs: m.left_at_ms,
+        joinedAtMs: m.joined_at_ms,
+      };
+      await queueOutbox(db, 'group_member', m.id, member);
+    }
+    for (const f of friends) await queueOutbox(db, 'friend', f.id, f);
+    await db.runAsync(`INSERT OR REPLACE INTO local_app_settings (key, value_json) VALUES (?, 'true')`, [flag]);
+  });
+}
+
+/** Explains why an item waits, without changing its status or attempts. */
+export async function setOutboxNote(id: string, note: string | null): Promise<void> {
+  const db = await getLocalDb();
+  await db.runAsync(`UPDATE sync_outbox SET last_error = ? WHERE id = ?`, [note, id]);
+}
+
+/** Puts a conflicting edit back in the queue against the server's current version ("Keep mine"). */
+export async function requeueOutboxItem(id: string, expectedVersion: number): Promise<void> {
+  const db = await getLocalDb();
+  await db.runAsync(
+    `UPDATE sync_outbox SET status = 'PENDING', expected_version = ?, last_error = NULL, updated_at_ms = ? WHERE id = ?`,
+    [expectedVersion, Date.now(), id]
+  );
+}
+
+/** "Try again" on a failed upload: back to PENDING, attempts kept. */
+export async function retryOutboxItem(id: string): Promise<void> {
+  const db = await getLocalDb();
+  await db.runAsync(`UPDATE sync_outbox SET status = 'PENDING', updated_at_ms = ? WHERE id = ? AND status = 'FAILED'`, [
+    Date.now(),
+    id,
+  ]);
+}
+
+/** Drops a conflicting edit ("Use theirs"); the next download brings the other version. */
+export async function dropOutboxItem(id: string): Promise<void> {
+  const db = await getLocalDb();
+  await db.runAsync(`DELETE FROM sync_outbox WHERE id = ? AND status = 'CONFLICT' AND entity_type LIKE '%_update'`, [id]);
+}
