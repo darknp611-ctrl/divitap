@@ -2,12 +2,16 @@
   "name": "divitap",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22"
+  },
   "workspaces": [
     "apps/*",
     "packages/*"
   ],
   "scripts": {
     "design:build": "node scripts/build-tokens.mjs",
+    "docs:check": "node scripts/check-docs.mjs",
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run",
