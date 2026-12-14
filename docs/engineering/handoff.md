@@ -34,5 +34,6 @@
 ## Update 2026-12-14
 - Branch `chore/repo-cleanup-audit`. Done: audit, archive move, license clarity, EAS preview channel, CI security/E2E workflows, error-report hook, `localDb` split.
 - Also done: repository layer + ESLint rule, generated Supabase types (`npm run types:db`, linked project), design handoff scaffold, per-file inventory (`docs/reports/file-inventory.md`), env docs now say `apps/mobile/.env.local`.
-- Next: fix money formatting for 0- and 3-decimal currencies (Kotlin `/100.0` x6, `reports.ts`, `importSplitwise.ts`); create the real Ed25519 parser-config key pair (placeholder in `signedConfig.ts:36` and `SignedConfigManager.kt:21`); pick a crash vendor for `setErrorSink`; split `App.tsx` (1,081 lines); decide on `react-native-web`.
+- Fixed: amounts use each currency's decimals (JPY 0, KWD 3) in Android alerts, reports, Splitwise import and receipts; Android parser no longer reads `$1,234.56` as `$1.23` (new `MinorUnits.kt`). Verified: 101 JS tests, 9 Kotlin unit tests. Not yet tried on a phone.
+- Next: create the real Ed25519 parser-config key pair (placeholder in `signedConfig.ts:36` and `SignedConfigManager.kt:21`); pick a crash vendor for `setErrorSink`; split `App.tsx` (1,081 lines); decide on `react-native-web`.
 - Uncommitted and not mine: `gate.md`, `apps/mobile/package.json` (web deps + my license line), `package-lock.json`.

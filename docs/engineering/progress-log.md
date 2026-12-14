@@ -144,3 +144,5 @@
 - Generated `apps/mobile/src/data/database.types.ts` from the hosted project (`npm run types:db`, uses the linked project) and typed the Supabase client with it. Two dynamic-table call sites stay untyped on purpose. Types need regenerating after each migration.
 
 - 2026-12-14 per-file pass: read core in full, scanned every tracked file, wrote `docs/reports/file-inventory.md` (332 rows, all KEEP, nothing new to move). Fixed env setup docs (`apps/mobile/.env.local`) and the CHANGELOG language list. Found: currency-exponent bugs in Kotlin formatting, `reports.ts`, `importSplitwise.ts`; placeholder signing key. Verified: lint, typecheck, 99 tests, docs:check.
+
+- 2026-12-14 money fix: currency decimals in `reports.ts`, `importSplitwise.ts`, `iosCapture.ts`; new `MinorUnits.kt` replaces six `/100.0` sites and the 2-decimal Android parser (which read `$1,234.56` as 1.23). Tests: 2 new core tests (shown failing before the fix), 2 new Kotlin tests. Verified: lint, typecheck, 101 unit tests, `:divitap-capture:testDebugUnitTest` 9/9. Not run on a device.
