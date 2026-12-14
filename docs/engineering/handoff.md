@@ -30,3 +30,8 @@
 - **Human To-Do:** see `docs/operations/release.md` (create upload key, secrets, Pages, support email, Supabase dashboard settings). Run `npx expo prebuild --platform android --clean` before the next build. Install the new dependency with `npm install`. Look at every screen on a device: the redesign has not been seen rendered.
 - **Known gaps (not fixed):** sign-in does not migrate `local-me` data to the real user id, groups/friends/members are never uploaded and nothing is pulled down (shared sync is one-way and ledger-only), password-reset deep link has no in-app handler, only `en` and `fr`, most screens use hardcoded English Title Case labels, list screens use `ScrollView`.
 - **Exact Commands:** `npm run lint; npm run typecheck; npm run test` and `npm run test:db` (needs `psql`).
+
+## Update 2026-12-14
+- Branch `chore/repo-cleanup-audit`. Done: audit, archive move, license clarity, EAS preview channel, CI security/E2E workflows, error-report hook, `localDb` split.
+- Next: pick a crash vendor and register a sink via `setErrorSink`; split `App.tsx` (1,167 lines); add a repository layer (route `AuthScreen`, `SetPasswordScreen`, `GroupInvites` away from `supabaseClient`); generate Supabase types; run `npm run test:db` with Docker on; decide on `react-native-web`.
+- Uncommitted and not mine: `gate.md`, `apps/mobile/package.json` (web deps + my license line), `package-lock.json`.

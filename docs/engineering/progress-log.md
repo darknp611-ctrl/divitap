@@ -128,3 +128,9 @@
 
 ## 2026-12-13: Over-the-air updates
 - Expo project `@divitap/divitap`; EAS Update channel `production`, runtime = `expo.version`; EAS keeps the Android signing key. Steps in `docs/RELEASE.md`.
+
+## 2026-12-14: Repo audit and risk fixes
+- Audit reports in `docs/reports/` (audit-file-by-file, content-review, maturity-assessment, move-plan). Archived 20 redesign-research text files; `_attic/` now ignored.
+- Dual license kept and clarified (`LICENSING.md`, `license` field in package.json files). EAS `preview` now has its own channel/environment (create the `preview` env vars in EAS before the next preview build).
+- Added Dependabot, CodeQL and a nightly Maestro smoke workflow (`e2e.yml`, **not yet run on GitHub**).
+- Added `apps/mobile/src/observability.ts` (scrubbed, vendor-neutral; no vendor wired yet) and split `localDb.ts` into `src/data/local/*` behind the same import path. Verified: lint, typecheck, 99 tests, Android bundle. Not verified: on-device run, `test:db` (Docker was off).
