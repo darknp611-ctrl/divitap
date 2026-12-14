@@ -9,11 +9,20 @@ All notable changes to DiviTap are documented here. The format is based on [Keep
 - Repository documentation structure: root README, contributing guide, security policy, onboarding, architecture, operations, legal, reports, and archive.
 - Per-area READMEs for the mobile app, core, UI, Supabase, scripts, tests, Maestro, and design.
 - `npm run docs:check` to verify relative Markdown links.
+- Generated Supabase types (`npm run types:db`) and a typed Supabase client.
+- A repository module that screens use for data, enforced by an ESLint rule.
+- Error reporting hook (`observability.ts`) with redaction; no vendor connected yet.
+- Dependabot, CodeQL and a nightly Maestro E2E workflow.
+- Design handoff guide and the `redesign-2027` prototype scaffold.
 
 ### Changed
 
 - Documentation moved from a flat `docs/` folder into audience-based folders.
 - Documentation filenames normalized to lowercase kebab-case.
+- `localDb.ts` split into domain modules under `src/data/local/`.
+- Dual licensing (MIT or the proprietary license) clarified in `LICENSING.md`.
+- The EAS `preview` profile uses its own channel and environment.
+- Setup docs now point to `apps/mobile/.env.local`.
 
 ## [0.1.0] - 2026-12-12
 
@@ -26,7 +35,7 @@ All notable changes to DiviTap are documented here. The format is based on [Keep
 - Imports and reporting: Splitwise CSV import, recurring expenses, multi-currency rates, and read-only balance links.
 - Privacy and account controls: in-app account deletion and export, privacy policy, terms, and Play Store declarations.
 - iOS capture sources: App Intents, Shortcuts templates, Lock Screen widget, share-sheet import, and on-device receipt scanning.
-- English and French localization.
+- Localization in English, French, Spanish, Brazilian Portuguese, German, Indonesian, Hindi and Arabic (right-to-left).
 
 ### Notes
 
