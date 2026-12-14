@@ -1,11 +1,9 @@
+import { currencyExponent, formatMinorUnits } from './money';
 import type { PersonalEntryInput, ReimbursementStatus } from './personal';
 
-function formatMinorDecimal(amountMinor: number): string {
-  const abs = Math.abs(amountMinor);
-  const sign = amountMinor < 0 ? '-' : '';
-  const major = Math.floor(abs / 100);
-  const minor = String(abs % 100).padStart(2, '0');
-  return `${sign}${major}.${minor}`;
+/** JPY has 0 decimals, KWD 3: the currency decides where the point goes. */
+function formatMinorDecimal(amountMinor: number, currency: string): string {
+  return formatMinorUnits(amountMinor, currencyExponent(currency));
 }
 
 function escapeCsvCell(value: string): string {
@@ -45,7 +43,7 @@ export function generateReimbursementCsv(
         escapeCsvCell(item.merchant),
         escapeCsvCell(item.category),
         escapeCsvCell(item.reimbursementStatus),
-        escapeCsvCell(formatMinorDecimal(item.amountMinor)),
+        escapeCsvCell(formatMinorDecimal(item.amountMinor, cur)),
         escapeCsvCell(cur),
       ].join(',')
     );
@@ -55,7 +53,7 @@ export function generateReimbursementCsv(
     a[0].localeCompare(b[0])
   )) {
     lines.push(
-      ['', monthKey, 'TOTAL REIMBURSABLE', '', '', formatMinorDecimal(total), cur]
+      ['', monthKey, 'TOTAL REIMBURSABLE', '', '', formatMinorDecimal(total, cur), cur]
         .map(escapeCsvCell)
         .join(',')
     );
@@ -105,12 +103,12 @@ export function generateReimbursementPdf(
       totals[cur] = (totals[cur] ?? 0) + item.amountMinor;
       const dateStr = new Date(item.createdAtMs).toISOString().slice(0, 10);
       reportLines.push(
-        `${dateStr} | ${item.merchant.slice(0, 22).padEnd(22)} | ${item.reimbursementStatus.padEnd(16)} | ${formatMinorDecimal(item.amountMinor)} ${cur}`
+        `${dateStr} | ${item.merchant.slice(0, 22).padEnd(22)} | ${item.reimbursementStatus.padEnd(16)} | ${formatMinorDecimal(item.amountMinor, cur)} ${cur}`
       );
     }
     reportLines.push('------------------------------------------------------------');
     for (const [cur, total] of Object.entries(totals).sort((a, b) => a[0].localeCompare(b[0]))) {
-      reportLines.push(`TOTAL (${cur}): ${formatMinorDecimal(total)} ${cur}`);
+      reportLines.push(`TOTAL (${cur}): ${formatMinorDecimal(total, cur)} ${cur}`);
     }
   }
 

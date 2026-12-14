@@ -4,7 +4,7 @@ import {
   type CaptureRecord,
   type ParsedCapture,
 } from './capture';
-import { createMoney, parseMajorToMinorStrict } from './money';
+import { createMoney, currencyExponent, parseMajorToMinorStrict } from './money';
 
 export type IosCaptureSource =
   | 'ios_shortcuts_wallet'
@@ -92,12 +92,10 @@ function extractReceiptAmount(
   if (!m) return null;
   const rawAmount = (m[2] ?? m[3] ?? '').replace(',', '.');
   const rawCurr = m[1] ?? m[4] ?? '$';
-  const amountMinor = parseMajorToMinorStrict(rawAmount);
+  const currency = resolveReceiptCurrency(rawCurr, fullText, fallbackCurrency);
+  const amountMinor = parseMajorToMinorStrict(rawAmount, currencyExponent(currency));
   if (amountMinor === null || amountMinor <= 0) return null;
-  return {
-    amountMinor,
-    currency: resolveReceiptCurrency(rawCurr, fullText, fallbackCurrency),
-  };
+  return { amountMinor, currency };
 }
 
 function extractReceiptMerchant(lines: readonly string[]): string {

@@ -1,5 +1,5 @@
 import type { PayerContribution } from './ledger';
-import { parseMajorToMinorStrict } from './money';
+import { currencyExponent, parseMajorToMinorStrict } from './money';
 import type { SplitShare } from './splits';
 
 export interface ImportedSplitwiseExpense {
@@ -126,15 +126,16 @@ export function parseSplitwiseCsv(
       continue;
     }
 
+    const currencyRaw = (currIdx >= 0 ? cols[currIdx] : '') || fallbackCurrency;
+    const currency = currencyRaw.trim().toUpperCase().slice(0, 3) || 'USD';
+    const exponent = currencyExponent(currency);
+
     const costRaw = cols[costIdx] ?? '';
-    const amountMinor = parseMajorToMinorStrict(costRaw);
+    const amountMinor = parseMajorToMinorStrict(costRaw, exponent);
     if (amountMinor === null || amountMinor <= 0) {
       warnings.push(`Row ${r + 1}: invalid positive cost "${costRaw}", skipped.`);
       continue;
     }
-
-    const currencyRaw = (currIdx >= 0 ? cols[currIdx] : '') || fallbackCurrency;
-    const currency = currencyRaw.trim().toUpperCase().slice(0, 3) || 'USD';
     const dateIso = (dateIdx >= 0 ? cols[dateIdx] : '') || new Date().toISOString().slice(0, 10);
     const category = (catIdx >= 0 ? cols[catIdx] : '') || 'General';
 
@@ -142,7 +143,7 @@ export function parseSplitwiseCsv(
     let invalidColumn = false;
     for (const p of participantCols) {
       const rawVal = cols[p.idx] ?? '0';
-      const val = rawVal === '' ? 0 : parseMajorToMinorStrict(rawVal);
+      const val = rawVal === '' ? 0 : parseMajorToMinorStrict(rawVal, exponent);
       if (val === null) {
         warnings.push(`Row ${r + 1}: invalid amount "${rawVal}" for ${p.name}, skipped.`);
         invalidColumn = true;

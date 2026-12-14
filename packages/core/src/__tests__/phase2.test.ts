@@ -210,6 +210,17 @@ describe('recurring expense scheduler', () => {
 });
 
 describe('Splitwise CSV importer', () => {
+  it('reads costs in the currency\'s own decimals (JPY whole yen, KWD fils)', () => {
+    const csv = [
+      'Date,Description,Category,Cost,Currency,Alice,Bob',
+      '2026-11-20,Ramen,Food,1200,JPY,600,-600',
+      '2026-11-21,Taxi,Transport,4.500,KWD,2.250,-2.250',
+    ].join('\n');
+    const res = parseSplitwiseCsv(csv);
+    expect(res.warnings).toHaveLength(0);
+    expect(res.expenses.map((e) => [e.amountMinor, e.currency])).toEqual([[1200, 'JPY'], [4500, 'KWD']]);
+  });
+
   it('parses quoted Splitwise CSV rows into zero-sum integer minor expenses', () => {
     const csv = [
       'Date,Description,Category,Cost,Currency,Alice,Bob,Cara',
