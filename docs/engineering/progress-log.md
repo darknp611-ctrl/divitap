@@ -134,3 +134,9 @@
 - Dual license kept and clarified (`LICENSING.md`, `license` field in package.json files). EAS `preview` now has its own channel/environment (create the `preview` env vars in EAS before the next preview build).
 - Added Dependabot, CodeQL and a nightly Maestro smoke workflow (`e2e.yml`, **not yet run on GitHub**).
 - Added `apps/mobile/src/observability.ts` (scrubbed, vendor-neutral; no vendor wired yet) and split `localDb.ts` into `src/data/local/*` behind the same import path. Verified: lint, typecheck, 99 tests, Android bundle. Not verified: on-device run, `test:db` (Docker was off).
+
+## 2026-12-14: Pre-redesign steps from the handoff review
+- Added `docs/design/handoff.md` and `docs/design/prototypes/redesign-2027/` (README, mock data, contract template). No prototype screens yet.
+- Added `apps/mobile/src/data/repository.ts`; `AuthScreen`, `SetPasswordScreen`, `GroupInvites` use it, and ESLint now blocks screens/components from importing `supabaseClient`, `localDb` values or `syncRunner`.
+- Added `npm run types:db` (needs Docker + local Supabase; generated file not committed yet).
+- App.tsx 1,167 -> 1,081 lines: capture-route logic moved to `src/data/captureRoutes.ts`. Verified: lint, typecheck, 99 tests, Android bundle.
