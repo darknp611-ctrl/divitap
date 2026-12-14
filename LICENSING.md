@@ -16,10 +16,12 @@ Use this option only when you are intentionally publishing or reusing the code u
 
 ## Which one applies?
 
-- If you are an employee or contractor: the proprietary option applies.
-- If you are evaluating the project for open-source use: the MIT option applies.
-- If you are unsure: the proprietary option applies until a written agreement says otherwise.
-- Commercial terms, support, or a different license: contact the repository owner.
+Both are real, and you choose:
+
+- **Anyone** may use, copy, modify and distribute the code under the MIT license in [`LICENSE-MIT`](LICENSE-MIT), keeping its copyright notice.
+- **Employees, contractors and clients** working under a written agreement with DiviTap are bound by that agreement and the confidentiality terms in [`LICENSE`](LICENSE), in addition to or instead of MIT as the agreement says.
+- If the two ever conflict, a signed written agreement wins; without one, MIT is the grant that applies.
+- Package metadata declares this as `(MIT OR SEE LICENSE IN LICENSE)`.
 
 ## Third-party components
 

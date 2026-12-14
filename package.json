@@ -1,6 +1,7 @@
 {
   "name": "divitap",
   "version": "0.1.0",
+  "license": "(MIT OR SEE LICENSE IN LICENSE)",
   "private": true,
   "engines": {
     "node": ">=22"
