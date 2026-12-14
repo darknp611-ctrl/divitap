@@ -103,6 +103,7 @@ import {
 } from './src/data/supabaseClient';
 import { SetPasswordScreen } from './src/screens/SetPasswordScreen';
 import { createSyncRunner } from './src/data/syncRunner';
+import { installGlobalErrorHandler, reportError } from './src/observability';
 import { divitapCapture } from './src/native/divitapCapture';
 import { AddExpenseScreen } from './src/screens/AddExpenseScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
@@ -164,6 +165,8 @@ function parseCaptureIdFromUrl(url: string | null | undefined): string | undefin
   const match = /[?&]captureId=([^&]+)/.exec(url);
   return match ? decodeURIComponent(match[1]) : undefined;
 }
+
+installGlobalErrorHandler();
 
 function DiviTapAppShell() {
   const { mode, setMode, colors, scheme } = useTheme();
@@ -429,7 +432,7 @@ function DiviTapAppShell() {
         }
       }
     } catch (err) {
-      console.error('[DiviTap] refreshAll failed:', err);
+      reportError(err, 'refreshAll');
       if (!initialLaunchResolvedRef.current) {
         initialLaunchResolvedRef.current = true;
         setRouteStack([{ name: 'onboardingGuide' }]);
