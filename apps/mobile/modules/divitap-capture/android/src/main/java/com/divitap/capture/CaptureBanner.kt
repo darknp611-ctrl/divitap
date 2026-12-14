@@ -1,5 +1,6 @@
 package com.divitap.capture
 
+import com.divitap.capture.core.MinorUnits
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.app.NotificationManager
@@ -176,7 +177,7 @@ object CaptureBanner {
     }, LinearLayout.LayoutParams(dp(28), dp(28)))
     card.addView(header)
 
-    val amount = "%s %.2f".format(record.currency, record.amountMinor / 100.0)
+    val amount = MinorUnits.format(record.amountMinor, record.currency)
     card.addView(TextView(ctx).apply {
       text = if (record.needsDetails) "Payment at ${record.merchant}" else "Payment at ${record.merchant} ($amount)"
       setTextColor(Color.WHITE)

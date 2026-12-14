@@ -1,5 +1,6 @@
 package com.divitap.capture
 
+import com.divitap.capture.core.MinorUnits
 import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -31,7 +32,7 @@ class DiviTapQuickActionReceiver : BroadcastReceiver() {
         )
         CaptureEventBridge.emit(captureId)
         if (notifId != 0 && updated != null) {
-          val amt = "%s %.2f".format(updated.currency, updated.amountMinor / 100.0)
+          val amt = MinorUnits.format(updated.amountMinor, updated.currency)
           postConfirmation(appCtx, manager, notifId, "Saved $amt to Personal (${updated.merchant})")
         }
       }
@@ -67,7 +68,7 @@ class DiviTapQuickActionReceiver : BroadcastReceiver() {
           )
           CaptureEventBridge.emit(captureId)
           if (notifId != 0 && updated != null) {
-            val amt = "%s %.2f".format(updated.currency, updated.amountMinor / 100.0)
+            val amt = MinorUnits.format(updated.amountMinor, updated.currency)
             postConfirmation(appCtx, manager, notifId, "Saved $amt to Personal (${updated.merchant})")
           }
         } else if (matches.size == 1 && cleanReply.isNotEmpty()) {
@@ -82,7 +83,7 @@ class DiviTapQuickActionReceiver : BroadcastReceiver() {
           )
           CaptureEventBridge.emit(captureId)
           if (notifId != 0 && updated != null) {
-            val amt = "%s %.2f".format(updated.currency, updated.amountMinor / 100.0)
+            val amt = MinorUnits.format(updated.amountMinor, updated.currency)
             postConfirmation(appCtx, manager, notifId, "Routed ${updated.merchant} to ${if (matched.kind == "group") "Group" else "Friend"}: ${matched.name}")
           }
         } else {

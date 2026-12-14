@@ -50,12 +50,12 @@ object NotificationParser {
   )
 
   private val prefixAmountRegex = Regex(
-    """(CA\$|CAD|US\$|USD|\$|£|GBP|€|EUR)\s*([0-9]+(?:[.,][0-9]{2}))""",
+    """(CA\$|CAD|US\$|USD|\$|£|GBP|€|EUR)\s*([0-9]{1,3}(?:[.,\u00a0\u202f][0-9]{3})+(?:[.,][0-9]{2})?|[0-9]+(?:[.,][0-9]{2}))""",
     RegexOption.IGNORE_CASE
   )
 
   private val suffixAmountRegex = Regex(
-    """([0-9]+(?:[.,][0-9]{2}))\s*(€|EUR|£|GBP|\$\s*CAD|CAD|\$|USD)""",
+    """([0-9]{1,3}(?:[.,\u00a0\u202f][0-9]{3})+(?:[.,][0-9]{2})?|[0-9]+(?:[.,][0-9]{2}))\s*(€|EUR|£|GBP|\$\s*CAD|CAD|\$|USD)""",
     RegexOption.IGNORE_CASE
   )
 
@@ -199,22 +199,13 @@ object NotificationParser {
   private fun extractAmountAndCurrency(text: String, fallbackCurrency: String = "USD"): Pair<Long, String>? {
     prefixAmountRegex.find(text)?.let { m ->
       val curr = resolveCurrency(m.groupValues[1], text, fallbackCurrency)
-      val minor = parseMinor(m.groupValues[2])
-      return minor to curr
+      return (MinorUnits.parse(m.groupValues[2], curr) ?: 0L) to curr
     }
     suffixAmountRegex.find(text)?.let { m ->
-      val minor = parseMinor(m.groupValues[1])
       val curr = resolveCurrency(m.groupValues[2], text, fallbackCurrency)
-      return minor to curr
+      return (MinorUnits.parse(m.groupValues[1], curr) ?: 0L) to curr
     }
     return null
-  }
-
-  private fun parseMinor(rawAmount: String): Long {
-    val parts = rawAmount.replace(',', '.').split('.')
-    val whole = parts.getOrNull(0)?.toLongOrNull() ?: 0L
-    val frac = parts.getOrNull(1)?.padEnd(2, '0')?.take(2)?.toLongOrNull() ?: 0L
-    return whole * 100L + frac
   }
 
   private fun resolveCurrency(tokenRaw: String, fullText: String, fallbackCurrency: String = "USD"): String {

@@ -2,6 +2,7 @@ package com.divitap.capture
 
 import com.divitap.capture.core.CaptureStatus
 import com.divitap.capture.core.CaptureStore
+import com.divitap.capture.core.MinorUnits
 import com.divitap.capture.core.DynamicParserTemplate
 import com.divitap.capture.core.NotificationParser
 import com.divitap.capture.core.ParseResult
@@ -13,6 +14,31 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NotificationParserTest {
+
+  @Test
+  fun parsesThousandsSeparatorInsteadOfTruncating() {
+    val res = NotificationParser.parse(
+      packageName = "com.google.android.apps.walletnfcrel",
+      title = "Google Wallet",
+      text = "You paid $1,234.56 at Best Buy",
+      timestampMs = 1_000L,
+      allowlist = NotificationParser.DEFAULT_WALLET_ALLOWLIST
+    )
+    assertTrue(res is ParseResult.Captured)
+    assertEquals(123456L, (res as ParseResult.Captured).capture.amountMinor)
+  }
+
+  @Test
+  fun formatsAndParsesByCurrencyDecimals() {
+    assertEquals("JPY 1200", MinorUnits.format(1200L, "JPY"))
+    assertEquals("KWD 1.250", MinorUnits.format(1250L, "KWD"))
+    assertEquals("CAD 14.50", MinorUnits.format(1450L, "CAD"))
+    assertEquals(1200L, MinorUnits.parse("1,200", "JPY"))
+    assertEquals(4500L, MinorUnits.parse("4.50", "KWD"))
+    assertEquals(123456L, MinorUnits.parse("1.234,56", "EUR"))
+    assertNull(MinorUnits.parse("12.50", "JPY"))
+  }
+
 
   @Test
   fun parsesEnglishGoogleWalletPayment() {

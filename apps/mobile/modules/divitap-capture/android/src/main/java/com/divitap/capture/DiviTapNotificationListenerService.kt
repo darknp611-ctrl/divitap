@@ -1,5 +1,6 @@
 package com.divitap.capture
 
+import com.divitap.capture.core.MinorUnits
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -91,7 +92,7 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
           record.needsDetails -> CaptureDebugOutcome.NEEDS_DETAILS
           else -> CaptureDebugOutcome.PARSED
         }
-        val formatted = "%.2f %s".format(record.amountMinor / 100.0, record.currency)
+        val formatted = MinorUnits.format(record.amountMinor, record.currency)
         store.appendDebugLog(
           CaptureDebugLogEntry(
             id = UUID.randomUUID().toString(),
@@ -205,7 +206,7 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
       }
 
       val notifId = record.id.hashCode()
-      val amountFormatted = "%s %.2f".format(record.currency, record.amountMinor / 100.0)
+      val amountFormatted = MinorUnits.format(record.amountMinor, record.currency)
 
       val personalIntent = Intent(context, DiviTapQuickActionReceiver::class.java).apply {
         action = DiviTapQuickActionReceiver.ACTION_MARK_PERSONAL
