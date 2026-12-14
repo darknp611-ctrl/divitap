@@ -33,13 +33,13 @@ Use `npm ci` for a clean, lockfile-exact install. Use `npm install` only when yo
 ## 3. Create the local environment file
 
 ```powershell
-Copy-Item .env.example .env.local
+Copy-Item .env.example apps/mobile/.env.local
 ```
 
 On macOS or Linux:
 
 ```bash
-cp .env.example .env.local
+cp .env.example apps/mobile/.env.local
 ```
 
 Fill in the local values:
@@ -50,7 +50,7 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=<local anon key>
 DIVITAP_ENV=development
 ```
 
-Get the local anon key with `npx supabase status` after Supabase starts. Never commit `.env.local` or a service-role key.
+Get the local anon key with `npx supabase status` after Supabase starts. Expo reads env files from `apps/mobile/`, so a `.env.local` at the repository root is ignored. Never commit `.env.local` or a service-role key.
 
 ## 4. Start local Supabase
 

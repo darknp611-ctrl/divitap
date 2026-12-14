@@ -49,7 +49,7 @@ Prerequisites: Node.js 22+, npm, JDK 17, Android Studio with an emulator, Docker
 
 ```bash
 npm ci
-Copy-Item .env.example .env.local   # PowerShell; use cp on macOS/Linux
+Copy-Item .env.example apps/mobile/.env.local   # PowerShell; use cp on macOS/Linux
 npx supabase start                  # needs Docker
 npm run design:build
 npm run lint

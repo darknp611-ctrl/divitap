@@ -24,7 +24,7 @@ The app uses Expo prebuild. `apps/mobile/android/` is generated and disposable. 
 
 ## Environment
 
-Copy `.env.example` to `.env.local` at the repository root and fill in the local Supabase URL and anon key. The app reads `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
+Copy the root `.env.example` to `apps/mobile/.env.local` (Expo reads env files from this folder, not the repository root) and fill in the local Supabase URL and anon key. The app reads `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
 
 Never put a service-role key in the app.
 
