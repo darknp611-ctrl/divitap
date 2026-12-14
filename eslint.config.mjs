@@ -44,6 +44,23 @@ export default tseslint.config(
     },
   },
   {
+    files: ['apps/mobile/src/screens/**/*.{ts,tsx}', 'apps/mobile/src/components/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/data/supabaseClient', '**/data/localDb', '**/data/local/*', '**/data/syncRunner'],
+              allowTypeImports: true,
+              message: 'Screens and components reach data through ../data/repository (types may come from localDb).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['scripts/*.mjs'],
     languageOptions: {
       globals: {

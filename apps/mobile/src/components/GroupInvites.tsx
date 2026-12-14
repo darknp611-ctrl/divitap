@@ -9,7 +9,7 @@ import {
   flushOutboxToSupabase,
   listMyInvitations,
   type GroupInvitation,
-} from '../data/supabaseClient';
+} from '../data/repository';
 import { t, type AppLocale, type TranslationKey } from '../i18n';
 
 const fill = (locale: AppLocale, key: TranslationKey, values: Record<string, string>) =>

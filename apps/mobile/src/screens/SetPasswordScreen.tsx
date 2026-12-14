@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { authErrorKey, checkPassword } from '@divitap/core';
 import { Banner, Button, Card, Input, TopBar, tokens, useTheme } from '@divitap/ui';
-import { updatePassword } from '../data/supabaseClient';
+import { updatePassword } from '../data/repository';
 import { t, type AppLocale } from '../i18n';
 
 /** Opened from a password-reset link once its code is exchanged; the user is signed in here (Design 4). */

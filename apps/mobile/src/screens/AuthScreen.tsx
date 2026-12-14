@@ -23,7 +23,7 @@ import {
   signInWithEmail,
   signOut,
   signUpWithEmail,
-} from '../data/supabaseClient';
+} from '../data/repository';
 import { t, type AppLocale } from '../i18n';
 
 export type AuthMode = 'signin' | 'create' | 'forgot' | 'check-email';
