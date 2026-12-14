@@ -11,6 +11,12 @@ For the current state, read [`../engineering/handoff.md`](../engineering/handoff
 | Report | What it answers |
 |---|---|
 | [`audit-report.md`](audit-report.md) | A resume audit of the project's core documents and readiness |
+| [`audit-file-by-file.md`](audit-file-by-file.md) | 2026-12-14 cleanup audit: every file group, runtime need and verdict |
+| [`content-review.md`](content-review.md) | 2026-12-14: what is inside the files, leftovers and misplaced content |
+| [`file-inventory.md`](file-inventory.md) | 2026-12-14: one row per tracked file, what it does, what breaks without it, findings |
+| [`maturity-assessment.md`](maturity-assessment.md) | 2026-12-14: honest engineering-maturity scores with evidence |
+| [`move-plan.csv`](move-plan.csv) and [`move-plan-rollback.md`](move-plan-rollback.md) | 2026-12-14 archive move and how to undo it |
+| [`import-graph.json`](import-graph.json) | 2026-12-14 import map (regex scan, not Graphify) |
 | [`e2e-setup-report.md`](e2e-setup-report.md) | How the Android E2E environment was set up and verified |
 | [`gate-report.md`](gate-report.md) | Phase gate results: what passed, what could not be verified |
 | [`poc-results.md`](poc-results.md) | Phase 0 proof-of-concept results |
