@@ -1,0 +1,41 @@
+name: Feature request
+description: Suggest a product or engineering improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. Describe the problem first, then the proposed solution. Do not include secrets or personal data.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What user or engineering problem does this solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should change? Include alternatives you considered.
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and risks
+      description: Does it affect money, ledger, sync, privacy, native capture, or release behavior?
+
+  - type: checkboxes
+    id: review
+    attributes:
+      label: Checklist
+      options:
+        - label: I checked the roadmap and existing issues first.
+          required: true
+        - label: I did not include secrets or personal data.
+          required: true
