@@ -142,3 +142,5 @@
 - App.tsx 1,167 -> 1,081 lines: capture-route logic moved to `src/data/captureRoutes.ts`. Verified: lint, typecheck, 99 tests, Android bundle.
 
 - Generated `apps/mobile/src/data/database.types.ts` from the hosted project (`npm run types:db`, uses the linked project) and typed the Supabase client with it. Two dynamic-table call sites stay untyped on purpose. Types need regenerating after each migration.
+
+- 2026-12-14 per-file pass: read core in full, scanned every tracked file, wrote `docs/reports/file-inventory.md` (332 rows, all KEEP, nothing new to move). Fixed env setup docs (`apps/mobile/.env.local`) and the CHANGELOG language list. Found: currency-exponent bugs in Kotlin formatting, `reports.ts`, `importSplitwise.ts`; placeholder signing key. Verified: lint, typecheck, 99 tests, docs:check.
