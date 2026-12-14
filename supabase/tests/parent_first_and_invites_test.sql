@@ -1,4 +1,4 @@
--- Design 2 (docs/designs/sync-2-parent-first-upload.md): parent-first upload, the payer/split check,
+-- Design 2 (docs/architecture/sync/02-parent-first-upload.md): parent-first upload, the payer/split check,
 -- membership rules and invitations, run as signed-in Data API users. Rolled back at the end.
 
 BEGIN;

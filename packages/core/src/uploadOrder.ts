@@ -1,7 +1,7 @@
 import type { OutboxEntityType, OutboxMutation } from './sync';
 
 /**
- * Parent-first upload order (docs/designs/sync-2-parent-first-upload.md): groups, then members,
+ * Parent-first upload order (docs/architecture/sync/02-parent-first-upload.md): groups, then members,
  * then friends, then updates to them, then ledger rows. Within a rank, oldest first.
  */
 const RANK: Record<OutboxEntityType, number> = {

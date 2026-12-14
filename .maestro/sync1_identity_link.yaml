@@ -3,7 +3,7 @@ tags:
   - full
   - sync
 ---
-# Design 1 (docs/designs/sync-1-identity-migration.md): an expense written before sign-in and one written
+# Design 1 (docs/architecture/sync/01-identity-migration.md): an expense written before sign-in and one written
 # after must belong to the same person. Needs the local Supabase stack and EXPO_PUBLIC_SUPABASE_* set.
 - runFlow: subflows/fresh_start_offline.yaml
 - assertVisible:

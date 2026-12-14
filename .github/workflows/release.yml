@@ -1,7 +1,7 @@
 name: Release bundle
 
 # Manual only. Builds a signed Android App Bundle (.aab) for Google Play.
-# Needs these repository secrets (see docs/RELEASE.md):
+# Needs these repository secrets (see docs/operations/release.md):
 #   DIVITAP_UPLOAD_KEYSTORE_B64, DIVITAP_UPLOAD_STORE_PASSWORD, DIVITAP_UPLOAD_KEY_ALIAS, DIVITAP_UPLOAD_KEY_PASSWORD
 #   EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY
 

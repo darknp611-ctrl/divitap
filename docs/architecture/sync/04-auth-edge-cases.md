@@ -17,7 +17,7 @@ Status: reviewed (2 reviewers), findings resolved. Approved by the owner 2026-12
   tokens and land in the error path below.
 - **Redirects:** `resetPasswordForEmail(email, { redirectTo: 'divitap://reset-password' })` and
   `signUp(..., { emailRedirectTo: 'divitap://auth-callback' })`. Add `divitap://auth-callback` to
-  `supabase/config.jsonc` and both URLs to the hosted dashboard checklist in `docs/RELEASE.md`.
+  `supabase/config.jsonc` and both URLs to the hosted dashboard checklist in `docs/operations/release.md`.
 - **Parser** `parseAuthUrl(url)` next to `parseCaptureIdFromUrl` (`App.tsx:134`):
   - `{ kind: 'code', flow: 'reset' | 'confirm', code }` when a `code` query param is present;
   - `{ kind: 'error', reason }` when `error` / `error_code` appear in the query **or the fragment**
@@ -51,7 +51,7 @@ Status: reviewed (2 reviewers), findings resolved. Approved by the owner 2026-12
 - unit: sign-up with `session: null` yields the check-email state.
 - Maestro (no backend): open `divitap://reset-password#error_code=otp_expired` → expired-link message.
 - Manual on the hosted project: full reset and confirmation round trip, recorded in
-  `docs/MANUAL_TEST_CHECKLIST.md` (local config has confirmations off).
+  `docs/engineering/manual-test-checklist.md` (local config has confirmations off).
 
 ## Play / privacy
 No new permissions; custom scheme with PKCE needs no App Links.
@@ -63,5 +63,5 @@ No new permissions; custom scheme with PKCE needs no App Links.
 - Account deletion now ends the session as a user sign-out, so it never triggers the "You were signed
   out" notice.
 - Not unit-tested: the sign-up `session: null` → "Check your email" branch lives in `AuthScreen`, which
-  has no component test setup; it is covered by step 4 of `docs/MANUAL_TEST_CHECKLIST.md` §7.
+  has no component test setup; it is covered by step 4 of `docs/engineering/manual-test-checklist.md` §7.
 

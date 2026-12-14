@@ -1,4 +1,4 @@
--- Design 2 (docs/designs/sync-2-parent-first-upload.md): groups, members and friends upload before
+-- Design 2 (docs/architecture/sync/02-parent-first-upload.md): groups, members and friends upload before
 -- ledger rows; who paid is stored and checked; people join groups only by accepting an invitation.
 
 -- 0. The plain-Postgres auth.users stub (phase 1) gains the columns invitations match on.

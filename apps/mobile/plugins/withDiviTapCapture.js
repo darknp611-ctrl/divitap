@@ -242,7 +242,7 @@ gradle.taskGraph.whenReady { graph ->
     def allowDebugSigned = (findProperty('allowDebugSignedRelease') ?: 'false').toString().toBoolean()
     def buildsRelease = graph.allTasks.any { it.project == project && it.name ==~ /(bundle|assemble|package)Release/ }
     if (buildsRelease && !hasUploadKey && !allowDebugSigned) {
-        throw new GradleException('Release build has no upload key. Set DIVITAP_UPLOAD_STORE_FILE and the other DIVITAP_UPLOAD_* values (docs/RELEASE.md), or pass -PallowDebugSignedRelease=true for a local test build that must never be uploaded.')
+        throw new GradleException('Release build has no upload key. Set DIVITAP_UPLOAD_STORE_FILE and the other DIVITAP_UPLOAD_* values (docs/operations/release.md), or pass -PallowDebugSignedRelease=true for a local test build that must never be uploaded.')
     }
 }
 `;

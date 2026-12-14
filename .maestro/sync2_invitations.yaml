@@ -3,7 +3,7 @@ tags:
   - full
   - sync
 ---
-# Designs 2, 3 and 5 (docs/designs/): a group made on this phone uploads, its owner
+# Designs 2, 3 and 5 (docs/architecture/sync/): a group made on this phone uploads, its owner
 # invites by code and by email, and another account declines one invitation and joins with the code.
 # Needs the local Supabase stack and EXPO_PUBLIC_SUPABASE_* set. Run with -e JOIN_EMAIL=<an address never used>
 # (a flow-level default would override -e, so there is none).

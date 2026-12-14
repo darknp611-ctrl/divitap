@@ -3,7 +3,7 @@ tags:
   - full
   - auth
 ---
-# Design 4 (docs/designs/sync-4-auth-edge-cases.md): an expired reset link explains itself and offers a
+# Design 4 (docs/architecture/sync/04-auth-edge-cases.md): an expired reset link explains itself and offers a
 # new one, instead of doing nothing. Works with or without a backend.
 - runFlow: subflows/fresh_start_offline.yaml
 - openLink: "divitap://reset-password#error=access_denied&error_code=otp_expired"

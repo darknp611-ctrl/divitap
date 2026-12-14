@@ -62,7 +62,7 @@ export interface LastSync {
 
 export interface AppDataSnapshot {
   readonly currentUserId: string;
-  /** Whose data this phone holds; 'other-account' pauses uploads (docs/designs/sync-1-identity-migration.md). */
+  /** Whose data this phone holds; 'other-account' pauses uploads (docs/architecture/sync/01-identity-migration.md). */
   readonly identityState: IdentityState;
   readonly currentUserName: string;
   readonly authEmail: string | null;

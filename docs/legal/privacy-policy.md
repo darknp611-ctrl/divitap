@@ -32,7 +32,7 @@ DiviTap is a free, privacy-first personal and shared expense app built on a loca
 ## 6. Your Controls: Export & Account Deletion
 - **Export:** You can export all local data (groups, friends, ledger history, personal spaces, budgets, recurring rules, merchant rules, balance links, and consent records) as JSON at any time in **Settings -> Privacy & Data**.
 - **Delete & Anonymize:** You can delete your private data at any time in **Settings -> Privacy & Data**. Deleting your account permanently removes your private personal spaces, entries, budgets, merchant rules, balance links, consent records and the invitations you sent, replaces your sign-in email with a placeholder, removes your password and active sessions so the account can no longer be used, and anonymizes your display name in shared ledgers to `"Deleted user"`. Expenses you shared with other people stay in their group history (with your name anonymized) so their balances remain correct.
-- **Request deletion without the app:** see [Delete your account](DELETE_ACCOUNT.md).
+- **Request deletion without the app:** see [Delete your account](delete-account.md).
 
 ## 7. Contact
 For privacy questions or data requests, email **[SUPPORT EMAIL: fill in before publishing]**.
