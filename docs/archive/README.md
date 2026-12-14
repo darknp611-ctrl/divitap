@@ -8,6 +8,7 @@ This folder preserves reference material that is not part of the build or the cu
 |---|---|---|
 | [`prompt-creating-file.docx`](prompt-creating-file.docx) | `Prompt Creating File.docx` | Original project-creation brief |
 | [`project-prompt.md`](project-prompt.md) | `juvaru-ultimate-comprehensive-prompt.md` | Long-form project prompt used during scaffolding |
+| [`previous-redesign-research/`](previous-redesign-research/) | `_attic/previous-redesign-research` | Notes, specs and mockups from the earlier rejected redesign |
 
 ## Rules
 

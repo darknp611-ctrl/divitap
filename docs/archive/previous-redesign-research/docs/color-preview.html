@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Juvaru colour preview: current vs proposed</title>
+<style>
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #DCDCD6; color: #15171A; }
+  header { padding: 20px 24px 8px; max-width: 1100px; margin: 0 auto; }
+  header h1 { font-size: 22px; margin: 0 0 6px; }
+  header p { margin: 4px 0; font-size: 14px; color: #3c4047; line-height: 1.45; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; padding: 16px 24px 32px; max-width: 1100px; margin: 0 auto; }
+  .col h2 { font-size: 13px; font-weight: 600; margin: 0 0 8px; color: #3c4047; }
+  .phone { border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-height: 560px; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  .card { border-radius: 14px; padding: 14px; border: 1px solid var(--border); background: var(--surface); }
+  .muted { color: var(--textMuted); font-size: 12px; }
+  .hero-amt { font-size: 28px; font-weight: 700; margin: 4px 0; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .chip { border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; }
+  .pill { border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 600; display: inline-flex; gap: 6px; align-items: center; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .btn { border: 0; border-radius: 10px; padding: 10px 14px; font-size: 14px; font-weight: 600; }
+  .list { display: flex; justify-content: space-between; font-size: 14px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .list:last-child { border-bottom: 0; }
+  .snack { border-radius: 10px; padding: 10px 12px; font-size: 13px; font-weight: 600; }
+  .fab { position: absolute; right: 0; bottom: 0; width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 400; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+  .other { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 1100px; margin: 0 auto; padding: 0 24px 24px; }
+  .tabs { display: flex; justify-content: space-around; padding: 10px 0 2px; border-top: 1px solid var(--border); font-size: 11px; color: var(--textMuted); }
+  .tab { position: relative; text-align: center; }
+  .badge { position: absolute; top: -8px; right: -14px; border-radius: 999px; font-size: 10px; font-weight: 700; padding: 1px 6px; }
+  .swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .sw { border-radius: 8px; height: 34px; display: flex; align-items: flex-end; padding: 3px 5px; font-size: 9px; font-family: ui-monospace, monospace; }
+  .note { max-width: 1100px; margin: 0 auto; padding: 0 24px 32px; font-size: 13px; color: #3c4047; line-height: 1.5; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Colour preview: current vs proposed</h1>
+  <p>Spring green = owed to you / settled. Amaranth = you owe / errors / delete. Electric aqua = automatic capture. Ink blue stays the only action and brand colour.</p>
+  <p>This is a mock built from the token values in <code>.dev/docs/color-roles.md</code>, not a screenshot of the app.</p>
+</header>
+<div class="grid" id="grid"></div>
+<div class="note"><b>Other places the new colours appear</b> (not on Home):</div>
+<div class="other" id="other"></div>
+<div class="note">
+  <b>What changes on screen:</b> balance amounts and chips (green/red), the Home "Capture on" pill (green → aqua),
+  the badge on the Capture tab (aqua with dark text), the delete button (amaranth), and success/error messages
+  (soft background instead of a full bright bar). Backgrounds, cards, navigation and blue buttons stay as they are.
+  In light mode the bright green and aqua are only used behind dark text, because on white they are too light to read.
+  <br><b>Pop-up messages</b> ("Expense saved") show for a few seconds after an action and then disappear; they are not part of the Home page.
+  <br>The round + button is the planned replacement for "Add expense"; tapping it will list your three most-used groups.
+</div>
+<script>
+const themes = {
+  "Light · current": { background:"#F6F6F3", surface:"#FFFFFF", text:"#15171A", textMuted:"#595E66", border:"#E2E2DB", primaryFill:"#2A47C7", onPrimary:"#FFFFFF",
+    positive:"#17703F", positiveSoft:"#E5F2EA", positiveFill:"#1E7A4C", negative:"#B3261E", negativeSoft:"#FBEBE9", negativeFill:"#C23B2E",
+    accent:"#243FB0", accentSoft:"#E9EDFB", accentFill:"#2A47C7", onBright:"#FFFFFF", onNegative:"#FFFFFF",
+    pill:["positive","positiveSoft"], snackOld:true },
+  "Light · proposed": { background:"#F6F6F3", surface:"#FFFFFF", text:"#15171A", textMuted:"#595E66", border:"#E2E2DB", primaryFill:"#2A47C7", onPrimary:"#FFFFFF",
+    positive:"#17703F", positiveSoft:"#E5F2EA", positiveFill:"#2DFA7C", negative:"#C81E4B", negativeSoft:"#FBEBE9", negativeFill:"#DD214A",
+    accent:"#006B78", accentSoft:"#E3FAFC", accentFill:"#7DF9FF", onBright:"#0A1915", onNegative:"#FFFFFF",
+    pill:["accent","accentSoft"], snackOld:false },
+  "Dark · current": { background:"#0E0F12", surface:"#16181C", text:"#EDEEF0", textMuted:"#9AA0AA", border:"#2A2E35", primaryFill:"#9DB1FF", onPrimary:"#0A1033",
+    positive:"#6FD39A", positiveSoft:"#12281C", positiveFill:"#6FD39A", negative:"#F28B90", negativeSoft:"#2E1517", negativeFill:"#F28B90",
+    accent:"#9DB1FF", accentSoft:"#1A2447", accentFill:"#9DB1FF", onBright:"#0A1033", onNegative:"#0A1033",
+    pill:["positive","positiveSoft"], snackOld:true },
+  "Dark · proposed": { background:"#0E0F12", surface:"#16181C", text:"#EDEEF0", textMuted:"#9AA0AA", border:"#2A2E35", primaryFill:"#9DB1FF", onPrimary:"#0A1033",
+    positive:"#2DFA7C", positiveSoft:"#12281C", positiveFill:"#2DFA7C", negative:"#FF7A96", negativeSoft:"#2E1517", negativeFill:"#DD214A",
+    accent:"#7DF9FF", accentSoft:"#0F2A2D", accentFill:"#7DF9FF", onBright:"#0A1915", onNegative:"#FFFFFF",
+    pill:["accent","accentSoft"], snackOld:false },
+};
+const grid = document.getElementById('grid');
+for (const [name, t] of Object.entries(themes)) {
+  const col = document.createElement('div'); col.className = 'col';
+  const vars = Object.entries(t).filter(([,v]) => typeof v === 'string').map(([k,v]) => `--${k}:${v}`).join(';');
+  const [pillFg, pillBg] = t.pill;
+  const okSnack = t.snackOld ? `background:${t.positiveFill};color:${t.onPrimary}` : `background:${t.positiveSoft};color:${t.positive}`;
+  const errSnack = t.snackOld ? `background:${t.negativeFill};color:${t.onPrimary}` : `background:${t.negativeSoft};color:${t.negative}`;
+  col.innerHTML = `<h2>${name}</h2>
+  <div class="phone" style="${vars};background:${t.background};color:${t.text}">
+    <div class="card">
+      <div class="muted">Overall, you are owed</div>
+      <div class="hero-amt" style="color:${t.positive}">+ $42.50</div>
+      <div class="row">
+        <span class="chip" style="background:${t.positiveSoft};color:${t.positive}">Sam owes you $30.00</span>
+        <span class="chip" style="background:${t.negativeSoft};color:${t.negative}">You owe Ana $12.50</span>
+      </div>
+    </div>
+    <div class="row">
+      <span class="pill" style="background:${t[pillBg]};color:${t[pillFg]}"><span class="dot" style="background:${t[pillFg]}"></span>Capture on</span>
+    </div>
+    <div class="card">
+      <div class="list"><span>Groceries · Homs</span><span style="color:${t.positive}">you lent $24.00</span></div>
+      <div class="list"><span>Taxi · Ana</span><span style="color:${t.negative}">you owe $12.50</span></div>
+      <div class="list"><span>Coffee · Sam</span><span style="color:${t.textMuted}">settled</span></div>
+    </div>
+    <div style="position:relative;margin-top:auto;height:56px">
+      <div class="snack" style="${okSnack};position:absolute;left:0;right:64px;bottom:8px">Expense saved</div>
+      <div class="fab" style="background:${t.primaryFill};color:${t.onPrimary}" aria-label="Add expense">+</div>
+    </div>
+    <div class="tabs">
+      <span class="tab">Home</span><span class="tab">Groups</span>
+      <span class="tab">Capture<span class="badge" style="background:${t.accentFill};color:${t.onBright}">3</span></span>
+      <span class="tab">Settings</span>
+    </div>
+  </div>`;
+  grid.appendChild(col);
+  if (name.endsWith('proposed')) {
+    const o = document.createElement('div');
+    o.innerHTML = `<h2 style="font-size:13px;margin:0 0 8px;color:#3c4047">${name}</h2>
+      <div class="phone" style="min-height:0;background:${t.background};color:${t.text}">
+        <div class="muted">Expense details screen</div>
+        <button class="btn" style="background:${t.negativeFill};color:${t.onNegative};align-self:flex-start">Delete expense</button>
+        <div class="muted">Pop-up after a failed sync (disappears after a few seconds)</div>
+        <div class="snack" style="${errSnack}">Couldn't sync. Try again.</div>
+      </div>`;
+    document.getElementById('other').appendChild(o);
+  }
+}
+</script>
+</body>
+</html>

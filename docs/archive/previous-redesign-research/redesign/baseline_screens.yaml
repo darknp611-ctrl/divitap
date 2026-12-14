@@ -1,0 +1,94 @@
+appId: com.juvaru.app
+---
+- tapOn:
+    id: "nav-tab-settings"
+- scrollUntilVisible:
+    element:
+      id: "settings-theme-${THEME}"
+    direction: DOWN
+- tapOn:
+    id: "settings-theme-${THEME}"
+- scrollUntilVisible:
+    element:
+      id: "settings-screen"
+    direction: UP
+- takeScreenshot: .dev/redesign/baseline/${THEME}-14-settings
+- tapOn:
+    id: "nav-tab-home"
+- waitForAnimationToEnd
+- takeScreenshot: .dev/redesign/baseline/${THEME}-03-home
+- tapOn:
+    id: "nav-tab-groups"
+- takeScreenshot: .dev/redesign/baseline/${THEME}-04-groups
+- tapOn:
+    id: "group-item-0"
+- takeScreenshot: .dev/redesign/baseline/${THEME}-05-group-detail
+- tapOn:
+    id: "group-add-expense-btn"
+- takeScreenshot: .dev/redesign/baseline/${THEME}-06-add-expense
+- tapOn:
+    id: "screen-back-btn"
+- scrollUntilVisible:
+    element:
+      id: "group-expense-item-0"
+    direction: DOWN
+- tapOn:
+    id: "group-expense-item-0"
+- takeScreenshot: .dev/redesign/baseline/${THEME}-07-expense-detail
+- tapOn:
+    id: "screen-back-btn"
+- scrollUntilVisible:
+    element:
+      id: "group-transfer-0"
+    direction: UP
+- tapOn:
+    id: "group-transfer-0"
+- takeScreenshot: .dev/redesign/baseline/${THEME}-08-settle-up
+- tapOn:
+    id: "screen-back-btn"
+- tapOn:
+    id: "screen-back-btn"
+- tapOn:
+    id: "nav-tab-friends"
+- takeScreenshot: .dev/redesign/baseline/${THEME}-09-friends
+- tapOn:
+    id: "nav-tab-personal"
+- takeScreenshot: .dev/redesign/baseline/${THEME}-10-personal
+- scrollUntilVisible:
+    element:
+      id: "personal-open-insights-btn"
+    direction: DOWN
+- tapOn:
+    id: "personal-open-insights-btn"
+- takeScreenshot: .dev/redesign/baseline/${THEME}-11-insights
+- tapOn:
+    id: "screen-back-btn"
+- tapOn:
+    id: "nav-tab-settings"
+- scrollUntilVisible:
+    element:
+      id: "settings-capture-health-btn"
+    direction: DOWN
+- tapOn:
+    id: "settings-capture-health-btn"
+- takeScreenshot: .dev/redesign/baseline/${THEME}-12-capture-health
+- tapOn:
+    id: "screen-back-btn"
+- scrollUntilVisible:
+    element:
+      id: "settings-onboarding-btn"
+    direction: DOWN
+- tapOn:
+    id: "settings-onboarding-btn"
+- takeScreenshot: .dev/redesign/baseline/${THEME}-15-capture-onboarding
+- tapOn:
+    id: "screen-back-btn"
+- scrollUntilVisible:
+    element:
+      id: "settings-auth-btn"
+    direction: UP
+- tapOn:
+    id: "settings-auth-btn"
+- takeScreenshot: .dev/redesign/baseline/${THEME}-13-sign-in
+- tapOn:
+    id: "screen-back-btn"

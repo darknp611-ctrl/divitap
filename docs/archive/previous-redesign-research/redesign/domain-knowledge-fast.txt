@@ -1,0 +1,45 @@
+JUVARU: DOMAIN KNOWLEDGE (Phase 1.1)            2026-12-12, branch phase/3-launch-polish
+
+PRODUCT CONTEXT
+Free expense-sharing app with automatic payment capture. Android first (Samsung is the test phone),
+iPhone later. Local-first: everything works offline on an encrypted on-phone database; signing in
+syncs groups, friends and shared expenses to Supabase. Personal spending never leaves the phone.
+8 languages (en, fr, es, pt-BR, de, id, hi, ar with right-to-left).
+
+SCREENS (15 files, 9 routes)
+  Tabs (bottom bar, 5):  Home, Groups (+ group detail), Friends (+ friend detail), Personal, Settings
+  Pushed screens:        Add expense, Expense detail, Settle up, Insights, Capture health,
+                         Capture onboarding, Sign in / Create account, Set password
+  First run:             Onboarding guide (4 pages), Welcome
+  Debug only:            Design playground
+
+SCREEN PATTERNS THAT REPEAT
+  - Card stacks: almost every screen is a vertical list of Cards, each with a title.
+  - Forms inside Cards: "New shared group", "Add friend", "Add personal expense" sit on the same
+    screen as the list they add to, above it.
+  - Chip rows for every choice: currency (14 chips), who paid, who received, group mode, theme.
+  - Money rows: label left, "CAD 28.20" right, in the default text colour.
+  - Big title on tab screens ("Groups"); back-arrow header with subtitle on pushed screens.
+  - Empty states: a sparkle-icon circle with an orange dot, heading, one line, one button.
+
+WHO DOES WHAT
+  - packages/core: money, splits, sync rules (pure TypeScript, tested). Never touched by a redesign.
+  - packages/ui: 18 shared components + theme tokens (design/tokens.json -> tokens.ts).
+  - apps/mobile/src/screens: screens compose packages/ui components; nearly all styling is tokens.
+  - Server (Supabase) never renders UI.
+
+PROJECT SIZE
+  Monorepo: apps/mobile (Expo / React Native 0.88), packages/core, packages/ui.
+  Screens: 6,640 lines. 323 testIDs across screens and components (Maestro depends on them).
+
+WHAT A REDESIGN MUST NOT BREAK
+  - testIDs (every Maestro flow uses them).
+  - Money is integer minor units; display goes through Amount / BalanceChip / formatMinorPlain.
+  - All colours, sizes and spacing come from tokens (AGENTS.md rule).
+  - Capture privacy copy (what is read and discarded) is part of the Play Store disclosure.
+
+NOT EXAMINED FOR THIS DOCUMENT
+  - Native Android capture popup (Kotlin CaptureQuickPopupActivity): has its own layout, not tokens.
+  - iOS (not buildable on Windows).
+  - Real hosted data (screenshots use a local seeded group).
+  - The parked redesign branch phase/3-home-redesign-wip (bold Home, + button) is not in these screenshots.

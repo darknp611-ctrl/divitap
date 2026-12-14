@@ -1,0 +1,29 @@
+JUVARU: PROBLEM SPACE (Phase 1.5)          screens: Home and Add expense (light-03, light-06, dark-03, dark-06)
+
+PROBLEM 1 - Home answers "what is my balance" but not "what do I do next".
+  Seen: the balance card fills the top third and contains a large grey "Sync changes (6)" button.
+  Below it, "Item box" with an empty-state illustration takes the rest of the screen. There is no
+  way to add an expense from Home and no list of recent expenses. The one green number is the only
+  colour; everything else is the same weight.
+  Background: Home was built around capture (the product's unique feature), but most visits are
+  "check what I owe" or "add what I just paid".
+  Implies: a primary add action in the thumb zone (the parked + button), recent activity on Home,
+  sync moved to a quiet status line, and the empty Item box shrunk to one line until there is
+  something in it.
+
+PROBLEM 2 - Money lines do not say whose side they are on.
+  Seen: "Sam pays You  CAD 28.20", "You (You)  CAD 28.20", member ids in place of names, and every
+  amount outside Home in the same neutral text. Reading a debt needs the sentence, not the number.
+  Background: colour and sign are used on Home only; other screens print amounts plain, and the
+  two money colours are the dark green/red tokens that read as text colours.
+  Implies: one money row component everywhere with sign, colour and a short side label
+  ("owes you" / "you owe"); names always resolved.
+
+PROBLEM 3 (Add expense) - the form is a wall of equal-weight chips.
+  Seen: 14 currency chips take the first screen; Save is below the fold; amount, currency and
+  description have the same visual weight.
+  Implies: amount large at the top with the currency as one tap-to-change button (home currency
+  default), split and payer choices collapsed to a summary line, Save pinned at the bottom.
+
+WHY THESE: Home is the first screen on every launch and Add expense is the most repeated task.
+Trust in a money app comes from reading a number and knowing instantly what it means.
