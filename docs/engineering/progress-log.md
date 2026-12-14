@@ -140,3 +140,5 @@
 - Added `apps/mobile/src/data/repository.ts`; `AuthScreen`, `SetPasswordScreen`, `GroupInvites` use it, and ESLint now blocks screens/components from importing `supabaseClient`, `localDb` values or `syncRunner`.
 - Added `npm run types:db` (needs Docker + local Supabase; generated file not committed yet).
 - App.tsx 1,167 -> 1,081 lines: capture-route logic moved to `src/data/captureRoutes.ts`. Verified: lint, typecheck, 99 tests, Android bundle.
+
+- Generated `apps/mobile/src/data/database.types.ts` from the hosted project (`npm run types:db`, uses the linked project) and typed the Supabase client with it. Two dynamic-table call sites stay untyped on purpose. Types need regenerating after each migration.

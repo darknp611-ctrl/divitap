@@ -1,4 +1,7 @@
-import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type Session, type SupabaseClient as SupabaseClientOf } from '@supabase/supabase-js';
+import type { Database, Json } from './database.types';
+
+type SupabaseClient = SupabaseClientOf<Database, 'divitap'>;
 import * as SecureStore from 'expo-secure-store';
 import {
   blockingParent,
@@ -56,7 +59,7 @@ export function getSupabaseClient(): SupabaseClient | null {
   const cfg = getSupabaseConfig();
   if (!cfg) return null;
 
-  client = createClient(cfg.url, cfg.anonKey, {
+  client = createClient<Database, 'divitap'>(cfg.url, cfg.anonKey, {
     auth: {
       storage: secureAuthStorage,
       autoRefreshToken: true,
@@ -165,7 +168,8 @@ export function subscribeUnexpectedSignOut(onSignedOut: () => void): () => void 
 
 /** Sends one prepared write. Inserts are deduplicated by primary key; updates must match the version. */
 export async function pushServerWrite(write: ServerWrite, item: OutboxMutation): Promise<SyncTransportResult> {
-  const sb = getSupabaseClient();
+  // The table is chosen at run time by the outbox, so rows are shaped in serverRows.ts; the generated types cannot check this call.
+  const sb = getSupabaseClient() as unknown as SupabaseClientOf | null;
   if (!sb) {
     return { status: 'TRANSIENT_ERROR', errorMessage: 'Supabase client unavailable' };
   }
@@ -302,7 +306,7 @@ export async function publishRemoteBalanceLink(params: {
     group_id: params.groupId,
     title: params.title,
     currency: params.currency,
-    summary_json: params.summary,
+    summary_json: params.summary as Json[],
   });
   return !error;
 }
@@ -334,8 +338,8 @@ export async function createGroupInvite(params: {
     .rpc('create_group_invite', {
       p_group_id: params.groupId,
       p_channel: params.channel,
-      p_target: params.target ?? null,
-      p_member_id: params.memberId ?? null,
+      p_target: params.target ?? undefined,
+      p_member_id: params.memberId ?? undefined,
     });
   if (error) throw error;
   return (data as string | null) ?? null;
@@ -377,7 +381,7 @@ const UPDATE_TABLE: Partial<Record<OutboxMutation['entityType'], string>> = {
 export async function keepMineForConflict(item: OutboxMutation): Promise<void> {
   const table = UPDATE_TABLE[item.entityType];
   if (!table) return;
-  const { data, error } = await requireClient()
+  const { data, error } = await (requireClient() as unknown as SupabaseClientOf)
     .schema('divitap')
     .from(table)
     .select('version')

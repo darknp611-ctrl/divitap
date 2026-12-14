@@ -16,7 +16,7 @@
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run",
-    "types:db": "supabase gen types typescript --local --schema divitap > apps/mobile/src/data/database.types.ts",
+    "types:db": "supabase gen types typescript --linked --schema divitap > apps/mobile/src/data/database.types.ts",
     "test:db": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/test-db.ps1"
   },
   "devDependencies": {
