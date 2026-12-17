@@ -1,0 +1,36 @@
+appId: com.juvaru.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "juvaru-home-screen"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: d-01-home
+- tapOn:
+    id: "home-fab-btn"
+- waitForAnimationToEnd
+- takeScreenshot: d-02-quick-add
+- pressKey: back
+- tapOn:
+    id: "nav-tab-groups"
+- waitForAnimationToEnd
+- takeScreenshot: d-03-groups
+- tapOn:
+    id: "nav-tab-friends"
+- waitForAnimationToEnd
+- takeScreenshot: d-04-friends
+- tapOn:
+    id: "nav-tab-personal"
+- waitForAnimationToEnd
+- takeScreenshot: d-05-personal
+- tapOn:
+    id: "nav-tab-settings"
+- waitForAnimationToEnd
+- takeScreenshot: d-06-settings
+- tapOn:
+    id: "settings-expand-all-btn"
+- waitForAnimationToEnd
+- takeScreenshot: d-07-settings-open
+- tapOn:
+    id: "nav-tab-home"

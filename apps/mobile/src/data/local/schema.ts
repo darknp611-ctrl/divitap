@@ -1,0 +1,210 @@
+import * as SQLite from 'expo-sqlite';
+import { getOrCreateDatabaseKey } from '../keystore';
+
+let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+
+async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
+  await db.execAsync(`
+    CREATE TABLE IF NOT EXISTS local_groups (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      created_by TEXT NOT NULL,
+      group_mode TEXT NOT NULL DEFAULT 'standard',
+      trip_currency TEXT,
+      archived_at INTEGER,
+      created_at_ms INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS local_group_members (
+      id TEXT PRIMARY KEY NOT NULL,
+      group_id TEXT NOT NULL,
+      user_id TEXT,
+      display_name TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'member',
+      left_at_ms INTEGER,
+      joined_at_ms INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS local_friends (
+      id TEXT PRIMARY KEY NOT NULL,
+      owner_user_id TEXT NOT NULL,
+      friend_user_id TEXT,
+      display_name TEXT NOT NULL,
+      placeholder_email TEXT,
+      claimed_at_ms INTEGER,
+      created_at_ms INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS local_ledger_entries (
+      id TEXT PRIMARY KEY NOT NULL,
+      idempotency_key TEXT NOT NULL UNIQUE,
+      kind TEXT NOT NULL,
+      target_entry_id TEXT,
+      group_id TEXT,
+      friend_link_id TEXT,
+      created_by TEXT NOT NULL,
+      amount_minor INTEGER NOT NULL,
+      currency TEXT NOT NULL,
+      exchange_rate_micros INTEGER NOT NULL,
+      split_type TEXT,
+      payers_json TEXT NOT NULL,
+      splits_json TEXT NOT NULL,
+      description TEXT NOT NULL,
+      version INTEGER NOT NULL,
+      created_at_ms INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS local_personal_spaces (
+      id TEXT PRIMARY KEY NOT NULL,
+      owner_user_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      currency TEXT NOT NULL,
+      created_at_ms INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS local_personal_entries (
+      id TEXT PRIMARY KEY NOT NULL,
+      idempotency_key TEXT NOT NULL UNIQUE,
+      space_id TEXT NOT NULL,
+      amount_minor INTEGER NOT NULL,
+      currency TEXT NOT NULL,
+      category TEXT NOT NULL,
+      merchant TEXT NOT NULL,
+      month_key TEXT NOT NULL,
+      is_reimbursable INTEGER NOT NULL DEFAULT 0,
+      reimbursement_status TEXT NOT NULL DEFAULT 'none',
+      is_month_closing INTEGER NOT NULL DEFAULT 0,
+      created_at_ms INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS local_consent_records (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL,
+      consent_type TEXT NOT NULL,
+      granted INTEGER NOT NULL,
+      recorded_at_ms INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS local_app_settings (
+      key TEXT PRIMARY KEY NOT NULL,
+      value_json TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS local_budgets (
+      id TEXT PRIMARY KEY NOT NULL,
+      space_id TEXT NOT NULL,
+      category TEXT NOT NULL,
+      limit_minor INTEGER NOT NULL,
+      currency TEXT NOT NULL,
+      month_key TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS local_recurring_rules (
+      id TEXT PRIMARY KEY NOT NULL,
+      group_id TEXT,
+      friend_link_id TEXT,
+      description TEXT NOT NULL,
+      amount_minor INTEGER NOT NULL,
+      currency TEXT NOT NULL,
+      split_type TEXT NOT NULL,
+      payer_id TEXT NOT NULL,
+      participant_ids_json TEXT NOT NULL,
+      frequency TEXT NOT NULL,
+      next_due_ms INTEGER NOT NULL,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_by TEXT NOT NULL,
+      last_generated_ms INTEGER
+    );
+
+    CREATE TABLE IF NOT EXISTS local_merchant_rules (
+      id TEXT PRIMARY KEY NOT NULL,
+      normalized_merchant TEXT NOT NULL UNIQUE,
+      category TEXT NOT NULL,
+      default_decision TEXT NOT NULL,
+      target_group_id TEXT,
+      hit_count INTEGER NOT NULL DEFAULT 1,
+      updated_at_ms INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS local_balance_links (
+      id TEXT PRIMARY KEY NOT NULL,
+      share_token TEXT NOT NULL UNIQUE,
+      group_id TEXT,
+      title TEXT NOT NULL,
+      currency TEXT NOT NULL,
+      summary_json TEXT NOT NULL,
+      revoked_at_ms INTEGER,
+      created_at_ms INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS local_capture_inbox (
+      id TEXT PRIMARY KEY NOT NULL,
+      fingerprint TEXT NOT NULL UNIQUE,
+      source_package TEXT NOT NULL,
+      amount_minor INTEGER NOT NULL,
+      currency TEXT NOT NULL,
+      merchant TEXT NOT NULL,
+      card_last4 TEXT,
+      status TEXT NOT NULL,
+      decision TEXT NOT NULL,
+      linked_capture_id TEXT,
+      confidence REAL NOT NULL,
+      created_at_ms INTEGER NOT NULL,
+      updated_at_ms INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS sync_outbox (
+      id TEXT PRIMARY KEY NOT NULL,
+      idempotency_key TEXT NOT NULL UNIQUE,
+      entity_type TEXT NOT NULL,
+      entity_id TEXT NOT NULL,
+      expected_version INTEGER NOT NULL,
+      payload_json TEXT NOT NULL,
+      status TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      last_error TEXT,
+      created_at_ms INTEGER NOT NULL,
+      updated_at_ms INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS local_identity (
+      local_id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL
+    );
+  `);
+
+  // Safe migrations for existing devices
+  const safeAlters = [
+    `ALTER TABLE local_friends ADD COLUMN claimed_at_ms INTEGER;`,
+    `ALTER TABLE local_ledger_entries ADD COLUMN base_currency TEXT;`,
+    `ALTER TABLE local_ledger_entries ADD COLUMN recurring_rule_id TEXT;`,
+    `ALTER TABLE local_ledger_entries ADD COLUMN category TEXT;`,
+    `ALTER TABLE local_groups ADD COLUMN group_mode TEXT NOT NULL DEFAULT 'standard';`,
+    `ALTER TABLE local_groups ADD COLUMN trip_currency TEXT;`,
+    // Server row version each local edit expects (Design 2 optimistic updates).
+    `ALTER TABLE local_groups ADD COLUMN version INTEGER NOT NULL DEFAULT 1;`,
+    `ALTER TABLE local_group_members ADD COLUMN version INTEGER NOT NULL DEFAULT 1;`,
+    `ALTER TABLE local_friends ADD COLUMN version INTEGER NOT NULL DEFAULT 1;`,
+    `ALTER TABLE local_friends ADD COLUMN removed_at_ms INTEGER;`,
+  ];
+  for (const sql of safeAlters) {
+    try {
+      await db.execAsync(sql);
+    } catch {
+      // Column already exists
+    }
+  }
+}
+
+export async function getLocalDb(): Promise<SQLite.SQLiteDatabase> {
+  if (!dbPromise) {
+    dbPromise = (async () => {
+      const key = await getOrCreateDatabaseKey();
+      const db = await SQLite.openDatabaseAsync('divitap_local.db');
+      await db.execAsync(`PRAGMA key = '${key}';`);
+      await initSchema(db);
+      return db;
+    })();
+  }
+  return dbPromise;
+}

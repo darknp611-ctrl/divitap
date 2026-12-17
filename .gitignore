@@ -17,3 +17,10 @@ supabase/.branches/
 *.keystore
 *.jks
 ~$*.docx
+
+# Local tooling: graphify map and EGM working drafts
+graphify-out/
+.dev/
+
+# Untracked scratch: old build/test output and redesign screenshots
+_attic/

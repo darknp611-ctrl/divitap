@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "description": "Juvaru Phase 0 notification parser fixture corpus (synthetic fixtures explicitly marked).",
+  "description": "DiviTap Phase 0 notification parser fixture corpus (synthetic fixtures explicitly marked).",
   "fixtures": [
     {
       "id": "gw-usd-posted-1",

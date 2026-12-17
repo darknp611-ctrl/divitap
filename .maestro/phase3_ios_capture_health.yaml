@@ -1,16 +1,27 @@
-appId: com.juvaru.app
+appId: com.divitap.app
 tags:
   - full
   - phase3
 ---
 - launchApp:
     clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-skip-btn"
+    timeout: 30000
+- tapOn:
+    id: "onboarding-skip-btn"
+- tapOn:
+    id: "welcome-continue-offline-btn"
 - assertVisible:
-    id: "juvaru-home-screen"
+    id: "divitap-home-screen"
 - tapOn:
     id: "nav-tab-settings"
 - assertVisible:
     id: "settings-screen"
+- tapOn:
+    id: "settings-expand-all-btn"
+    optional: true
 - tapOn:
     id: "settings-capture-health-btn"
 - assertVisible:
@@ -45,9 +56,12 @@ tags:
 - assertVisible:
     id: "settings-screen"
 - tapOn:
+    id: "settings-expand-all-btn"
+    optional: true
+- tapOn:
     id: "nav-tab-home"
 - assertVisible:
-    id: "juvaru-home-screen"
+    id: "divitap-home-screen"
 - scrollUntilVisible:
     element:
       text: "BLUE BOTTLE COFFEE"
@@ -55,4 +69,5 @@ tags:
 - assertVisible: "BLUE BOTTLE COFFEE"
 - tapOn:
     id: "action-personal-0"
-- assertVisible: "Status: POSTED | Decision: PERSONAL"
+# Handled captures leave the Item box.
+- assertNotVisible: "BLUE BOTTLE COFFEE"

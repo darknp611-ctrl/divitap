@@ -1,9 +1,20 @@
+/** Inserts, then `*_update` rows that change an already-queued or uploaded row by version. */
+export type OutboxEntityType =
+  | 'ledger_entry'
+  | 'personal_entry'
+  | 'group'
+  | 'group_member'
+  | 'friend'
+  | 'group_update'
+  | 'group_member_update'
+  | 'friend_update';
+
 export type OutboxStatus = 'PENDING' | 'IN_FLIGHT' | 'SYNCED' | 'CONFLICT' | 'FAILED';
 
 export interface OutboxMutation<TPayload = unknown> {
   readonly id: string;
   readonly idempotencyKey: string;
-  readonly entityType: 'ledger_entry' | 'personal_entry' | 'group' | 'friend';
+  readonly entityType: OutboxEntityType;
   readonly entityId: string;
   readonly expectedVersion: number;
   readonly payload: TPayload;
@@ -34,7 +45,7 @@ export function enqueueOutbox<TPayload>(
 }
 
 export interface SyncTransportResult {
-  readonly status: 'APPLIED' | 'DUPLICATE_IDEMPOTENCY' | 'CONFLICT' | 'TRANSIENT_ERROR';
+  readonly status: 'APPLIED' | 'DUPLICATE_IDEMPOTENCY' | 'CONFLICT' | 'TRANSIENT_ERROR' | 'PERMANENT_ERROR';
   readonly serverVersion?: number;
   readonly errorMessage?: string;
 }
@@ -60,6 +71,14 @@ export function reconcileOutboxItem<TPayload>(
         lastError: transportResult.errorMessage ?? `Version conflict (server=${transportResult.serverVersion})`,
         updatedAtMs: nowMs,
       };
+    case 'PERMANENT_ERROR':
+      return {
+        ...item,
+        status: 'FAILED',
+        attempts: item.attempts + 1,
+        lastError: transportResult.errorMessage ?? 'Rejected by the server',
+        updatedAtMs: nowMs,
+      };
     case 'TRANSIENT_ERROR':
       return {
         ...item,
@@ -69,6 +88,23 @@ export function reconcileOutboxItem<TPayload>(
         updatedAtMs: nowMs,
       };
   }
+}
+
+/** Postgres codes meaning the row itself is malformed, so retrying can never succeed. */
+const PERMANENT_DB_CODES = new Set(['22P02', '23502', '23514']);
+
+/**
+ * Maps a Postgres/PostgREST error to a transport result.
+ * 23505 = already uploaded. 23503 (parent group/friend not on the server yet) and 42501 (RLS: not a member yet)
+ * are retried later because they can clear once the parent syncs.
+ */
+export function classifySyncError(code: string | undefined, message: string, serverVersion?: number): SyncTransportResult {
+  if (code === '23505') return { status: 'DUPLICATE_IDEMPOTENCY', serverVersion };
+  if (code && PERMANENT_DB_CODES.has(code)) return { status: 'PERMANENT_ERROR', errorMessage: message };
+  if (code === '23503' || code === '42501') {
+    return { status: 'TRANSIENT_ERROR', errorMessage: `Waiting for its group or friend to sync (${code})` };
+  }
+  return { status: 'TRANSIENT_ERROR', errorMessage: message };
 }
 
 /**

@@ -1,3 +1,5 @@
+import { currencyExponent, parseAmountToMinor } from './money';
+
 export type CaptureStatus =
   | 'DETECTED'
   | 'PENDING'
@@ -7,11 +9,25 @@ export type CaptureStatus =
 
 export type UserDecision = 'UNREVIEWED' | 'SHARED' | 'PERSONAL' | 'IGNORED';
 
+export type CaptureDebugOutcome = 'PARSED' | 'NEEDS_DETAILS' | 'IGNORED' | 'DUPLICATE';
+
+export interface NotificationDebugLogEntry {
+  readonly id: string;
+  readonly timestampMs: number;
+  readonly packageName: string;
+  readonly channelId?: string | null;
+  readonly outcome: CaptureDebugOutcome;
+  readonly reason: string;
+  readonly summary: string;
+}
+
 export interface NotificationInput {
   readonly packageName: string;
   readonly title: string;
   readonly text: string;
   readonly timestampMs: number;
+  readonly channelId?: string | null;
+  readonly fallbackCurrency?: string;
 }
 
 export interface ParsedCapture {
@@ -24,6 +40,7 @@ export interface ParsedCapture {
   readonly confidence: number;
   readonly fingerprint: string;
   readonly timestampMs: number;
+  readonly needsDetails?: boolean;
 }
 
 export type ParseResult =
@@ -50,11 +67,14 @@ export interface CaptureRecord {
   readonly confidence: number;
   readonly createdAtMs: number;
   readonly updatedAtMs: number;
+  readonly needsDetails?: boolean;
 }
 
 export const DEFAULT_WALLET_ALLOWLIST = new Set<string>([
   'com.google.android.apps.walletnfcrel',
+  'com.google.android.gms',
   'com.samsung.android.spay',
+  'com.scotiabank.banking',
   'com.paypal.android.p2pmobile',
   'com.chase.sig.android',
   'net.bnpparibas.mescomptes',
@@ -95,17 +115,21 @@ const AMOUNT_PATTERNS: ReadonlyArray<{
   readonly regex: RegExp;
   readonly defaultCurrency?: string;
 }> = [
-  // e.g. CA$28.40, US$14.50, $14.50, £6.80, €18.50
+  // e.g. CA$28.40, US$14.50, $14.50, £6.80, €18.50, $1,234.56 (thousands separators allowed)
   {
-    regex: /(CA\$|CAD|US\$|USD|\$|£|GBP|€|EUR)\s*([0-9]+(?:[.,][0-9]{2}))/i,
+    regex: /(CA\$|CAD|US\$|USD|\$|£|GBP|€|EUR)\s*([0-9]{1,3}(?:[.,\u00a0\u202f][0-9]{3})+(?:[.,][0-9]{2})?|[0-9]+(?:[.,][0-9]{2}))/i,
   },
   // e.g. 18,50 € or 42,90 $ CAD or 12,00 EUR
   {
-    regex: /([0-9]+(?:[.,][0-9]{2}))\s*(€|EUR|£|GBP|\$\s*CAD|CAD|\$|USD)/i,
+    regex: /([0-9]{1,3}(?:[.,\u00a0\u202f][0-9]{3})+(?:[.,][0-9]{2})?|[0-9]+(?:[.,][0-9]{2}))\s*(€|EUR|£|GBP|\$\s*CAD|CAD|\$|USD)/i,
   },
 ];
 
-function resolveCurrency(symbolOrCode: string, fullText: string): string {
+function resolveCurrency(
+  symbolOrCode: string,
+  fullText: string,
+  fallbackCurrency = 'USD'
+): string {
   const token = symbolOrCode.trim().toUpperCase();
   if (token === 'CA$' || token === 'CAD' || token === '$ CAD') return 'CAD';
   if (token === 'US$' || token === 'USD') return 'USD';
@@ -113,16 +137,11 @@ function resolveCurrency(symbolOrCode: string, fullText: string): string {
   if (token === '£' || token === 'GBP') return 'GBP';
   if (token === '$') {
     if (/\bCAD\b/i.test(fullText)) return 'CAD';
-    return 'USD';
+    return fallbackCurrency.trim().toUpperCase() || 'USD';
   }
-  return 'USD';
+  return fallbackCurrency.trim().toUpperCase() || 'USD';
 }
 
-function parseAmountMinor(rawAmount: string): number {
-  const normalized = rawAmount.replace(',', '.');
-  const [wholePart, fracPart = '00'] = normalized.split('.');
-  return Number.parseInt(wholePart, 10) * 100 + Number.parseInt(fracPart.padEnd(2, '0').slice(0, 2), 10);
-}
 
 function detectStatus(text: string): CaptureStatus {
   if (/\b(refund|refunded|remboursement)\b/i.test(text)) return 'REFUNDED';
@@ -145,7 +164,10 @@ function cleanMerchant(raw: string): string {
     .trim();
 }
 
-function extractMerchant(text: string): string {
+const GENERIC_TITLE_PATTERN =
+  /^(?:google wallet|samsung wallet|samsung pay|paypal|chase|bnp paribas|rbc mobile|scotiabank|simplycash|payment|notification)$/i;
+
+function extractMerchant(text: string, title = ''): string {
   const patterns = [
     /\b(?:at|chez|reçu de|from|to)\s+([A-Za-zÀ-ÖØ-öø-ÿ][A-Za-z0-9À-ÖØ-öø-ÿ'&.\- ]{1,45})/i,
     /\bwith\s+(?!visa\b|mastercard\b|amex\b|card\b|carte\b)([A-Za-zÀ-ÖØ-öø-ÿ][A-Za-z0-9À-ÖØ-öø-ÿ'&.\- ]{1,45})/i,
@@ -157,6 +179,32 @@ function extractMerchant(text: string): string {
       if (cleaned.length > 0) return cleaned;
     }
   }
+
+  // Real Samsung Wallet / wallet tap format: "GOOGLE SERVICES $31.64"
+  const beforeAmount = text.match(
+    /^([A-Za-zÀ-ÖØ-öø-ÿ][A-Za-z0-9À-ÖØ-öø-ÿ'&.\- ]{1,45}?)\s+(?:CA\$|CAD|US\$|USD|\$|£|GBP|€|EUR)\s*[0-9]+(?:[.,][0-9]{2})/i
+  );
+  if (beforeAmount) {
+    const cleaned = cleanMerchant(beforeAmount[1]);
+    if (cleaned.length > 0 && !/^(?:total|amount|paid|spent|purchase)$/i.test(cleaned)) {
+      return cleaned;
+    }
+  }
+
+  // Wallet format with amount first: "$14.50 • Trader Joe's" or "$14.50 - Merchant"
+  const afterAmount = text.match(
+    /(?:CA\$|CAD|US\$|USD|\$|£|GBP|€|EUR)\s*[0-9]+(?:[.,][0-9]{2})\s*(?:[-•|:]|\bat\b)\s*([A-Za-zÀ-ÖØ-öø-ÿ][A-Za-z0-9À-ÖØ-öø-ÿ'&.\- ]{1,45})/i
+  );
+  if (afterAmount) {
+    const cleaned = cleanMerchant(afterAmount[1]);
+    if (cleaned.length > 0) return cleaned;
+  }
+
+  const trimmedTitle = title.trim();
+  if (trimmedTitle && !GENERIC_TITLE_PATTERN.test(trimmedTitle) && !/\bcard\b/i.test(trimmedTitle)) {
+    return trimmedTitle.slice(0, 45);
+  }
+
   return 'Unknown Merchant';
 }
 
@@ -190,6 +238,14 @@ export function parseNotification(
     return { shouldCapture: false, reason: 'not-allowlisted' };
   }
 
+  if (
+    input.packageName === 'com.google.android.gms' &&
+    input.channelId &&
+    !/pay|wallet|gpay/i.test(input.channelId)
+  ) {
+    return { shouldCapture: false, reason: 'non-payment' };
+  }
+
   const combined = `${input.title} ${input.text}`.trim();
   for (const rule of NEGATIVE_RULES) {
     if (rule.pattern.test(combined)) {
@@ -197,40 +253,54 @@ export function parseNotification(
     }
   }
 
-  if (!PAYMENT_CUE_PATTERN.test(input.text)) {
-    return { shouldCapture: false, reason: 'non-payment' };
-  }
-
+  const fallbackCurrency = input.fallbackCurrency ?? 'USD';
   let amountMinor: number | null = null;
-  let currency = 'USD';
+  let currency = fallbackCurrency.toUpperCase();
 
-  for (const { regex } of AMOUNT_PATTERNS) {
-    const m = input.text.match(regex);
-    if (m) {
-      const firstIsAmount = /^[0-9]/.test(m[1]);
-      const rawAmount = firstIsAmount ? m[1] : m[2];
-      const rawCurrency = firstIsAmount ? m[2] : m[1];
-      amountMinor = parseAmountMinor(rawAmount);
-      currency = resolveCurrency(rawCurrency, input.text);
-      break;
+  for (const source of [input.text, combined]) {
+    for (const { regex } of AMOUNT_PATTERNS) {
+      const m = source.match(regex);
+      if (m) {
+        const firstIsAmount = /^[0-9]/.test(m[1]);
+        const rawAmount = firstIsAmount ? m[1] : m[2];
+        const rawCurrency = firstIsAmount ? m[2] : m[1];
+        currency = resolveCurrency(rawCurrency, source, fallbackCurrency);
+        amountMinor = parseAmountToMinor(rawAmount, { exponent: currencyExponent(currency) });
+        break;
+      }
     }
+    if (amountMinor !== null) break;
   }
 
-  if (amountMinor === null || amountMinor <= 0) {
+  const hasCue = PAYMENT_CUE_PATTERN.test(combined);
+  if ((amountMinor === null || amountMinor <= 0) && !hasCue) {
     return { shouldCapture: false, reason: 'non-payment' };
   }
 
-  const merchant = extractMerchant(input.text);
-  const cardLast4 = extractCardLast4(input.text);
-  const status = detectStatus(input.text);
-  const confidence =
-    (merchant !== 'Unknown Merchant' ? 0.5 : 0.25) +
-    (cardLast4 !== null ? 0.25 : 0.15) +
-    0.25;
+  const resolvedAmount = amountMinor !== null && amountMinor > 0 ? amountMinor : 0;
+  let merchant = extractMerchant(input.text, input.title);
+  let needsDetails = resolvedAmount <= 0 || merchant === 'Unknown Merchant';
+  if (merchant === 'Unknown Merchant') {
+    merchant = 'Needs details';
+    needsDetails = true;
+  }
+
+  const cardLast4 = extractCardLast4(combined);
+  const status = detectStatus(combined);
+  const confidence = needsDetails
+    ? 0.45
+    : Math.min(
+        1,
+        Number(
+          ((merchant !== 'Needs details' ? 0.5 : 0.25) +
+            (cardLast4 !== null ? 0.25 : 0.15) +
+            0.25).toFixed(2)
+        )
+      );
 
   const fingerprint = computeFingerprint({
     cardLast4,
-    amountMinor,
+    amountMinor: resolvedAmount,
     currency,
     merchant,
     timestampMs: input.timestampMs,
@@ -240,14 +310,15 @@ export function parseNotification(
     shouldCapture: true,
     capture: {
       sourcePackage: input.packageName,
-      amountMinor,
+      amountMinor: resolvedAmount,
       currency,
       merchant,
       cardLast4,
       status,
-      confidence: Math.min(1, Number(confidence.toFixed(2))),
+      confidence,
       fingerprint,
       timestampMs: input.timestampMs,
+      needsDetails,
     },
   };
 }

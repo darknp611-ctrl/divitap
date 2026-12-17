@@ -1,0 +1,53 @@
+JUVARU: CANDIDATE CONCEPTS (Phase 2.1)                 OWNER DECISION REQUIRED BEFORE PHASE 2.2
+
+Both concepts fix the same problems (baseline-problem-space.txt): + add button in the thumb zone,
+recent activity on Home, one money row everywhere (sign + colour + "owes you"/"you owe"), Add expense
+with a big amount and Save pinned at the bottom, plain-English copy, defects D1-D4 fixed.
+They differ in how loud the colour is. Contrast numbers below are measured (WCAG formula).
+
+Brand colours the owner gave: Spring green #2DFA7C, Amaranth #DD214A, Electric aqua #7DF9FF.
+  On light background #F6F6F3:  green 1.29  amaranth 4.42  aqua 1.15   (text needs 4.5)
+  On dark background  #0E0F12:  green 13.8  amaranth 4.01  aqua 15.4
+  So on light, green and aqua can only be fills with dark text; amaranth needs a slightly darker
+  shade for small text. On dark, green and aqua work as text; amaranth needs a lighter shade.
+
+------------------------------------------------------------------------------------------
+CONCEPT A - "LEDGER"  (quiet, exact)
+  Intent: trust through restraint. The chrome is neutral; colour appears only on money and capture.
+  Words: calm (nothing competes with the number), exact (tabular figures, aligned columns),
+         warm (paper-tinted neutrals, friendly copy).
+  Composition: balance as a large figure on plain surface; recent activity as a ledger list; + button
+               bottom right; cards lose borders and become grouped list sections.
+  Signal: ink blue stays the action colour (buttons, logo). Green = owed to you, amaranth = you owe,
+          aqua dot = captured automatically. On light the green/red are deep shades for text, with the
+          bright brand colours as small pills; on dark the bright colours are the text.
+  Pros: easiest to read for hours; least risk; logo and app icon unchanged; fastest to build.
+  Cons: the new brand colours are small; looks like a well-made utility, not a showpiece.
+
+------------------------------------------------------------------------------------------
+CONCEPT B - "PULSE"  (bold, colourful)
+  Intent: money feels alive. The balance card is a coloured hero; the brand colours are big fills.
+  Words: bright (saturated fills, dark-first), quick (big + button, one-tap actions),
+         friendly (avatars, icons on every row).
+  Composition: Home opens with a full-width balance card filled green when you are owed, amaranth
+               when you owe, ink when settled; a strip of the 3 most-used groups; recent activity with
+               avatars and category icons; aqua + button. (Builds on the parked branch
+               phase/3-home-redesign-wip.)
+  Signal: aqua becomes the brand and action colour (+ button, selected tab, primary buttons with dark
+          ink text); green and amaranth fill the hero card and pills; icons on rows and buttons.
+  Pros: memorable, matches "bold and colourful"; the brand colours carry the identity.
+  Cons: more work (new icon set on rows, hero states, new app icon/logo if aqua is the brand);
+        large bright fills are tiring in light mode and need careful dark ink; higher review risk.
+
+------------------------------------------------------------------------------------------
+HYBRID (my recommendation)  A's quiet chrome everywhere + B's coloured hero balance card and aqua
+  + button on Home only. One loud moment, everything else calm. Ink blue stays for other buttons.
+
+OWNER DECISIONS NEEDED
+  1. Concept: A, B or Hybrid.
+  2. Electric aqua hex: you chose #7DF9FF earlier; the redesign prompt suggests #1DE9B6.
+     #7DF9FF is lighter and softer; #1DE9B6 is greener and slightly stronger on light (1.57 vs 1.15),
+     but both need dark text on light backgrounds.
+  3. Execution path after specs: full redesign of all screens, or pilot (Home + Add expense) first.
+
+I will not start Phase 2.2 (design system spec) until decision 1 is made.

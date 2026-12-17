@@ -1,0 +1,39 @@
+# Releasing DiviTap to Google Play
+
+## How builds and updates work
+- Builds run on Expo (EAS Build), project `@divitap/divitap`. Expo keeps the Android signing key; it is the
+  upload key for Play too, so there is no keystore file or password to look after. Commands run from `apps/mobile`.
+- Over-the-air updates come from EAS Update, channel `production`. A phone downloads a new update when the app
+  opens and uses it from the next launch.
+- An update only reaches builds with the same `expo.version` in `app.json` (runtime policy `appVersion`).
+
+## Ship a fix to everyone (JavaScript only: screens, text, logic)
+`npx eas-cli update --channel production --environment production --message "what changed"`
+
+## Ship a native change (Kotlin, notification layout, new native library, app.json plugins)
+1. Raise `expo.version` in `app.json` (for example 0.1.0 to 0.2.0) and `android.versionCode` by one.
+2. Friends' APK: `npx eas-cli build -p android --profile preview` and share the download link.
+3. Play Store bundle: `npx eas-cli build -p android --profile production`.
+Phones still on the old version keep running it until they install the new build.
+
+## Play Store, first time
+1. In Play Console create the app, choose **Play App Signing**, and upload the first bundle from the
+   `production` profile (`npx eas-cli submit -p android` can upload it once a Play service account is set up).
+2. Turn on GitHub Pages for the `/docs` folder of `main`. Your policy URLs become `.../PRIVACY_POLICY` and
+   `.../DELETE_ACCOUNT`; use them in Play Console.
+3. Replace every `[SUPPORT EMAIL: fill in before publishing]` in `docs/` with a real address.
+4. Phones that installed the APK must uninstall it once before installing from Play (Play re-signs the app).
+
+## Supabase before going live
+- Apply all migrations including `20261208000005_api_grants_and_account_deletion.sql`.
+- Dashboard: **Settings > API > Exposed schemas** must include `divitap`. Add `divitap://reset-password` and `divitap://auth-callback` to **Auth > URL Configuration > Redirect URLs**, set the real Site URL, and turn on **Confirm email** (Design 4 handles the check-email step).
+- Hosted projects require email confirmation by default; the sign-up screen must tell people to check their inbox.
+- Database > Extensions: enable `pg_cron` before applying migration 008 (it schedules the daily cleanup of expired invitations). Check `select * from cron.job` afterwards.
+
+## Play Console checklist
+- Store listing: icon 512x512 and feature graphic 1024x500 are in `design/store/` (review them). Add at least 2 phone screenshots.
+- Short description (80 chars max), draft: `Split bills and track spending. Payments are captured as you pay.`
+- App content: Data safety (use `PLAY_STORE_DECLARATIONS.md`), Financial features declaration (Finance category), content rating, target audience, privacy policy URL, account deletion URL.
+- Testing: new personal developer accounts must run a closed test with enough opted-in testers for the required period before they can apply for production. Check the current numbers in Play Console, recruit testers early, and upload the first `bundleRelease` to the closed track, not production.
+- Before submitting: host `PRIVACY_POLICY.md` and `DELETE_ACCOUNT.md` (GitHub Pages or any public URL) and fill in the support email in both.
+- Target API: React Native 0.88 targets API 36.

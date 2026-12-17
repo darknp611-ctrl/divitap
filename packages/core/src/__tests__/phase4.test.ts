@@ -177,8 +177,20 @@ describe('Phase 4 employer reimbursement CSV and PDF reports', () => {
     const pdfRes = generateReimbursementPdf(samplePersonal, '2026-12', 'Alice Demo');
     expect(pdfRes.itemCount).toBe(1);
     expect(pdfRes.pdfContent.startsWith('%PDF-1.4\n')).toBe(true);
-    expect(pdfRes.pdfContent).toContain('Juvaru Employer Reimbursement Report - 2026-12');
+    expect(pdfRes.pdfContent).toContain('DiviTap Employer Reimbursement Report - 2026-12');
     expect(pdfRes.pdfContent).toContain('TOTAL \\(USD\\): 15.99 USD');
     expect(pdfRes.pdfContent.trimEnd().endsWith('%%EOF')).toBe(true);
+  });
+
+  it('places the decimal point by currency: JPY has none, KWD has three', () => {
+    const base = samplePersonal.find((e) => e.isReimbursable)!;
+    const entries = [
+      { ...base, id: 'jpy', amountMinor: 1200, currency: 'JPY', reimbursementStatus: 'awaiting_payment' as const },
+      { ...base, id: 'kwd', amountMinor: 1250, currency: 'KWD', reimbursementStatus: 'awaiting_payment' as const },
+    ];
+    const csv = generateReimbursementCsv(entries, base.monthKey).csv;
+    expect(csv).toContain(',1200,JPY');
+    expect(csv).toContain(',1.250,KWD');
+    expect(generateReimbursementPdf(entries, base.monthKey, 'A').pdfContent).toContain('TOTAL \\(JPY\\): 1200 JPY');
   });
 });

@@ -1,5 +1,5 @@
 param(
-    [string]$AvdName = "juvaru_test",
+    [string]$AvdName = "divitap_test",
     [int]$TimeoutSeconds = 180,
     [switch]$Headless
 )

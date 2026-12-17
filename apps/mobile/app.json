@@ -1,19 +1,31 @@
 {
   "expo": {
-    "name": "Juvaru",
-    "slug": "juvaru",
+    "name": "DiviTap",
+    "slug": "divitap",
+    "scheme": "divitap",
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "com.juvaru.app"
+      "supportsTablet": false,
+      "bundleIdentifier": "com.divitap.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
-      "package": "com.juvaru.app",
+      "package": "com.divitap.app",
+      "versionCode": 1,
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT"
+      ],
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#40D8EC",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -24,14 +36,48 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "./plugins/withJuvaruCapture",
+      "./plugins/withDiviTapCapture",
       [
         "expo-sqlite",
         {
           "useSQLCipher": true
         }
       ],
-      "expo-secure-store"
-    ]
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "DiviTap reads receipt photos you choose, only on this device.",
+          "cameraPermission": "DiviTap uses the camera only when you scan a receipt total.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220,
+          "backgroundColor": "#40D8EC",
+          "dark": {
+            "image": "./assets/splash-icon-dark.png",
+            "backgroundColor": "#40D8EC"
+          }
+        }
+      ]
+    ],
+    "owner": "divitap",
+    "extra": {
+      "eas": {
+        "projectId": "d4d2ee75-2d9a-485d-89d6-94197846ff1b"
+      }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/d4d2ee75-2d9a-485d-89d6-94197846ff1b",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }

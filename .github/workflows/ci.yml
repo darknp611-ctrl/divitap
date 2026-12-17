@@ -2,9 +2,13 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'phase/**']
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   checks:
@@ -37,6 +41,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Documentation links
+        run: npm run docs:check
+
       - name: Typecheck
         run: npm run typecheck
 
@@ -54,6 +61,8 @@ jobs:
   android-debug-apk:
     runs-on: ubuntu-latest
     needs: checks
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
@@ -92,6 +101,8 @@ jobs:
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: juvaru-debug-apk
+          name: divitap-debug-apk
           path: apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          # Debug builds accept test notifications; keep them short-lived and out of public releases.
+          retention-days: 7

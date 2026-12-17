@@ -1,0 +1,53 @@
+JUVARU: VISUAL PATTERNS (Phase 1.4)        evidence: 28 phone screenshots in .dev/redesign/baseline/
+                                           (sheet-light.png, sheet-dark.png) + design/tokens.json
+
+SCREENSHOT LIMITS
+  - Onboarding guide and Welcome appear before the theme can be switched; they show the phone's
+    system theme (dark), so there is no light version.
+  - Light "group detail" and "add expense" have another app's notification banner over the header.
+  - Settings is captured mid-scroll.
+
+1. CORNER RADIUS   tokens: 8 / 12 / 16 / pill
+   Cards 16, inputs 12, buttons ~12, chips pill, avatar circle. Consistent. Four screens add
+   one-off radii (7, 18, 20, 24) in Home, Onboarding and Insights.
+
+2. ELEVATION
+   Cards are flat surfaces with a hairline border; no visible shadow in either theme.
+   Hierarchy comes only from card titles, so every card has equal weight.
+
+3. MONEY COLOURS
+   Green (+CAD 56.40, "owed to you") on Home and Groups list only.
+   Group detail debts, settle up, expense detail, friends and personal show amounts in plain text:
+   "Sam pays You  CAD 28.20" has no colour or sign telling whose side it is.
+   Red is defined but never seen in these screenshots (nobody owed money in the seed data).
+
+4. TYPOGRAPHY   one family (system: Roboto on Android), sizes 32/22/18/16/13, weights 400-600
+   Card titles (22) are as large as screen titles on pushed screens, so a screen of cards reads as
+   many headings. Tab screens use a 32 title. Header titles truncate on two screens
+   ("Capture Health & Diagnos...", "Payment Capture Privacy ...").
+
+5. SPACING   tokens 4/8/16/24/32/48
+   Card padding 16-24, gap between cards ~16. Even and on-grid. Dense chip walls (14 currencies)
+   make Add expense and Settle up the longest screens: Save is below the fold.
+
+6. BUTTONS
+   Four looks: filled blue (Add expense, Create account), grey filled (Sync changes, Settle up,
+   Post comment), outline pill chips, text links. Disabled buttons (Create group, Add friend,
+   Sign in) are grey filled, so they look like the grey active buttons next to them.
+
+7. ICONS
+   Line icons in the tab bar (one set). Elsewhere almost none: rows, cards and buttons are text only.
+
+8. COPY TONE
+   Engineering words reach users: "Edit (New Record)", "Delete Expense (Append-Only)",
+   "ANDROID • NEEDS_SETUP", "AppIntent: RecordJuvaruPaymentIntent", "Signed Parser Config Version v0",
+   "Version 1", "Theme: light". Title Case everywhere.
+
+9. DIRECTION
+   Labels left, amounts right, consistently. Arabic now flips this (not yet screenshotted).
+
+DEFECTS SEEN (not style; real bugs to fix in any concept)
+  D1 Expense detail lists two members as raw ids ("4690127a-9a82-...") instead of Sam and Priya.
+  D2 Personal shows "Personal Budget (CAD)" twice.
+  D3 "You (You)" in who-paid / who-received chips.
+  D4 Insights trend chart: one bar, three empty months drawn as dashes.

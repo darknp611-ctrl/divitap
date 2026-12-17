@@ -1,15 +1,16 @@
-appId: com.juvaru.app
+appId: com.divitap.app
 tags:
   - capture
 ---
 - launchApp
 - assertVisible:
-    id: "juvaru-home-screen"
+    id: "divitap-home-screen"
 - assertVisible:
     id: "notification-access-status"
-- tapOn:
-    id: "refresh-inbox-btn"
+- swipe:
+    direction: DOWN
 - assertVisible: "Sweetgreen"
 - tapOn:
     id: "action-personal-0"
-- assertVisible: "Status: POSTED | Decision: PERSONAL"
+# Handled captures leave the Item box.
+- assertNotVisible: "Sweetgreen"

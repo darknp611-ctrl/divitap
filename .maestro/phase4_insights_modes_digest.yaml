@@ -1,12 +1,20 @@
-appId: com.juvaru.app
+appId: com.divitap.app
 tags:
   - full
   - phase4
 ---
 - launchApp:
     clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-skip-btn"
+    timeout: 15000
+- tapOn:
+    id: "onboarding-skip-btn"
+- tapOn:
+    id: "welcome-continue-offline-btn"
 - assertVisible:
-    id: "juvaru-home-screen"
+    id: "divitap-home-screen"
 - tapOn:
     id: "nav-tab-personal"
 - assertVisible:
@@ -80,6 +88,8 @@ tags:
 - assertVisible:
     id: "groups-screen"
 - tapOn:
+    id: "groups-new-open-btn"
+- tapOn:
     id: "group-name-input"
 - inputText: "Paris Trip"
 - hideKeyboard
@@ -108,6 +118,8 @@ tags:
     id: "group-item-0"
 - assertVisible:
     id: "group-detail-screen"
+- tapOn:
+    id: "group-tab-settings"
 - assertVisible:
     id: "group-trip-summary"
 - tapOn:
@@ -115,11 +127,14 @@ tags:
 - assertVisible:
     id: "group-household-summary"
 - tapOn:
-    id: "screen-back-btn"
+    id: "group-detail-back-btn"
 - tapOn:
     id: "nav-tab-settings"
 - assertVisible:
     id: "settings-screen"
+- tapOn:
+    id: "settings-expand-all-btn"
+    optional: true
 - scrollUntilVisible:
     element:
       id: "settings-digest-toggle"
@@ -134,7 +149,7 @@ tags:
 - tapOn:
     id: "nav-tab-home"
 - assertVisible:
-    id: "juvaru-home-screen"
+    id: "divitap-home-screen"
 - scrollUntilVisible:
     element:
       id: "home-digest-card"

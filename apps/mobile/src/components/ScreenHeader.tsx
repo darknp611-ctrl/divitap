@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ArrowLeft } from 'lucide-react-native';
-import { tokens, useTheme } from '@juvaru/ui';
+import { tokens, useTheme } from '@divitap/ui';
 
 export interface ScreenHeaderProps {
   title: string;
@@ -15,7 +15,7 @@ export function ScreenHeader({ title, subtitle, onBack, right, testID }: ScreenH
   const { colors } = useTheme();
 
   return (
-    <View style={[styles.row, { borderBottomColor: colors.border }]} testID={testID}>
+    <View style={styles.row} testID={testID}>
       {onBack ? (
         <Pressable
           accessibilityRole="button"
@@ -31,7 +31,10 @@ export function ScreenHeader({ title, subtitle, onBack, right, testID }: ScreenH
         </Pressable>
       ) : null}
       <View style={styles.titleWrap}>
-        <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+        <Text
+          style={[styles.title, onBack ? null : styles.titleLarge, { color: colors.text }]}
+          numberOfLines={1}
+        >
           {title}
         </Text>
         {subtitle ? (
@@ -50,14 +53,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: tokens.spacing.lg,
-    paddingVertical: tokens.spacing.md,
-    borderBottomWidth: 1,
+    paddingTop: tokens.spacing.lg,
+    paddingBottom: tokens.spacing.md,
     gap: tokens.spacing.md,
   },
   backBtn: {
-    minWidth: 48,
-    minHeight: 48,
-    borderRadius: tokens.radius.sm,
+    minWidth: 44,
+    minHeight: 44,
+    borderRadius: tokens.radius.pill,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -68,6 +71,10 @@ const styles = StyleSheet.create({
   title: {
     fontSize: tokens.typography.sizes.title,
     fontWeight: tokens.typography.weights.bold,
+  },
+  titleLarge: {
+    fontSize: tokens.typography.sizes.display,
+    letterSpacing: -0.5,
   },
   subtitle: {
     fontSize: tokens.typography.sizes.caption,

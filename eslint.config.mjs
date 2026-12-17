@@ -34,7 +34,7 @@ export default tseslint.config(
         'error',
         {
           selector: 'Literal[value=/^#[0-9a-fA-F]{3,8}$/]',
-          message: 'Use design tokens from @juvaru/ui instead of hardcoded hex colors.',
+          message: 'Use design tokens from @divitap/ui instead of hardcoded hex colors.',
         },
         {
           selector: 'Property[key.name="fontSize"] > Literal[value=/^\\d+$/]',
@@ -44,10 +44,28 @@ export default tseslint.config(
     },
   },
   {
+    files: ['apps/mobile/src/screens/**/*.{ts,tsx}', 'apps/mobile/src/components/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/data/supabaseClient', '**/data/localDb', '**/data/local/*', '**/data/syncRunner'],
+              allowTypeImports: true,
+              message: 'Screens and components reach data through ../data/repository (types may come from localDb).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['scripts/*.mjs'],
     languageOptions: {
       globals: {
         console: 'readonly',
+        process: 'readonly',
       },
     },
   },

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { addMoney, createMoney, subtractMoney } from '../money';
+import {
+  addMoney,
+  createMoney,
+  detectDeviceDefaultCurrency,
+  subtractMoney,
+} from '../money';
 
 describe('money', () => {
   it('enforces integer minor units and 3-letter ISO currency codes', () => {
@@ -28,5 +33,12 @@ describe('money', () => {
         }
       )
     );
+  });
+
+  it('detects default home currency from device locale', () => {
+    expect(detectDeviceDefaultCurrency('en-CA')).toBe('CAD');
+    expect(detectDeviceDefaultCurrency('fr-FR')).toBe('EUR');
+    expect(detectDeviceDefaultCurrency('en-GB')).toBe('GBP');
+    expect(detectDeviceDefaultCurrency('en-US')).toBe('USD');
   });
 });

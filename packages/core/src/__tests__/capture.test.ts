@@ -164,4 +164,54 @@ describe('capture state machine and dedup', () => {
     expect(records[1].linkedCaptureId).toBe('cap-1');
     expect(records[0].decision).toBe('PERSONAL');
   });
+
+  it('parses real Samsung Wallet MERCHANT $AMOUNT format, GMS wallet channel, and incomplete captures as needsDetails', () => {
+    const samsungReal = parseNotification({
+      packageName: 'com.samsung.android.spay',
+      title: 'SimplyCash Card from American Express',
+      text: 'GOOGLE SERVICES $31.64',
+      timestampMs: 1_765_160_000_000,
+      fallbackCurrency: 'CAD',
+    });
+    expect(samsungReal.shouldCapture).toBe(true);
+    if (samsungReal.shouldCapture) {
+      expect(samsungReal.capture.amountMinor).toBe(3164);
+      expect(samsungReal.capture.currency).toBe('CAD');
+      expect(samsungReal.capture.merchant).toBe('GOOGLE SERVICES');
+      expect(samsungReal.capture.needsDetails).toBe(false);
+    }
+
+    const gmsNonPay = parseNotification({
+      packageName: 'com.google.android.gms',
+      channelId: 'nearby_sharing_alert',
+      title: 'Quick Share',
+      text: 'Shared $5.00 file note',
+      timestampMs: 1_765_160_100_000,
+    });
+    expect(gmsNonPay).toEqual({ shouldCapture: false, reason: 'non-payment' });
+
+    const incomplete = parseNotification({
+      packageName: 'com.scotiabank.banking',
+      title: 'Scotiabank',
+      text: 'Purchase transaction approved at Costco Wholesale',
+      timestampMs: 1_765_160_200_000,
+      fallbackCurrency: 'CAD',
+    });
+    expect(incomplete.shouldCapture).toBe(true);
+    if (incomplete.shouldCapture) {
+      expect(incomplete.capture.merchant).toBe('Costco Wholesale');
+      expect(incomplete.capture.amountMinor).toBe(0);
+      expect(incomplete.capture.needsDetails).toBe(true);
+    }
+  });
+});
+
+describe('capture amounts with thousands separators', () => {
+  const parse = (text: string) =>
+    parseNotification({ packageName: 'com.google.android.apps.walletnfcrel', title: 'Paid', text, timestampMs: 0 });
+  it('reads $1,234.56 and 1.234,56 € in full instead of the first digits', () => {
+    expect(parse('You paid $1,234.56 at Best Buy')).toMatchObject({ shouldCapture: true, capture: { amountMinor: 123456 } });
+    expect(parse('Zahlung 1.234,56 € bei MediaMarkt')).toMatchObject({ shouldCapture: true, capture: { amountMinor: 123456 } });
+    expect(parse('You paid $14.50 at Cafe')).toMatchObject({ capture: { amountMinor: 1450 } });
+  });
 });

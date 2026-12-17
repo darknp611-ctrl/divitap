@@ -1,21 +1,24 @@
 import React, { useMemo, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import {
   evaluateCaptureHealth,
   IOS_SHORTCUT_TEMPLATES,
   parseTotalOnlyReceiptText,
   type ParsedCapture,
-} from '@juvaru/core';
-import { Button, Card, Chip, Input, ListItem, tokens, useTheme } from '@juvaru/ui';
+} from '@divitap/core';
+import { Button, Card, Chip, EmptyState, Input, ListItem, tokens, useTheme } from '@divitap/ui';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { t } from '../i18n';
-import { juvaruCapture } from '../native/juvaruCapture';
+import { divitapCapture } from '../native/divitapCapture';
 import type { AppDataSnapshot } from '../types/navigation';
 import { formatMinorPlain } from '../utils/formatting';
 
 export interface CaptureHealthScreenProps {
   data: AppDataSnapshot;
   onQueueParsedCapture: (parsed: ParsedCapture) => Promise<void>;
+  onToggleAllowlistPkg: (pkg: string, enabled: boolean) => Promise<void>;
+  onClearDebugLogs: () => Promise<void>;
   onRefreshCaptures?: () => Promise<void>;
   onOpenSystemSettings: () => void;
   onBack: () => void;
@@ -35,6 +38,8 @@ const SAMPLE_RECEIPT_TEXT = [
 export function CaptureHealthScreen({
   data,
   onQueueParsedCapture,
+  onToggleAllowlistPkg,
+  onClearDebugLogs,
   onRefreshCaptures,
   onOpenSystemSettings,
   onBack,
@@ -44,6 +49,54 @@ export function CaptureHealthScreen({
   const [scanStatus, setScanStatus] = useState<string | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const allowSet = useMemo(() => new Set(data.allowlist), [data.allowlist]);
+
+  const handlePhotoOcr = async (source: 'camera' | 'gallery') => {
+    setScanError(null);
+    setScanStatus(null);
+    setBusy(true);
+    try {
+      if (source === 'camera') {
+        const perm = await ImagePicker.requestCameraPermissionsAsync();
+        if (!perm.granted) {
+          setScanError('Camera permission is required to photograph a receipt.');
+          return;
+        }
+      } else {
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm.granted) {
+          setScanError('Photo library permission is required to select a receipt.');
+          return;
+        }
+      }
+
+      const picked =
+        source === 'camera'
+          ? await ImagePicker.launchCameraAsync({ quality: 0.7 })
+          : await ImagePicker.launchImageLibraryAsync({ quality: 0.7 });
+
+      if (picked.canceled || picked.assets.length === 0) return;
+
+      const assetUri = picked.assets[0].uri;
+      const res = await divitapCapture.scanReceiptImageUri(assetUri);
+      if (res.ok && res.merchant) {
+        if (onRefreshCaptures) await onRefreshCaptures();
+        setScanStatus(
+          `${res.merchant} • ${res.currency ?? data.homeCurrency} ${formatMinorPlain(
+            res.amountMinor ?? 0,
+            res.currency ?? data.homeCurrency
+          )} — ${t(data.locale, 'receiptScanSuccess')}`
+        );
+      } else {
+        setScanError(`Could not extract receipt total (${res.reason ?? 'no total matched'}).`);
+      }
+    } catch (err) {
+      setScanError(err instanceof Error ? err.message : 'Receipt OCR failed.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const activePlatform: 'ios' | 'android' = Platform.OS === 'ios' ? 'ios' : 'android';
   const health = useMemo(
@@ -73,15 +126,16 @@ export function CaptureHealthScreen({
 
     setBusy(true);
     try {
-      if (Platform.OS === 'android' && juvaruCapture.isAvailable()) {
-        const nativeRes = juvaruCapture.scanReceiptTextTotalOnly(raw);
+      if (Platform.OS === 'android' && divitapCapture.isAvailable()) {
+        const nativeRes = divitapCapture.scanReceiptTextTotalOnly(raw);
         if (nativeRes.ok && nativeRes.amountMinor && nativeRes.currency && nativeRes.merchant) {
           if (onRefreshCaptures) {
             await onRefreshCaptures();
           }
           setScanStatus(
             `${nativeRes.merchant} • ${nativeRes.currency} ${formatMinorPlain(
-              nativeRes.amountMinor
+              nativeRes.amountMinor,
+              nativeRes.currency
             )} — ${t(data.locale, 'receiptScanSuccess')}`
           );
           return;
@@ -104,7 +158,8 @@ export function CaptureHealthScreen({
       await onQueueParsedCapture(parsed.capture);
       setScanStatus(
         `${parsed.capture.merchant} • ${parsed.capture.currency} ${formatMinorPlain(
-          parsed.capture.amountMinor
+          parsed.capture.amountMinor,
+          parsed.capture.currency
         )} — ${t(data.locale, 'receiptScanSuccess')}`
       );
     } finally {
@@ -161,7 +216,7 @@ export function CaptureHealthScreen({
           </Text>
           <View style={styles.chipRow}>
             <Chip
-              label="AppIntent: RecordJuvaruPaymentIntent"
+              label="AppIntent: RecordDiviTapPaymentIntent"
               selected
               testID="ios-intent-chip"
             />
@@ -192,6 +247,25 @@ export function CaptureHealthScreen({
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
             {t(data.locale, 'receiptTotalScanTitle')}
           </Text>
+          <View style={styles.actionsRow}>
+            <Button
+              label={t(data.locale, 'scanReceiptCameraBtn')}
+              variant="secondary"
+              style={styles.flexBtn}
+              disabled={busy}
+              testID="receipt-camera-ocr-btn"
+              onPress={() => void handlePhotoOcr('camera')}
+            />
+            <Button
+              label={t(data.locale, 'scanReceiptGalleryBtn')}
+              variant="secondary"
+              style={styles.flexBtn}
+              disabled={busy}
+              testID="receipt-gallery-ocr-btn"
+              onPress={() => void handlePhotoOcr('gallery')}
+            />
+          </View>
+          <View style={styles.spacer} />
           <Input
             label="Receipt / Share-Sheet Text (discarded immediately)"
             value={receiptText}
@@ -232,6 +306,52 @@ export function CaptureHealthScreen({
             </Text>
           ) : null}
         </Card>
+
+        <Card testID="capture-debug-log-card">
+          <View style={styles.debugHeader}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              {t(data.locale, 'debugLogTitle')} ({data.debugLogs.length})
+            </Text>
+            <Button
+              label={t(data.locale, 'debugClearBtn')}
+              variant="ghost"
+              testID="debug-log-clear-btn"
+              onPress={() => void onClearDebugLogs()}
+            />
+          </View>
+          {data.debugLogs.length === 0 ? (
+            <EmptyState
+              title="No logged alerts yet"
+              description={t(data.locale, 'debugLogEmpty')}
+              testID="debug-log-empty"
+            />
+          ) : (
+            data.debugLogs.map((log, idx) => {
+              const isAllowed = allowSet.has(log.packageName);
+              const timeStr = new Date(log.timestampMs).toLocaleTimeString();
+              return (
+                <ListItem
+                  key={log.id}
+                  title={`${log.outcome} • ${log.packageName}`}
+                  subtitle={`${timeStr}${log.channelId ? ` [${log.channelId}]` : ''} • ${log.reason} • ${log.summary}`}
+                  testID={`debug-log-item-${idx}`}
+                  right={
+                    <Button
+                      label={
+                        isAllowed
+                          ? t(data.locale, 'debugBlockPkgBtn')
+                          : t(data.locale, 'debugAllowPkgBtn')
+                      }
+                      variant="secondary"
+                      testID={`debug-log-toggle-${idx}`}
+                      onPress={() => void onToggleAllowlistPkg(log.packageName, !isAllowed)}
+                    />
+                  }
+                />
+              );
+            })
+          )}
+        </Card>
       </ScrollView>
     </View>
   );
@@ -269,6 +389,12 @@ const styles = StyleSheet.create({
   },
   actionsRow: {
     flexDirection: 'row',
+    gap: tokens.spacing.sm,
+  },
+  debugHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     gap: tokens.spacing.sm,
   },
   flexBtn: {

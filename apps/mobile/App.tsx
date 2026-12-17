@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import {
+  Alert,
+  AppState,
+  Linking,
   Platform,
   SafeAreaView,
   StatusBar as RNStatusBar,
@@ -9,13 +12,23 @@ import {
 } from 'react-native';
 import {
   DEFAULT_EXCHANGE_RATE_MICROS,
-  parseSplitwiseCsv,
+  detectDeviceDefaultCurrency,
+  LOCAL_PLACEHOLDER_USER_ID,
+  parseAuthUrl,
+  parseExpenseCsv,
+  resolveCurrentIdentity,
+  resolveIdFields,
+  resolveClaimedMembers,
+  resolveLedgerEntry,
+  type AuthLink,
   type BudgetRule,
   type CaptureRecord,
   type LedgerEntry,
   type RecurringRule,
-} from '@juvaru/core';
-import { DesignPlayground, ThemeProvider, tokens, useTheme } from '@juvaru/ui';
+} from '@divitap/core';
+import { BottomSheetHost, DesignPlayground, SkeletonLoader, ThemeProvider, tokens, useTheme } from '@divitap/ui';
+import { t, type AppLocale } from './src/i18n';
+import { applyLayoutDirection } from './src/i18n/direction';
 import { BottomNav } from './src/components/BottomNav';
 import {
   addLocalGroupMember,
@@ -23,6 +36,7 @@ import {
   appendLocalPersonalEntry,
   archiveLocalGroup,
   claimLocalFriend,
+  removeLocalFriend,
   createLocalBalanceLink,
   createLocalFriend,
   createLocalGroup,
@@ -30,11 +44,19 @@ import {
   createLocalRecurringRule,
   deleteAndAnonymizeLocalData,
   exportAllLocalData,
+  getFirstLaunchGuideDone,
   getLocalAllowlist,
   getLocalDigestSettings,
+  getLocalHomeCurrency,
+  getLocalIdentity,
   getLocalLocale,
   getOrCreateDefaultPersonalSpace,
   learnLocalMerchantRule,
+  linkLocalIdentity,
+  dropOutboxItem,
+  getAppSetting,
+  retryOutboxItem,
+  setAppSetting,
   listAllOutbox,
   listLocalBalanceLinks,
   listLocalBudgets,
@@ -53,7 +75,9 @@ import {
   revokeLocalBalanceLink,
   runDueRecurringRules,
   setLocalAllowlist,
+  setFirstLaunchGuideDone,
   setLocalDigestSettings,
+  setLocalHomeCurrency,
   setLocalLocale,
   toggleLocalRecurringRule,
   updateLocalGroupMode,
@@ -66,10 +90,21 @@ import {
 import {
   deleteAndAnonymizeRemoteAccount,
   flushOutboxToSupabase,
+  pullFromSupabase,
+  keepMineForConflict,
   getCurrentSession,
+  accountDisplayName,
+  exchangeAuthCode,
+  getSupabaseConfig,
+  signOut,
+  subscribeUnexpectedSignOut,
   publishRemoteBalanceLink,
 } from './src/data/supabaseClient';
-import { juvaruCapture } from './src/native/juvaruCapture';
+import { SetPasswordScreen } from './src/screens/SetPasswordScreen';
+import { createSyncRunner } from './src/data/syncRunner';
+import { applyPendingCaptureRoutes, syncNativeCaptureSettings } from './src/data/captureRoutes';
+import { installGlobalErrorHandler, reportError } from './src/observability';
+import { divitapCapture } from './src/native/divitapCapture';
 import { AddExpenseScreen } from './src/screens/AddExpenseScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { CaptureHealthScreen } from './src/screens/CaptureHealthScreen';
@@ -79,17 +114,20 @@ import { FriendsScreen } from './src/screens/FriendsScreen';
 import { GroupsScreen } from './src/screens/GroupsScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { InsightsScreen } from './src/screens/InsightsScreen';
+import { OnboardingGuideScreen } from './src/screens/OnboardingGuideScreen';
 import { PersonalSpacesScreen } from './src/screens/PersonalSpacesScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { SettleUpScreen } from './src/screens/SettleUpScreen';
-import type { AppDataSnapshot, MainTab, Route } from './src/types/navigation';
+import { WelcomeScreen } from './src/screens/WelcomeScreen';
+import type { AppDataSnapshot, LastSync, MainTab, Route } from './src/types/navigation';
 import { createUuidV4, currentMonthKey } from './src/utils/formatting';
 
-const LOCAL_USER_ID = 'local-me';
+const LOCAL_USER_ID = LOCAL_PLACEHOLDER_USER_ID;
 const LOCAL_USER_NAME = 'You';
 
 const INITIAL_SNAPSHOT: AppDataSnapshot = {
   currentUserId: LOCAL_USER_ID,
+  identityState: 'local',
   currentUserName: LOCAL_USER_NAME,
   authEmail: null,
   groups: [],
@@ -102,12 +140,19 @@ const INITIAL_SNAPSHOT: AppDataSnapshot = {
   allowlist: [],
   pendingOutboxCount: 0,
   conflictOutboxCount: 0,
+  conflictItems: [],
+  failedItems: [],
+  lastSync: null,
   captures: [],
   hasNotificationAccess: false,
   isDebugBuild: false,
   testPkgAllowed: false,
   signedConfigVersion: 0,
   locale: 'en',
+  homeCurrency: detectDeviceDefaultCurrency(),
+  isBatteryExempt: true,
+  canDrawOverlays: false,
+  debugLogs: [],
   budgets: [],
   recurringRules: [],
   merchantRules: [],
@@ -115,100 +160,329 @@ const INITIAL_SNAPSHOT: AppDataSnapshot = {
   digestSettings: { enabled: false, hour: 20 },
 };
 
-function JuvaruAppShell() {
-  const { colors, scheme } = useTheme();
+function parseCaptureIdFromUrl(url: string | null | undefined): string | undefined {
+  if (!url) return undefined;
+  const match = /[?&]captureId=([^&]+)/.exec(url);
+  return match ? decodeURIComponent(match[1]) : undefined;
+}
+
+installGlobalErrorHandler();
+
+function DiviTapAppShell() {
+  const { mode, setMode, colors, scheme } = useTheme();
   const [routeStack, setRouteStack] = useState<Route[]>([{ name: 'tabs', tab: 'home' }]);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [selectedFriendId, setSelectedFriendId] = useState<string | null>(null);
   const [data, setData] = useState<AppDataSnapshot>(INITIAL_SNAPSHOT);
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const handledAuthCodesRef = useRef<Set<string>>(new Set());
+  // The session ended without the user signing out (expired or revoked): Settings says so (Design 4).
+  const [signedOutNotice, setSignedOutNotice] = useState(false);
+  const [bootReady, setBootReady] = useState(false);
+  const [joinCode, setJoinCode] = useState<string | null>(null);
+  const seenCaptureIdsRef = useRef<Set<string> | null>(null);
+  const initialLaunchResolvedRef = useRef(false);
 
   const currentRoute = routeStack[routeStack.length - 1];
 
-  const refreshAll = useCallback(async () => {
-    const session = await getCurrentSession();
-    const userId = session?.user?.id ?? LOCAL_USER_ID;
-    const authEmail = session?.user?.email ?? null;
-    await getOrCreateDefaultPersonalSpace(userId, 'USD');
-    await runDueRecurringRules(Date.now());
+  const syncRunnerRef = useRef<ReturnType<typeof createSyncRunner> | null>(null);
 
-    const [
-      groups,
-      groupMembers,
-      friends,
-      ledgerEntries,
-      personalSpaces,
-      personalEntries,
-      consents,
-      allowlist,
-      outbox,
-      locale,
-      budgets,
-      recurringRules,
-      merchantRules,
-      balanceLinks,
-      supplementalCaptures,
-      digestSettings,
-    ] = await Promise.all([
-      listLocalGroups(),
-      listLocalGroupMembers(),
-      listLocalFriends(),
-      listLocalLedgerEntries(),
-      listLocalPersonalSpaces(),
-      listLocalPersonalEntries(),
-      listLocalConsents(),
-      getLocalAllowlist(),
-      listAllOutbox(),
-      getLocalLocale(),
-      listLocalBudgets(),
-      listLocalRecurringRules(),
-      listLocalMerchantRules(),
-      listLocalBalanceLinks(),
-      listLocalSupplementalCaptures(),
-      getLocalDigestSettings(),
-    ]);
+  const refreshAll = useCallback(async (opts?: { fromSync?: boolean }) => {
+    try {
+      const session = await getCurrentSession();
+      const sessionUserId = session?.user?.id ?? null;
+      let alias = await getLocalIdentity();
+      if (sessionUserId && resolveCurrentIdentity(sessionUserId, alias).shouldLink) {
+        alias = await linkLocalIdentity(sessionUserId);
+      }
+      const identity = resolveCurrentIdentity(sessionUserId, alias);
+      const userId = identity.userId;
+      const authEmail = session?.user?.email ?? null;
+      const homeCurrency = await getLocalHomeCurrency();
+      const defaultSpace = await getOrCreateDefaultPersonalSpace(userId, homeCurrency);
+      await runDueRecurringRules(Date.now());
 
-    if (juvaruCapture.isAvailable()) {
-      juvaruCapture.setDigestModeEnabled(digestSettings.enabled);
+      await applyPendingCaptureRoutes(userId, homeCurrency, defaultSpace.id);
+
+      const [
+        rawGroups,
+        rawGroupMembers,
+        rawFriends,
+        rawLedgerEntries,
+        rawPersonalSpaces,
+        personalEntries,
+        rawConsents,
+        allowlist,
+        outbox,
+        locale,
+        budgets,
+        rawRecurringRules,
+        merchantRules,
+        balanceLinks,
+        supplementalCaptures,
+        digestSettings,
+        firstLaunchGuideDone,
+      ] = await Promise.all([
+        listLocalGroups(),
+        listLocalGroupMembers(),
+        listLocalFriends(),
+        listLocalLedgerEntries(),
+        listLocalPersonalSpaces(),
+        listLocalPersonalEntries(),
+        listLocalConsents(),
+        getLocalAllowlist(),
+        listAllOutbox(),
+        getLocalLocale(),
+        listLocalBudgets(),
+        listLocalRecurringRules(),
+        listLocalMerchantRules(),
+        listLocalBalanceLinks(),
+        listLocalSupplementalCaptures(),
+        getLocalDigestSettings(),
+        getFirstLaunchGuideDone(),
+      ]);
+
+      const lastSync = await getAppSetting<LastSync>('last_sync');
+
+      // The one place placeholder ids become the linked account's id; every screen reads this snapshot.
+      const groups = resolveIdFields(rawGroups, ['createdBy'], alias);
+      const groupMembers = resolveIdFields(rawGroupMembers, ['userId'], alias);
+      const friends = resolveIdFields(rawFriends, ['ownerUserId'], alias);
+      // A split written for a member counts for the account that claimed that member (Design 3).
+      const userIdByMemberId = new Map(
+        groupMembers.filter((m) => m.userId).map((m) => [m.id, m.userId as string] as const)
+      );
+      const ledgerEntries = rawLedgerEntries.map((e) =>
+        resolveClaimedMembers(resolveLedgerEntry(e, alias), userIdByMemberId)
+      );
+      const personalSpaces = resolveIdFields(rawPersonalSpaces, ['ownerUserId'], alias);
+      const consents = resolveIdFields(rawConsents, ['userId'], alias);
+      const recurringRules = resolveIdFields(rawRecurringRules, ['createdBy', 'payerId', 'participantIds'], alias);
+
+      syncNativeCaptureSettings({
+        digestEnabled: digestSettings.enabled,
+        homeCurrency,
+        allowlist,
+        userId,
+        ledgerEntries,
+        groups,
+        groupMembers,
+        friends,
+      });
+
+      const nativeCaptures = divitapCapture.getPendingInbox();
+      const seenIds = new Set(nativeCaptures.map((c) => c.id));
+      const mergedCaptures = [
+        ...supplementalCaptures.filter((c) => !seenIds.has(c.id)),
+        ...nativeCaptures,
+      ].sort((a, b) => b.createdAtMs - a.createdAtMs);
+
+      if (seenCaptureIdsRef.current === null) {
+        // Seed baseline IDs on cold boot so existing items don't auto-pop modal over startup tests.
+        seenCaptureIdsRef.current = new Set(mergedCaptures.map((c) => c.id));
+      } else {
+        for (const c of mergedCaptures) {
+          seenCaptureIdsRef.current.add(c.id);
+        }
+      }
+
+      setData({
+        currentUserId: userId,
+        identityState: identity.state,
+        currentUserName: accountDisplayName(session) ?? LOCAL_USER_NAME,
+        authEmail,
+        groups,
+        groupMembers,
+        friends,
+        ledgerEntries,
+        personalSpaces,
+        personalEntries,
+        consents,
+        allowlist,
+        pendingOutboxCount: outbox.filter((o) => o.status === 'PENDING').length,
+        conflictOutboxCount: outbox.filter((o) => o.status === 'CONFLICT').length,
+        // Only edits to groups, members and friends can be dropped safely; ledger rows are never discarded.
+        failedItems: outbox.filter((o) => o.status === 'FAILED'),
+        lastSync,
+        conflictItems: outbox.filter((o) => o.status === 'CONFLICT' && o.entityType.endsWith('_update')),
+        captures: mergedCaptures,
+        hasNotificationAccess: divitapCapture.isNotificationAccessEnabled(),
+        isDebugBuild: divitapCapture.isDebugBuild(),
+        testPkgAllowed: divitapCapture.isTestPackageAllowed(),
+        signedConfigVersion: divitapCapture.getParserConfigVersion(),
+        locale,
+        homeCurrency,
+        isBatteryExempt: divitapCapture.isIgnoringBatteryOptimizations(),
+        canDrawOverlays: divitapCapture.canDrawOverlays(),
+        debugLogs: divitapCapture.getDebugLogs(),
+        budgets,
+        recurringRules,
+        merchantRules,
+        balanceLinks,
+        digestSettings,
+      });
+
+      if (!initialLaunchResolvedRef.current) {
+        initialLaunchResolvedRef.current = true;
+        const isFreshUser =
+          !firstLaunchGuideDone &&
+          !authEmail &&
+          groups.length === 0 &&
+          ledgerEntries.length === 0 &&
+          personalEntries.length === 0 &&
+          mergedCaptures.length === 0;
+        if (isFreshUser) {
+          setRouteStack((prev) => {
+            const head = prev[0];
+            if (head?.name === 'tabs' && head.focusedCaptureId) {
+              return prev;
+            }
+            return [{ name: 'onboardingGuide' }];
+          });
+        }
+      }
+    } catch (err) {
+      reportError(err, 'refreshAll');
+      if (!initialLaunchResolvedRef.current) {
+        initialLaunchResolvedRef.current = true;
+        setRouteStack([{ name: 'onboardingGuide' }]);
+      }
+    } finally {
+      setBootReady(true);
     }
-
-    const nativeCaptures = juvaruCapture.getPendingInbox();
-    const seenIds = new Set(nativeCaptures.map((c) => c.id));
-    const mergedCaptures = [
-      ...supplementalCaptures.filter((c) => !seenIds.has(c.id)),
-      ...nativeCaptures,
-    ].sort((a, b) => b.createdAtMs - a.createdAtMs);
-
-    setData({
-      currentUserId: userId,
-      currentUserName: authEmail ? authEmail.split('@')[0] : LOCAL_USER_NAME,
-      authEmail,
-      groups,
-      groupMembers,
-      friends,
-      ledgerEntries,
-      personalSpaces,
-      personalEntries,
-      consents,
-      allowlist,
-      pendingOutboxCount: outbox.filter((o) => o.status === 'PENDING').length,
-      conflictOutboxCount: outbox.filter((o) => o.status === 'CONFLICT').length,
-      captures: mergedCaptures,
-      hasNotificationAccess: juvaruCapture.isNotificationAccessEnabled(),
-      isDebugBuild: juvaruCapture.isDebugBuild(),
-      testPkgAllowed: juvaruCapture.isTestPackageAllowed(),
-      signedConfigVersion: juvaruCapture.getParserConfigVersion(),
-      locale,
-      budgets,
-      recurringRules,
-      merchantRules,
-      balanceLinks,
-      digestSettings,
-    });
+    // Every refresh (local write, foreground) asks for a sync; the runner keeps one in flight (Design 5).
+    if (!opts?.fromSync) void syncRunnerRef.current?.request();
   }, []);
+
+  if (!syncRunnerRef.current) {
+    syncRunnerRef.current = createSyncRunner({
+      run: async () => {
+        let transient = 0;
+        let error: string | null = null;
+        try {
+          transient += (await flushOutboxToSupabase()).transient;
+          await pullFromSupabase();
+        } catch (err) {
+          transient += 1;
+          // Server errors are plain objects ({ message, code }), not Error instances.
+          const e = err as { message?: unknown; code?: unknown };
+          error = typeof e?.message === 'string' ? e.message : JSON.stringify(err);
+        }
+        const session = await getCurrentSession();
+        if (session) await setAppSetting('last_sync', { atMs: Date.now(), ok: transient === 0, error });
+        await refreshAll({ fromSync: true });
+        return { transient };
+      },
+    });
+  }
 
   useEffect(() => {
     void refreshAll();
   }, [refreshAll]);
+
+  // While the app is open, fetch other members' changes every 30 s; otherwise they only arrive
+  // when you reopen the app or change something yourself. Paused in the background.
+  // shortcut: polling, not Supabase Realtime; switch to Realtime if the request volume matters.
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (AppState.currentState === 'active') void syncRunnerRef.current?.request();
+    }, 30_000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(
+    () =>
+      subscribeUnexpectedSignOut(() => {
+        setSignedOutNotice(true);
+        void refreshAll();
+      }),
+    [refreshAll]
+  );
+
+  useEffect(() => {
+    // New captures land quietly in the Item box; no sheet pops up over the app.
+    const unsubNative = divitapCapture.subscribeCaptureEvents(() => {
+      void refreshAll();
+    });
+    const appStateSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        syncRunnerRef.current?.resume();
+        void refreshAll();
+      } else {
+        syncRunnerRef.current?.pause();
+      }
+    });
+    const openCaptureUrl = (url: string | null | undefined) => {
+      const authLink = parseAuthUrl(url);
+      if (authLink) {
+        void handleAuthLink(authLink);
+        return;
+      }
+      const join = /^divitap:\/\/join\/([A-Za-z0-9-]+)/.exec(url ?? '');
+      if (join) {
+        setJoinCode(join[1]);
+        setSelectedGroupId(null);
+        setRouteStack([{ name: 'tabs', tab: 'groups' }]);
+        return;
+      }
+      const focusedCaptureId = parseCaptureIdFromUrl(url);
+      if (focusedCaptureId) {
+        setRouteStack([{ name: 'tabs', tab: 'home', focusedCaptureId }]);
+        void refreshAll();
+      }
+    };
+    void Linking.getInitialURL().then(openCaptureUrl);
+    const linkSub = Linking.addEventListener('url', ({ url }) => openCaptureUrl(url));
+    return () => {
+      unsubNative();
+      appStateSub.remove();
+      linkSub.remove();
+    };
+  }, [refreshAll]);
+
+  // A reset or confirmation link (Design 4). Codes are remembered so a remount never re-uses one.
+  const handleAuthLink = async (link: AuthLink) => {
+    const expired = () =>
+      setRouteStack([{ name: 'tabs', tab: 'settings' }, { name: 'auth', initialMode: 'signin', linkExpired: true }]);
+    if (link.kind === 'error' || !getSupabaseConfig()) {
+      expired();
+      return;
+    }
+    if (handledAuthCodesRef.current.has(link.code)) return;
+    handledAuthCodesRef.current.add(link.code);
+    const finish = async () => {
+      try {
+        await exchangeAuthCode(link.code);
+        await refreshAll();
+        setRouteStack(
+          link.flow === 'reset'
+            ? [{ name: 'tabs', tab: 'settings' }, { name: 'setPassword' }]
+            : [{ name: 'tabs', tab: 'settings' }]
+        );
+      } catch {
+        expired();
+      }
+    };
+    const session = await getCurrentSession();
+    if (!session) {
+      await finish();
+      return;
+    }
+    // shortcut: asks whenever someone is signed in, since a link does not say whose it is before the exchange.
+    const locale = dataRef.current.locale;
+    Alert.alert(
+      t(locale, 'authSwitchAccountTitle'),
+      t(locale, 'authSwitchAccountBody').replace('{email}', session.user.email ?? ''),
+      [
+        { text: t(locale, 'authCancel'), style: 'cancel' },
+        {
+          text: t(locale, 'authSwitchAccountConfirm'),
+          onPress: () => void signOut().then(finish),
+        },
+      ]
+    );
+  };
 
   const navigate = (route: Route) => {
     setRouteStack((prev) => [...prev, route]);
@@ -225,7 +499,7 @@ function JuvaruAppShell() {
   };
 
   const handleToggleTestPkg = (enabled: boolean) => {
-    juvaruCapture.setTestPackageAllowed(enabled);
+    divitapCapture.setTestPackageAllowed(enabled);
     void refreshAll();
   };
 
@@ -233,7 +507,7 @@ function JuvaruAppShell() {
     captureId: string,
     decision: 'PERSONAL' | 'SHARED' | 'IGNORED'
   ) => {
-    const updatedNative = juvaruCapture.applyDecision(captureId, decision);
+    const updatedNative = divitapCapture.applyDecision(captureId, decision);
     if (!updatedNative) {
       await updateLocalSupplementalCaptureDecision(captureId, decision);
     }
@@ -264,13 +538,25 @@ function JuvaruAppShell() {
     await refreshAll();
   };
 
+  const handleCapturePerson = (capture: CaptureRecord) => {
+    navigate({
+      name: 'addExpense',
+      captureId: capture.id,
+      prefillAmountMinor: capture.amountMinor,
+      prefillCurrency: capture.currency,
+      prefillDescription: capture.merchant === 'Needs details' ? '' : capture.merchant,
+      initialShareScope: 'friend',
+    });
+  };
+
   const handleCaptureShare = (capture: CaptureRecord) => {
     navigate({
       name: 'addExpense',
       captureId: capture.id,
       prefillAmountMinor: capture.amountMinor,
       prefillCurrency: capture.currency,
-      prefillDescription: capture.merchant,
+      prefillDescription: capture.merchant === 'Needs details' ? '' : capture.merchant,
+      initialShareScope: 'group',
     });
   };
 
@@ -302,11 +588,11 @@ function JuvaruAppShell() {
     await refreshAll();
   };
 
-  const handleImportSplitwiseCsv = async (
+  const handleImportCsv = async (
     groupId: string,
     csvText: string
   ): Promise<{ imported: number; warnings: string[] }> => {
-    const parsed = parseSplitwiseCsv(csvText, 'USD');
+    const parsed = parseExpenseCsv(csvText, data.homeCurrency);
     const existingMembers = data.groupMembers.filter((m) => m.groupId === groupId);
     const idByName = new Map<string, string>();
     idByName.set(data.currentUserName.toLowerCase(), data.currentUserId);
@@ -329,7 +615,7 @@ function JuvaruAppShell() {
       const createdAtMs = Date.parse(exp.dateIso) || Date.now();
       await appendLocalLedgerEntry({
         id: createUuidV4(),
-        idempotencyKey: `splitwise-${groupId}-${exp.rowNumber}-${exp.description}-${exp.amountMinor}`,
+        idempotencyKey: `csv-import-${groupId}-${exp.rowNumber}-${exp.description}-${exp.amountMinor}`,
         kind: 'EXPENSE',
         groupId,
         createdBy: data.currentUserId,
@@ -371,10 +657,21 @@ function JuvaruAppShell() {
     return created.id;
   };
 
-  const handleSyncNow = async () => {
-    await flushOutboxToSupabase();
+  // "Sync now" skips the backoff wait but still shares a run already in flight.
+  // I18nManager.isRTL only changes after a restart, so this and changeLocale agree on whether one is needed.
+  useEffect(() => {
+    applyLayoutDirection(data.locale);
+  }, [data.locale]);
+
+  const changeLocale = async (next: AppLocale) => {
+    await setLocalLocale(next);
     await refreshAll();
+    if (applyLayoutDirection(next)) {
+      Alert.alert(t(next, 'languageRestartTitle'), t(next, 'languageRestartBody'));
+    }
   };
+
+  const handleSyncNow = () => syncRunnerRef.current?.request(true) ?? Promise.resolve();
 
   const handleDeleteAccount = async () => {
     if (data.authEmail) {
@@ -385,14 +682,70 @@ function JuvaruAppShell() {
   };
 
   const renderContent = () => {
+    if (!bootReady) {
+      return (
+        <View style={styles.bootWrap} testID="boot-loading-skeleton">
+          <SkeletonLoader lines={4} height={24} />
+        </View>
+      );
+    }
     if (currentRoute.name === 'playground' && (__DEV__ || data.isDebugBuild)) {
       return <DesignPlayground onClose={goBack} />;
     }
+    if (currentRoute.name === 'onboardingGuide') {
+      const completeGuide = () => {
+        void setFirstLaunchGuideDone(true);
+        if (routeStack.length > 1) {
+          goBack();
+        } else {
+          setRouteStack([{ name: 'welcome' }]);
+        }
+      };
+      return (
+        <OnboardingGuideScreen
+          locale={data.locale}
+          onChangeLocale={(next) => void changeLocale(next)}
+          onSkip={completeGuide}
+          onFinish={completeGuide}
+        />
+      );
+    }
+    if (currentRoute.name === 'welcome') {
+      return (
+        <WelcomeScreen
+          locale={data.locale}
+          themeMode={mode}
+          isDebugBuild={data.isDebugBuild}
+          onCreateAccount={() => navigate({ name: 'auth', initialMode: 'create' })}
+          onSignIn={() => navigate({ name: 'auth', initialMode: 'signin' })}
+          onContinueOffline={() => setRouteStack([{ name: 'tabs', tab: 'home' }])}
+          onReplayGuide={() => navigate({ name: 'onboardingGuide' })}
+          onChangeLocale={(next) => void changeLocale(next)}
+          onChangeThemeMode={setMode}
+          onOpenPlayground={
+            __DEV__ || data.isDebugBuild ? () => navigate({ name: 'playground' }) : undefined
+          }
+        />
+      );
+    }
+    if (currentRoute.name === 'setPassword') {
+      return <SetPasswordScreen locale={data.locale} onDone={goBack} />;
+    }
+
     if (currentRoute.name === 'auth') {
       return (
         <AuthScreen
+          locale={data.locale}
           authEmail={data.authEmail}
+          initialMode={currentRoute.initialMode}
+          linkExpired={currentRoute.linkExpired}
+          hasNotificationAccess={data.hasNotificationAccess}
+          isDebugBuild={data.isDebugBuild}
           onAuthChanged={refreshAll}
+          onOpenCaptureOnboarding={() => navigate({ name: 'captureOnboarding' })}
+          onOpenPlayground={
+            __DEV__ || data.isDebugBuild ? () => navigate({ name: 'playground' }) : undefined
+          }
           onBack={goBack}
         />
       );
@@ -401,13 +754,19 @@ function JuvaruAppShell() {
       const latestConsent = data.consents.find((c) => c.consentType === 'notification_capture');
       return (
         <CaptureOnboardingScreen
+          locale={data.locale}
           hasNotificationAccess={data.hasNotificationAccess}
+          isBatteryExempt={data.isBatteryExempt}
+          canDrawOverlays={data.canDrawOverlays}
           consentGranted={latestConsent?.granted ?? false}
           onSaveConsent={async (granted) => {
             await recordLocalConsent(data.currentUserId, 'notification_capture', granted);
             await refreshAll();
           }}
-          onOpenSystemSettings={() => juvaruCapture.openNotificationAccessSettings()}
+          onOpenSystemSettings={() => divitapCapture.openNotificationAccessSettings()}
+          onOpenAppDetailsSettings={() => divitapCapture.openAppDetailsSettings()}
+          onRequestBatteryExemption={() => divitapCapture.requestIgnoreBatteryOptimizations()}
+          onOpenOverlaySettings={() => divitapCapture.openOverlaySettings()}
           onBack={goBack}
         />
       );
@@ -420,8 +779,21 @@ function JuvaruAppShell() {
             await upsertLocalSupplementalCapture(parsed);
             await refreshAll();
           }}
+          onToggleAllowlistPkg={async (pkg, enabled) => {
+            const next = new Set(data.allowlist);
+            if (enabled) next.add(pkg);
+            else next.delete(pkg);
+            const arr = Array.from(next);
+            await setLocalAllowlist(arr);
+            divitapCapture.setAllowlist(arr);
+            await refreshAll();
+          }}
+          onClearDebugLogs={async () => {
+            divitapCapture.clearDebugLogs();
+            await refreshAll();
+          }}
           onRefreshCaptures={refreshAll}
-          onOpenSystemSettings={() => juvaruCapture.openNotificationAccessSettings()}
+          onOpenSystemSettings={() => divitapCapture.openNotificationAccessSettings()}
           onBack={goBack}
         />
       );
@@ -439,6 +811,7 @@ function JuvaruAppShell() {
           prefillDescription={currentRoute.prefillDescription}
           defaultGroupId={currentRoute.defaultGroupId}
           defaultFriendId={currentRoute.defaultFriendId}
+          initialShareScope={currentRoute.initialShareScope}
           editTarget={currentRoute.editTarget}
           onQuickAddFriend={handleQuickAddFriend}
           onSaveExpense={handleSaveExpense}
@@ -480,11 +853,21 @@ function JuvaruAppShell() {
         return (
           <HomeScreen
             data={data}
+            focusedCaptureId={
+              currentRoute.name === 'tabs' ? currentRoute.focusedCaptureId : undefined
+            }
             onRefresh={() => void refreshAll()}
             onToggleTestPkg={handleToggleTestPkg}
+            onDisableDigestMode={async () => {
+              await setLocalDigestSettings({ enabled: false, hour: data.digestSettings.hour });
+              divitapCapture.setDigestModeEnabled(false);
+              await refreshAll();
+            }}
             onCapturePersonal={(c) => void handleCapturePersonal(c)}
+            onCapturePerson={handleCapturePerson}
             onCaptureShare={handleCaptureShare}
             onCaptureIgnore={handleCaptureIgnore}
+            onSaveCaptureExpense={(entry, captureId) => handleSaveExpense(entry, captureId)}
             onNavigate={navigate}
             onSyncNow={() => void handleSyncNow()}
           />
@@ -493,8 +876,14 @@ function JuvaruAppShell() {
         return (
           <GroupsScreen
             data={data}
+            joinCode={joinCode}
+            onJoined={async () => {
+              setJoinCode(null);
+              await refreshAll();
+            }}
             selectedGroupId={selectedGroupId}
             onSelectGroup={setSelectedGroupId}
+            onQuickAddExpense={(entry) => handleSaveExpense(entry)}
             onCreateGroup={async (name, extraMemberNames, groupMode, tripCurrency) => {
               await createLocalGroup({
                 name,
@@ -550,7 +939,7 @@ function JuvaruAppShell() {
               await refreshAll();
               return count;
             }}
-            onImportSplitwiseCsv={handleImportSplitwiseCsv}
+            onImportCsv={handleImportCsv}
             onNavigate={navigate}
           />
         );
@@ -566,6 +955,10 @@ function JuvaruAppShell() {
                 displayName,
                 placeholderEmail,
               });
+              await refreshAll();
+            }}
+            onRemoveFriend={async (friendId) => {
+              await removeLocalFriend(friendId);
               await refreshAll();
             }}
             onClaimFriend={async (friendId, email) => {
@@ -610,24 +1003,38 @@ function JuvaruAppShell() {
         return (
           <SettingsScreen
             data={data}
+            signedOutNotice={signedOutNotice && !data.authEmail}
+            onRetryFailed={async (id) => {
+              await retryOutboxItem(id);
+              await handleSyncNow();
+            }}
+            onResolveConflict={async (item, choice) => {
+              if (choice === 'mine') await keepMineForConflict(item);
+              else await dropOutboxItem(item.id);
+              await refreshAll();
+            }}
             onToggleAllowlistPkg={async (pkg, enabled) => {
               const next = new Set(data.allowlist);
               if (enabled) next.add(pkg);
               else next.delete(pkg);
-              await setLocalAllowlist(Array.from(next));
+              const arr = Array.from(next);
+              await setLocalAllowlist(arr);
+              divitapCapture.setAllowlist(arr);
               await refreshAll();
             }}
             onToggleTestPkg={handleToggleTestPkg}
             onSyncNow={handleSyncNow}
             onExportData={exportAllLocalData}
             onDeleteAccount={handleDeleteAccount}
-            onChangeLocale={async (loc) => {
-              await setLocalLocale(loc);
+            onChangeLocale={changeLocale}
+            onChangeHomeCurrency={async (cur) => {
+              await setLocalHomeCurrency(cur);
+              divitapCapture.setFallbackCurrency(cur);
               await refreshAll();
             }}
             onToggleDigestMode={async (enabled) => {
               await setLocalDigestSettings({ enabled, hour: data.digestSettings.hour });
-              juvaruCapture.setDigestModeEnabled(enabled);
+              divitapCapture.setDigestModeEnabled(enabled);
               await refreshAll();
             }}
             onNavigate={navigate}
@@ -636,13 +1043,15 @@ function JuvaruAppShell() {
     }
   };
 
+
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
       <View style={styles.body}>{renderContent()}</View>
-      {currentRoute.name === 'tabs' ? (
+      {bootReady && currentRoute.name === 'tabs' ? (
         <BottomNav activeTab={currentRoute.tab} locale={data.locale} onSelectTab={selectTab} />
       ) : null}
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <BottomSheetHost />
     </SafeAreaView>
   );
 }
@@ -650,7 +1059,7 @@ function JuvaruAppShell() {
 export default function App() {
   return (
     <ThemeProvider>
-      <JuvaruAppShell />
+      <DiviTapAppShell />
     </ThemeProvider>
   );
 }
@@ -663,5 +1072,10 @@ const styles = StyleSheet.create({
   },
   body: {
     flex: 1,
+  },
+  bootWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: tokens.spacing.lg,
   },
 });

@@ -4,7 +4,7 @@ import {
   type CaptureRecord,
   type ParsedCapture,
 } from './capture';
-import { createMoney, parseMajorToMinorStrict } from './money';
+import { createMoney, currencyExponent, parseMajorToMinorStrict } from './money';
 
 export type IosCaptureSource =
   | 'ios_shortcuts_wallet'
@@ -43,22 +43,22 @@ export interface IosShortcutTemplate {
 export const IOS_SHORTCUT_TEMPLATES: readonly IosShortcutTemplate[] = [
   {
     id: 'wallet_transaction',
-    intentName: 'RecordJuvaruPaymentIntent',
-    deepLinkUrl: 'juvaru://capture?source=wallet',
+    intentName: 'RecordDiviTapPaymentIntent',
+    deepLinkUrl: 'divitap://capture?source=wallet',
     titleKey: 'iosTemplateWalletTitle',
     descKey: 'iosTemplateWalletDesc',
   },
   {
     id: 'action_button',
-    intentName: 'RecordJuvaruPaymentIntent',
-    deepLinkUrl: 'juvaru://capture?source=action_button',
+    intentName: 'RecordDiviTapPaymentIntent',
+    deepLinkUrl: 'divitap://capture?source=action_button',
     titleKey: 'iosTemplateActionTitle',
     descKey: 'iosTemplateActionDesc',
   },
   {
     id: 'share_sheet_receipt',
-    intentName: 'ScanJuvaruReceiptTotalIntent',
-    deepLinkUrl: 'juvaru://capture?source=share_sheet',
+    intentName: 'ScanDiviTapReceiptTotalIntent',
+    deepLinkUrl: 'divitap://capture?source=share_sheet',
     titleKey: 'iosTemplateShareTitle',
     descKey: 'iosTemplateShareDesc',
   },
@@ -92,12 +92,10 @@ function extractReceiptAmount(
   if (!m) return null;
   const rawAmount = (m[2] ?? m[3] ?? '').replace(',', '.');
   const rawCurr = m[1] ?? m[4] ?? '$';
-  const amountMinor = parseMajorToMinorStrict(rawAmount);
+  const currency = resolveReceiptCurrency(rawCurr, fullText, fallbackCurrency);
+  const amountMinor = parseMajorToMinorStrict(rawAmount, currencyExponent(currency));
   if (amountMinor === null || amountMinor <= 0) return null;
-  return {
-    amountMinor,
-    currency: resolveReceiptCurrency(rawCurr, fullText, fallbackCurrency),
-  };
+  return { amountMinor, currency };
 }
 
 function extractReceiptMerchant(lines: readonly string[]): string {

@@ -1,38 +1,62 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { DEFAULT_WALLET_ALLOWLIST } from '@juvaru/core';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Bell, CircleDollarSign, Globe, Palette, Shield, User, Watch } from 'lucide-react-native';
+import { DEFAULT_WALLET_ALLOWLIST, SUPPORTED_CURRENCIES, type OutboxMutation } from '@divitap/core';
 import {
+  Banner,
   BottomSheet,
   Button,
   Card,
   Chip,
+  ListItem,
   Toggle,
   tokens,
   useTheme,
   type ThemeMode,
-} from '@juvaru/ui';
-import { t, type AppLocale } from '../i18n';
+} from '@divitap/ui';
+import { LOCALES, t, type AppLocale } from '../i18n';
 import type { AppDataSnapshot, Route } from '../types/navigation';
+import { SettingsSection } from '../components/SettingsSection';
+
+const SECTIONS = ['capture', 'digest', 'theme', 'currency', 'language', 'privacy'] as const;
+type SectionId = (typeof SECTIONS)[number];
+
+function conflictLabel(data: AppDataSnapshot, item: OutboxMutation): string {
+  const fill = (key: 'conflictGroup' | 'conflictMember' | 'conflictFriend', name: string) =>
+    t(data.locale, key).replace('{name}', name);
+  if (item.entityType === 'group_update')
+    return fill('conflictGroup', data.groups.find((g) => g.id === item.entityId)?.name ?? '');
+  if (item.entityType === 'group_member_update')
+    return fill('conflictMember', data.groupMembers.find((m) => m.id === item.entityId)?.displayName ?? '');
+  return fill('conflictFriend', data.friends.find((f) => f.id === item.entityId)?.displayName ?? '');
+}
 
 export interface SettingsScreenProps {
   data: AppDataSnapshot;
   onToggleAllowlistPkg: (pkg: string, enabled: boolean) => Promise<void>;
   onToggleTestPkg: (enabled: boolean) => void;
   onSyncNow: () => Promise<void>;
+  onResolveConflict: (item: OutboxMutation, choice: 'mine' | 'theirs') => Promise<void>;
+  onRetryFailed: (id: string) => Promise<void>;
+  /** The session expired without the user signing out (Design 4). */
+  signedOutNotice?: boolean;
   onExportData: () => Promise<string>;
   onDeleteAccount: () => Promise<void>;
   onChangeLocale: (locale: AppLocale) => Promise<void>;
+  onChangeHomeCurrency: (currency: string) => Promise<void>;
   onToggleDigestMode: (enabled: boolean) => Promise<void>;
   onNavigate: (route: Route) => void;
 }
 
 const KNOWN_WALLET_APPS: ReadonlyArray<{ readonly pkg: string; readonly label: string }> = [
-  { pkg: 'com.google.android.apps.walletnfcrel', label: 'Google Wallet' },
   { pkg: 'com.samsung.android.spay', label: 'Samsung Wallet' },
+  { pkg: 'com.google.android.apps.walletnfcrel', label: 'Google Wallet' },
+  { pkg: 'com.google.android.gms', label: 'Google Wallet (Play Services pay channel)' },
+  { pkg: 'com.scotiabank.banking', label: 'Scotiabank' },
+  { pkg: 'com.rbc.mobile.android', label: 'RBC Mobile' },
   { pkg: 'com.paypal.android.p2pmobile', label: 'PayPal' },
   { pkg: 'com.chase.sig.android', label: 'Chase Mobile' },
   { pkg: 'net.bnpparibas.mescomptes', label: 'BNP Paribas' },
-  { pkg: 'com.rbc.mobile.android', label: 'RBC Mobile' },
 ];
 
 export function SettingsScreen({
@@ -40,9 +64,13 @@ export function SettingsScreen({
   onToggleAllowlistPkg,
   onToggleTestPkg,
   onSyncNow,
+  onResolveConflict,
+  onRetryFailed,
+  signedOutNotice = false,
   onExportData,
   onDeleteAccount,
   onChangeLocale,
+  onChangeHomeCurrency,
   onToggleDigestMode,
   onNavigate,
 }: SettingsScreenProps) {
@@ -51,11 +79,27 @@ export function SettingsScreen({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [policyVisible, setPolicyVisible] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [openSections, setOpenSections] = useState<ReadonlySet<SectionId>>(new Set());
+  const allOpen = openSections.size === SECTIONS.length;
+  const toggleSection = (id: SectionId) =>
+    setOpenSections((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const sectionProps = (id: SectionId) => ({
+    open: openSections.has(id),
+    onToggle: () => toggleSection(id),
+  });
 
   const canOpenPlayground = __DEV__ || data.isDebugBuild;
   const themeModes: ThemeMode[] = ['light', 'dark', 'system'];
   const allowSet = new Set(
     data.allowlist.length > 0 ? data.allowlist : Array.from(DEFAULT_WALLET_ALLOWLIST)
+  );
+  const customAllowedPackages = Array.from(allowSet).filter(
+    (pkg) => !KNOWN_WALLET_APPS.some((k) => k.pkg === pkg)
   );
 
   const handleExport = async () => {
@@ -71,39 +115,133 @@ export function SettingsScreen({
 
   return (
     <ScrollView contentContainerStyle={styles.container} testID="settings-screen">
-      <Text style={[styles.screenTitle, { color: colors.text }]}>
-        {t(data.locale, 'navSettings')}
-      </Text>
-
-      <Card testID="settings-account-card">
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Account & Sync</Text>
-        <Text style={[styles.body, { color: colors.textMuted }]}>
-          {data.authEmail ? `Signed in: ${data.authEmail}` : 'Offline local-first mode'}
+      <View style={styles.titleRow}>
+        <Text style={[styles.screenTitle, { color: colors.text }]}>
+          {t(data.locale, 'navSettings')}
         </Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setOpenSections(allOpen ? new Set() : new Set(SECTIONS))}
+          testID={allOpen ? 'settings-collapse-all-btn' : 'settings-expand-all-btn'}
+          style={({ pressed }) => [
+            styles.expandBtn,
+            { backgroundColor: colors.primarySoft, borderColor: colors.border, opacity: pressed ? 0.8 : 1 },
+          ]}
+        >
+          <Text style={[styles.expandText, { color: colors.primary }]}>
+            {allOpen ? 'Collapse All' : 'Expand All'}
+          </Text>
+        </Pressable>
+      </View>
+
+      {data.identityState === 'other-account' ? (
+        <Banner
+          tone="warning"
+          title={t(data.locale, 'identityOtherAccountTitle')}
+          message={t(data.locale, 'identityOtherAccountMessage')}
+          testID="settings-other-account-banner"
+        />
+      ) : null}
+
+      {signedOutNotice ? (
+        <Banner tone="warning" title={t(data.locale, 'signedOutNotice')} testID="settings-signed-out-banner" />
+      ) : null}
+
+      <SettingsSection
+        testID="settings-account-card"
+        title="Account & Sync"
+        subtitle={`${data.authEmail ? `Signed in: ${data.authEmail}` : 'Offline local-first mode'} • Outbox: ${data.pendingOutboxCount}`}
+        icon={User}
+        badge={data.authEmail ? 'Cloud' : 'Local'}
+        open
+      >
         <Text style={[styles.body, { color: colors.textMuted }]}>
           Pending outbox: {data.pendingOutboxCount} | Conflicts: {data.conflictOutboxCount}
         </Text>
-        <View style={styles.btnStack}>
-          <Button
-            label={data.authEmail ? 'Manage Account' : 'Sign In / Create Account'}
-            variant="secondary"
-            testID="settings-auth-btn"
-            onPress={() => onNavigate({ name: 'auth' })}
+        {data.lastSync ? (
+          <Text
+            style={[styles.body, { color: data.lastSync.ok ? colors.textMuted : colors.negative }]}
+            testID="settings-last-sync"
+          >
+            {data.lastSync.ok
+              ? t(data.locale, 'syncLastOk').replace('{time}', new Date(data.lastSync.atMs).toLocaleString())
+              : t(data.locale, 'syncLastFailed').replace('{error}', data.lastSync.error ?? '')}
+          </Text>
+        ) : null}
+        {data.failedItems.map((item, idx) => (
+          <ListItem
+            key={item.id}
+            title={t(data.locale, 'syncFailedItem')}
+            subtitle={item.lastError ?? undefined}
+            testID={`sync-failed-item-${idx}`}
+            right={
+              <Button
+                label={t(data.locale, 'syncTryAgain')}
+                variant="ghost"
+                testID={`sync-failed-retry-${idx}`}
+                onPress={() => void onRetryFailed(item.id)}
+              />
+            }
           />
-          <Button
-            label="Sync Outbox Now"
-            variant="secondary"
-            testID="settings-sync-btn"
-            onPress={() => void onSyncNow()}
-          />
+        ))}
+        <View style={styles.btnRow}>
+          <View style={styles.rowBtn}>
+            <Button
+              label={data.authEmail ? 'Manage Account' : 'Sign In / Create'}
+              variant="primary"
+              testID="settings-auth-btn"
+              onPress={() => onNavigate({ name: 'auth' })}
+            />
+          </View>
+          <View style={styles.rowBtn}>
+            <Button
+              label="Sync Outbox Now"
+              variant="secondary"
+              testID="settings-sync-btn"
+              onPress={() => void onSyncNow()}
+            />
+          </View>
         </View>
-      </Card>
+      </SettingsSection>
 
-      <Card testID="settings-capture-card">
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Payment Capture</Text>
-        <Text style={[styles.body, { color: colors.textMuted }]}>
-          Notification Access: {data.hasNotificationAccess ? 'ENABLED' : 'DISABLED'}
-        </Text>
+      {data.conflictItems.length > 0 ? (
+        <Card testID="settings-conflicts-card">
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>{t(data.locale, 'conflictsTitle')}</Text>
+          <Text style={[styles.body, { color: colors.textMuted }]}>{t(data.locale, 'conflictsHint')}</Text>
+          {data.conflictItems.map((item, idx) => (
+            <ListItem
+              key={item.id}
+              title={conflictLabel(data, item)}
+              testID={`conflict-item-${idx}`}
+              right={
+                <View style={styles.btnStack}>
+                  <Button
+                    label={t(data.locale, 'conflictKeepMine')}
+                    variant="secondary"
+                    testID={`conflict-keep-mine-${idx}`}
+                    onPress={() => void onResolveConflict(item, 'mine')}
+                  />
+                  <Button
+                    label={t(data.locale, 'conflictUseTheirs')}
+                    variant="ghost"
+                    testID={`conflict-use-theirs-${idx}`}
+                    onPress={() => void onResolveConflict(item, 'theirs')}
+                  />
+                </View>
+              }
+            />
+          ))}
+        </Card>
+      ) : null}
+
+      <SettingsSection
+        testID="settings-capture-card"
+        title="Payment Capture"
+        subtitle={`Notification Access: ${data.hasNotificationAccess ? 'on' : 'off'} • ${KNOWN_WALLET_APPS.length} channels`}
+        icon={Bell}
+        badge={data.hasNotificationAccess ? 'On' : 'Off'}
+        {...sectionProps('capture')}
+      >
         <View style={styles.btnStack}>
           <Button
             label="Capture Privacy & Permissions"
@@ -129,6 +267,16 @@ export function SettingsScreen({
               onValueChange={(next) => void onToggleAllowlistPkg(app.pkg, next)}
             />
           ))}
+          {customAllowedPackages.map((pkg, idx) => (
+            <Toggle
+              key={pkg}
+              label={pkg}
+              description="Added from notification debug log"
+              value={true}
+              testID={`settings-custom-allowlist-${idx}`}
+              onValueChange={(next) => void onToggleAllowlistPkg(pkg, next)}
+            />
+          ))}
           {data.isDebugBuild ? (
             <Toggle
               label="Debug Shell Allowlist (adb)"
@@ -139,12 +287,17 @@ export function SettingsScreen({
             />
           ) : null}
         </View>
-      </Card>
+      </SettingsSection>
 
-      <Card testID="settings-digest-card">
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>
-          {t(data.locale, 'digestModeTitle')}
-        </Text>
+      <SettingsSection
+        testID="settings-digest-card"
+        title={t(data.locale, 'digestModeTitle')}
+        subtitle="Quiet captures & watch quick actions"
+        icon={Watch}
+        tone="amber"
+        badge={data.digestSettings.enabled ? 'Digest' : 'Instant'}
+        {...sectionProps('digest')}
+      >
         <Toggle
           label={t(data.locale, 'digestModeToggle')}
           description={t(data.locale, 'wearTagHint')}
@@ -157,10 +310,16 @@ export function SettingsScreen({
             ? `Daily Digest ON (${String(data.digestSettings.hour).padStart(2, '0')}:00 local batch)`
             : 'Immediate capture prompts + Wear OS quick actions active'}
         </Text>
-      </Card>
+      </SettingsSection>
 
-      <Card testID="settings-theme-card">
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Appearance</Text>
+      <SettingsSection
+        testID="settings-theme-card"
+        title="Appearance"
+        subtitle="Theme mode & UI playground"
+        icon={Palette}
+        badge={mode}
+        {...sectionProps('theme')}
+      >
         <View style={styles.chipRow}>
           {themeModes.map((m) => (
             <Chip
@@ -182,30 +341,58 @@ export function SettingsScreen({
             />
           </View>
         ) : null}
-      </Card>
+      </SettingsSection>
 
-      <Card testID="settings-language-card">
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>
-          {t(data.locale, 'languageTitle')}
-        </Text>
+      <SettingsSection
+        testID="settings-currency-card"
+        title={t(data.locale, 'homeCurrencyTitle')}
+        subtitle={t(data.locale, 'homeCurrencyHint')}
+        icon={CircleDollarSign}
+        badge={data.homeCurrency}
+        {...sectionProps('currency')}
+      >
         <View style={styles.chipRow}>
-          <Chip
-            label="English (EN)"
-            selected={data.locale === 'en'}
-            testID="settings-lang-en"
-            onPress={() => void onChangeLocale('en')}
-          />
-          <Chip
-            label="Français (FR)"
-            selected={data.locale === 'fr'}
-            testID="settings-lang-fr"
-            onPress={() => void onChangeLocale('fr')}
-          />
+          {SUPPORTED_CURRENCIES.map((cur) => (
+            <Chip
+              key={cur}
+              label={cur}
+              selected={data.homeCurrency === cur}
+              testID={`settings-currency-${cur}`}
+              onPress={() => void onChangeHomeCurrency(cur)}
+            />
+          ))}
         </View>
-      </Card>
+      </SettingsSection>
 
-      <Card testID="settings-privacy-card">
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Privacy & Data</Text>
+      <SettingsSection
+        testID="settings-language-card"
+        title={t(data.locale, 'languageTitle')}
+        subtitle="Interface display language"
+        icon={Globe}
+        badge={LOCALES.find((l) => l.code === data.locale)?.label}
+        {...sectionProps('language')}
+      >
+        <View style={styles.chipRow}>
+          {LOCALES.map((l) => (
+            <Chip
+              key={l.code}
+              label={l.label}
+              selected={data.locale === l.code}
+              testID={`settings-lang-${l.code}`}
+              onPress={() => void onChangeLocale(l.code)}
+            />
+          ))}
+        </View>
+      </SettingsSection>
+
+      <SettingsSection
+        testID="settings-privacy-card"
+        title="Privacy & Data"
+        subtitle="JSON export & local data reset"
+        icon={Shield}
+        tone="rose"
+        {...sectionProps('privacy')}
+      >
         <View style={styles.btnStack}>
           <Button
             label={t(data.locale, 'viewPrivacyPolicyBtn')}
@@ -244,7 +431,7 @@ export function SettingsScreen({
             {statusMsg}
           </Text>
         ) : null}
-      </Card>
+      </SettingsSection>
 
       <BottomSheet
         visible={policyVisible}
@@ -262,12 +449,39 @@ export function SettingsScreen({
 
 const styles = StyleSheet.create({
   container: {
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.md,
+    paddingHorizontal: tokens.spacing.md + tokens.spacing.xs,
+    paddingTop: tokens.spacing.lg,
+    paddingBottom: tokens.spacing.xxl,
+    gap: tokens.spacing.sm + 4,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: tokens.spacing.xs,
   },
   screenTitle: {
     fontSize: tokens.typography.sizes.display,
     fontWeight: tokens.typography.weights.bold,
+    letterSpacing: -0.5,
+  },
+  expandBtn: {
+    borderWidth: 1,
+    borderRadius: tokens.radius.pill,
+    paddingHorizontal: tokens.spacing.md - 4,
+    paddingVertical: tokens.spacing.xs + 2,
+  },
+  expandText: {
+    fontSize: tokens.typography.sizes.caption,
+    fontWeight: tokens.typography.weights.bold,
+  },
+  btnRow: {
+    flexDirection: 'row',
+    gap: tokens.spacing.sm,
+    marginTop: tokens.spacing.sm,
+  },
+  rowBtn: {
+    flex: 1,
   },
   sectionTitle: {
     fontSize: tokens.typography.sizes.title,

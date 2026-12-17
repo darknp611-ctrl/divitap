@@ -1,0 +1,80 @@
+appId: com.divitap.app
+tags:
+  - smoke
+  - group1
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-guide-screen"
+    timeout: 30000
+- assertVisible: "Payments add themselves"
+- tapOn:
+    id: "onboarding-next-btn"
+- assertVisible: "Split in one tap"
+- tapOn:
+    id: "onboarding-next-btn"
+- assertVisible: "Everyone stays in the loop"
+- tapOn:
+    id: "onboarding-next-btn"
+- assertVisible: "Private by design"
+- tapOn:
+    id: "onboarding-start-btn"
+- assertVisible:
+    id: "welcome-screen"
+- tapOn:
+    id: "welcome-locale-chip"
+- assertVisible: "Créer un compte"
+# The chip now cycles through 8 languages, so restart fresh to get back to English.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-skip-btn"
+    timeout: 30000
+- tapOn:
+    id: "onboarding-skip-btn"
+- assertVisible:
+    id: "welcome-screen"
+- assertVisible: "Create account"
+- tapOn:
+    id: "welcome-replay-guide-btn"
+- assertVisible:
+    id: "onboarding-guide-screen"
+- tapOn:
+    id: "onboarding-skip-btn"
+- assertVisible:
+    id: "welcome-screen"
+- tapOn:
+    id: "welcome-create-account-btn"
+- assertVisible:
+    id: "auth-screen"
+# This build has a server address, so the "no server set up" banner must stay hidden.
+- assertNotVisible:
+    id: "auth-backend-banner"
+- tapOn:
+    id: "auth-toggle-password-btn"
+- tapOn:
+    id: "auth-consent-checkbox"
+- tapOn:
+    id: "auth-privacy-link-btn"
+- assertVisible:
+    id: "auth-policy-sheet"
+- tapOn: "Done"
+- tapOn:
+    id: "auth-tab-signin"
+- tapOn:
+    id: "auth-forgot-link"
+- assertVisible:
+    id: "auth-forgot-card"
+- tapOn:
+    id: "auth-back-signin-btn"
+- tapOn:
+    id: "screen-back-btn"
+- assertVisible:
+    id: "welcome-screen"
+- tapOn:
+    id: "welcome-continue-offline-btn"
+- assertVisible:
+    id: "divitap-home-screen"

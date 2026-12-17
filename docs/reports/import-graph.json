@@ -1,0 +1,2385 @@
+{
+ "generated": "2026-12-14",
+ "method": "regex import scan (not graphify)",
+ "nodes": [
+  "apps/mobile/App.tsx",
+  "apps/mobile/index.ts",
+  "apps/mobile/metro.config.js",
+  "apps/mobile/plugins/withDiviTapCapture.js",
+  "apps/mobile/src/components/BottomNav.tsx",
+  "apps/mobile/src/components/GroupInvites.tsx",
+  "apps/mobile/src/components/PageTitle.tsx",
+  "apps/mobile/src/components/ScreenHeader.tsx",
+  "apps/mobile/src/components/SettingsSection.tsx",
+  "apps/mobile/src/data/keystore.ts",
+  "apps/mobile/src/data/localDb.ts",
+  "apps/mobile/src/data/serverRows.ts",
+  "apps/mobile/src/data/supabaseClient.ts",
+  "apps/mobile/src/data/syncRunner.ts",
+  "apps/mobile/src/data/__tests__/keystore.test.ts",
+  "apps/mobile/src/data/__tests__/offlineSync.test.ts",
+  "apps/mobile/src/data/__tests__/serverRows.test.ts",
+  "apps/mobile/src/data/__tests__/syncRunner.test.ts",
+  "apps/mobile/src/i18n/direction.ts",
+  "apps/mobile/src/i18n/index.ts",
+  "apps/mobile/src/i18n/locales/ar.ts",
+  "apps/mobile/src/i18n/locales/de.ts",
+  "apps/mobile/src/i18n/locales/es.ts",
+  "apps/mobile/src/i18n/locales/hi.ts",
+  "apps/mobile/src/i18n/locales/id.ts",
+  "apps/mobile/src/i18n/locales/ptBR.ts",
+  "apps/mobile/src/i18n/__tests__/i18n.test.ts",
+  "apps/mobile/src/native/divitapCapture.ts",
+  "apps/mobile/src/screens/AddExpenseScreen.tsx",
+  "apps/mobile/src/screens/AuthScreen.tsx",
+  "apps/mobile/src/screens/CaptureHealthScreen.tsx",
+  "apps/mobile/src/screens/CaptureOnboardingScreen.tsx",
+  "apps/mobile/src/screens/ExpenseDetailScreen.tsx",
+  "apps/mobile/src/screens/FriendsScreen.tsx",
+  "apps/mobile/src/screens/GroupsScreen.tsx",
+  "apps/mobile/src/screens/HomeScreen.tsx",
+  "apps/mobile/src/screens/InsightsScreen.tsx",
+  "apps/mobile/src/screens/OnboardingGuideScreen.tsx",
+  "apps/mobile/src/screens/PersonalSpacesScreen.tsx",
+  "apps/mobile/src/screens/SetPasswordScreen.tsx",
+  "apps/mobile/src/screens/SettingsScreen.tsx",
+  "apps/mobile/src/screens/SettleUpScreen.tsx",
+  "apps/mobile/src/screens/WelcomeScreen.tsx",
+  "apps/mobile/src/types/navigation.ts",
+  "apps/mobile/src/utils/formatting.ts",
+  "apps/mobile/src/utils/__tests__/formatting.test.ts",
+  "eslint.config.mjs",
+  "packages/core/src/authLinks.ts",
+  "packages/core/src/capture.ts",
+  "packages/core/src/identity.ts",
+  "packages/core/src/csvImport.ts",
+  "packages/core/src/index.ts",
+  "packages/core/src/insights.ts",
+  "packages/core/src/iosCapture.ts",
+  "packages/core/src/ledger.ts",
+  "packages/core/src/merchantRules.ts",
+  "packages/core/src/money.ts",
+  "packages/core/src/pairwise.ts",
+  "packages/core/src/personal.ts",
+  "packages/core/src/pull.ts",
+  "packages/core/src/recurring.ts",
+  "packages/core/src/reports.ts",
+  "packages/core/src/signedConfig.ts",
+  "packages/core/src/splits.ts",
+  "packages/core/src/sync.ts",
+  "packages/core/src/syncBackoff.ts",
+  "packages/core/src/uploadOrder.ts",
+  "packages/core/src/__tests__/authLinks.test.ts",
+  "packages/core/src/__tests__/capture.test.ts",
+  "packages/core/src/__tests__/identity.test.ts",
+  "packages/core/src/__tests__/money.test.ts",
+  "packages/core/src/__tests__/moneyParse.test.ts",
+  "packages/core/src/__tests__/pairwise.test.ts",
+  "packages/core/src/__tests__/phase2.test.ts",
+  "packages/core/src/__tests__/phase3.test.ts",
+  "packages/core/src/__tests__/phase4.test.ts",
+  "packages/core/src/__tests__/pull.test.ts",
+  "packages/core/src/__tests__/splits.test.ts",
+  "packages/core/src/__tests__/sync.test.ts",
+  "packages/core/src/__tests__/uploadOrder.test.ts",
+  "packages/ui/src/components/Amount.tsx",
+  "packages/ui/src/components/Avatar.tsx",
+  "packages/ui/src/components/BalanceChip.tsx",
+  "packages/ui/src/components/Banner.tsx",
+  "packages/ui/src/components/BottomSheet.tsx",
+  "packages/ui/src/components/BottomTabs.tsx",
+  "packages/ui/src/components/Button.tsx",
+  "packages/ui/src/components/Card.tsx",
+  "packages/ui/src/components/Chip.tsx",
+  "packages/ui/src/components/EmptyState.tsx",
+  "packages/ui/src/components/FloatingActionButton.tsx",
+  "packages/ui/src/components/GradientSurface.tsx",
+  "packages/ui/src/components/Input.tsx",
+  "packages/ui/src/components/ListItem.tsx",
+  "packages/ui/src/components/Logo.tsx",
+  "packages/ui/src/components/SkeletonLoader.tsx",
+  "packages/ui/src/components/Snackbar.tsx",
+  "packages/ui/src/components/Toggle.tsx",
+  "packages/ui/src/components/TopBar.tsx",
+  "packages/ui/src/DesignPlayground.tsx",
+  "packages/ui/src/index.ts",
+  "packages/ui/src/theme/ThemeProvider.tsx",
+  "packages/ui/src/theme/tokens.ts",
+  "packages/ui/src/__tests__/tokens.test.ts",
+  "packages/ui/src/__tests__/wcag.test.ts",
+  "scripts/build-tokens.mjs",
+  "scripts/check-docs.mjs"
+ ],
+ "edges": [
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "pkg:expo-status-bar",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "@divitap/ui",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/i18n/direction.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/components/BottomNav.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/data/localDb.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/data/supabaseClient.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/screens/SetPasswordScreen.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/data/syncRunner.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/native/divitapCapture.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/screens/AddExpenseScreen.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/screens/AuthScreen.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/screens/CaptureHealthScreen.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/screens/CaptureOnboardingScreen.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/screens/ExpenseDetailScreen.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/screens/FriendsScreen.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/screens/GroupsScreen.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/screens/HomeScreen.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/screens/InsightsScreen.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/screens/OnboardingGuideScreen.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/screens/PersonalSpacesScreen.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/screens/SettingsScreen.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/screens/SettleUpScreen.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/screens/WelcomeScreen.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/types/navigation.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/App.tsx",
+   "to": "apps/mobile/src/utils/formatting.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/index.ts",
+   "to": "pkg:expo",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/index.ts",
+   "to": "apps/mobile/App.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/metro.config.js",
+   "to": "pkg:path",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/metro.config.js",
+   "to": "pkg:expo",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/plugins/withDiviTapCapture.js",
+   "to": "pkg:@expo/config-plugins",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/plugins/withDiviTapCapture.js",
+   "to": "pkg:node:fs",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/plugins/withDiviTapCapture.js",
+   "to": "pkg:node:path",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/components/BottomNav.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/components/BottomNav.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/components/BottomNav.tsx",
+   "to": "pkg:lucide-react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/components/BottomNav.tsx",
+   "to": "@divitap/ui",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/components/BottomNav.tsx",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/components/BottomNav.tsx",
+   "to": "apps/mobile/src/types/navigation.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/components/GroupInvites.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/components/GroupInvites.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/components/GroupInvites.tsx",
+   "to": "@divitap/ui",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/components/GroupInvites.tsx",
+   "to": "apps/mobile/src/data/localDb.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/components/GroupInvites.tsx",
+   "to": "apps/mobile/src/data/supabaseClient.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/components/GroupInvites.tsx",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/components/PageTitle.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/components/PageTitle.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/components/PageTitle.tsx",
+   "to": "@divitap/ui",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/components/ScreenHeader.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/components/ScreenHeader.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/components/ScreenHeader.tsx",
+   "to": "pkg:lucide-react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/components/ScreenHeader.tsx",
+   "to": "@divitap/ui",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/components/SettingsSection.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/components/SettingsSection.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/components/SettingsSection.tsx",
+   "to": "pkg:lucide-react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/components/SettingsSection.tsx",
+   "to": "@divitap/ui",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/keystore.ts",
+   "to": "pkg:expo-secure-store",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/keystore.ts",
+   "to": "apps/mobile/src/native/divitapCapture.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/localDb.ts",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/localDb.ts",
+   "to": "pkg:expo-sqlite",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/localDb.ts",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/localDb.ts",
+   "to": "apps/mobile/src/utils/formatting.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/localDb.ts",
+   "to": "apps/mobile/src/data/keystore.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/serverRows.ts",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/serverRows.ts",
+   "to": "apps/mobile/src/data/localDb.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/data/supabaseClient.ts",
+   "to": "pkg:@supabase/supabase-js",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/supabaseClient.ts",
+   "to": "pkg:expo-secure-store",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/supabaseClient.ts",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/supabaseClient.ts",
+   "to": "apps/mobile/src/data/localDb.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/supabaseClient.ts",
+   "to": "apps/mobile/src/data/serverRows.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/syncRunner.ts",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/__tests__/keystore.test.ts",
+   "to": "pkg:vitest",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/__tests__/keystore.test.ts",
+   "to": "apps/mobile/src/data/keystore.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/__tests__/offlineSync.test.ts",
+   "to": "pkg:vitest",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/__tests__/offlineSync.test.ts",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/__tests__/serverRows.test.ts",
+   "to": "pkg:vitest",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/__tests__/serverRows.test.ts",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/__tests__/serverRows.test.ts",
+   "to": "apps/mobile/src/data/serverRows.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/__tests__/syncRunner.test.ts",
+   "to": "pkg:vitest",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/__tests__/syncRunner.test.ts",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/data/__tests__/syncRunner.test.ts",
+   "to": "apps/mobile/src/data/syncRunner.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/i18n/direction.ts",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/i18n/direction.ts",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/i18n/index.ts",
+   "to": "apps/mobile/src/i18n/locales/ar.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/i18n/index.ts",
+   "to": "apps/mobile/src/i18n/locales/de.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/i18n/index.ts",
+   "to": "apps/mobile/src/i18n/locales/es.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/i18n/index.ts",
+   "to": "apps/mobile/src/i18n/locales/hi.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/i18n/index.ts",
+   "to": "apps/mobile/src/i18n/locales/id.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/i18n/index.ts",
+   "to": "apps/mobile/src/i18n/locales/ptBR.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/i18n/locales/ar.ts",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/i18n/locales/de.ts",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/i18n/locales/es.ts",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/i18n/locales/hi.ts",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/i18n/locales/id.ts",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/i18n/locales/ptBR.ts",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/i18n/__tests__/i18n.test.ts",
+   "to": "pkg:vitest",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/i18n/__tests__/i18n.test.ts",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/native/divitapCapture.ts",
+   "to": "pkg:expo-modules-core",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/native/divitapCapture.ts",
+   "to": "@divitap/core",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/screens/AddExpenseScreen.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/AddExpenseScreen.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/AddExpenseScreen.tsx",
+   "to": "pkg:lucide-react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/AddExpenseScreen.tsx",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/AddExpenseScreen.tsx",
+   "to": "@divitap/ui",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/AddExpenseScreen.tsx",
+   "to": "apps/mobile/src/components/ScreenHeader.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/AddExpenseScreen.tsx",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/AddExpenseScreen.tsx",
+   "to": "apps/mobile/src/types/navigation.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/screens/AddExpenseScreen.tsx",
+   "to": "apps/mobile/src/utils/formatting.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/AuthScreen.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/AuthScreen.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/AuthScreen.tsx",
+   "to": "pkg:lucide-react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/AuthScreen.tsx",
+   "to": "@divitap/ui",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/AuthScreen.tsx",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/AuthScreen.tsx",
+   "to": "apps/mobile/src/data/supabaseClient.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/AuthScreen.tsx",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/CaptureHealthScreen.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/CaptureHealthScreen.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/CaptureHealthScreen.tsx",
+   "to": "pkg:expo-image-picker",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/CaptureHealthScreen.tsx",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/CaptureHealthScreen.tsx",
+   "to": "@divitap/ui",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/CaptureHealthScreen.tsx",
+   "to": "apps/mobile/src/components/ScreenHeader.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/CaptureHealthScreen.tsx",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/CaptureHealthScreen.tsx",
+   "to": "apps/mobile/src/native/divitapCapture.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/CaptureHealthScreen.tsx",
+   "to": "apps/mobile/src/types/navigation.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/screens/CaptureHealthScreen.tsx",
+   "to": "apps/mobile/src/utils/formatting.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/CaptureOnboardingScreen.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/CaptureOnboardingScreen.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/CaptureOnboardingScreen.tsx",
+   "to": "pkg:lucide-react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/CaptureOnboardingScreen.tsx",
+   "to": "@divitap/ui",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/CaptureOnboardingScreen.tsx",
+   "to": "apps/mobile/src/components/ScreenHeader.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/CaptureOnboardingScreen.tsx",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/ExpenseDetailScreen.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/ExpenseDetailScreen.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/ExpenseDetailScreen.tsx",
+   "to": "pkg:lucide-react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/ExpenseDetailScreen.tsx",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/ExpenseDetailScreen.tsx",
+   "to": "@divitap/ui",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/ExpenseDetailScreen.tsx",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/ExpenseDetailScreen.tsx",
+   "to": "apps/mobile/src/components/ScreenHeader.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/ExpenseDetailScreen.tsx",
+   "to": "apps/mobile/src/types/navigation.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/screens/ExpenseDetailScreen.tsx",
+   "to": "apps/mobile/src/utils/formatting.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/FriendsScreen.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/FriendsScreen.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/FriendsScreen.tsx",
+   "to": "pkg:lucide-react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/FriendsScreen.tsx",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/FriendsScreen.tsx",
+   "to": "@divitap/ui",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/FriendsScreen.tsx",
+   "to": "apps/mobile/src/components/PageTitle.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/FriendsScreen.tsx",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/FriendsScreen.tsx",
+   "to": "apps/mobile/src/types/navigation.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/screens/FriendsScreen.tsx",
+   "to": "apps/mobile/src/data/localDb.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/screens/FriendsScreen.tsx",
+   "to": "apps/mobile/src/utils/formatting.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/GroupsScreen.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/GroupsScreen.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/GroupsScreen.tsx",
+   "to": "pkg:lucide-react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/GroupsScreen.tsx",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/GroupsScreen.tsx",
+   "to": "@divitap/ui",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/GroupsScreen.tsx",
+   "to": "apps/mobile/src/components/GroupInvites.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/GroupsScreen.tsx",
+   "to": "apps/mobile/src/utils/formatting.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/GroupsScreen.tsx",
+   "to": "apps/mobile/src/data/localDb.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/screens/GroupsScreen.tsx",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/GroupsScreen.tsx",
+   "to": "apps/mobile/src/components/PageTitle.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/GroupsScreen.tsx",
+   "to": "apps/mobile/src/types/navigation.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/screens/HomeScreen.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/HomeScreen.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/HomeScreen.tsx",
+   "to": "pkg:lucide-react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/HomeScreen.tsx",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/HomeScreen.tsx",
+   "to": "@divitap/ui",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/HomeScreen.tsx",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/HomeScreen.tsx",
+   "to": "apps/mobile/src/utils/formatting.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/HomeScreen.tsx",
+   "to": "apps/mobile/src/types/navigation.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/screens/InsightsScreen.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/InsightsScreen.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/InsightsScreen.tsx",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/InsightsScreen.tsx",
+   "to": "@divitap/ui",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/InsightsScreen.tsx",
+   "to": "apps/mobile/src/components/ScreenHeader.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/InsightsScreen.tsx",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/InsightsScreen.tsx",
+   "to": "apps/mobile/src/types/navigation.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/screens/InsightsScreen.tsx",
+   "to": "apps/mobile/src/utils/formatting.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/OnboardingGuideScreen.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/OnboardingGuideScreen.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/OnboardingGuideScreen.tsx",
+   "to": "pkg:lucide-react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/OnboardingGuideScreen.tsx",
+   "to": "@divitap/ui",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/OnboardingGuideScreen.tsx",
+   "to": "@divitap/ui",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/OnboardingGuideScreen.tsx",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/PersonalSpacesScreen.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/PersonalSpacesScreen.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/PersonalSpacesScreen.tsx",
+   "to": "pkg:lucide-react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/PersonalSpacesScreen.tsx",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/PersonalSpacesScreen.tsx",
+   "to": "@divitap/ui",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/PersonalSpacesScreen.tsx",
+   "to": "apps/mobile/src/data/localDb.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/screens/PersonalSpacesScreen.tsx",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/PersonalSpacesScreen.tsx",
+   "to": "apps/mobile/src/components/PageTitle.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/PersonalSpacesScreen.tsx",
+   "to": "apps/mobile/src/types/navigation.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/screens/PersonalSpacesScreen.tsx",
+   "to": "apps/mobile/src/utils/formatting.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/SetPasswordScreen.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/SetPasswordScreen.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/SetPasswordScreen.tsx",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/SetPasswordScreen.tsx",
+   "to": "@divitap/ui",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/SetPasswordScreen.tsx",
+   "to": "apps/mobile/src/data/supabaseClient.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/SetPasswordScreen.tsx",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/SettingsScreen.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/SettingsScreen.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/SettingsScreen.tsx",
+   "to": "pkg:lucide-react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/SettingsScreen.tsx",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/SettingsScreen.tsx",
+   "to": "@divitap/ui",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/SettingsScreen.tsx",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/SettingsScreen.tsx",
+   "to": "apps/mobile/src/types/navigation.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/screens/SettingsScreen.tsx",
+   "to": "apps/mobile/src/components/SettingsSection.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/SettleUpScreen.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/SettleUpScreen.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/SettleUpScreen.tsx",
+   "to": "@divitap/core",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/screens/SettleUpScreen.tsx",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/SettleUpScreen.tsx",
+   "to": "@divitap/ui",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/SettleUpScreen.tsx",
+   "to": "apps/mobile/src/components/ScreenHeader.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/SettleUpScreen.tsx",
+   "to": "apps/mobile/src/types/navigation.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/screens/SettleUpScreen.tsx",
+   "to": "apps/mobile/src/utils/formatting.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/WelcomeScreen.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/WelcomeScreen.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/WelcomeScreen.tsx",
+   "to": "@divitap/ui",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/screens/WelcomeScreen.tsx",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/types/navigation.ts",
+   "to": "@divitap/core",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/types/navigation.ts",
+   "to": "@divitap/core",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/types/navigation.ts",
+   "to": "apps/mobile/src/data/localDb.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/types/navigation.ts",
+   "to": "apps/mobile/src/i18n/index.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "apps/mobile/src/utils/formatting.ts",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/utils/__tests__/formatting.test.ts",
+   "to": "pkg:vitest",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/utils/__tests__/formatting.test.ts",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "apps/mobile/src/utils/__tests__/formatting.test.ts",
+   "to": "apps/mobile/src/utils/formatting.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "eslint.config.mjs",
+   "to": "pkg:@eslint/js",
+   "typeOnly": false
+  },
+  {
+   "from": "eslint.config.mjs",
+   "to": "pkg:typescript-eslint",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/capture.ts",
+   "to": "packages/core/src/money.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/identity.ts",
+   "to": "packages/core/src/ledger.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "packages/core/src/identity.ts",
+   "to": "packages/core/src/sync.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "packages/core/src/csvImport.ts",
+   "to": "packages/core/src/ledger.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "packages/core/src/csvImport.ts",
+   "to": "packages/core/src/money.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/csvImport.ts",
+   "to": "packages/core/src/splits.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "packages/core/src/index.ts",
+   "to": "packages/core/src/money.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/index.ts",
+   "to": "packages/core/src/capture.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/index.ts",
+   "to": "packages/core/src/splits.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/index.ts",
+   "to": "packages/core/src/ledger.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/index.ts",
+   "to": "packages/core/src/sync.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/index.ts",
+   "to": "packages/core/src/personal.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/index.ts",
+   "to": "packages/core/src/merchantRules.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/index.ts",
+   "to": "packages/core/src/recurring.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/index.ts",
+   "to": "packages/core/src/csvImport.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/index.ts",
+   "to": "packages/core/src/signedConfig.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/index.ts",
+   "to": "packages/core/src/iosCapture.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/index.ts",
+   "to": "packages/core/src/insights.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/index.ts",
+   "to": "packages/core/src/reports.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/index.ts",
+   "to": "packages/core/src/identity.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/index.ts",
+   "to": "packages/core/src/uploadOrder.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/index.ts",
+   "to": "packages/core/src/pull.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/index.ts",
+   "to": "packages/core/src/syncBackoff.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/index.ts",
+   "to": "packages/core/src/authLinks.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/index.ts",
+   "to": "packages/core/src/pairwise.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/insights.ts",
+   "to": "packages/core/src/capture.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "packages/core/src/insights.ts",
+   "to": "packages/core/src/ledger.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "packages/core/src/insights.ts",
+   "to": "packages/core/src/ledger.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/insights.ts",
+   "to": "packages/core/src/personal.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "packages/core/src/insights.ts",
+   "to": "packages/core/src/recurring.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "packages/core/src/iosCapture.ts",
+   "to": "packages/core/src/capture.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/iosCapture.ts",
+   "to": "packages/core/src/money.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/ledger.ts",
+   "to": "packages/core/src/money.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/ledger.ts",
+   "to": "packages/core/src/splits.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "packages/core/src/pairwise.ts",
+   "to": "packages/core/src/money.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/pairwise.ts",
+   "to": "packages/core/src/ledger.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/personal.ts",
+   "to": "packages/core/src/ledger.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "packages/core/src/personal.ts",
+   "to": "packages/core/src/ledger.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/pull.ts",
+   "to": "packages/core/src/ledger.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "packages/core/src/recurring.ts",
+   "to": "packages/core/src/splits.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "packages/core/src/reports.ts",
+   "to": "packages/core/src/personal.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "packages/core/src/signedConfig.ts",
+   "to": "pkg:tweetnacl",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/uploadOrder.ts",
+   "to": "packages/core/src/sync.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "packages/core/src/__tests__/authLinks.test.ts",
+   "to": "pkg:vitest",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/authLinks.test.ts",
+   "to": "packages/core/src/authLinks.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/capture.test.ts",
+   "to": "pkg:vitest",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/capture.test.ts",
+   "to": "tests/fixtures/notifications/corpus.json",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/capture.test.ts",
+   "to": "packages/core/src/capture.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/identity.test.ts",
+   "to": "pkg:vitest",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/identity.test.ts",
+   "to": "packages/core/src/identity.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/identity.test.ts",
+   "to": "packages/core/src/ledger.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/identity.test.ts",
+   "to": "packages/core/src/splits.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/identity.test.ts",
+   "to": "packages/core/src/sync.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "packages/core/src/__tests__/money.test.ts",
+   "to": "pkg:vitest",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/money.test.ts",
+   "to": "pkg:fast-check",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/money.test.ts",
+   "to": "packages/core/src/money.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/moneyParse.test.ts",
+   "to": "pkg:vitest",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/moneyParse.test.ts",
+   "to": "packages/core/src/money.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/pairwise.test.ts",
+   "to": "pkg:vitest",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/pairwise.test.ts",
+   "to": "packages/core/src/index.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/phase2.test.ts",
+   "to": "pkg:vitest",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/phase2.test.ts",
+   "to": "pkg:fast-check",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/phase2.test.ts",
+   "to": "pkg:tweetnacl",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/phase2.test.ts",
+   "to": "packages/core/src/index.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/phase3.test.ts",
+   "to": "pkg:vitest",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/phase3.test.ts",
+   "to": "packages/core/src/iosCapture.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/phase4.test.ts",
+   "to": "pkg:vitest",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/phase4.test.ts",
+   "to": "packages/core/src/index.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/pull.test.ts",
+   "to": "pkg:vitest",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/pull.test.ts",
+   "to": "packages/core/src/pull.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/pull.test.ts",
+   "to": "packages/core/src/ledger.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "packages/core/src/__tests__/splits.test.ts",
+   "to": "pkg:vitest",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/splits.test.ts",
+   "to": "pkg:fast-check",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/splits.test.ts",
+   "to": "packages/core/src/splits.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/splits.test.ts",
+   "to": "packages/core/src/ledger.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/sync.test.ts",
+   "to": "pkg:vitest",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/sync.test.ts",
+   "to": "packages/core/src/sync.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/uploadOrder.test.ts",
+   "to": "pkg:vitest",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/core/src/__tests__/uploadOrder.test.ts",
+   "to": "packages/core/src/sync.ts",
+   "typeOnly": true
+  },
+  {
+   "from": "packages/core/src/__tests__/uploadOrder.test.ts",
+   "to": "packages/core/src/uploadOrder.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Amount.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Amount.tsx",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Amount.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Amount.tsx",
+   "to": "packages/ui/src/theme/tokens.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Amount.tsx",
+   "to": "packages/ui/src/theme/ThemeProvider.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Avatar.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Avatar.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Avatar.tsx",
+   "to": "packages/ui/src/theme/tokens.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Avatar.tsx",
+   "to": "packages/ui/src/theme/ThemeProvider.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/BalanceChip.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/BalanceChip.tsx",
+   "to": "@divitap/core",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/BalanceChip.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/BalanceChip.tsx",
+   "to": "packages/ui/src/theme/tokens.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/BalanceChip.tsx",
+   "to": "packages/ui/src/theme/ThemeProvider.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Banner.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Banner.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Banner.tsx",
+   "to": "pkg:lucide-react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Banner.tsx",
+   "to": "packages/ui/src/theme/tokens.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Banner.tsx",
+   "to": "packages/ui/src/theme/ThemeProvider.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/BottomSheet.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/BottomSheet.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/BottomSheet.tsx",
+   "to": "packages/ui/src/theme/tokens.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/BottomSheet.tsx",
+   "to": "packages/ui/src/theme/ThemeProvider.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/BottomTabs.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/BottomTabs.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/BottomTabs.tsx",
+   "to": "packages/ui/src/theme/tokens.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/BottomTabs.tsx",
+   "to": "packages/ui/src/theme/ThemeProvider.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Button.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Button.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Button.tsx",
+   "to": "packages/ui/src/theme/tokens.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Button.tsx",
+   "to": "packages/ui/src/theme/ThemeProvider.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Card.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Card.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Card.tsx",
+   "to": "packages/ui/src/theme/tokens.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Card.tsx",
+   "to": "packages/ui/src/theme/ThemeProvider.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Chip.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Chip.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Chip.tsx",
+   "to": "packages/ui/src/theme/tokens.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Chip.tsx",
+   "to": "packages/ui/src/theme/ThemeProvider.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/EmptyState.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/EmptyState.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/EmptyState.tsx",
+   "to": "pkg:lucide-react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/EmptyState.tsx",
+   "to": "packages/ui/src/theme/tokens.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/EmptyState.tsx",
+   "to": "packages/ui/src/theme/ThemeProvider.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/EmptyState.tsx",
+   "to": "packages/ui/src/components/GradientSurface.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/FloatingActionButton.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/FloatingActionButton.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/FloatingActionButton.tsx",
+   "to": "packages/ui/src/theme/tokens.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/FloatingActionButton.tsx",
+   "to": "packages/ui/src/theme/ThemeProvider.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/GradientSurface.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/GradientSurface.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/GradientSurface.tsx",
+   "to": "pkg:react-native-svg",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Input.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Input.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Input.tsx",
+   "to": "packages/ui/src/theme/tokens.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Input.tsx",
+   "to": "packages/ui/src/theme/ThemeProvider.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/ListItem.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/ListItem.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/ListItem.tsx",
+   "to": "packages/ui/src/theme/tokens.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/ListItem.tsx",
+   "to": "packages/ui/src/theme/ThemeProvider.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Logo.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Logo.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Logo.tsx",
+   "to": "packages/ui/src/theme/ThemeProvider.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Logo.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Logo.tsx",
+   "to": "packages/ui/assets/divitap-mark-white.png",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/SkeletonLoader.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/SkeletonLoader.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/SkeletonLoader.tsx",
+   "to": "packages/ui/src/theme/tokens.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/SkeletonLoader.tsx",
+   "to": "packages/ui/src/theme/ThemeProvider.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Snackbar.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Snackbar.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Snackbar.tsx",
+   "to": "packages/ui/src/theme/tokens.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Snackbar.tsx",
+   "to": "packages/ui/src/theme/ThemeProvider.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Toggle.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Toggle.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Toggle.tsx",
+   "to": "packages/ui/src/theme/tokens.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/Toggle.tsx",
+   "to": "packages/ui/src/theme/ThemeProvider.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/TopBar.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/TopBar.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/TopBar.tsx",
+   "to": "pkg:lucide-react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/TopBar.tsx",
+   "to": "packages/ui/src/theme/tokens.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/components/TopBar.tsx",
+   "to": "packages/ui/src/theme/ThemeProvider.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/DesignPlayground.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/DesignPlayground.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/DesignPlayground.tsx",
+   "to": "pkg:lucide-react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/DesignPlayground.tsx",
+   "to": "packages/ui/src/theme/tokens.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/DesignPlayground.tsx",
+   "to": "packages/ui/src/theme/ThemeProvider.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/DesignPlayground.tsx",
+   "to": "packages/ui/src/components/Amount.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/DesignPlayground.tsx",
+   "to": "packages/ui/src/components/Avatar.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/DesignPlayground.tsx",
+   "to": "packages/ui/src/components/BalanceChip.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/DesignPlayground.tsx",
+   "to": "packages/ui/src/components/Banner.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/DesignPlayground.tsx",
+   "to": "packages/ui/src/components/BottomSheet.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/DesignPlayground.tsx",
+   "to": "packages/ui/src/components/BottomTabs.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/DesignPlayground.tsx",
+   "to": "packages/ui/src/components/Button.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/DesignPlayground.tsx",
+   "to": "packages/ui/src/components/Card.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/DesignPlayground.tsx",
+   "to": "packages/ui/src/components/Chip.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/DesignPlayground.tsx",
+   "to": "packages/ui/src/components/EmptyState.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/DesignPlayground.tsx",
+   "to": "packages/ui/src/components/FloatingActionButton.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/DesignPlayground.tsx",
+   "to": "packages/ui/src/components/Input.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/DesignPlayground.tsx",
+   "to": "packages/ui/src/components/ListItem.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/DesignPlayground.tsx",
+   "to": "packages/ui/src/components/SkeletonLoader.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/DesignPlayground.tsx",
+   "to": "packages/ui/src/components/Snackbar.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/DesignPlayground.tsx",
+   "to": "packages/ui/src/components/Toggle.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/DesignPlayground.tsx",
+   "to": "packages/ui/src/components/TopBar.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/index.ts",
+   "to": "packages/ui/src/theme/tokens.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/index.ts",
+   "to": "packages/ui/src/theme/ThemeProvider.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/index.ts",
+   "to": "packages/ui/src/components/Amount.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/index.ts",
+   "to": "packages/ui/src/components/Avatar.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/index.ts",
+   "to": "packages/ui/src/components/BalanceChip.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/index.ts",
+   "to": "packages/ui/src/components/Banner.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/index.ts",
+   "to": "packages/ui/src/components/BottomSheet.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/index.ts",
+   "to": "packages/ui/src/components/BottomTabs.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/index.ts",
+   "to": "packages/ui/src/components/Button.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/index.ts",
+   "to": "packages/ui/src/components/Card.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/index.ts",
+   "to": "packages/ui/src/components/Chip.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/index.ts",
+   "to": "packages/ui/src/components/EmptyState.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/index.ts",
+   "to": "packages/ui/src/components/FloatingActionButton.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/index.ts",
+   "to": "packages/ui/src/components/GradientSurface.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/index.ts",
+   "to": "packages/ui/src/components/Input.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/index.ts",
+   "to": "packages/ui/src/components/ListItem.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/index.ts",
+   "to": "packages/ui/src/components/Logo.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/index.ts",
+   "to": "packages/ui/src/components/SkeletonLoader.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/index.ts",
+   "to": "packages/ui/src/components/Snackbar.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/index.ts",
+   "to": "packages/ui/src/components/Toggle.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/index.ts",
+   "to": "packages/ui/src/components/TopBar.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/index.ts",
+   "to": "packages/ui/src/DesignPlayground.tsx",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/theme/ThemeProvider.tsx",
+   "to": "pkg:react",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/theme/ThemeProvider.tsx",
+   "to": "pkg:react-native",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/theme/ThemeProvider.tsx",
+   "to": "packages/ui/src/theme/tokens.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/__tests__/tokens.test.ts",
+   "to": "pkg:node:fs",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/__tests__/tokens.test.ts",
+   "to": "pkg:node:path",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/__tests__/tokens.test.ts",
+   "to": "pkg:vitest",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/__tests__/tokens.test.ts",
+   "to": "design/tokens.json",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/__tests__/tokens.test.ts",
+   "to": "packages/ui/src/theme/tokens.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/__tests__/wcag.test.ts",
+   "to": "pkg:vitest",
+   "typeOnly": false
+  },
+  {
+   "from": "packages/ui/src/__tests__/wcag.test.ts",
+   "to": "packages/ui/src/theme/tokens.ts",
+   "typeOnly": false
+  },
+  {
+   "from": "scripts/build-tokens.mjs",
+   "to": "pkg:node:fs",
+   "typeOnly": false
+  },
+  {
+   "from": "scripts/build-tokens.mjs",
+   "to": "pkg:node:path",
+   "typeOnly": false
+  },
+  {
+   "from": "scripts/build-tokens.mjs",
+   "to": "pkg:node:url",
+   "typeOnly": false
+  },
+  {
+   "from": "scripts/check-docs.mjs",
+   "to": "pkg:node:fs",
+   "typeOnly": false
+  },
+  {
+   "from": "scripts/check-docs.mjs",
+   "to": "pkg:node:path",
+   "typeOnly": false
+  },
+  {
+   "from": "scripts/check-docs.mjs",
+   "to": "pkg:node:url",
+   "typeOnly": false
+  }
+ ]
+}

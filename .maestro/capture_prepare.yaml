@@ -1,0 +1,11 @@
+appId: com.divitap.app
+tags:
+  - capture-prep
+---
+# Run by scripts/e2e.ps1 before it posts a fake wallet notification and runs capture_smoke.
+# Fresh install. Debug builds accept notifications posted from adb by default (Settings > Debug Shell Allowlist).
+- runFlow: subflows/fresh_start_offline.yaml
+- extendedWaitUntil:
+    visible:
+      id: "divitap-home-screen"
+    timeout: 15000

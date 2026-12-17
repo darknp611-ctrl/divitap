@@ -2,33 +2,84 @@
 // Do not edit manually; edit design/tokens.json and re-run `npm run design:build`.
 
 export const tokens = {
-  "$schema": "https://juvaru.app/schemas/tokens.v1.json",
   "colors": {
     "light": {
-      "background": "#F8FAFC",
+      "background": "#F2FDFE",
       "surface": "#FFFFFF",
-      "text": "#0F172A",
-      "textMuted": "#475569",
-      "border": "#E2E8F0",
-      "primary": "#0F766E",
-      "onPrimary": "#FFFFFF",
-      "primarySoft": "#CCFBF1",
-      "positive": "#15803D",
-      "negative": "#C2410C",
-      "warning": "#B45309"
+      "surfaceMuted": "#F0FCFE",
+      "text": "#082026",
+      "textMuted": "#3A646E",
+      "border": "#C4EEF4",
+      "primary": "#0E7490",
+      "primaryFill": "#56CFE1",
+      "onPrimary": "#082026",
+      "primarySoft": "#DDF6FA",
+      "secondary": "#155E75",
+      "secondaryFill": "#A5E9F3",
+      "secondarySoft": "#E3F7FA",
+      "positive": "#047857",
+      "positiveFill": "#34D399",
+      "positiveSoft": "#D1FAE5",
+      "negative": "#BE123C",
+      "negativeFill": "#FB7185",
+      "negativeSoft": "#FFE4E6",
+      "warning": "#92400E",
+      "warningFill": "#FBBF24",
+      "warningSoft": "#FEF3C7",
+      "accent": "#0E7490",
+      "accentFill": "#56CFE1",
+      "accentSoft": "#DDF6FA",
+      "disabledBg": "#E4ECEE",
+      "disabledText": "#5A6B70",
+      "heroStart": "#136F82",
+      "heroMid": "#249EB3",
+      "heroEnd": "#56CFE1",
+      "onHero": "#020617",
+      "owedStart": "#10B981",
+      "owedEnd": "#059669",
+      "oweStart": "#F43F5E",
+      "oweEnd": "#E11D48",
+      "onTile": "#FFFFFF",
+      "badge": "#FBBF24"
     },
     "dark": {
-      "background": "#0B1220",
-      "surface": "#111827",
-      "text": "#F1F5F9",
-      "textMuted": "#94A3B8",
-      "border": "#1F2937",
-      "primary": "#2DD4BF",
-      "onPrimary": "#042F2E",
-      "primarySoft": "#134E4A",
-      "positive": "#4ADE80",
-      "negative": "#FB923C",
-      "warning": "#FBBF24"
+      "background": "#000000",
+      "surface": "#111113",
+      "surfaceMuted": "#18181B",
+      "text": "#FAFAFA",
+      "textMuted": "#A1A1AA",
+      "border": "#27272A",
+      "primary": "#56CFE1",
+      "primaryFill": "#56CFE1",
+      "onPrimary": "#020617",
+      "primarySoft": "#0F2A2F",
+      "secondary": "#56CFE1",
+      "secondaryFill": "#56CFE1",
+      "secondarySoft": "#12343A",
+      "positive": "#34D399",
+      "positiveFill": "#34D399",
+      "positiveSoft": "#0B2A20",
+      "negative": "#FB7185",
+      "negativeFill": "#FB7185",
+      "negativeSoft": "#2A1016",
+      "warning": "#FBBF24",
+      "warningFill": "#FBBF24",
+      "warningSoft": "#2A2008",
+      "accent": "#56CFE1",
+      "accentFill": "#56CFE1",
+      "accentSoft": "#0F2A2F",
+      "disabledBg": "#1F1F23",
+      "disabledText": "#8A8A93",
+      "heroStart": "#136F82",
+      "heroMid": "#249EB3",
+      "heroEnd": "#56CFE1",
+      "onHero": "#020617",
+      "owedStart": "#10B981",
+      "owedEnd": "#059669",
+      "oweStart": "#F43F5E",
+      "oweEnd": "#E11D48",
+      "onTile": "#FFFFFF",
+      "badge": "#FBBF24"
     }
   },
   "typography": {
@@ -36,29 +87,31 @@ export const tokens = {
     "sizes": {
       "display": 32,
       "title": 22,
-      "body": 16,
-      "caption": 13
+      "subtitle": 18,
+      "body": 15,
+      "caption": 12
     },
     "weights": {
       "regular": "400",
       "medium": "500",
       "semibold": "600",
-      "bold": "700"
-    },
-    "tabularNums": true
+      "bold": "800"
+    }
   },
   "spacing": {
     "xs": 4,
     "sm": 8,
-    "md": 12,
-    "lg": 16,
-    "xl": 24,
-    "xxl": 32
+    "md": 16,
+    "lg": 24,
+    "xl": 32,
+    "xxl": 48
   },
   "radius": {
-    "sm": 8,
-    "md": 12,
-    "lg": 20
+    "sm": 12,
+    "md": 16,
+    "lg": 24,
+    "xl": 28,
+    "pill": 999
   },
   "elevation": {
     "none": {
@@ -68,16 +121,16 @@ export const tokens = {
       "elevation": 0
     },
     "sm": {
-      "shadowOpacity": 0.06,
-      "shadowRadius": 4,
-      "shadowOffsetY": 1,
+      "shadowOpacity": 0.05,
+      "shadowRadius": 6,
+      "shadowOffsetY": 2,
       "elevation": 1
     },
     "md": {
-      "shadowOpacity": 0.1,
-      "shadowRadius": 8,
-      "shadowOffsetY": 2,
-      "elevation": 2
+      "shadowOpacity": 0.08,
+      "shadowRadius": 12,
+      "shadowOffsetY": 4,
+      "elevation": 3
     }
   }
 } as const;

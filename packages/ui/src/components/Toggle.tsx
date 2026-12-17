@@ -21,7 +21,7 @@ export function Toggle({ label, description, value, onValueChange, testID }: Tog
       accessibilityLabel={label}
       onPress={() => onValueChange(!value)}
       testID={testID}
-      style={[styles.row, { borderColor: colors.border, backgroundColor: colors.surface }]}
+      style={[styles.row, { borderColor: colors.border, backgroundColor: colors.surfaceMuted }]}
     >
       <View style={styles.copy}>
         <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
@@ -32,8 +32,8 @@ export function Toggle({ label, description, value, onValueChange, testID }: Tog
       <Switch
         value={value}
         onValueChange={onValueChange}
-        trackColor={{ false: colors.border, true: colors.primarySoft }}
-        thumbColor={value ? colors.primary : colors.textMuted}
+        trackColor={{ false: colors.disabledBg, true: colors.primaryFill }}
+        thumbColor={colors.onTile}
       />
     </Pressable>
   );
@@ -45,7 +45,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: tokens.spacing.lg,
+    paddingHorizontal: tokens.spacing.md,
     paddingVertical: tokens.spacing.md,
     borderRadius: tokens.radius.md,
     borderWidth: 1,

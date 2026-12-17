@@ -1,37 +1,66 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { PermissionsAndroid, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ShieldCheck } from 'lucide-react-native';
-import { Button, Card, Toggle, tokens, useTheme } from '@juvaru/ui';
+import { Button, Card, Chip, Toggle, tokens, useTheme } from '@divitap/ui';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { t, type AppLocale } from '../i18n';
 
 export interface CaptureOnboardingScreenProps {
+  locale: AppLocale;
   hasNotificationAccess: boolean;
+  isBatteryExempt: boolean;
+  canDrawOverlays: boolean;
   consentGranted: boolean;
   onSaveConsent: (granted: boolean) => Promise<void>;
   onOpenSystemSettings: () => void;
+  onOpenAppDetailsSettings: () => void;
+  onRequestBatteryExemption: () => void;
+  onOpenOverlaySettings: () => void;
   onBack: () => void;
 }
 
 export function CaptureOnboardingScreen({
+  locale,
   hasNotificationAccess,
+  isBatteryExempt,
+  canDrawOverlays,
   consentGranted,
   onSaveConsent,
   onOpenSystemSettings,
+  onOpenAppDetailsSettings,
+  onRequestBatteryExemption,
+  onOpenOverlaySettings,
   onBack,
 }: CaptureOnboardingScreenProps) {
   const { colors } = useTheme();
   const [acknowledged, setAcknowledged] = useState(consentGranted);
+  const [popupGranted, setPopupGranted] = useState<boolean | null>(null);
 
   const handleToggle = async (next: boolean) => {
     setAcknowledged(next);
     await onSaveConsent(next);
   };
 
+  const handleRequestPostNotifications = async () => {
+    if (Platform.OS !== 'android') {
+      setPopupGranted(true);
+      return;
+    }
+    try {
+      const result = await PermissionsAndroid.request(
+        PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS
+      );
+      setPopupGranted(result === PermissionsAndroid.RESULTS.GRANTED);
+    } catch {
+      onOpenAppDetailsSettings();
+    }
+  };
+
   return (
     <View style={styles.root} testID="capture-onboarding-screen">
       <ScreenHeader
-        title="Payment Capture Privacy"
-        subtitle="Read this before enabling Notification Access"
+        title="Payment Capture Privacy & Setup"
+        subtitle="Guided 3-step setup for instant real-time capture"
         onBack={onBack}
       />
       <ScrollView contentContainerStyle={styles.container}>
@@ -39,7 +68,7 @@ export function CaptureOnboardingScreen({
           <View style={styles.iconRow}>
             <ShieldCheck color={colors.primary} size={24} />
             <Text style={[styles.heading, { color: colors.text }]}>
-              What Juvaru Reads & Discards
+              What DiviTap Reads & Discards
             </Text>
           </View>
           <Text style={[styles.bullet, { color: colors.text }]}>
@@ -49,7 +78,7 @@ export function CaptureOnboardingScreen({
             2. Raw notification text is parsed on-device for amount, currency, merchant, and card last 4 digits, then immediately discarded.
           </Text>
           <Text style={[styles.bullet, { color: colors.text }]}>
-            3. Unconfirmed captures stay in your on-device Pending Inbox and never create a shared expense or debt without your confirmation.
+            3. Unconfirmed captures stay in your on-device Item Box and never create a shared expense or debt without your confirmation.
           </Text>
         </Card>
 
@@ -61,16 +90,100 @@ export function CaptureOnboardingScreen({
           onValueChange={(next) => void handleToggle(next)}
         />
 
-        <Button
-          label={
-            hasNotificationAccess
-              ? 'Notification Access Enabled (Open Settings)'
-              : 'Open Android Notification Access Settings'
-          }
-          disabled={!acknowledged}
-          testID="onboarding-open-settings-btn"
-          onPress={onOpenSystemSettings}
-        />
+        <Card testID="onboarding-step1-popup-card">
+          <View style={styles.stepHeader}>
+            <Text style={[styles.stepTitle, { color: colors.text }]}>
+              {t(locale, 'notifPermTitle')}
+            </Text>
+            {popupGranted !== null ? (
+              <Chip label={popupGranted ? 'Granted' : 'Check app info'} selected={popupGranted} />
+            ) : null}
+          </View>
+          <Text style={[styles.bullet, { color: colors.textMuted }]}>
+            Required on Android 13+ so DiviTap can show the instant "Paid X at Y. Tap to split" popup banner.
+          </Text>
+          <Button
+            label={t(locale, 'grantPopupBtn')}
+            variant="secondary"
+            testID="onboarding-grant-popup-btn"
+            onPress={() => void handleRequestPostNotifications()}
+          />
+        </Card>
+
+        <Card testID="onboarding-step2-access-card">
+          <View style={styles.stepHeader}>
+            <Text style={[styles.stepTitle, { color: colors.text }]}>
+              {t(locale, 'notifAccessTitle')}
+            </Text>
+            <Chip
+              label={hasNotificationAccess ? 'Enabled' : 'Required'}
+              selected={hasNotificationAccess}
+            />
+          </View>
+          <Text style={[styles.bullet, { color: colors.textMuted }]}>
+            {t(locale, 'restrictedGuideNote')}
+          </Text>
+          <View style={styles.btnStack}>
+            <Button
+              label={t(locale, 'openAppInfoBtn')}
+              variant="secondary"
+              testID="onboarding-app-info-btn"
+              onPress={onOpenAppDetailsSettings}
+            />
+            <Button
+              label={
+                hasNotificationAccess
+                  ? 'Notification Access Enabled (Open Settings)'
+                  : 'Open Android Notification Access Settings'
+              }
+              disabled={!acknowledged}
+              testID="onboarding-open-settings-btn"
+              onPress={onOpenSystemSettings}
+            />
+          </View>
+        </Card>
+
+        <Card testID="onboarding-step3-battery-card">
+          <View style={styles.stepHeader}>
+            <Text style={[styles.stepTitle, { color: colors.text }]}>
+              {t(locale, 'batteryExemptTitle')}
+            </Text>
+            <Chip
+              label={isBatteryExempt ? 'Unrestricted' : 'Optimized'}
+              selected={isBatteryExempt}
+            />
+          </View>
+          <Text style={[styles.bullet, { color: colors.textMuted }]}>
+            Samsung One UI sleeping-app limits can pause background capture unless DiviTap is exempted.
+          </Text>
+          <Button
+            label={t(locale, 'allowBatteryBtn')}
+            variant="secondary"
+            testID="onboarding-battery-btn"
+            onPress={onRequestBatteryExemption}
+          />
+        </Card>
+
+        <Card testID="onboarding-step4-overlay-card">
+          <View style={styles.stepHeader}>
+            <Text style={[styles.stepTitle, { color: colors.text }]}>
+              {t(locale, 'overlayStepTitle')}
+            </Text>
+            <Chip
+              label={canDrawOverlays ? 'Enabled' : 'Optional'}
+              selected={canDrawOverlays}
+            />
+          </View>
+          <Text style={[styles.bullet, { color: colors.textMuted }]}>
+            {t(locale, 'overlayStepDesc')}
+          </Text>
+          <Button
+            label={t(locale, 'overlayStepBtn')}
+            variant="secondary"
+            testID="onboarding-overlay-btn"
+            onPress={onOpenOverlaySettings}
+          />
+        </Card>
       </ScrollView>
     </View>
   );
@@ -95,8 +208,23 @@ const styles = StyleSheet.create({
     fontWeight: tokens.typography.weights.bold,
     flex: 1,
   },
+  stepHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: tokens.spacing.sm,
+    marginBottom: tokens.spacing.xs,
+  },
+  stepTitle: {
+    fontSize: tokens.typography.sizes.body,
+    fontWeight: tokens.typography.weights.bold,
+    flex: 1,
+  },
   bullet: {
     fontSize: tokens.typography.sizes.body,
     marginBottom: tokens.spacing.sm,
+  },
+  btnStack: {
+    gap: tokens.spacing.sm,
   },
 });

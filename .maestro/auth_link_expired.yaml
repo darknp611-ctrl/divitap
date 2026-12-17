@@ -1,0 +1,18 @@
+appId: com.divitap.app
+tags:
+  - full
+  - auth
+---
+# Design 4 (docs/architecture/sync/04-auth-edge-cases.md): an expired reset link explains itself and offers a
+# new one, instead of doing nothing. Works with or without a backend.
+- runFlow: subflows/fresh_start_offline.yaml
+- openLink: "divitap://reset-password#error=access_denied&error_code=otp_expired"
+- extendedWaitUntil:
+    visible:
+      id: "auth-link-expired-banner"
+    timeout: 15000
+- assertVisible: "This link has expired or was opened on another phone.*"
+- tapOn:
+    id: "auth-link-expired-reset-btn"
+- assertVisible:
+    id: "auth-forgot-card"

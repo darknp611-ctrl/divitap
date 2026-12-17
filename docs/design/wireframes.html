@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DiviTap — Phase 2 Palette & Wireframes Preview</title>
+<style>
+  :root {
+    --bg: #F8FAFC;
+    --surface: #FFFFFF;
+    --subtle: #F1F5F9;
+    --text: #0F172A;
+    --muted: #475569;
+    --border: #CBD5E1;
+    --primary: #0F766E;
+    --on-primary: #FFFFFF;
+    --primary-tint-bg: #CCFBF1;
+    --primary-tint-fg: #115E59;
+    --accent-a: #4F46E5;
+    --accent-a-soft: #EEF2FF;
+    --accent-a-fg: #3730A3;
+    --accent-b: #B45309;
+    --accent-b-soft: #FEF3C7;
+    --accent-b-fg: #92400E;
+    --positive: #15803D;
+    --positive-soft: #DCFCE7;
+    --negative: #DC2626;
+    --negative-soft: #FEE2E2;
+    --disabled-bg: #E2E8F0;
+    --disabled-fg: #64748B;
+    --shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+  }
+  [data-theme="dark"] {
+    --bg: #0B1220;
+    --surface: #111827;
+    --subtle: #1E293B;
+    --text: #F8FAFC;
+    --muted: #94A3B8;
+    --border: #334155;
+    --primary: #14B8A6;
+    --on-primary: #042F2E;
+    --primary-tint-bg: #134E4A;
+    --primary-tint-fg: #99F6E4;
+    --accent-a: #818CF8;
+    --accent-a-soft: #1E1B4B;
+    --accent-a-fg: #C7D2FE;
+    --accent-b: #FBBF24;
+    --accent-b-soft: #451A03;
+    --accent-b-fg: #FDE68A;
+    --positive: #4ADE80;
+    --positive-soft: #052E16;
+    --negative: #F87171;
+    --negative-soft: #450A0A;
+    --disabled-bg: #1F2937;
+    --disabled-fg: #64748B;
+    --shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  }
+  [data-palette="B"] {
+    --accent-a: #0369A1;
+    --accent-a-soft: #E0F2FE;
+    --accent-a-fg: #075985;
+    --accent-b: #C2410C;
+    --accent-b-soft: #FFEDD5;
+    --accent-b-fg: #9A3412;
+    --negative: #BE123C;
+    --negative-soft: #FFE4E6;
+  }
+  [data-palette="B"][data-theme="dark"] {
+    --accent-a: #38BDF8;
+    --accent-a-soft: #082F49;
+    --accent-a-fg: #BAE6FD;
+    --accent-b: #FB923C;
+    --accent-b-soft: #431407;
+    --accent-b-fg: #FED7AA;
+    --negative: #FB7185;
+    --negative-soft: #4C0519;
+  }
+
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); transition: background 0.2s, color 0.2s; }
+  .toolbar {
+    position: sticky; top: 0; z-index: 50;
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  }
+  .toolbar h1 { margin: 0; font-size: 18px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pill-btn {
+    border: 1.5px solid var(--border); background: var(--surface); color: var(--text);
+    padding: 8px 14px; border-radius: 999px; cursor: pointer; font-weight: 600; font-size: 13px;
+  }
+  .pill-btn.active { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+
+  .swatches {
+    max-width: 1360px; margin: 16px auto 0; padding: 0 20px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px;
+  }
+  .swatch {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+    display: flex; align-items: center; gap: 10px; font-size: 12px;
+  }
+  .swatch-dot { width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(128,128,128,0.3); flex-shrink: 0; }
+
+  .grid {
+    max-width: 1400px; margin: 20px auto 48px; padding: 0 20px;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(335px, 1fr)); gap: 24px;
+  }
+  .phone-wrap { display: flex; flex-direction: column; gap: 8px; }
+  .wire-label { font-weight: 700; font-size: 14px; color: var(--muted); display: flex; justify-content: space-between; }
+  .phone {
+    background: var(--bg); border: 2px solid var(--border); border-radius: 28px;
+    overflow: hidden; box-shadow: var(--shadow); display: flex; flex-direction: column; min-height: 610px; position: relative;
+  }
+  .statusbar {
+    padding: 8px 18px 4px; display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; color: var(--muted);
+  }
+  .screen-body { padding: 12px 14px 72px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
+  .screen-body.no-tabs { padding-bottom: 16px; }
+  .h-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .title { font-size: 20px; font-weight: 700; margin: 0; }
+  .subtitle { font-size: 12px; color: var(--muted); margin: 0; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .hero {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--accent-a) 100%);
+    color: #FFFFFF; border-radius: 16px; padding: 14px; border: none;
+  }
+  .hero .muted-on-hero { color: rgba(255,255,255,0.86); font-size: 12px; }
+  .hero-amt { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; margin: 4px 0; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; width: fit-content;
+  }
+  .badge.pos { background: var(--positive-soft); color: var(--positive); }
+  .badge.neg { background: var(--negative-soft); color: var(--negative); }
+  .badge.amb { background: var(--accent-b-soft); color: var(--accent-b-fg); }
+  .badge.acc { background: var(--accent-a-soft); color: var(--accent-a-fg); }
+  .badge.teal { background: var(--primary-tint-bg); color: var(--primary-tint-fg); }
+
+  /* Strict button hierarchy: 1 Solid Primary, Outline Secondary, Text Tertiary, Clear Disabled */
+  .btn {
+    min-height: 40px; padding: 8px 12px; border-radius: 10px; font-size: 13px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1.5px solid transparent; cursor: pointer;
+  }
+  .btn.primary { background: var(--primary); color: var(--on-primary); }
+  .btn.outline { background: transparent; border-color: var(--primary); color: var(--primary); }
+  [data-theme="light"] .btn.outline { color: #0F766E; border-color: #0F766E; }
+  [data-theme="dark"] .btn.outline { color: #2DD4BF; border-color: #2DD4BF; }
+  .btn.outline-neutral { background: transparent; border-color: var(--border); color: var(--text); }
+  .btn.text { background: transparent; color: var(--muted); min-height: 36px; padding: 6px 8px; }
+  .btn.disabled { background: var(--disabled-bg); color: var(--disabled-fg); border-color: var(--border); cursor: not-allowed; }
+  .hint-disabled { font-size: 11px; color: var(--negative); margin-top: 2px; }
+
+  .row-actions { display: flex; gap: 8px; }
+  .row-actions .btn { flex: 1; }
+  .swipe-hint { font-size: 11px; color: var(--muted); text-align: center; border-top: 1px dashed var(--border); padding-top: 6px; }
+  .avatar {
+    width: 34px; height: 34px; border-radius: 999px; color: #FFFFFF; font-weight: 700; font-size: 13px;
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; border: 2px solid var(--surface);
+  }
+  .avatar-stack { display: flex; align-items: center; }
+  .avatar-stack .avatar:not(:first-child) { margin-left: -10px; }
+  .list-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 0; border-bottom: 1px solid var(--border);
+  }
+  .list-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .amt { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 14px; }
+  .amt.pos { color: var(--positive); }
+  .amt.neg { color: var(--negative); }
+
+  .fab {
+    position: absolute; right: 16px; bottom: 70px; width: 50px; height: 50px; border-radius: 25px;
+    background: var(--primary); color: var(--on-primary); font-size: 24px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow);
+  }
+  .tabbar {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 56px;
+    background: var(--surface); border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; text-align: center; font-size: 11px; font-weight: 600; color: var(--muted);
+  }
+  .tabbar .active { color: var(--primary); }
+  [data-theme="dark"] .tabbar .active { color: #2DD4BF; }
+
+  .ring-wrap { display: flex; align-items: center; gap: 14px; }
+  .ring {
+    width: 68px; height: 68px; border-radius: 50%;
+    background: conic-gradient(var(--primary) 0% 64%, var(--subtle) 64% 100%);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .ring-inner {
+    width: 52px; height: 52px; border-radius: 50%; background: var(--surface);
+    display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800;
+  }
+  .bar-bg { height: 8px; border-radius: 999px; background: var(--subtle); overflow: hidden; margin-top: 4px; }
+  .bar-fill { height: 100%; border-radius: 999px; }
+  .sheet {
+    margin-top: auto; background: var(--surface); border-top: 2px solid var(--border);
+    border-radius: 18px 18px 0 0; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .input-box {
+    border: 1.5px solid var(--border); border-radius: 10px; padding: 9px 11px; background: var(--bg);
+    font-size: 13px; color: var(--text); display: flex; justify-content: space-between;
+  }
+  .chip-pick { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border); font-size: 12px; font-weight: 600;
+  }
+  .chip.sel { background: var(--primary-tint-bg); color: var(--primary-tint-fg); border-color: var(--primary); }
+  .qr-box {
+    width: 112px; height: 112px; margin: 4px auto; border: 2px solid var(--border); border-radius: 14px;
+    background: repeating-linear-gradient(45deg, var(--subtle), var(--subtle) 6px, var(--surface) 6px, var(--surface) 12px);
+    display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 12px; color: var(--muted);
+  }
+</style>
+</head>
+<body data-theme="light" data-palette="A">
+
+<div class="toolbar">
+  <div>
+    <h1>DiviTap Phase 2 — Palette Options & 9 Screen Wireframes</h1>
+    <div class="subtitle">Compare Palette A vs B in Light/Dark mode before building Phase 2</div>
+  </div>
+  <div class="controls">
+    <button class="pill-btn active" id="palA" onclick="setPalette('A')">Option A: Teal + Indigo & Amber</button>
+    <button class="pill-btn" id="palB" onclick="setPalette('B')">Option B: Teal + Sky & Coral</button>
+    <button class="pill-btn active" id="thmL" onclick="setTheme('light')">Light Mode</button>
+    <button class="pill-btn" id="thmD" onclick="setTheme('dark')">Dark Mode</button>
+  </div>
+</div>
+
+<div class="swatches" id="swatchBar"></div>
+
+<div class="grid">
+
+  <!-- 1. HOME -->
+  <div class="phone-wrap">
+    <div class="wire-label"><span>1. Home</span><span>1 Primary CTA • No Theme Chips/Refresh</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>CAD • Synced</span></div>
+      <div class="screen-body">
+        <div class="h-row">
+          <h2 class="title">DiviTap</h2>
+          <span class="badge pos">Watching 5 apps</span>
+        </div>
+        <div class="hero">
+          <div class="muted-on-hero">Overall Balance (CAD)</div>
+          <div class="hero-amt">+CAD 142.50</div>
+          <div class="h-row">
+            <span class="badge pos">You are owed +174.00</span>
+            <span class="badge neg">You owe −31.50</span>
+          </div>
+        </div>
+        <div class="h-row">
+          <strong style="font-size:14px;">Item Box (2 to review)</strong>
+          <span class="badge amb">Swipe or tap</span>
+        </div>
+        <div class="card">
+          <div class="h-row">
+            <div>
+              <strong>TIM HORTONS</strong>
+              <div class="subtitle">Just now • Amex card</div>
+            </div>
+            <div class="amt neg">−CAD 6.45</div>
+          </div>
+          <div class="row-actions">
+            <button class="btn primary">Split</button>
+            <button class="btn outline">Personal</button>
+            <button class="btn text">Ignore</button>
+          </div>
+          <div class="swipe-hint">← Ignore &nbsp;|&nbsp; Swipe card &nbsp;|&nbsp; Personal →</div>
+        </div>
+        <div class="card">
+          <strong style="font-size:13px;">Recent Activity</strong>
+          <div class="list-item">
+            <div class="h-row"><span class="avatar" style="background:#4F46E5">HO</span><div><strong>Coffee Run</strong><div class="subtitle">Homs • Split equally</div></div></div>
+            <div class="amt pos">+CAD 7.10</div>
+          </div>
+        </div>
+      </div>
+      <div class="tabbar">
+        <div class="active">Home</div><div>Groups</div><div>Friends</div><div>Personal</div><div>Settings</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. ITEM BOX ITEM -->
+  <div class="phone-wrap">
+    <div class="wire-label"><span>2. Item Box Item</span><span>Detail & Missing-Details Flow</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>Item Box</span></div>
+      <div class="screen-body no-tabs">
+        <div class="h-row"><span class="btn text">← Back</span><strong>Review Item</strong><span></span></div>
+        <div class="card">
+          <div class="h-row">
+            <span class="badge amb">Needs Review</span>
+            <span class="badge teal">Samsung Wallet</span>
+          </div>
+          <h2 class="title" style="margin-top:4px;">TRADER JOE'S</h2>
+          <div class="hero-amt" style="color:var(--text);">CAD 48.20</div>
+          <div class="subtitle">Captured Dec 8 • 9:12 PM • Auto-parsed on device</div>
+        </div>
+        <div class="card">
+          <strong style="font-size:13px;">Quick Actions</strong>
+          <button class="btn primary">Split with Group or Friend</button>
+          <div class="row-actions">
+            <button class="btn outline">Save to Personal</button>
+            <button class="btn text">Ignore Item</button>
+          </div>
+        </div>
+        <div class="card">
+          <strong style="font-size:13px;">Suggested Shortcuts</strong>
+          <div class="chip-pick">
+            <span class="chip sel">★ Homs (4 members)</span>
+            <span class="chip">★ Montreal Trip</span>
+            <span class="chip">Alex (1:1)</span>
+          </div>
+          <div class="subtitle">Top 2 most-used groups pre-selected for one-tap split</div>
+        </div>
+        <div class="card">
+          <div class="h-row"><strong style="font-size:13px;">If amount missing:</strong><span class="badge neg">Needs details</span></div>
+          <button class="btn outline-neutral">📷 Scan Receipt Total</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. ADD / SPLIT FLOW -->
+  <div class="phone-wrap">
+    <div class="wire-label"><span>3. Add / Split Flow</span><span>Amount-First + Disabled Reason</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>Add Expense</span></div>
+      <div class="screen-body no-tabs">
+        <div class="h-row"><span class="btn text">✕ Cancel</span><strong>Split Expense</strong><span class="badge teal">CAD</span></div>
+        <div class="card" style="text-align:center; padding:16px;">
+          <div class="subtitle">Total Amount</div>
+          <div style="font-size:34px; font-weight:800; font-variant-numeric:tabular-nums;">CAD 60.00</div>
+          <div class="input-box"><span>Description</span><strong>Grocery Run</strong></div>
+        </div>
+        <div class="card">
+          <strong style="font-size:13px;">Paid by & Split with</strong>
+          <div class="chip-pick">
+            <span class="chip sel">You paid</span>
+            <span class="chip sel">Group: Homs</span>
+            <span class="chip">Change currency</span>
+          </div>
+        </div>
+        <div class="card">
+          <strong style="font-size:13px;">Split Mode</strong>
+          <div class="chip-pick">
+            <span class="chip sel">Equal</span>
+            <span class="chip">Exact</span>
+            <span class="chip">Percent</span>
+            <span class="chip">Shares</span>
+            <span class="chip">Itemized</span>
+          </div>
+          <div class="list-item"><span>Alex</span><span class="amt">CAD 30.00 (50%)</span></div>
+          <div class="list-item"><span>You</span><span class="amt">CAD 30.00 (50%)</span></div>
+        </div>
+        <div>
+          <button class="btn disabled" style="width:100%;">Save Shared Expense</button>
+          <div class="hint-disabled">Enter an amount greater than 0.00 or pick at least 1 person</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. FRIENDS -->
+  <div class="phone-wrap">
+    <div class="wire-label"><span>4. Friends</span><span>List First + FAB & Bottom Sheet</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>Friends</span></div>
+      <div class="screen-body">
+        <div class="h-row"><h2 class="title">Friends</h2><button class="btn text">My ID / QR</button></div>
+        <div class="card">
+          <div class="list-item">
+            <div class="h-row"><span class="avatar" style="background:#0F766E">AL</span><div><strong>Alex Rivera</strong><div class="subtitle">DiviTap user</div></div></div>
+            <div style="text-align:right;"><div class="amt pos">+CAD 42.00</div><div class="subtitle">owes you</div></div>
+          </div>
+          <div class="list-item">
+            <div class="h-row"><span class="avatar" style="background:#D97706">MA</span><div><strong>Maya Chen</strong><div class="subtitle">Invited (not joined)</div></div></div>
+            <div style="text-align:right;"><div class="amt neg">−CAD 18.50</div><div class="subtitle">you owe</div></div>
+          </div>
+          <div class="list-item">
+            <div class="h-row"><span class="avatar" style="background:#0284C7">SA</span><div><strong>Sam Patel</strong><div class="subtitle">All settled</div></div></div>
+            <span class="badge teal">Settled</span>
+          </div>
+        </div>
+        <div class="sheet" style="box-shadow:var(--shadow);">
+          <strong style="font-size:13px;">Add Friend (Bottom Sheet via +)</strong>
+          <div class="input-box"><span>Name or DiviTap ID</span><span style="color:var(--muted);">@maya</span></div>
+          <button class="btn primary">Add Friend</button>
+        </div>
+      </div>
+      <div class="fab">+</div>
+      <div class="tabbar">
+        <div>Home</div><div>Groups</div><div class="active">Friends</div><div>Personal</div><div>Settings</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. GROUPS -->
+  <div class="phone-wrap">
+    <div class="wire-label"><span>5. Groups</span><span>Avatar Stacks + Picker Sheet via +</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>Groups</span></div>
+      <div class="screen-body">
+        <div class="h-row"><h2 class="title">Groups</h2><span class="badge acc">2 active</span></div>
+        <div class="card">
+          <div class="h-row">
+            <div><strong>Homs</strong><div class="subtitle">Household • 4 members</div></div>
+            <span class="badge pos">Owed +CAD 64.00</span>
+          </div>
+          <div class="h-row">
+            <div class="avatar-stack">
+              <span class="avatar" style="background:#0F766E">YO</span>
+              <span class="avatar" style="background:#4F46E5">AL</span>
+              <span class="avatar" style="background:#D97706">MA</span>
+              <span class="avatar" style="background:#0284C7">SA</span>
+            </div>
+            <button class="btn outline" style="min-height:34px; padding:4px 10px;">Settle</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="h-row">
+            <div><strong>Montreal Trip</strong><div class="subtitle">Trip • 3 members</div></div>
+            <span class="badge neg">Owe −CAD 13.00</span>
+          </div>
+          <div class="avatar-stack">
+            <span class="avatar" style="background:#0F766E">YO</span>
+            <span class="avatar" style="background:#DB2777">JO</span>
+            <span class="avatar" style="background:#059669">KA</span>
+          </div>
+        </div>
+        <div class="sheet" style="box-shadow:var(--shadow);">
+          <strong style="font-size:13px;">New Group (Bottom Sheet via +)</strong>
+          <div class="input-box"><span>Group Name</span><span>Ski Weekend</span></div>
+          <div class="chip-pick">
+            <span class="chip sel">✓ Alex</span>
+            <span class="chip sel">✓ Maya</span>
+            <span class="chip">+ Pick Friend</span>
+          </div>
+          <button class="btn primary">Create Group</button>
+        </div>
+      </div>
+      <div class="fab">+</div>
+      <div class="tabbar">
+        <div>Home</div><div class="active">Groups</div><div>Friends</div><div>Personal</div><div>Settings</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. GROUP DETAIL -->
+  <div class="phone-wrap">
+    <div class="wire-label"><span>6. Group Detail</span><span>Balances, Settle, Roles & History</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>Homs</span></div>
+      <div class="screen-body no-tabs">
+        <div class="h-row"><span class="btn text">← Groups</span><strong>Homs</strong><span class="badge teal">Admin</span></div>
+        <div class="card">
+          <div class="h-row">
+            <div><div class="subtitle">Your group balance</div><div class="amt pos" style="font-size:20px;">+CAD 64.00</div></div>
+            <button class="btn primary">Add Expense</button>
+          </div>
+          <div class="row-actions">
+            <button class="btn outline">Settle Up</button>
+            <button class="btn text">Simplify (On)</button>
+          </div>
+        </div>
+        <div class="card">
+          <strong style="font-size:13px;">Balances & Simplified Debts</strong>
+          <div class="list-item"><span>Alex owes you</span><span class="amt pos">CAD 42.00</span></div>
+          <div class="list-item"><span>Maya owes you</span><span class="amt pos">CAD 22.00</span></div>
+        </div>
+        <div class="card">
+          <strong style="font-size:13px;">Activity & Edit History</strong>
+          <div class="list-item">
+            <div><strong>Internet Bill</strong><div class="subtitle">Edited by you • Audit log</div></div>
+            <div class="amt">CAD 88.00</div>
+          </div>
+          <div class="list-item">
+            <div><strong>Groceries</strong><div class="subtitle">💬 1 comment • Equal</div></div>
+            <div class="amt">CAD 64.00</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. PERSONAL -->
+  <div class="phone-wrap">
+    <div class="wire-label"><span>7. Personal</span><span>Month Switcher • Progress Ring • FAB</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>Personal</span></div>
+      <div class="screen-body">
+        <div class="h-row">
+          <button class="btn text">‹</button>
+          <h2 class="title" style="font-size:17px;">December 2026</h2>
+          <button class="btn text">›</button>
+        </div>
+        <div class="card">
+          <div class="ring-wrap">
+            <div class="ring"><div class="ring-inner">64%</div></div>
+            <div style="flex:1;">
+              <div class="subtitle">Monthly Total (Personal + Your Shares)</div>
+              <div style="font-size:19px; font-weight:800; font-variant-numeric:tabular-nums;">CAD 960 / 1,500</div>
+              <button class="btn outline" style="min-height:32px; padding:4px 10px; margin-top:6px;">📊 Open Charts</button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <strong style="font-size:13px;">Personal Entries</strong>
+          <div class="list-item">
+            <div><span class="badge amb">Dining</span> <strong>COFFEE TIME</strong></div>
+            <div class="amt">CAD 4.85</div>
+          </div>
+          <div class="list-item">
+            <div><span class="badge pos">Groceries</span> <strong>Trader Joe's</strong></div>
+            <div class="amt">CAD 48.20</div>
+          </div>
+        </div>
+        <div class="card">
+          <strong style="font-size:13px;">Category Budgets</strong>
+          <div>
+            <div class="h-row"><span style="font-size:12px;">Dining</span><span style="font-size:12px;">210 / 300</span></div>
+            <div class="bar-bg"><div class="bar-fill" style="width:70%; background:#D97706;"></div></div>
+          </div>
+          <div>
+            <div class="h-row"><span style="font-size:12px;">Groceries</span><span style="font-size:12px;">420 / 500</span></div>
+            <div class="bar-bg"><div class="bar-fill" style="width:84%; background:#15803D;"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="fab">+</div>
+      <div class="tabbar">
+        <div>Home</div><div>Groups</div><div>Friends</div><div class="active">Personal</div><div>Settings</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. SETTINGS -->
+  <div class="phone-wrap">
+    <div class="wire-label"><span>8. Settings</span><span>Plain Language • Dev Tools Hidden</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>Settings</span></div>
+      <div class="screen-body">
+        <h2 class="title">Settings</h2>
+        <div class="card">
+          <div class="list-item"><div><strong>Account & Sync status</strong><div class="subtitle">All saved changes synced</div></div><span class="badge pos">Up to date</span></div>
+          <div class="list-item"><div><strong>My DiviTap ID & QR</strong><div class="subtitle">Share to add friends</div></div><button class="btn text">Open ›</button></div>
+        </div>
+        <div class="card">
+          <strong style="font-size:13px;">Payment Capture</strong>
+          <div class="list-item"><div><strong>Apps to watch</strong><div class="subtitle">Samsung Wallet, RBC, Scotiabank</div></div><span class="badge pos">Active</span></div>
+          <div class="list-item"><div><strong>Daily summary</strong><div class="subtitle">Off — alerts arrive right away</div></div><span class="badge teal">Instant</span></div>
+        </div>
+        <div class="card">
+          <strong style="font-size:13px;">Preferences & Privacy</strong>
+          <div class="list-item"><strong>Home Currency</strong><span class="badge teal">CAD</span></div>
+          <div class="list-item"><strong>Language & Theme</strong><span class="subtitle">EN • System</span></div>
+          <div class="list-item"><strong>Export or Delete Data</strong><button class="btn text">Manage ›</button></div>
+        </div>
+        <div class="card" style="border-style:dashed;">
+          <div class="h-row"><strong style="font-size:12px; color:var(--muted);">Developer (Debug build only)</strong><span class="badge acc">Collapsed ›</span></div>
+        </div>
+      </div>
+      <div class="tabbar">
+        <div>Home</div><div>Groups</div><div>Friends</div><div>Personal</div><div class="active">Settings</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9. MY ID -->
+  <div class="phone-wrap">
+    <div class="wire-label"><span>9. My ID</span><span>QR, Copy Handle & Invite Link</span></div>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>My ID</span></div>
+      <div class="screen-body no-tabs">
+        <div class="h-row"><span class="btn text">← Back</span><strong>My DiviTap ID</strong><span></span></div>
+        <div class="card" style="align-items:center; text-align:center; padding:18px;">
+          <span class="avatar" style="width:54px; height:54px; font-size:20px; background:var(--primary);">NP</span>
+          <strong style="font-size:17px;">Nishu Patel</strong>
+          <div class="badge teal">@nishu.divitap</div>
+          <div class="qr-box">QR CODE</div>
+          <div class="subtitle">Friends can scan this QR code or search your ID to split expenses and claim placeholder tabs.</div>
+        </div>
+        <button class="btn primary">Share Invite Link</button>
+        <div class="row-actions">
+          <button class="btn outline">Copy DiviTap ID</button>
+          <button class="btn text">📷 Scan Friend QR</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const swatchData = {
+    A: {
+      light: [
+        ['Primary Teal', '#0F766E'], ['Teal Badge', '#CCFBF1'], ['Indigo Accent', '#4F46E5'],
+        ['Amber Alert', '#B45309'], ['Owed Positive', '#15803D'], ['Owe Negative', '#DC2626'],
+        ['Surface', '#FFFFFF'], ['Background', '#F8FAFC']
+      ],
+      dark: [
+        ['Primary Teal', '#14B8A6'], ['Teal Outline', '#2DD4BF'], ['Indigo Accent', '#818CF8'],
+        ['Amber Alert', '#FBBF24'], ['Owed Positive', '#4ADE80'], ['Owe Negative', '#F87171'],
+        ['Surface', '#111827'], ['Background', '#0B1220']
+      ]
+    },
+    B: {
+      light: [
+        ['Primary Teal', '#0F766E'], ['Teal Badge', '#CCFBF1'], ['Sky Accent', '#0369A1'],
+        ['Coral Alert', '#C2410C'], ['Owed Positive', '#15803D'], ['Owe Negative', '#BE123C'],
+        ['Surface', '#FFFFFF'], ['Background', '#F8FAFC']
+      ],
+      dark: [
+        ['Primary Teal', '#14B8A6'], ['Teal Outline', '#2DD4BF'], ['Sky Accent', '#38BDF8'],
+        ['Coral Alert', '#FB923C'], ['Owed Positive', '#4ADE80'], ['Owe Negative', '#FB7185'],
+        ['Surface', '#111827'], ['Background', '#0B1220']
+      ]
+    }
+  };
+  let curPal = 'A', curThm = 'light';
+  function renderSwatches() {
+    const bar = document.getElementById('swatchBar');
+    bar.innerHTML = swatchData[curPal][curThm].map(([name, hex]) =>
+      `<div class="swatch"><div class="swatch-dot" style="background:${hex}"></div><div><strong>${name}</strong><br><code>${hex}</code></div></div>`
+    ).join('');
+  }
+  function setPalette(p) {
+    curPal = p;
+    document.body.setAttribute('data-palette', p);
+    document.getElementById('palA').classList.toggle('active', p === 'A');
+    document.getElementById('palB').classList.toggle('active', p === 'B');
+    renderSwatches();
+  }
+  function setTheme(t) {
+    curThm = t;
+    document.body.setAttribute('data-theme', t);
+    document.getElementById('thmL').classList.toggle('active', t === 'light');
+    document.getElementById('thmD').classList.toggle('active', t === 'dark');
+    renderSwatches();
+  }
+  renderSwatches();
+</script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+## Current state (2026-12-12, branch `phase/3-launch-polish`)
+
+> **2026-12-12 redesign:** the app now uses the owner's aqua design (tokens + shared components + Home/Settings layout). Styling only. Not yet checked: dark mode on device, full Maestro suite, the owner's phone (Wi-Fi debugging was offline). Custom fonts (Inter / Plus Jakarta Sans) not added; Android system font is used.
+- Owner decisions 2026-12-12: all five sync designs **approved** (now in `docs/architecture/sync/`); colours **on hold until the backend is done**; keep the old public `latest-apk` GitHub release until the app is ready; support email still to be chosen by the owner (needed only before publishing).
+- Design 1 (identity) **done and verified on the owner's Samsung**: `packages/core/src/identity.ts` + 6 unit tests; `local_identity` table, `getLocalIdentity`/`linkLocalIdentity` in `localDb.ts`; ids resolved once in `refreshAll`; uploader resolves before sending and skips rows not owned by the session user; Settings banner when another account signs in. Maestro flow `.maestro/sync1_identity_link.yaml` passed on the phone against local Supabase. One deviation from the design is recorded in the design doc (second account: data stays visible, never uploaded).
+- Design 2 in progress. Done: server migration 20261212000007 + DB test (committed 9678332); core upload order `packages/core/src/uploadOrder.ts` (5 tests); app queues groups/members/friends and their edits in the same exclusive transaction, local `version` columns, `toServerWrite` in `apps/mobile/src/data/serverRows.ts` (7 tests), parent-first `flushOutboxToSupabase`, one-time backfill per account, `claimLocalFriend` fix, account deletion clears the outbox.
+- Design 2 done: invitation screens (code/link, email, accept/decline, join by code), conflict choice in Settings. Verified on the owner's phone: `.maestro/sync2_invitations.yaml` (run with `-e JOIN_EMAIL=<new address>`) and `sync1_identity_link.yaml` pass; server shows group, members, payers and the joiner in Sam's row.
+- Designs 3, 4, 5 done and committed (a06288a, 49e5c51, 26e2eb2). On the owner's phone: sync1_identity_link and auth_link_expired pass; sync2_invitations passes through join, and a manual check showed the joined group downloads; its last steps (open group, names, "Last synced") were not re-run after the scroll fix in the test. Owner asked to stop re-running phone tests.
+- Fixed from phone runs: download resume sent `id > ''` to a uuid column (every second download failed); sync requests during a run were dropped; server errors showed as [object Object].
+- Next: Step 4 (Play Store, languages), then Step 3 (screens) after the colour decision.
+- Step 4 (release) partly done: CI no longer publishes debug APKs; release signing fixed (the signingConfig line produced unsigned builds); release builds without an upload key now fail unless `-PallowDebugSignedRelease=true`; R8 keep rules for the capture module and ML Kit (receipt scan broke only in release builds). Release APK smoke-tested on the phone and emulator (launch, images, icons). Release plan draft `.dev/docs/release-plan.md` reviewed; its findings are not yet folded in.
+- Paused: Home redesign on branch `phase/3-home-redesign-wip` (commit 8129111), not merged.
+- Local testing setup: `apps/mobile/.env` (gitignored) points to local Supabase `http://127.0.0.1:54321`; on the phone run `adb reverse tcp:54321 tcp:54321`. Debug builds embed the JS bundle, so no Metro is needed. Build one ABI for the phone with `-PreactNativeArchitectures=arm64-v8a` (four ABIs ran out of memory with the emulator open).
+- Small polish noted for Step 3: signed in, group debts say "Sam pays <account name>" while the member list says "You".
+
+## Earlier state (2026-12-11)
+- Step 0 done: graphify map in `graphify-out/` (gitignored), earlier work committed, all checks green including `assembleDebug`.
+- Step 1 (colours): spec `.dev/docs/color-roles.md` reviewed, preview `.dev/docs/color-preview.html`, **waiting for owner approval**. Electric aqua = #7DF9FF.
+- Step 2 (backend/sync): attack test + RLS fix committed; share-token fix committed. Five designs in `.dev/docs/sync-*.md` reviewed, **waiting for owner approval**. Owner decided 2026-12-11: personal data stays local (D-b); people join groups only by accepting an invitation sent by link/code, email or phone number, with an optional verified phone on the account (D-a). Owner setup needed: email confirmation on + SMTP provider, SMS provider for phone.
+- Known open security issue: `group_members_insert` / `group_members_update` are too loose (see sync-2 D-a). Fix ships with Design 2.
+- Owner request for Step 3 (2026-12-11): replace Home's "Add expense" button with a round + button at the bottom right; tapping it lists the user's three most-used groups (existing `groupUsage` ranking in `App.tsx`) plus "Other". Use the existing `FloatingActionButton` from `packages/ui`.
+- Next: owner approvals, then implement colours and designs 1 -> 5 in order; Steps 3 and 4 after.
+
+# Handoff
+- **Branch:** the phase 2 redesign branch (uncommitted working tree; see "Changed" below).
+- **Done in this pass (verified: lint, typecheck, 45 unit tests, DB tests on embedded Postgres in both a plain and a Supabase-like setup):**
+  - Play Store blockers: release signing from env/gradle properties (`plugins/withDiviTapCapture.js`), new icon/adaptive icon/splash, permissions cleanup and `allowBackup=false` (`app.json`), battery settings intent instead of the restricted permission, `expo-splash-screen` added, account deletion scrubs the auth identity, CI permissions narrowed, `release.yml` builds a signed `.aab`.
+  - Backend: migration `20261208000005` (Data API grants for `divitap`, idempotency keys as TEXT, account deletion), `supabase/config.jsonc` exposes the `divitap` schema, sync errors classified (`classifySyncError`), signed-out and pre-sign-in entries no longer burn retries.
+  - Design: new palette and radii in `design/tokens.json`, Home balance hero, Welcome screen logo (`Logo` component), sentence-case status labels, `docs/design/design-system.md` rewritten.
+- **Human To-Do:** see `docs/operations/release.md` (create upload key, secrets, Pages, support email, Supabase dashboard settings). Run `npx expo prebuild --platform android --clean` before the next build. Install the new dependency with `npm install`. Look at every screen on a device: the redesign has not been seen rendered.
+- **Known gaps (not fixed):** sign-in does not migrate `local-me` data to the real user id, groups/friends/members are never uploaded and nothing is pulled down (shared sync is one-way and ledger-only), password-reset deep link has no in-app handler, only `en` and `fr`, most screens use hardcoded English Title Case labels, list screens use `ScrollView`.
+- **Exact Commands:** `npm run lint; npm run typecheck; npm run test` and `npm run test:db` (needs `psql`).
+
+## Update 2026-12-14
+- Branch `chore/repo-cleanup-audit`. Done: audit, archive move, license clarity, EAS preview channel, CI security/E2E workflows, error-report hook, `localDb` split.
+- Also done: repository layer + ESLint rule, generated Supabase types (`npm run types:db`, linked project), design handoff scaffold, per-file inventory (`docs/reports/file-inventory.md`), env docs now say `apps/mobile/.env.local`.
+- Fixed: amounts use each currency's decimals (JPY 0, KWD 3) in Android alerts, reports, CSV import and receipts; Android parser no longer reads `$1,234.56` as `$1.23` (new `MinorUnits.kt`). Verified: 101 JS tests, 9 Kotlin unit tests. Not yet tried on a phone.
+- Next: create the real Ed25519 parser-config key pair (placeholder in `signedConfig.ts:36` and `SignedConfigManager.kt:21`); pick a crash vendor for `setErrorSink`; split `App.tsx` (1,081 lines); decide on `react-native-web`.
+- Uncommitted and not mine: `gate.md`, `apps/mobile/package.json` (web deps + my license line), `package-lock.json`.
+
+## Update 2026-12-17: database hardening (local DB tests pass)
+- New `supabase/migrations/20261217000012_integrity_and_equal_rights.sql` + `supabase/tests/hardening_test.sql`. `npm run test:db` passes on local Supabase (all 8 files). Not yet pushed to the hosted project: `db push`, then `npm run types:db`. `member_names_test.sql` now expects the fallback name `Member` instead of the email prefix.
+- Server-set `ledger_entries.received_at`; the client pulls on it (`supabaseClient.ts`, cursor `..._v2`). Idempotency keys are unique per author (`created_by, idempotency_key`); pulled rows of other authors are stored locally as `<author>:<key>`.
+- `friend_user_id` can no longer be set by a client; `counterparty_user_id` must match the friend link. EDIT rows are amount-checked; edit/delete/dispute/comment must target an expense in the same group or friend link.
+- Equal rights: no leader. Any member renames the group, sets `logo`, adds placeholders. Removing or leaving needs a zero balance in every currency (`member_is_settled`); coming back only by a new invitation (the old member row is reopened). 50 active members max.
+- Also: name/size limits, invite block list (`block_inviter`), safe invite labels, share-link expiry, TRUNCATE blocked on ledger and audit log, RLS on `schema_health`, `is_group_member` no longer answers about other people.
+- Not done: the UI to show "settle up first" on removal, a friend-claim flow (so 1:1 entries do not reach the friend yet), quota tables, auth Design 6, hashing `placeholder_email`.
+
+### Audit follow-up 2026-12-17 (PR #1): accepted risks and open decisions
+- **Eviction is by design:** any active member can remove any *settled* member (owner's rule); the removed person returns only through a new invitation. A hostile member can therefore evict settled people. Revisit if abuse appears (e.g. require a second member's approval).
+- **Settlements need no confirmation:** a debtor can post a SETTLEMENT that zeroes their own balance and leave. Any member can DELETE it afterwards, but the debtor may already be out. Product decision open: confirm-by-receiver settlements.
+- Only active members can pay/owe in a group entry, so editing an old expense that names a removed member must drop that member from the split. If an upload carries an unmapped alias such as `local-me`, the server now rejects it instead of storing it.
+- Deleting an account leaves all groups at once (even with a balance) and frees the seat.
+- The limits are now fully validated (migration 13). Production was checked read-only before the push: 2 groups, 13 ledger rows, no violators, no linked friends, so no forged legacy friend rows existed.
+- Serialization uses one advisory lock per group on ledger inserts, removals and joins; fine at this scale.
+- `received_at` is set at insert, not commit; the 2-minute pull overlap covers late commits.
+- `'owner'` still exists in local data types and one test (display only).
+- Tested: removal vs a concurrent expense (two sessions on local Postgres: the expense waited and was refused), anon-role calls. Not tested: a legitimate counterparty on a verified friend link (no claim flow exists).
+- Migrations 12 and 13 are applied to the hosted project (2026-12-17); `database.types.ts` regenerated.
+- Competitor name removed from code, UI strings, test ids and docs (2026-12-17). It remains only in git history and in an old remote branch name.

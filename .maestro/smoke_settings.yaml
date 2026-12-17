@@ -1,4 +1,7 @@
 appId: com.android.settings
+tags:
+  - emulator-only
 ---
+# Emulator sanity check: the stock Android Settings app opens. Phone makers rename this screen.
 - launchApp
 - assertVisible: "Network & internet"

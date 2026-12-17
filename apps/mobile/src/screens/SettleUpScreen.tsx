@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { LedgerEntry } from '@juvaru/core';
-import { Button, Card, Chip, Input, tokens, useTheme } from '@juvaru/ui';
+import type { LedgerEntry } from '@divitap/core';
+import { SUPPORTED_CURRENCIES } from '@divitap/core';
+import { Button, Card, Chip, Input, tokens, useTheme } from '@divitap/ui';
 import { ScreenHeader } from '../components/ScreenHeader';
 import type { AppDataSnapshot } from '../types/navigation';
 import { createUuidV4, formatMinorPlain, parseMajorToMinor } from '../utils/formatting';
@@ -18,7 +19,7 @@ export interface SettleUpScreenProps {
   onBack: () => void;
 }
 
-const CURRENCIES = ['USD', 'CAD', 'EUR', 'GBP'] as const;
+const CURRENCIES = SUPPORTED_CURRENCIES;
 
 export function SettleUpScreen({
   data,
@@ -27,7 +28,7 @@ export function SettleUpScreen({
   initialFromId,
   initialToId,
   suggestedAmountMinor,
-  initialCurrency = 'USD',
+  initialCurrency,
   onSaveSettlement,
   onBack,
 }: SettleUpScreenProps) {
@@ -35,7 +36,7 @@ export function SettleUpScreen({
 
   const participants = useMemo(() => {
     const list: Array<{ id: string; label: string }> = [
-      { id: data.currentUserId, label: `${data.currentUserName} (You)` },
+      { id: data.currentUserId, label: data.authEmail ? `${data.currentUserName} (You)` : 'You' },
     ];
     if (groupId) {
       for (const m of data.groupMembers.filter((gm) => gm.groupId === groupId)) {
@@ -58,15 +59,15 @@ export function SettleUpScreen({
     initialToId ?? participants.find((p) => p.id !== (initialFromId ?? data.currentUserId))?.id ?? data.currentUserId
   );
   const [amountText, setAmountText] = useState(
-    suggestedAmountMinor && suggestedAmountMinor > 0 ? formatMinorPlain(suggestedAmountMinor) : ''
+    suggestedAmountMinor && suggestedAmountMinor > 0 ? formatMinorPlain(suggestedAmountMinor, initialCurrency ?? data.homeCurrency) : ''
   );
-  const [currency, setCurrency] = useState(initialCurrency);
+  const [currency, setCurrency] = useState(initialCurrency ?? data.homeCurrency);
   const [note, setNote] = useState('Settlement payment');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const handleSave = async () => {
-    const amountMinor = parseMajorToMinor(amountText);
+    const amountMinor = parseMajorToMinor(amountText, currency, data.locale);
     if (amountMinor === null || amountMinor <= 0) {
       setErrorMsg('Enter a positive settlement amount (e.g. 12.50).');
       return;

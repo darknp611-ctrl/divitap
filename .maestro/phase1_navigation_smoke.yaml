@@ -1,10 +1,13 @@
-appId: com.juvaru.app
+appId: com.divitap.app
 tags:
   - smoke
 ---
-- launchApp
-- assertVisible:
-    id: "juvaru-home-screen"
+# Starts from a fresh install so it does not depend on the flow before it.
+- runFlow: subflows/fresh_start_offline.yaml
+- extendedWaitUntil:
+    visible:
+      id: "divitap-home-screen"
+    timeout: 15000
 - tapOn:
     id: "nav-tab-groups"
 - assertVisible:
@@ -22,6 +25,9 @@ tags:
 - assertVisible:
     id: "settings-screen"
 - tapOn:
+    id: "settings-expand-all-btn"
+    optional: true
+- tapOn:
     id: "settings-onboarding-btn"
 - assertVisible:
     id: "capture-onboarding-screen"
@@ -29,6 +35,9 @@ tags:
     id: "screen-back-btn"
 - assertVisible:
     id: "settings-screen"
+- tapOn:
+    id: "settings-expand-all-btn"
+    optional: true
 - tapOn:
     id: "settings-auth-btn"
 - assertVisible:
@@ -38,6 +47,9 @@ tags:
 - assertVisible:
     id: "settings-screen"
 - tapOn:
+    id: "settings-expand-all-btn"
+    optional: true
+- tapOn:
     id: "nav-tab-home"
 - assertVisible:
-    id: "juvaru-home-screen"
+    id: "divitap-home-screen"

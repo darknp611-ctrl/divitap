@@ -1,11 +1,19 @@
-appId: com.juvaru.app
+appId: com.divitap.app
 tags:
   - full
 ---
 - launchApp:
     clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-skip-btn"
+    timeout: 15000
+- tapOn:
+    id: "onboarding-skip-btn"
+- tapOn:
+    id: "welcome-continue-offline-btn"
 - assertVisible:
-    id: "juvaru-home-screen"
+    id: "divitap-home-screen"
 - tapOn:
     id: "nav-tab-personal"
 - assertVisible:
@@ -50,6 +58,9 @@ tags:
     id: "nav-tab-settings"
 - assertVisible:
     id: "settings-screen"
+- tapOn:
+    id: "settings-expand-all-btn"
+    optional: true
 - scrollUntilVisible:
     element:
       id: "settings-export-btn"

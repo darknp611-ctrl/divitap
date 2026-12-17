@@ -1,0 +1,60 @@
+appId: com.juvaru.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "juvaru-home-screen"
+    timeout: 20000
+- tapOn:
+    id: "nav-tab-settings"
+- tapOn:
+    id: "settings-expand-all-btn"
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: "settings-theme-dark"
+    direction: DOWN
+- tapOn:
+    id: "settings-theme-dark"
+- tapOn:
+    id: "nav-tab-home"
+- waitForAnimationToEnd
+- takeScreenshot: k-01-home
+- tapOn:
+    id: "home-fab-btn"
+- waitForAnimationToEnd
+- takeScreenshot: k-02-quick-add
+- pressKey: back
+- tapOn:
+    id: "nav-tab-groups"
+- waitForAnimationToEnd
+- takeScreenshot: k-03-groups
+- tapOn:
+    id: "nav-tab-friends"
+- waitForAnimationToEnd
+- takeScreenshot: k-04-friends
+- tapOn:
+    id: "nav-tab-personal"
+- waitForAnimationToEnd
+- takeScreenshot: k-05-personal
+- tapOn:
+    id: "nav-tab-settings"
+- waitForAnimationToEnd
+- takeScreenshot: k-06-settings
+- tapOn:
+    id: "settings-expand-all-btn"
+- waitForAnimationToEnd
+- takeScreenshot: k-07-settings-open
+- tapOn:
+    id: "nav-tab-home"
+- tapOn:
+    id: "nav-tab-settings"
+- tapOn:
+    id: "settings-expand-all-btn"
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: "settings-theme-system"
+    direction: DOWN
+- tapOn:
+    id: "settings-theme-system"

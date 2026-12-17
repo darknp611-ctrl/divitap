@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Juvaru pilot v4: themes and colour tags</title>
+<style>
+  :root { --ease: cubic-bezier(.33,1,.68,1); }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: Roboto, "Segoe UI", system-ui, sans-serif; background: #d7dcdb; color: #10201F; padding: 24px; }
+  h1 { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+  .note { font-size: 13px; color: #4b5856; margin-bottom: 14px; max-width: 980px; line-height: 1.45; }
+  .controls { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
+  .controls span.k { font-size: 12px; color: #4b5856; margin: 0 2px 0 10px; }
+  .controls button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid #aab6b4; background: #fff; cursor: pointer; }
+  .controls button.on { background: #10201F; color: #fff; border-color: #10201F; }
+  .row { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+  .label { font-size: 13px; font-weight: 500; margin-bottom: 8px; color: #33403e; }
+  .ref img, .before img { width: 360px; border-radius: 28px; display: block; }
+  .before img { border: 8px solid #111; }
+
+  /* palettes */
+  .dark  { --page:#141C1B; --text:#F2F6F5; --muted:#9AA5A3; --muted2:#8A9694;
+           --cardA:#143D37; --cardB:#10201F; --cardLine:#1A3E39; --tile:#0F1B19;
+           --box:#18211F; --dash:#2F3B39; --iconTile:#0B3C36; --iconInk:#5FEAD5;
+           --pillLine:#2A3533; --bar:#121C1B; --barLine:#1F2A28; --activeTab:#0B3C36; --tabIcon:#8A9694;
+           --row:#18211F; --rowLine:#22302D; --field:#18211F; }
+  .light { --page:#F2F6F5; --text:#10201F; --muted:#5A6866; --muted2:#5A6866;
+           --cardA:#D6F1EB; --cardB:#F6FBFA; --cardLine:#C5E5DE; --tile:#FFFFFF;
+           --box:#FFFFFF; --dash:#B9D2CD; --iconTile:#D5F3EE; --iconInk:#0B6B5E;
+           --pillLine:#C9D6D3; --bar:#FFFFFF; --barLine:#DCE6E4; --activeTab:#D5F3EE; --tabIcon:#5A6866;
+           --row:#FFFFFF; --rowLine:#E4ECEA; --field:#FFFFFF; }
+  /* signal colours: reference image vs earlier brand hexes */
+  .dark.ref-colours   { --accent:#5FEAD5; --onAccent:#0B4F45; --owed:#49DE82; --owe:#FF6E82; --okPill:#0A3D3A; --okText:#5FEAD5; }
+  .dark.brand-colours { --accent:#7DF9FF; --onAccent:#0B4F55; --owed:#2DFA7C; --owe:#E45070; --okPill:#0A3D3A; --okText:#7DF9FF; }
+  .light.ref-colours   { --accent:#5FEAD5; --onAccent:#0B4F45; --owed:#167D3E; --owe:#BD1C3F; --okPill:#CDEFE8; --okText:#0B6B5E; }
+  .light.brand-colours { --accent:#7DF9FF; --onAccent:#0B4F55; --owed:#167D3E; --owe:#BD1C3F; --okPill:#D3F4F6; --okText:#2F6B6F; }
+
+  .phone { width: 360px; height: 760px; border-radius: 32px; overflow: hidden; position: relative; border: 8px solid #0b0f0e;
+           background: var(--page); color: var(--text); display: flex; flex-direction: column; }
+  .scroll { flex: 1; overflow: auto; padding: 18px 18px 120px; scrollbar-width: none; }
+  .scroll::-webkit-scrollbar { display: none; }
+
+  /* header */
+  .head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+  .logo { width: 44px; height: 44px; border-radius: 14px; background: var(--accent); color: var(--onAccent); display: grid; place-items: center; font-weight: 700; font-size: 16px; }
+  .hi { flex: 1; line-height: 1.15; }
+  .hi span { font-size: 13px; color: var(--muted); }
+  .hi b { display: block; font-size: 17px; font-weight: 700; letter-spacing: .4px; }
+  .cap { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); padding: 8px 12px; border-radius: 999px; border: 1px solid var(--pillLine); }
+  .cap i { width: 8px; height: 8px; border-radius: 50%; background: var(--tabIcon); }
+
+  /* hero */
+  .hero { border-radius: 28px; padding: 20px; background: linear-gradient(150deg, var(--cardA), var(--cardB) 75%); border: 1px solid var(--cardLine); margin-bottom: 28px; }
+  .hero .k { font-size: 14px; color: var(--muted); }
+  .fig { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 10px; font-variant-numeric: tabular-nums; }
+  .fig small { font-size: 18px; font-weight: 500; color: var(--muted); }
+  .fig b { font-size: 46px; font-weight: 700; letter-spacing: -1px; }
+  .fig b.pos { color: var(--owed); } .fig b.neg { color: var(--owe); }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; padding: 6px 12px; border-radius: 999px; background: var(--okPill); color: var(--okText); margin-bottom: 16px; }
+  .tiles { display: flex; gap: 10px; }
+  .tile { flex: 1; background: var(--tile); border-radius: 18px; padding: 12px 14px; }
+  .tile .l { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .tile .l i { width: 7px; height: 7px; border-radius: 50%; }
+  .tile b { display: block; font-size: 20px; font-weight: 700; margin-top: 6px; font-variant-numeric: tabular-nums; }
+
+  /* item box */
+  h2 { font-size: 22px; font-weight: 700; }
+  .sub { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; margin: 4px 0 12px; }
+  .box { border: 1.5px dashed var(--dash); background: var(--box); border-radius: 24px; padding: 22px 18px; text-align: center; margin-bottom: 28px; }
+  .itile { width: 60px; height: 60px; border-radius: 18px; background: var(--iconTile); color: var(--iconInk); display: grid; place-items: center; margin: 0 auto 12px; }
+  .box h3 { font-size: 17px; font-weight: 700; }
+  .box p { font-size: 13px; color: var(--muted); margin: 6px 0 14px; line-height: 1.4; }
+  .cta { display: inline-block; background: var(--accent); color: var(--onAccent); font-size: 14px; font-weight: 600; padding: 12px 18px; border-radius: 999px; }
+
+  /* recent (below the fold) */
+  .list { background: var(--row); border-radius: 20px; overflow: hidden; }
+  .r { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 14px; }
+  .r + .r { border-top: 1px solid var(--rowLine); }
+  .av { width: 36px; height: 36px; border-radius: 12px; background: var(--iconTile); color: var(--iconInk); display: grid; place-items: center; font-size: 13px; font-weight: 600; flex: none; }
+  .r .t { flex: 1; min-width: 0; } .r .t b { display: block; font-size: 15px; font-weight: 500; } .r .t span { font-size: 12px; color: var(--muted); }
+  .amt { text-align: right; font-variant-numeric: tabular-nums; } .amt b { display: block; font-size: 15px; font-weight: 600; } .amt span { font-size: 12px; color: var(--muted); }
+  .pos { color: var(--owed); } .neg { color: var(--owe); }
+  .secrow { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .secrow a { font-size: 13px; color: var(--okText); text-decoration: none; font-weight: 500; }
+
+  /* + and tab bar */
+  .fab { z-index: 3; position: absolute; right: 18px; bottom: 100px; width: 60px; height: 60px; border-radius: 20px; background: var(--accent); color: var(--onAccent); display: grid; place-items: center; border: 0; cursor: pointer; box-shadow: 0 8px 20px rgba(0,0,0,.25); transition: transform .12s var(--ease); }
+  .fab:active { transform: scale(.96); }
+  .bar { position: absolute; left: 18px; right: 18px; bottom: 16px; height: 68px; border-radius: 34px; background: var(--bar); border: 1px solid var(--barLine); display: flex; align-items: center; padding: 0 8px; }
+  .bar div { flex: 1; height: 52px; display: grid; place-items: center; color: var(--tabIcon); border-radius: 26px; }
+  .bar div.on { background: var(--activeTab); color: var(--iconInk); }
+  .sheet { z-index: 4; position: absolute; left: 0; right: 0; bottom: 0; background: var(--box); border-radius: 24px 24px 0 0; padding: 12px 18px 28px; transform: translateY(110%); transition: transform .28s var(--ease); box-shadow: 0 -10px 30px rgba(0,0,0,.3); }
+  .sheet.open { transform: none; }
+  .scrim { z-index: 2; position: absolute; inset: 0; background: rgba(0,0,0,.4); opacity: 0; pointer-events: none; transition: opacity .28s var(--ease); }
+  .scrim.open { opacity: 1; pointer-events: auto; }
+  .grab { width: 36px; height: 4px; border-radius: 2px; background: var(--dash); margin: 0 auto 14px; }
+
+  /* + menu (speed dial) */
+  .fab svg { transition: transform .2s var(--ease); }
+  .fab.open svg { transform: rotate(45deg); }
+  .dial { z-index: 3; position: absolute; right: 18px; bottom: 172px; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; pointer-events: none; }
+  .dial button { font: inherit; display: inline-flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; color: var(--text);
+                 background: var(--dialBg); border: 1px solid var(--dialLine); border-radius: 22px; padding: 14px 20px; cursor: pointer;
+                 opacity: 0; transform: translateY(8px); transition: opacity .2s var(--ease), transform .2s var(--ease); }
+  .dial.open { pointer-events: auto; }
+  .dial.open button { opacity: 1; transform: none; }
+  .dial.open button:nth-child(2) { transition-delay: .04s; }
+  .dark { --dialBg:#1E2A28; --dialLine:#2C3A37; } .light { --dialBg:#FFFFFF; --dialLine:#D6E2DF; }
+  .box .wait { display: none; } .capon .box .wait { display: block; } .capon .box .setup { display: none; }
+  .capon .cap i { background: var(--accent); }
+  .pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); margin: 0 auto 12px; animation: none; }
+
+  /* colour tags: groups, people, categories */
+  .av[data-tag="mint"],.dicon[data-tag="mint"]{background:var(--tag-mint-bg);color:var(--tag-mint-ink)}
+  .av[data-tag="blue"],.dicon[data-tag="blue"]{background:var(--tag-blue-bg);color:var(--tag-blue-ink)}
+  .av[data-tag="amber"],.dicon[data-tag="amber"]{background:var(--tag-amber-bg);color:var(--tag-amber-ink)}
+  .av[data-tag="violet"],.dicon[data-tag="violet"]{background:var(--tag-violet-bg);color:var(--tag-violet-ink)}
+  .av[data-tag="coral"],.dicon[data-tag="coral"]{background:var(--tag-coral-bg);color:var(--tag-coral-ink)}
+  .av[data-tag="lime"],.dicon[data-tag="lime"]{background:var(--tag-lime-bg);color:var(--tag-lime-ink)}
+  .dicon { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; margin: -6px 0 -6px -8px; }
+  .dicon.acc { background: var(--accent); color: var(--onAccent); }
+  .swatches { display: flex; gap: 8px; flex-wrap: wrap; padding: 4px 0; }
+  .sw { width: 36px; height: 36px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; outline: 2px solid var(--box); outline-offset: -5px; }
+  .sw.on { border-color: var(--text); }
+  .chips { display: flex; gap: 8px; }
+  .chips span { font-size: 13px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--pillLine); color: var(--muted); }
+  .chips span.on { background: var(--activeTab); color: var(--iconInk); border-color: transparent; }
+
+  /* add expense */
+  .hdr { display: flex; align-items: center; gap: 12px; height: 48px; font-size: 20px; font-weight: 700; }
+  .back { width: 40px; height: 40px; border-radius: 14px; border: 1px solid var(--pillLine); display: grid; place-items: center; color: var(--muted); }
+  .amountbox { text-align: center; padding: 22px 0 18px; }
+  .cur { display: inline-flex; gap: 6px; font-size: 14px; font-weight: 500; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--pillLine); color: var(--muted); }
+  .big { font-size: 52px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 10px; letter-spacing: -1px; }
+  .field { background: var(--field); border-radius: 20px; margin-bottom: 12px; overflow: hidden; }
+  .field .r .t span { display: block; }
+  .chev { color: var(--muted); }
+  .save { position: absolute; left: 18px; right: 18px; bottom: 18px; height: 56px; border-radius: 999px; background: var(--accent); color: var(--onAccent); font-size: 16px; font-weight: 600; display: grid; place-items: center; }
+</style>
+</head>
+<body>
+<h1>Pilot v3: Home from your references (+ menu, capture states)</h1>
+<p class="note">Left: your reference. Then the mockup in the same style, which also works in light mode and with money owed either way.
+"Reference colours" uses the exact colours sampled from your image (aqua #5FEAD5, green #49DE82, pink #FF6E82). "Brand colours" swaps in your earlier picks (aqua #7DF9FF, Spring green #2DFA7C, Amaranth). Scroll Home to see Recent below the fold; tap + for the quick-add sheet. HTML mockup, not the app.</p>
+<div class="controls">
+  <span class="k">Theme</span><button data-theme="dark" class="on">Dark</button><button data-theme="light">Light</button>
+  <span class="k">Balance</span><button data-state="settled" class="on">Settled</button><button data-state="owed">You are owed</button><button data-state="owe">You owe</button>
+  <span class="k">Capture</span><button data-capture="off" class="on">Off</button><button data-capture="on">On, nothing new</button>
+  <span class="k">Palette</span><span id="palettes" style="display:contents"></span>
+</div>
+<div class="note" id="contrast" style="margin-top:-8px"></div>
+<div style="display:none">
+</div>
+
+<div class="row">
+  <div class="ref"><div class="label">Your reference</div><img src="reference-home.jpg" alt="Reference"></div>
+
+  <div><div class="label">Mockup: Home</div>
+  <div class="phone dark ref-colours">
+    <div class="scroll">
+      <div class="head">
+        <div class="logo">J</div>
+        <div class="hi"><span>Welcome back</span><b>JUVARU</b></div>
+        <span class="cap"><i></i><span id="capText">Auto-capture off</span></span>
+      </div>
+
+      <div class="hero">
+        <div class="k">Overall balance</div>
+        <div class="fig"><small>CAD</small><b id="fig">0.00</b></div>
+        <div class="status" id="stat">✓ All settled up</div>
+        <div class="tiles">
+          <div class="tile"><div class="l"><i style="background:var(--owed)"></i>You are owed</div><b class="pos" id="owed">CAD 0.00</b></div>
+          <div class="tile"><div class="l"><i style="background:var(--owe)"></i>You owe</div><b class="neg" id="owe">CAD 0.00</b></div>
+        </div>
+      </div>
+
+      <h2>Item box</h2>
+      <div class="sub"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Suggestions stay private on-device until you confirm.</div>
+      <div class="box">
+        <div class="itile setup"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="M10 3l1.6 4.4L16 9l-4.4 1.6L10 15l-1.6-4.4L4 9l4.4-1.6zM18 14l.8 2.2L21 17l-2.2.8L18 20l-.8-2.2L15 17l2.2-.8z"/></svg></div>
+        <div class="setup"><h3>No captured payments yet</h3>
+        <p>Turn on capture and watched wallet and bank notifications show up here.</p>
+        <span class="cta">Set up automatic capture</span></div>
+        <div class="wait"><h3>All caught up</h3><p style="margin-bottom:0">Listening for new payments</p></div>
+      </div>
+
+      <div class="secrow"><h2>Recent</h2><a href="#">See all</a></div>
+      <div class="list" id="recent"></div>
+    </div>
+
+    <button class="fab" id="fab" aria-label="Add expense"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    <div class="bar">
+      <div class="on" title="Home"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z"/></svg></div>
+      <div title="Groups"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.9.8 3 2.6 3.5 5.2"/></svg></div>
+      <div title="Friends"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="10" cy="8" r="3.5"/><path d="M3 20c.8-3.5 3.6-5.5 7-5.5 1.5 0 2.9.4 4 1.1M16 18l2 2 4-4"/></svg></div>
+      <div title="Personal"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/></svg></div>
+      <div title="Settings"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></div>
+    </div>
+    <div class="dial" id="dial">
+      <button id="dialPhoto"><span class="dicon" data-tag="amber"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>Receipt photo</button>
+      <button id="dialAdd"><span class="dicon acc"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M15 4l5 5L9 20H4v-5z"/></svg></span>Add expense</button>
+    </div>
+    <div class="scrim" id="scrim"></div>
+    <div class="sheet" id="sheet">
+      <div class="grab"></div>
+      <h2 style="font-size:18px;margin-bottom:12px">Add expense to</h2>
+      <div class="list">
+        <div class="r"><div class="av" data-tag="blue">MT</div><div class="t"><b>Montreal Trip</b><span>Sam, Priya · used most</span></div><span class="chev">›</span></div>
+        <div class="r"><div class="av" data-tag="amber">AL</div><div class="t"><b>Alex</b><span>Friend</span></div><span class="chev">›</span></div>
+        <div class="r"><div class="av" data-tag="violet">P</div><div class="t"><b>Just me</b><span>Personal spending</span></div><span class="chev">›</span></div>
+        <div class="r"><div class="av">…</div><div class="t"><b>Somewhere else</b><span>All groups and friends</span></div><span class="chev">›</span></div>
+      </div>
+    </div>
+  </div></div>
+
+  <div><div class="label">Mockup: Add expense, same style</div>
+  <div class="phone dark ref-colours">
+    <div class="scroll">
+      <div class="hdr"><span class="back">←</span>Add expense</div>
+      <div class="amountbox"><span class="cur">CAD ▾</span><div class="big">84.60</div></div>
+      <div class="field"><div class="r"><div class="t"><span style="font-size:12px;color:var(--muted)">Description</span><b>Dinner at Joe Beef</b></div></div></div>
+      <div class="field">
+        <div class="r"><div class="av" data-tag="blue">MT</div><div class="t"><span style="font-size:12px;color:var(--muted)">With</span><b>Montreal Trip</b></div><span class="chev">›</span></div>
+        <div class="r"><div class="av" data-tag="mint">Y</div><div class="t"><span style="font-size:12px;color:var(--muted)">Paid by</span><b>You</b></div><span class="chev">›</span></div>
+        <div class="r"><div class="av">=</div><div class="t"><span style="font-size:12px;color:var(--muted)">Split</span><b>Equally · 3 people</b></div><span class="chev">›</span></div>
+      </div>
+      <div class="list">
+        <div class="r"><div class="av" data-tag="coral">S</div><div class="t"><b>Sam</b></div><div class="amt"><b class="pos">+28.20</b><span>owes you</span></div></div>
+        <div class="r"><div class="av" data-tag="lime">P</div><div class="t"><b>Priya</b></div><div class="amt"><b class="pos">+28.20</b><span>owes you</span></div></div>
+        <div class="r"><div class="av" data-tag="mint">Y</div><div class="t"><b>You</b></div><div class="amt"><b>28.20</b><span>your share</span></div></div>
+      </div>
+    </div>
+    <div class="save">Save expense</div>
+  </div></div>
+
+  <div><div class="label">Mockup: Settings, theme colour picker</div>
+  <div class="phone dark">
+    <div class="scroll">
+      <div class="hdr" style="margin-bottom:12px">Settings</div>
+      <h2 style="font-size:17px;margin-bottom:10px">Appearance</h2>
+      <div class="field" style="padding:16px">
+        <div style="font-size:13px;color:var(--muted);margin-bottom:10px">Mode</div>
+        <div class="chips"><span class="on">Dark</span><span>Light</span><span>System</span></div>
+        <div style="font-size:13px;color:var(--muted);margin:18px 0 10px">Theme colour</div>
+        <div class="swatches" id="swatches"></div>
+        <div style="font-size:13px;color:var(--text);margin-top:10px" id="swName"></div>
+      </div>
+      <h2 style="font-size:17px;margin:20px 0 10px">Colours in use</h2>
+      <div class="list">
+        <div class="r"><div class="av" data-tag="blue">MT</div><div class="t"><b>Montreal Trip</b><span>Each group keeps its colour</span></div></div>
+        <div class="r"><div class="av" data-tag="coral">D</div><div class="t"><b>Food</b><span>Categories have colours too</span></div></div>
+        <div class="r"><div class="av" data-tag="lime">P</div><div class="t"><b>Priya</b><span>People get a colour from their name</span></div></div>
+      </div>
+    </div>
+  </div></div>
+
+  <div class="before"><div class="label">Today's Home, for comparison</div><img src="baseline/dark-03-home.png" alt="Home today"></div>
+</div>
+
+<script>
+  const S = {
+    settled: { fig:'0.00', cls:'', status:'✓ All settled up', owed:'CAD 0.00', owe:'CAD 0.00' },
+    owed:    { fig:'+56.40', cls:'pos', status:'↑ You are owed overall', owed:'CAD 56.40', owe:'CAD 0.00' },
+    owe:     { fig:'−31.75', cls:'neg', status:'↓ You owe overall', owed:'CAD 0.00', owe:'CAD 31.75' },
+  };
+  const recent = {
+    settled: [['D','Dinner at Joe Beef','Montreal Trip · settled','0.00','settled',''],['M','Metro','Personal · today','12.40','just you','']],
+    owed:    [['D','Dinner at Joe Beef','Montreal Trip · you paid 84.60','+56.40','owed to you','pos'],['M','Metro','Personal · today','12.40','just you','']],
+    owe:     [['G','Groceries','Montreal Trip · Sam paid 58.50','−19.50','you owe','neg'],['C','Coffee','Alex paid 24.50','−12.25','you owe','neg']],
+  };
+  function setState(s){ const d=S[s]; fig.textContent=d.fig; fig.className=d.cls; stat.textContent=d.status; owed.textContent=d.owed; owe.textContent=d.owe;
+    document.getElementById('recent').innerHTML = recent[s].map(r=>`<div class="r"><div class="av" data-tag="${({D:'coral',M:'blue',G:'lime',C:'amber'})[r[0]]||''}">${r[0]}</div><div class="t"><b>${r[1]}</b><span>${r[2]}</span></div><div class="amt"><b class="${r[5]}">${r[3]}</b><span>${r[4]}</span></div></div>`).join(''); }
+  function group(attr, apply){ document.querySelectorAll('['+attr+']').forEach(b=>b.onclick=()=>{ document.querySelectorAll('['+attr+']').forEach(x=>x.classList.toggle('on',x===b)); apply(b.getAttribute(attr)); }); }
+  group('data-state', setState);
+  group('data-theme', t => document.querySelectorAll('.phone').forEach(p=>{ p.classList.remove('dark','light'); p.classList.add(t); }));
+  /* Palettes: each recolours accent, owed, owe and the surface tint. Text colours are pushed until they read (>= 4.5:1). */
+  const PALETTES = [
+    { id:'mint',   name:'Mint (your reference)', accent:'#5FEAD5', owed:'#49DE82', owe:'#FF6E82', base:'#141C1B' },
+    { id:'aqua',   name:'Electric aqua (your first picks)', accent:'#7DF9FF', owed:'#2DFA7C', owe:'#E45070', base:'#121A1D' },
+    { id:'indigo', name:'Indigo night', accent:'#8EA2FF', owed:'#4ADE80', owe:'#FB7185', base:'#12152A' },
+    { id:'lime',   name:'Lime', accent:'#C6F432', owed:'#5EEAD4', owe:'#FF8A8A', base:'#141812' },
+    { id:'amber',  name:'Amber', accent:'#FFB547', owed:'#5EE38A', owe:'#FF6B6B', base:'#1A1612' },
+    { id:'violet', name:'Violet', accent:'#B79CFF', owed:'#5EEAA0', owe:'#FF7AA2', base:'#16131F' },
+  ];
+  const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+  const hex=a=>'#'+a.map(v=>Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,'0')).join('').toUpperCase();
+  const mix=(a,b,t)=>{const x=rgb(a),y=rgb(b);return hex(x.map((v,i)=>v*(1-t)+y[i]*t));};
+  const lum=h=>{const c=rgb(h).map(v=>v/255).map(v=>v<=0.03928?v/12.92:((v+0.055)/1.055)**2.4);return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2];};
+  const cr=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);};
+  const toward=(c,end,bg,target)=>{for(let t=0;t<=1.0001;t+=0.02){const x=mix(c,end,t);if(cr(x,bg)>=target)return x;}return end;};
+  let vars = function(p, theme){
+    const a=p.accent, onAccent=toward(mix(a,'#000000',0.55),'#000000',a,5);
+    if(theme==='dark'){
+      const page=p.base, tile=mix(page,'#000000',0.3), box=mix(page,'#FFFFFF',0.03);
+      return { page, text:'#F2F5F4', muted:toward(mix(page,'#FFFFFF',0.55),'#FFFFFF',box,5),
+        cardA:mix(page,a,0.17), cardB:mix(page,'#000000',0.18), cardLine:mix(page,a,0.14), tile, box,
+        dash:mix(page,'#FFFFFF',0.16), iconTile:mix(page,a,0.2), iconInk:a, pillLine:mix(page,'#FFFFFF',0.13),
+        bar:mix(page,'#000000',0.14), barLine:mix(page,'#FFFFFF',0.07), activeTab:mix(page,a,0.2),
+        tabIcon:toward(mix(page,'#FFFFFF',0.5),'#FFFFFF',mix(page,'#000000',0.14),4.5),
+        row:box, rowLine:mix(page,'#FFFFFF',0.08), field:box, dialBg:mix(page,'#FFFFFF',0.08), dialLine:mix(page,'#FFFFFF',0.14),
+        accent:a, onAccent, okPill:mix(page,a,0.22), okText:a,
+        owed:toward(p.owed,'#FFFFFF',tile,4.5), owe:toward(p.owe,'#FFFFFF',tile,4.5) };
+    }
+    const page=mix('#FFFFFF',a,0.07), text=mix(p.base,'#000000',0.2), iconTile=mix('#FFFFFF',a,0.22);
+    return { page, text, muted:toward(mix(text,page,0.45),text,page,5),
+      cardA:mix('#FFFFFF',a,0.2), cardB:mix('#FFFFFF',page,0.5), cardLine:mix('#FFFFFF',a,0.32), tile:'#FFFFFF', box:'#FFFFFF',
+      dash:mix('#FFFFFF',a,0.4), iconTile, iconInk:toward(a,'#000000',iconTile,4.6), pillLine:mix(page,'#000000',0.14),
+      bar:'#FFFFFF', barLine:mix(page,'#000000',0.08), activeTab:iconTile, tabIcon:toward(mix(text,'#FFFFFF',0.45),text,'#FFFFFF',4.5),
+      row:'#FFFFFF', rowLine:mix(page,'#000000',0.06), field:'#FFFFFF', dialBg:'#FFFFFF', dialLine:mix(page,'#000000',0.12),
+      accent:a, onAccent, okPill:iconTile, okText:toward(a,'#000000',iconTile,4.6),
+      owed:toward(p.owed,'#000000','#FFFFFF',4.8), owe:toward(p.owe,'#000000','#FFFFFF',4.8) };
+  }
+  const TAGS={mint:'#5FEAD5',blue:'#6EA8FF',amber:'#FFB547',violet:'#B79CFF',coral:'#FF8A65',lime:'#B6E84A'};
+  function tagVars(theme, page){
+    const out={};
+    for(const [k,c] of Object.entries(TAGS)){
+      const bg = theme==='dark' ? mix(page,c,0.24) : mix('#FFFFFF',c,0.24);
+      out['tag-'+k+'-bg']=bg; out['tag-'+k+'-ink']= theme==='dark' ? toward(c,'#FFFFFF',bg,4.5) : toward(c,'#000000',bg,4.5);
+    }
+    return out;
+  }
+  const _vars=vars; vars=(p,theme)=>{ const v=_vars(p,theme); return Object.assign(v, tagVars(theme, v.page)); };
+  let current=PALETTES[0], theme='dark';
+  let paint = function(){
+    document.querySelectorAll('.phone').forEach(ph=>{ const v=vars(current,theme); for(const k in v) ph.style.setProperty('--'+k,v[k]); });
+    const v=vars(current,theme), f=n=>n.toFixed(1)+':1';
+    contrast.textContent=`${current.name}, ${theme}: button text ${f(cr(v.onAccent,v.accent))} · owed ${f(cr(v.owed,v.tile))} · owe ${f(cr(v.owe,v.tile))} · body text ${f(cr(v.text,v.page))} · secondary text ${f(cr(v.muted,v.box))}. All need 4.5:1 or more.`;
+  }
+  palettes.innerHTML=PALETTES.map((p,i)=>`<button data-pal="${p.id}" class="${i?'':'on'}" title="${p.name}"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${p.accent};margin-right:6px;vertical-align:-1px"></span>${p.name}</button>`).join('');
+  group('data-pal', id=>{ current=PALETTES.find(p=>p.id===id); paint(); });
+  document.querySelectorAll('[data-theme]').forEach(b=>b.addEventListener('click',()=>{ theme=b.dataset.theme; paint(); }));
+  function drawSwatches(){
+    swatches.innerHTML=PALETTES.map(p=>`<span class="sw ${p===current?'on':''}" title="${p.name}" style="background:${p.accent}" data-sw="${p.id}"></span>`).join('');
+    swName.textContent=current.name;
+    swatches.querySelectorAll('[data-sw]').forEach(el=>el.onclick=()=>document.querySelector('[data-pal='+el.dataset.sw+']').click());
+    document.querySelectorAll('.chips span').forEach(c=>c.classList.toggle('on', c.textContent.toLowerCase()===theme));
+  }
+  const _paint=paint; paint=()=>{ _paint(); drawSwatches(); };
+  paint();
+  // All six palettes side by side (Home only, scaled down), following the Theme switch
+  const strip=document.createElement('div');
+  strip.innerHTML='<h1 style="margin:32px 0 4px">All palettes side by side</h1><p class="note">Same Home, one palette each. Uses the Theme switch above.</p><div class="row" id="stripRow"></div>';
+  document.body.appendChild(strip);
+  function buildStrip(){
+    stripRow.innerHTML='';
+    for(const pal of PALETTES){
+      const wrap=document.createElement('div'); wrap.style.cssText='width:216px';
+      wrap.innerHTML='<div class="label">'+pal.name+'</div>';
+      const ph=document.querySelector('.phone').cloneNode(true);
+      ph.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));
+      ph.style.transform='scale(.6)'; ph.style.transformOrigin='top left'; ph.style.marginBottom='-300px';
+      const v=vars(pal,theme); for(const k in v) ph.style.setProperty('--'+k,v[k]);
+      wrap.appendChild(ph); stripRow.appendChild(wrap);
+    }
+  }
+  buildStrip();
+  document.querySelectorAll('[data-theme],[data-state],[data-capture]').forEach(b=>b.addEventListener('click',()=>setTimeout(buildStrip,0)));
+  const dialOpen=o=>{ dial.classList.toggle('open',o); fab.classList.toggle('open',o); scrim.classList.toggle('open',o); };
+  const sheetOpen=o=>{ sheet.classList.toggle('open',o); scrim.classList.toggle('open',o); if(o){ dial.classList.remove('open'); fab.classList.remove('open'); } };
+  fab.onclick=()=>dialOpen(!dial.classList.contains('open'));
+  dialAdd.onclick=()=>sheetOpen(true);
+  dialPhoto.onclick=()=>{ dialOpen(false); alert('Opens the camera for a receipt photo (receipt scan already exists in the app).'); };
+  scrim.onclick=()=>{ dialOpen(false); sheetOpen(false); };
+  group('data-capture', c => { document.querySelectorAll('.phone')[0].classList.toggle('capon', c==='on'); capText.textContent = c==='on' ? 'Auto-capture on' : 'Auto-capture off'; });
+  setState('settled');
+</script>
+</body>
+</html>

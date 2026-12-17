@@ -1,16 +1,26 @@
-appId: com.juvaru.app
+appId: com.divitap.app
 tags:
   - full
   - phase2
 ---
 - launchApp:
     clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-skip-btn"
+    timeout: 15000
+- tapOn:
+    id: "onboarding-skip-btn"
+- tapOn:
+    id: "welcome-continue-offline-btn"
 - assertVisible:
-    id: "juvaru-home-screen"
+    id: "divitap-home-screen"
 - tapOn:
     id: "nav-tab-groups"
 - assertVisible:
     id: "groups-screen"
+- tapOn:
+    id: "groups-new-open-btn"
 - tapOn:
     id: "group-name-input"
 - inputText: "Import Group"
@@ -21,21 +31,23 @@ tags:
     id: "group-item-0"
 - assertVisible:
     id: "group-detail-screen"
+- tapOn:
+    id: "group-tab-settings"
 - scrollUntilVisible:
     element:
-      id: "splitwise-load-sample-btn"
+      id: "csv-load-sample-btn"
     direction: DOWN
 - tapOn:
-    id: "splitwise-load-sample-btn"
+    id: "csv-load-sample-btn"
 - scrollUntilVisible:
     element:
-      id: "splitwise-import-btn"
+      id: "csv-import-btn"
     direction: DOWN
 - tapOn:
-    id: "splitwise-import-btn"
+    id: "csv-import-btn"
 - scrollUntilVisible:
     element:
-      id: "splitwise-import-status"
+      id: "csv-import-status"
     direction: DOWN
 - assertVisible: "Imported 2 expense(s)."
 - scrollUntilVisible:
@@ -47,6 +59,9 @@ tags:
     id: "nav-tab-settings"
 - assertVisible:
     id: "settings-screen"
+- tapOn:
+    id: "settings-expand-all-btn"
+    optional: true
 - scrollUntilVisible:
     element:
       id: "settings-lang-fr"

@@ -1,0 +1,75 @@
+
+
+export interface LocalBalanceLink {
+  readonly id: string;
+  readonly shareToken: string;
+  readonly groupId: string | null;
+  readonly title: string;
+  readonly currency: string;
+  readonly summaryJson: string;
+  readonly revokedAtMs: number | null;
+  readonly createdAtMs: number;
+}
+
+export type GroupMode = 'standard' | 'household' | 'trip';
+
+export interface LocalGroup {
+  readonly id: string;
+  readonly name: string;
+  readonly createdBy: string;
+  readonly groupMode: GroupMode;
+  readonly tripCurrency: string | null;
+  readonly archivedAt: number | null;
+  readonly createdAtMs: number;
+}
+
+export interface LocalGroupMember {
+  readonly id: string;
+  readonly groupId: string;
+  readonly userId: string | null;
+  readonly displayName: string;
+  readonly role: 'owner' | 'member';
+  readonly leftAtMs: number | null;
+  readonly joinedAtMs: number;
+}
+
+export interface LocalFriend {
+  readonly id: string;
+  readonly ownerUserId: string;
+  readonly friendUserId: string | null;
+  readonly displayName: string;
+  readonly placeholderEmail: string | null;
+  readonly claimedAtMs: number | null;
+  readonly createdAtMs: number;
+}
+
+export interface LocalPersonalSpace {
+  readonly id: string;
+  readonly ownerUserId: string;
+  readonly name: string;
+  readonly currency: string;
+  readonly createdAtMs: number;
+}
+
+export interface PersonalEntryRecord {
+  readonly id: string;
+  readonly idempotencyKey: string;
+  readonly spaceId: string;
+  readonly amountMinor: number;
+  readonly currency: string;
+  readonly category: string;
+  readonly merchant: string;
+  readonly monthKey: string;
+  readonly isReimbursable: boolean;
+  readonly reimbursementStatus: 'none' | 'awaiting_payment' | 'reimbursed';
+  readonly isMonthClosing: boolean;
+  readonly createdAtMs: number;
+}
+
+export interface LocalConsentRecord {
+  readonly id: string;
+  readonly userId: string;
+  readonly consentType: string;
+  readonly granted: boolean;
+  readonly recordedAtMs: number;
+}

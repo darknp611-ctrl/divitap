@@ -1,0 +1,35 @@
+JUVARU: TOUCH INVENTORY (Phase 1.3)              counted from code (testIDs) and checked on screenshots
+
+TOTAL: 15 screen files, 3 app components, 323 testIDs.
+Per file: testIDs / Buttons / Chips / Inputs / list rows
+  Home 42/11/1/0/1   Groups 42/12/2/6/7   Auth 40/17/2/4/0   Settings 38/12/3/0/2
+  AddExpense 30/3/9/10/2   PersonalSpaces 28/5/4/4/7   CaptureHealth 22/7/2/1/5
+  Insights 16/2/2/0/1   Friends 15/4/0/3/2   GroupInvites 15/5/2/2/1   CaptureOnboarding 11/5/4/0/0
+  Welcome 11/5/3/0/0   ExpenseDetail 10/4/0/1/2   SettleUp 8/1/3/2/0   OnboardingGuide 6/2/1/0/0
+  SetPassword 5/1/0/1/0
+
+MAIN ACTIONS PER SCREEN (what a person actually does there)
+Home: tap "Auto-capture off" pill (opens setup); Sync changes; Set up automatic capture;
+      Item box rows (Personal / Share / Ignore) when captures exist; bottom tabs.
+      No add-expense button on Home today, and no recent expenses list.
+Groups: fill name + members, pick mode, Create group; tap a group row.
+Group detail: Add expense; Settle up; tap a debt row ("Sam pays You", records settlement);
+      tap an expense row; invite (signed in only); members.
+Add expense: amount; 14 currency chips; description; share with group or friend; split mode;
+      who paid; save (below the fold).
+Expense detail: Edit (new record); Dispute; Delete (append-only); comment + Post.
+Settle up: amount; 14 currency chips; who paid; who received; note; save.
+Friends: name, optional email, Add friend; tap a friend row.
+Personal: pick space chip; Charts button; add personal expense (amount, merchant, save); budget.
+Insights: category rows; export CSV / PDF.
+Settings: sign in; sync now; capture setup + health; digest toggle; theme (3 chips); home currency
+      (14 chips); language (8 chips); export; delete account; playground (debug).
+Sign in: Sign in / Create account tabs; email; password (show/hide); forgot password; submit.
+Capture onboarding: consent toggle; 3 setup steps, each one button into Android settings.
+Capture health: diagnostics rows; sample receipt; iOS shortcut chips.
+
+GAPS (not confirmed on a device)
+  - Item box action buttons (needs a real or injected capture).
+  - Invite cards (need a signed-in account).
+  - Set password screen (needs a reset link).
+  - Quick-capture popup over other apps (native, outside React Native).

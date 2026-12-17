@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { splitEqual, type LedgerEntry } from '@juvaru/core';
+import { splitEqual, type LedgerEntry } from '@divitap/core';
 import {
   computeUserSharedShareForMonth,
   createUuidV4,

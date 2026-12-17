@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  classifySyncError,
   enqueueOutbox,
   processRemoteMutation,
   reconcileOutboxItem,
@@ -64,5 +65,45 @@ describe('offline sync outbox & two-device conflict handling', () => {
     const reconciledB = reconcileOutboxItem(devB, conflictB.result, 4000);
     expect(reconciledB.status).toBe('CONFLICT');
     expect(reconciledB.lastError).toContain('Expected v0, server at v1');
+  });
+});
+
+describe('sync error classification', () => {
+  const item: OutboxMutation = {
+    id: 'mut-1',
+    idempotencyKey: 'capture-route-abc',
+    entityType: 'ledger_entry',
+    entityId: 'exp-1',
+    expectedVersion: 0,
+    payload: {},
+    status: 'PENDING',
+    attempts: 0,
+    createdAtMs: 1000,
+    updatedAtMs: 1000,
+  };
+
+  it('treats a duplicate key as already uploaded', () => {
+    expect(classifySyncError('23505', 'dup', 1).status).toBe('DUPLICATE_IDEMPOTENCY');
+  });
+
+  it('marks malformed rows as permanently failed instead of retrying forever', () => {
+    const result = classifySyncError('22P02', 'invalid input syntax for type uuid');
+    expect(result.status).toBe('PERMANENT_ERROR');
+    const next = reconcileOutboxItem(item, result, 2000);
+    expect(next.status).toBe('FAILED');
+    expect(next.attempts).toBe(1);
+    expect(next.lastError).toContain('invalid input');
+  });
+
+  it('keeps missing-parent and not-a-member errors pending with a readable reason', () => {
+    for (const code of ['23503', '42501']) {
+      const result = classifySyncError(code, 'raw');
+      expect(result.status).toBe('TRANSIENT_ERROR');
+      expect(result.errorMessage).toContain('group or friend');
+    }
+  });
+
+  it('keeps unknown errors pending', () => {
+    expect(classifySyncError(undefined, 'Network request failed').status).toBe('TRANSIENT_ERROR');
   });
 });

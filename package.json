@@ -1,16 +1,22 @@
 {
-  "name": "juvaru",
+  "name": "divitap",
   "version": "0.1.0",
+  "license": "(MIT OR SEE LICENSE IN LICENSE)",
   "private": true,
+  "engines": {
+    "node": ">=22"
+  },
   "workspaces": [
     "apps/*",
     "packages/*"
   ],
   "scripts": {
     "design:build": "node scripts/build-tokens.mjs",
+    "docs:check": "node scripts/check-docs.mjs",
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run",
+    "types:db": "supabase gen types typescript --linked --schema divitap > apps/mobile/src/data/database.types.ts",
     "test:db": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/test-db.ps1"
   },
   "devDependencies": {

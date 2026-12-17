@@ -1,5 +1,19 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Briefcase,
+  Car,
+  ChevronDown,
+  Clapperboard,
+  HeartPulse,
+  House,
+  Plane,
+  ShoppingCart,
+  Sparkles,
+  Utensils,
+  Zap,
+  type LucideIcon,
+} from 'lucide-react-native';
 import {
   computeNextDueMs,
   convertAmountMinor,
@@ -11,14 +25,15 @@ import {
   splitPercent,
   splitShares,
   suggestForMerchant,
+  SUPPORTED_CURRENCIES,
   type ItemizedLine,
   type LedgerEntry,
   type RecurrenceFrequency,
   type RecurringRule,
   type SplitShare,
   type SplitType,
-} from '@juvaru/core';
-import { Amount, Button, Card, Chip, Input, ListItem, tokens, useTheme } from '@juvaru/ui';
+} from '@divitap/core';
+import { Amount, Button, Card, Input, ListItem, tokens, useTheme } from '@divitap/ui';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { t, type TranslationKey } from '../i18n';
 import type { AppDataSnapshot } from '../types/navigation';
@@ -32,6 +47,7 @@ export interface AddExpenseScreenProps {
   prefillDescription?: string;
   defaultGroupId?: string;
   defaultFriendId?: string;
+  initialShareScope?: 'group' | 'friend';
   editTarget?: LedgerEntry;
   onQuickAddFriend: (displayName: string) => Promise<string>;
   onSaveExpense: (entry: LedgerEntry, confirmedCaptureId?: string) => Promise<void>;
@@ -39,7 +55,7 @@ export interface AddExpenseScreenProps {
   onBack: () => void;
 }
 
-const CURRENCIES = ['USD', 'CAD', 'EUR', 'GBP'] as const;
+const CURRENCIES = SUPPORTED_CURRENCIES;
 const RECURRENCE_OPTIONS: ReadonlyArray<{
   readonly id: 'one_time' | RecurrenceFrequency;
   readonly labelKey: TranslationKey;
@@ -67,6 +83,7 @@ export function AddExpenseScreen({
   prefillDescription,
   defaultGroupId,
   defaultFriendId,
+  initialShareScope,
   editTarget,
   onQuickAddFriend,
   onSaveExpense,
@@ -76,14 +93,14 @@ export function AddExpenseScreen({
   const { colors } = useTheme();
 
   const initialAmount = editTarget
-    ? formatMinorPlain(editTarget.amountMinor)
-    : prefillAmountMinor !== undefined
-    ? formatMinorPlain(prefillAmountMinor)
+    ? formatMinorPlain(editTarget.amountMinor, editTarget.currency)
+    : prefillAmountMinor !== undefined && prefillAmountMinor > 0
+    ? formatMinorPlain(prefillAmountMinor, prefillCurrency ?? data.homeCurrency)
     : '';
 
   const [amountText, setAmountText] = useState(initialAmount);
   const [currency, setCurrency] = useState(
-    editTarget?.currency ?? prefillCurrency ?? 'USD'
+    editTarget?.currency ?? prefillCurrency ?? data.homeCurrency
   );
   const [exchangeRateMicrosText, setExchangeRateMicrosText] = useState(
     String(editTarget?.exchangeRateMicros ?? DEFAULT_EXCHANGE_RATE_MICROS)
@@ -92,20 +109,31 @@ export function AddExpenseScreen({
   const [description, setDescription] = useState(
     editTarget?.description ?? prefillDescription ?? ''
   );
-  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(
-    editTarget?.groupId ?? defaultGroupId ?? null
-  );
-  const [selectedFriendId, setSelectedFriendId] = useState<string | null>(
-    editTarget?.friendLinkId ?? defaultFriendId ?? null
-  );
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(() => {
+    if (editTarget?.groupId) return editTarget.groupId;
+    if (defaultGroupId) return defaultGroupId;
+    if (initialShareScope === 'group') return data.groups.find((g) => !g.archivedAt)?.id ?? null;
+    return null;
+  });
+  const [selectedFriendId, setSelectedFriendId] = useState<string | null>(() => {
+    if (editTarget?.friendLinkId) return editTarget.friendLinkId;
+    if (defaultFriendId) return defaultFriendId;
+    if (initialShareScope === 'friend') return data.friends[0]?.id ?? null;
+    return null;
+  });
   const [splitType, setSplitType] = useState<SplitType>(
     editTarget?.splitType ?? 'equal'
   );
   const [quickFriendName, setQuickFriendName] = useState('');
+  const [showCurrencies, setShowCurrencies] = useState(false);
+  const [category, setCategory] = useState(editTarget?.category ?? 'General');
+  const [shareTab, setShareTab] = useState<'groups' | 'friends'>(() =>
+    selectedFriendId || data.groups.every((g) => g.archivedAt) ? 'friends' : 'groups'
+  );
 
   const availableParticipants = useMemo(() => {
     const list: Array<{ id: string; label: string }> = [
-      { id: data.currentUserId, label: `${data.currentUserName} (You)` },
+      { id: data.currentUserId, label: data.authEmail ? `${data.currentUserName} (You)` : 'You' },
     ];
     if (selectedGroupId) {
       for (const m of data.groupMembers.filter((gm) => gm.groupId === selectedGroupId)) {
@@ -201,7 +229,7 @@ export function AddExpenseScreen({
   };
 
   const handleAddItemLine = () => {
-    const minor = parseMajorToMinor(draftItemAmount);
+    const minor = parseMajorToMinor(draftItemAmount, currency, data.locale);
     if (minor === null || minor <= 0) {
       setErrorMsg('Enter a positive item amount.');
       return;
@@ -216,7 +244,7 @@ export function AddExpenseScreen({
   };
 
   const splitComputation = useMemo((): { shares: SplitShare[]; error: string | null } => {
-    const parsedTotal = parseMajorToMinor(amountText);
+    const parsedTotal = parseMajorToMinor(amountText, currency, data.locale);
     if (parsedTotal === null || parsedTotal <= 0) {
       return { shares: [], error: 'Enter a valid positive total amount.' };
     }
@@ -231,15 +259,15 @@ export function AddExpenseScreen({
         case 'exact': {
           const allocs = effectiveSelectedIds.map((pid) => ({
             participantId: pid,
-            amountMinor: parseMajorToMinor(exactTexts[pid] ?? '0') ?? -1,
+            amountMinor: parseMajorToMinor(exactTexts[pid] ?? '0', currency, data.locale) ?? -1,
           }));
           return { shares: splitExact(parsedTotal, allocs), error: null };
         }
         case 'percent': {
           const allocs = effectiveSelectedIds.map((pid) => ({
             participantId: pid,
-            // parseMajorToMinor("50") -> 5000 bps = 50.00% without floats
-            basisPoints: parseMajorToMinor(percentTexts[pid] ?? '0') ?? -1,
+            // Percent as basis points: two decimals whatever the currency, "50" -> 5000 = 50.00%
+            basisPoints: parseMajorToMinor(percentTexts[pid] ?? '0', 'USD', data.locale) ?? -1,
           }));
           return { shares: splitPercent(parsedTotal, allocs), error: null };
         }
@@ -254,7 +282,7 @@ export function AddExpenseScreen({
           const allocs = effectiveSelectedIds.map((pid) => {
             const raw = (adjustTexts[pid] ?? '0').trim();
             const isNeg = raw.startsWith('-');
-            const absMinor = parseMajorToMinor(isNeg ? raw.slice(1) : raw);
+            const absMinor = parseMajorToMinor(isNeg ? raw.slice(1) : raw, currency, data.locale);
             return {
               participantId: pid,
               adjustmentMinor: absMinor === null ? Number.NaN : isNeg ? -absMinor : absMinor,
@@ -263,13 +291,13 @@ export function AddExpenseScreen({
           return { shares: splitAdjustment(parsedTotal, allocs), error: null };
         }
         case 'manual_itemized': {
-          const extraMinor = parseMajorToMinor(extraTaxText) ?? 0;
+          const extraMinor = parseMajorToMinor(extraTaxText, currency, data.locale) ?? 0;
           const shares = splitManualItemized(itemLines, extraMinor, effectiveSelectedIds);
           const sum = shares.reduce((acc, s) => acc + s.shareMinor, 0);
           if (sum !== parsedTotal) {
             return {
               shares,
-              error: `Itemized total (${formatMinorPlain(sum)}) must equal ${formatMinorPlain(parsedTotal)}.`,
+              error: `Itemized total (${formatMinorPlain(sum, currency)}) must equal ${formatMinorPlain(parsedTotal, currency)}.`,
             };
           }
           return { shares, error: null };
@@ -308,15 +336,15 @@ export function AddExpenseScreen({
   };
 
   const parsedRateMicros = useMemo(() => {
-    if (currency === 'USD') return DEFAULT_EXCHANGE_RATE_MICROS;
+    if (currency === data.homeCurrency) return DEFAULT_EXCHANGE_RATE_MICROS;
     const cleaned = exchangeRateMicrosText.trim();
     if (!/^\d+$/.test(cleaned)) return null;
     const val = Number.parseInt(cleaned, 10);
     return Number.isSafeInteger(val) && val > 0 ? val : null;
-  }, [currency, exchangeRateMicrosText]);
+  }, [currency, data.homeCurrency, exchangeRateMicrosText]);
 
-  const convertedUsdPreviewMinor = useMemo(() => {
-    const parsedTotal = parseMajorToMinor(amountText);
+  const convertedHomePreviewMinor = useMemo(() => {
+    const parsedTotal = parseMajorToMinor(amountText, currency, data.locale);
     if (parsedTotal === null || parsedTotal <= 0 || parsedRateMicros === null) return null;
     return convertAmountMinor(parsedTotal, parsedRateMicros);
   }, [amountText, parsedRateMicros]);
@@ -327,7 +355,7 @@ export function AddExpenseScreen({
   );
 
   const handleSave = async () => {
-    const totalMinor = parseMajorToMinor(amountText);
+    const totalMinor = parseMajorToMinor(amountText, currency, data.locale);
     if (totalMinor === null || totalMinor <= 0) {
       setErrorMsg('Enter a positive amount first.');
       return;
@@ -360,11 +388,12 @@ export function AddExpenseScreen({
         amountMinor: totalMinor,
         currency,
         exchangeRateMicros: parsedRateMicros,
-        baseCurrency: 'USD',
+        baseCurrency: data.homeCurrency,
         splitType,
         payers: [{ participantId: payerId, paidMinor: totalMinor }],
         splits: splitComputation.shares,
         description: description.trim(),
+        category,
         version: editTarget ? editTarget.version + 1 : 1,
         createdAtMs: nowMs,
       };
@@ -393,37 +422,88 @@ export function AddExpenseScreen({
   };
 
   const nameById = new Map(availableParticipants.map((p) => [p.id, p.label]));
+  const activeGroups = data.groups.filter((g) => !g.archivedAt);
+  const recurrenceLabel = t(data.locale, RECURRENCE_OPTIONS.find((o) => o.id === recurrence)?.labelKey ?? 'recurringOneTime');
+  const previewStatus = splitComputation.error
+    ? parseMajorToMinor(amountText, currency, data.locale) === null
+      ? 'Awaiting amount'
+      : 'Check split'
+    : 'Balanced';
+
+  const SectionHead = ({ title, note, noteTone }: { title: string; note?: string; noteTone?: string }) => (
+    <View style={styles.sectionHead}>
+      <Text style={[styles.sectionTitle, { color: colors.text }]}>{title}</Text>
+      {note ? <Text style={[styles.sectionNote, { color: noteTone ?? colors.primaryFill }]}>{note}</Text> : null}
+    </View>
+  );
+  const Divider = () => <View style={[styles.divider, { backgroundColor: colors.border }]} />;
 
   return (
     <View style={styles.root} testID="add-expense-screen">
       <ScreenHeader
         title={editTarget ? 'Edit Expense' : captureId ? 'Confirm Captured Expense' : 'Add Expense'}
-        subtitle={captureId ? 'Review and confirm before sharing' : 'Amount first, 6 split modes'}
+        subtitle={captureId ? 'Review and confirm before sharing' : 'Amount first • 6 split modes'}
         onBack={onBack}
-      />
-      <ScrollView contentContainerStyle={styles.container}>
-        <Card>
-          <Input
-            label="Total Amount"
-            value={amountText}
-            onChangeText={setAmountText}
-            placeholder="0.00"
-            keyboardType="decimal-pad"
-            testID="expense-amount-input"
-          />
-          <Text style={[styles.label, { color: colors.textMuted }]}>Currency</Text>
-          <View style={styles.chipRow}>
-            {CURRENCIES.map((c) => (
-              <Chip
-                key={c}
-                label={c}
-                selected={currency === c}
-                testID={`expense-currency-${c}`}
-                onPress={() => setCurrency(c)}
-              />
-            ))}
+        right={
+          <View style={[styles.headerPill, { borderColor: colors.primaryFill, backgroundColor: colors.primarySoft }]}>
+            <Text style={[styles.pillText, { color: colors.primaryFill }]}>{data.homeCurrency}</Text>
           </View>
-          {currency !== 'USD' ? (
+        }
+      />
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <Card style={styles.card}>
+          <View style={styles.sectionHead}>
+            <Text style={[styles.cardLabel, { color: colors.text }]}>Total Amount</Text>
+            <View style={styles.inlineRow}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Currency ${currency}`}
+                onPress={() => setShowCurrencies((v) => !v)}
+                style={[styles.currencyPill, { backgroundColor: colors.primaryFill }]}
+                testID="expense-currency-toggle"
+              >
+                <Text style={[styles.pillText, { color: colors.onPrimary }]}>{currency}</Text>
+                <ChevronDown color={colors.onPrimary} size={16} />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setShowCurrencies((v) => !v)}
+                style={[styles.smallPill, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
+              >
+                <Text style={[styles.smallPillText, { color: colors.text }]}>All {CURRENCIES.length}</Text>
+              </Pressable>
+            </View>
+          </View>
+          {showCurrencies ? (
+            <View style={styles.chipRow}>
+              {CURRENCIES.map((c) => (
+                <Pill
+                  key={c}
+                  label={c}
+                  selected={currency === c}
+                  testID={`expense-currency-${c}`}
+                  onPress={() => {
+                    setCurrency(c);
+                    setShowCurrencies(false);
+                  }}
+                />
+              ))}
+            </View>
+          ) : null}
+          <View style={[styles.amountBox, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
+            <Text style={[styles.amountCurrency, { color: colors.primaryFill }]}>{currency}</Text>
+            <TextInput
+              value={amountText}
+              onChangeText={setAmountText}
+              placeholder="0.00"
+              placeholderTextColor={colors.textMuted}
+              keyboardType="decimal-pad"
+              accessibilityLabel="Total amount"
+              style={[styles.amountInput, { color: colors.text }]}
+              testID="expense-amount-input"
+            />
+          </View>
+          {currency !== data.homeCurrency ? (
             <View style={styles.splitInputs} testID="multi-currency-section">
               <Text style={[styles.label, { color: colors.textMuted }]}>
                 {t(data.locale, 'multiCurrencyTitle')}
@@ -436,26 +516,27 @@ export function AddExpenseScreen({
                 keyboardType="number-pad"
                 testID="expense-rate-micros-input"
               />
-              {convertedUsdPreviewMinor !== null ? (
+              {convertedHomePreviewMinor !== null ? (
                 <ListItem
-                  title="Converted (USD)"
+                  title={`Converted (${data.homeCurrency})`}
                   testID="converted-amount-preview"
-                  right={<Amount amountMinor={convertedUsdPreviewMinor} currency="USD" />}
+                  right={<Amount amountMinor={convertedHomePreviewMinor} currency={data.homeCurrency} />}
                 />
               ) : null}
             </View>
           ) : null}
-          <View style={styles.spacer} />
-          <Input
-            label="Description"
+          <TextInput
             value={description}
             onChangeText={setDescription}
-            placeholder="Dinner, groceries, ride..."
+            placeholder="What was this for? (Dinner, groceries, ride...)"
+            placeholderTextColor={colors.textMuted}
+            accessibilityLabel="Description"
+            style={[styles.descInput, { color: colors.text, backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
             testID="expense-description-input"
           />
           {merchantSuggestion ? (
             <View style={styles.chipRow}>
-              <Chip
+              <Pill
                 label={`${t(data.locale, 'suggestedLabel')}: ${merchantSuggestion.suggestedCategory}`}
                 selected={false}
                 testID="expense-merchant-suggestion"
@@ -467,50 +548,76 @@ export function AddExpenseScreen({
               />
             </View>
           ) : null}
+          <View style={[styles.sectionHead, styles.categoryHead]}>
+            <Text style={[styles.rowLabel, { color: colors.textMuted }]}>Category</Text>
+            <Text style={[styles.sectionNote, { color: colors.primaryFill }]}>{category}</Text>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+            {EXPENSE_CATEGORIES.map(({ name, Icon }) => (
+              <Pill
+                key={name}
+                label={name}
+                Icon={Icon}
+                selected={category === name}
+                testID={`expense-category-${name}`}
+                onPress={() => setCategory(name)}
+              />
+            ))}
+          </ScrollView>
         </Card>
 
-        <Card>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Share With</Text>
-          {data.groups.length > 0 ? (
-            <>
-              <Text style={[styles.label, { color: colors.textMuted }]}>Groups</Text>
-              <View style={styles.chipRow}>
-                {data.groups
-                  .filter((g) => !g.archivedAt)
-                  .map((g, idx) => (
-                    <Chip
-                      key={g.id}
-                      label={g.name}
-                      selected={selectedGroupId === g.id}
-                      testID={`expense-group-chip-${idx}`}
-                      onPress={() =>
-                        handleSelectGroup(selectedGroupId === g.id ? null : g.id)
-                      }
-                    />
-                  ))}
+        <Card style={styles.card}>
+          <View style={styles.sectionHead}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Share With</Text>
+            {activeGroups.length > 0 && data.friends.length > 0 ? (
+              <View style={[styles.segment, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
+                {(['groups', 'friends'] as const).map((key) => {
+                  const active = shareTab === key;
+                  return (
+                    <Pressable
+                      key={key}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: active }}
+                      onPress={() => setShareTab(key)}
+                      style={[styles.segmentItem, active && { backgroundColor: colors.primaryFill }]}
+                      testID={`expense-share-tab-${key}`}
+                    >
+                      <Text style={[styles.segmentText, { color: active ? colors.onPrimary : colors.textMuted }]}>
+                        {key === 'groups' ? 'Groups' : 'Friends (1:1)'}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
-            </>
+            ) : null}
+          </View>
+
+          {shareTab === 'groups' && activeGroups.length > 0 ? (
+            <View style={styles.chipRow}>
+              {activeGroups.map((g, idx) => (
+                <Pill
+                  key={g.id}
+                  label={g.name}
+                  selected={selectedGroupId === g.id}
+                  testID={`expense-group-chip-${idx}`}
+                  onPress={() => handleSelectGroup(selectedGroupId === g.id ? null : g.id)}
+                />
+              ))}
+            </View>
           ) : null}
 
-          {data.friends.length > 0 ? (
-            <>
-              <Text style={[styles.label, { color: colors.textMuted, marginTop: tokens.spacing.sm }]}>
-                Friends (1:1)
-              </Text>
-              <View style={styles.chipRow}>
-                {data.friends.map((f, idx) => (
-                  <Chip
-                    key={f.id}
-                    label={f.displayName}
-                    selected={selectedFriendId === f.id}
-                    testID={`expense-friend-chip-${idx}`}
-                    onPress={() =>
-                      handleSelectFriend(selectedFriendId === f.id ? null : f.id)
-                    }
-                  />
-                ))}
-              </View>
-            </>
+          {(shareTab === 'friends' || activeGroups.length === 0) && data.friends.length > 0 ? (
+            <View style={styles.chipRow}>
+              {data.friends.map((f, idx) => (
+                <Pill
+                  key={f.id}
+                  label={f.displayName}
+                  selected={selectedFriendId === f.id}
+                  testID={`expense-friend-chip-${idx}`}
+                  onPress={() => handleSelectFriend(selectedFriendId === f.id ? null : f.id)}
+                />
+              ))}
+            </View>
           ) : null}
 
           {data.groups.length === 0 && data.friends.length === 0 ? (
@@ -532,51 +639,71 @@ export function AddExpenseScreen({
             </View>
           ) : null}
 
-          <Text style={[styles.label, { color: colors.textMuted, marginTop: tokens.spacing.md }]}>
-            Participants
-          </Text>
-          <View style={styles.chipRow}>
-            {availableParticipants.map((p, idx) => (
-              <Chip
-                key={p.id}
-                label={p.label}
-                selected={effectiveSelectedIds.includes(p.id)}
-                testID={`expense-participant-chip-${idx}`}
-                onPress={() => toggleParticipant(p.id)}
-              />
-            ))}
+          <Divider />
+          <View style={styles.rowLine}>
+            <Text style={[styles.rowLabel, { color: colors.textMuted }]}>Paid By</Text>
+            <View style={[styles.chipRow, styles.rowChips]}>
+              {availableParticipants.map((p, idx) => (
+                <Pill
+                  key={p.id}
+                  label={p.label}
+                  selected={payerId === p.id}
+                  testID={`expense-payer-chip-${idx}`}
+                  onPress={() => setPayerId(p.id)}
+                />
+              ))}
+            </View>
           </View>
-
-          <Text style={[styles.label, { color: colors.textMuted, marginTop: tokens.spacing.md }]}>
-            Paid By
-          </Text>
+          <Divider />
+          <View style={styles.sectionHead}>
+            <Text style={[styles.rowLabel, { color: colors.textMuted }]}>Participants</Text>
+            <Text style={[styles.sectionNote, { color: colors.primaryFill }]}>{effectiveSelectedIds.length} selected</Text>
+          </View>
           <View style={styles.chipRow}>
-            {availableParticipants.map((p, idx) => (
-              <Chip
-                key={p.id}
-                label={p.label}
-                selected={payerId === p.id}
-                testID={`expense-payer-chip-${idx}`}
-                onPress={() => setPayerId(p.id)}
-              />
-            ))}
+            {availableParticipants.map((p, idx) => {
+              const on = effectiveSelectedIds.includes(p.id);
+              return (
+                <Pressable
+                  key={p.id}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={p.label}
+                  onPress={() => toggleParticipant(p.id)}
+                  style={[
+                    styles.checkChip,
+                    { borderColor: on ? colors.primaryFill : colors.border, backgroundColor: on ? colors.primarySoft : colors.surfaceMuted },
+                  ]}
+                  testID={`expense-participant-chip-${idx}`}
+                >
+                  <Text style={[styles.checkChipText, { color: on ? colors.primaryFill : colors.textMuted }]}>
+                    {on ? '✓ ' : ''}
+                    {p.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
         </Card>
 
-        <Card>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Split Mode</Text>
-          <View style={styles.chipRow}>
-            {SPLIT_TYPES.map((st) => (
-              <Chip
-                key={st.id}
-                label={st.label}
-                selected={splitType === st.id}
-                testID={`split-type-${st.id}`}
-                onPress={() => setSplitType(st.id)}
-              />
-            ))}
+        <Card style={styles.card}>
+          <SectionHead title="Split Mode" note={SPLIT_NOTES[splitType]} />
+          <View style={styles.grid}>
+            {SPLIT_TYPES.map((st) => {
+              const on = splitType === st.id;
+              return (
+                <Pressable
+                  key={st.id}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => setSplitType(st.id)}
+                  style={[styles.gridCell, { backgroundColor: on ? colors.primaryFill : colors.surfaceMuted }]}
+                  testID={`split-type-${st.id}`}
+                >
+                  <Text style={[styles.gridText, { color: on ? colors.onPrimary : colors.text }]}>{st.label}</Text>
+                </Pressable>
+              );
+            })}
           </View>
-
           {splitType === 'exact' ? (
             <View style={styles.splitInputs}>
               {effectiveSelectedIds.map((pid, idx) => (
@@ -656,7 +783,7 @@ export function AddExpenseScreen({
                 {effectiveSelectedIds.map((pid, idx) => {
                   const chosen = draftItemParticipants.includes(pid);
                   return (
-                    <Chip
+                    <Pill
                       key={pid}
                       label={nameById.get(pid) ?? pid}
                       selected={chosen}
@@ -689,13 +816,11 @@ export function AddExpenseScreen({
         </Card>
 
         {!editTarget ? (
-          <Card testID="recurring-schedule-card">
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>
-              {t(data.locale, 'recurringTitle')}
-            </Text>
-            <View style={styles.chipRow}>
+          <Card style={styles.card} testID="recurring-schedule-card">
+            <SectionHead title={t(data.locale, 'recurringTitle')} note={recurrenceLabel} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
               {RECURRENCE_OPTIONS.map((opt) => (
-                <Chip
+                <Pill
                   key={opt.id}
                   label={t(data.locale, opt.labelKey)}
                   selected={recurrence === opt.id}
@@ -703,12 +828,16 @@ export function AddExpenseScreen({
                   onPress={() => setRecurrence(opt.id)}
                 />
               ))}
-            </View>
+            </ScrollView>
           </Card>
         ) : null}
 
-        <Card testID="split-preview-card">
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Split Preview</Text>
+        <Card style={styles.card} testID="split-preview-card">
+          <SectionHead
+            title="Split Preview"
+            note={previewStatus}
+            noteTone={splitComputation.error ? colors.warning : colors.positive}
+          />
           {splitComputation.error ? (
             <Text style={[styles.error, { color: colors.warning }]} testID="split-preview-error">
               {splitComputation.error}
@@ -742,31 +871,242 @@ export function AddExpenseScreen({
   );
 }
 
+const EXPENSE_CATEGORIES: ReadonlyArray<{ name: string; Icon: LucideIcon }> = [
+  { name: 'General', Icon: Sparkles },
+  { name: 'Food', Icon: Utensils },
+  { name: 'Groceries', Icon: ShoppingCart },
+  { name: 'Transport', Icon: Car },
+  { name: 'Utilities', Icon: Zap },
+  { name: 'Rent', Icon: House },
+  { name: 'Fun', Icon: Clapperboard },
+  { name: 'Travel', Icon: Plane },
+  { name: 'Health', Icon: HeartPulse },
+  { name: 'Work', Icon: Briefcase },
+];
+
+/** Compact selectable pill used across this screen (the shared Chip is 48 tall). */
+function Pill({
+  label,
+  selected,
+  onPress,
+  testID,
+  Icon,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  testID?: string;
+  Icon?: LucideIcon;
+}) {
+  const { colors } = useTheme();
+  const fg = selected ? colors.onPrimary : colors.text;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      accessibilityLabel={label}
+      onPress={onPress}
+      testID={testID}
+      style={[
+        styles.pill,
+        selected
+          ? { backgroundColor: colors.primaryFill, borderColor: colors.primaryFill }
+          : { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+      ]}
+    >
+      {Icon ? <Icon color={fg} size={14} strokeWidth={2} /> : null}
+      <Text style={[styles.pillLabel, { color: fg }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const SPLIT_NOTES: Record<SplitType, string> = {
+  equal: 'Divided equally',
+  exact: 'Exact amounts',
+  percent: 'By percentage',
+  shares: 'By shares',
+  adjustment: 'Equal plus adjustments',
+  manual_itemized: 'By item',
+};
+
 const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
   container: {
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.md,
+    paddingHorizontal: tokens.spacing.md,
+    paddingTop: tokens.spacing.xs,
+    paddingBottom: tokens.spacing.xl,
+    gap: tokens.spacing.sm + tokens.spacing.xs,
+  },
+  card: {
+    padding: tokens.spacing.md,
+  },
+  categoryHead: {
+    marginTop: tokens.spacing.md,
+  },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.spacing.xs + 2,
+    minHeight: 34,
+    borderWidth: 1,
+    borderRadius: tokens.radius.pill,
+    paddingHorizontal: tokens.spacing.sm + tokens.spacing.xs,
+  },
+  pillLabel: {
+    fontSize: tokens.typography.sizes.body - 1,
+    fontWeight: tokens.typography.weights.semibold,
+  },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: tokens.spacing.sm,
+    marginBottom: tokens.spacing.sm,
   },
   sectionTitle: {
-    fontSize: tokens.typography.sizes.title,
+    fontSize: tokens.typography.sizes.subtitle,
     fontWeight: tokens.typography.weights.bold,
-    marginBottom: tokens.spacing.sm,
+  },
+  sectionNote: {
+    fontSize: tokens.typography.sizes.caption,
+    fontWeight: tokens.typography.weights.bold,
+  },
+  cardLabel: {
+    fontSize: tokens.typography.sizes.body,
+    fontWeight: tokens.typography.weights.bold,
   },
   label: {
     fontSize: tokens.typography.sizes.caption,
     fontWeight: tokens.typography.weights.medium,
     marginBottom: tokens.spacing.xs,
   },
+  inlineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.spacing.xs,
+  },
+  headerPill: {
+    borderWidth: 1,
+    borderRadius: tokens.radius.pill,
+    paddingHorizontal: tokens.spacing.md,
+    paddingVertical: tokens.spacing.xs,
+  },
+  pillText: {
+    fontSize: tokens.typography.sizes.body,
+    fontWeight: tokens.typography.weights.bold,
+  },
+  currencyPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.spacing.xs,
+    borderRadius: tokens.radius.pill,
+    paddingHorizontal: tokens.spacing.md,
+    minHeight: 36,
+  },
+  smallPill: {
+    borderWidth: 1,
+    borderRadius: tokens.radius.pill,
+    paddingHorizontal: tokens.spacing.sm,
+    minHeight: 36,
+    justifyContent: 'center',
+  },
+  smallPillText: {
+    fontSize: tokens.typography.sizes.caption,
+    fontWeight: tokens.typography.weights.bold,
+  },
+  amountBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.spacing.sm,
+    borderWidth: 1,
+    borderRadius: tokens.radius.lg,
+    paddingHorizontal: tokens.spacing.md,
+    marginTop: tokens.spacing.sm,
+  },
+  amountCurrency: {
+    fontSize: tokens.typography.sizes.title,
+    fontWeight: tokens.typography.weights.bold,
+  },
+  amountInput: {
+    flex: 1,
+    fontSize: tokens.typography.sizes.display,
+    fontWeight: tokens.typography.weights.bold,
+    paddingVertical: tokens.spacing.sm,
+  },
+  descInput: {
+    borderWidth: 1,
+    borderRadius: tokens.radius.lg,
+    paddingHorizontal: tokens.spacing.md,
+    paddingVertical: tokens.spacing.sm + tokens.spacing.xs,
+    fontSize: tokens.typography.sizes.body,
+    marginTop: tokens.spacing.sm,
+  },
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: tokens.spacing.sm,
   },
-  spacer: {
-    height: tokens.spacing.md,
+  segment: {
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderRadius: tokens.radius.pill,
+    padding: 2,
+  },
+  segmentItem: {
+    paddingHorizontal: tokens.spacing.sm,
+    paddingVertical: tokens.spacing.xs,
+    borderRadius: tokens.radius.pill,
+  },
+  segmentText: {
+    fontSize: tokens.typography.sizes.caption,
+    fontWeight: tokens.typography.weights.bold,
+  },
+  divider: {
+    height: 1,
+    marginVertical: tokens.spacing.sm + tokens.spacing.xs,
+  },
+  rowLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.spacing.sm,
+  },
+  rowLabel: {
+    fontSize: tokens.typography.sizes.body,
+    fontWeight: tokens.typography.weights.medium,
+  },
+  rowChips: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  checkChip: {
+    borderWidth: 1,
+    borderRadius: tokens.radius.pill,
+    paddingHorizontal: tokens.spacing.md,
+    minHeight: 34,
+    justifyContent: 'center',
+  },
+  checkChipText: {
+    fontSize: tokens.typography.sizes.body - 1,
+    fontWeight: tokens.typography.weights.bold,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: tokens.spacing.sm,
+  },
+  gridCell: {
+    flexBasis: '30%',
+    flexGrow: 1,
+    minHeight: 40,
+    borderRadius: tokens.radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gridText: {
+    fontSize: tokens.typography.sizes.body - 1,
+    fontWeight: tokens.typography.weights.bold,
   },
   inlineFriend: {
     marginTop: tokens.spacing.sm,

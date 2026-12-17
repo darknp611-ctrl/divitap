@@ -1,0 +1,125 @@
+appId: com.divitap.app
+tags:
+  - full
+  - sync
+---
+# Design 1 (docs/architecture/sync/01-identity-migration.md): an expense written before sign-in and one written
+# after must belong to the same person. Needs the local Supabase stack and EXPO_PUBLIC_SUPABASE_* set.
+- runFlow: subflows/fresh_start_offline.yaml
+- assertVisible:
+    id: "divitap-home-screen"
+
+# Signed out: a group with Sam and a 30.00 dinner, so Sam owes 15.00.
+- tapOn:
+    id: "nav-tab-groups"
+- tapOn:
+    id: "groups-new-open-btn"
+- tapOn:
+    id: "group-name-input"
+- inputText: "Identity Trip"
+- hideKeyboard
+- tapOn:
+    id: "group-members-input"
+- inputText: "Sam"
+- hideKeyboard
+- tapOn:
+    id: "create-group-btn"
+- scrollUntilVisible:
+    element:
+      id: "group-item-0"
+- tapOn:
+    id: "group-item-0"
+- tapOn:
+    id: "group-add-expense-btn"
+- tapOn:
+    id: "expense-amount-input"
+- inputText: "30.00"
+- hideKeyboard
+- tapOn:
+    id: "expense-description-input"
+- inputText: "Before sign-in"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "save-expense-btn"
+    direction: DOWN
+- tapOn:
+    id: "save-expense-btn"
+- assertVisible: "Sam pays You"
+
+# Sign up, which links this phone's data to the new account.
+- tapOn:
+    id: "nav-tab-settings"
+- tapOn:
+    id: "settings-auth-btn"
+- tapOn:
+    id: "auth-tab-create"
+- tapOn:
+    id: "auth-name-input"
+- inputText: "Identity Tester"
+- hideKeyboard
+- tapOn:
+    id: "auth-email-input"
+- inputRandomEmail
+- hideKeyboard
+- tapOn:
+    id: "auth-password-input"
+- inputText: "DiviTap-test-2026"
+- hideKeyboard
+- tapOn:
+    id: "auth-consent-checkbox"
+- tapOn:
+    id: "auth-signup-btn"
+- runFlow: subflows/after_signup.yaml
+- runFlow:
+    when:
+      visible:
+        id: "auth-capture-prompt-skip"
+    commands:
+      - tapOn:
+          id: "auth-capture-prompt-skip"
+- extendedWaitUntil:
+    visible:
+      id: "settings-screen"
+    timeout: 10000
+- tapOn:
+    id: "settings-expand-all-btn"
+    optional: true
+- assertNotVisible:
+    id: "settings-other-account-banner"
+
+# Signed in: a 10.00 taxi. One person owes 15.00 + 5.00 = 20.00, in one row.
+- tapOn:
+    id: "nav-tab-groups"
+- scrollUntilVisible:
+    element:
+      id: "group-item-0"
+- tapOn:
+    id: "group-item-0"
+- tapOn:
+    id: "group-add-expense-btn"
+- tapOn:
+    id: "expense-amount-input"
+- inputText: "10.00"
+- hideKeyboard
+- tapOn:
+    id: "expense-description-input"
+- inputText: "After sign-in"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "save-expense-btn"
+    direction: DOWN
+- tapOn:
+    id: "save-expense-btn"
+- assertVisible:
+    id: "group-detail-screen"
+- tapOn:
+    id: "group-tab-balances"
+# Signed in, the row names the account ("Sam pays <name>"), so check the one row and its amount.
+- assertVisible:
+    id: "group-transfer-0"
+    text: "Sam pays .*"
+- assertVisible: ".*20\\.00"
+- assertNotVisible:
+    id: "group-transfer-1"

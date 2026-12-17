@@ -1,0 +1,77 @@
+appId: com.divitap.app
+tags:
+  - smoke
+  - group2
+---
+# Starts from a fresh install so it does not depend on the flow before it.
+- runFlow: subflows/fresh_start_offline.yaml
+- extendedWaitUntil:
+    visible:
+      id: "divitap-home-screen"
+    timeout: 15000
+- assertVisible:
+    id: "balance-summary-card"
+- assertVisible:
+    id: "pending-inbox-list"
+- tapOn:
+    id: "home-fab-btn"
+- assertVisible:
+    id: "quick-add-expense-btn"
+- assertVisible:
+    id: "home-receipt-ocr-btn"
+- pressKey: back
+- scrollUntilVisible:
+    element:
+      id: "home-empty-activity"
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      id: "home-debug-toggle-header"
+    direction: DOWN
+- tapOn:
+    id: "home-debug-toggle-header"
+- scrollUntilVisible:
+    element:
+      id: "home-debug-sample-toggle"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "home-debug-sample-toggle"
+- scrollUntilVisible:
+    element:
+      id: "balance-summary-card"
+    direction: UP
+- assertVisible: "Blue Bottle Coffee"
+- assertVisible: "2 waiting"
+- scrollUntilVisible:
+    element:
+      id: "home-activity-card"
+    direction: DOWN
+- assertVisible: "Groceries & Dinner"
+- assertVisible: "Cinema Tickets"
+- scrollUntilVisible:
+    element:
+      id: "home-debug-offline-toggle"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "home-debug-offline-toggle"
+- scrollUntilVisible:
+    element:
+      id: "home-offline-banner"
+    direction: UP
+- assertVisible:
+    id: "home-offline-banner"
+- scrollUntilVisible:
+    element:
+      id: "home-debug-sample-toggle"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "home-debug-sample-toggle"
+- tapOn:
+    id: "home-debug-offline-toggle"
+- scrollUntilVisible:
+    element:
+      id: "balance-summary-card"
+    direction: UP

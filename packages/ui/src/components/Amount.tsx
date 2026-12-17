@@ -1,4 +1,5 @@
 import React from 'react';
+import { currencyExponent, formatMinorUnits } from '@divitap/core';
 import { StyleSheet, Text, View } from 'react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
@@ -8,7 +9,12 @@ export interface AmountProps {
   currency: string;
   direction?: 'owed' | 'owe' | 'neutral';
   label?: string;
-  size?: 'display' | 'title' | 'body';
+  size?: 'display' | 'title' | 'subtitle' | 'body';
+  align?: 'start' | 'end';
+  /** Overrides the direction colour, for amounts drawn on a coloured surface. */
+  color?: string;
+  /** Draws the currency code smaller than the figure; the text read out stays the same. */
+  smallCurrency?: boolean;
   testID?: string;
 }
 
@@ -18,33 +24,42 @@ export function Amount({
   direction = 'neutral',
   label,
   size = 'body',
+  align = 'end',
+  color: colorOverride,
+  smallCurrency = false,
   testID,
 }: AmountProps) {
   const { colors } = useTheme();
-  const absMajor = (Math.abs(amountMinor) / 100).toFixed(2);
+  const absMajor = formatMinorUnits(Math.abs(amountMinor), currencyExponent(currency));
   const sign = direction === 'owed' ? '+' : direction === 'owe' ? '−' : '';
   const defaultLabel =
     direction === 'owed' ? 'owed to you' : direction === 'owe' ? 'you owe' : '';
   const resolvedLabel = label ?? defaultLabel;
 
   const color =
-    direction === 'owed'
+    colorOverride ??
+    (direction === 'owed'
       ? colors.positive
       : direction === 'owe'
       ? colors.negative
-      : colors.text;
+      : colors.text);
 
   const fontSize = tokens.typography.sizes[size];
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, align === 'start' && styles.containerStart]}>
       <Text
         testID={testID}
         accessibilityLabel={`${sign}${currency} ${absMajor}${resolvedLabel ? `, ${resolvedLabel}` : ''}`}
         style={[styles.amount, { color, fontSize }]}
       >
         {sign}
-        {currency} {absMajor}
+        {smallCurrency ? (
+          <Text style={{ fontSize: Math.round(fontSize * 0.45) }}>{currency} </Text>
+        ) : (
+          `${currency} `
+        )}
+        {absMajor}
       </Text>
       {resolvedLabel ? (
         <Text style={[styles.label, { color }]}>{resolvedLabel}</Text>
@@ -56,6 +71,9 @@ export function Amount({
 const styles = StyleSheet.create({
   container: {
     alignItems: 'flex-end',
+  },
+  containerStart: {
+    alignItems: 'flex-start',
   },
   amount: {
     fontWeight: tokens.typography.weights.bold,

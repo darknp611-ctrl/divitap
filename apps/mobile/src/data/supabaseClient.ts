@@ -1,7 +1,37 @@
-import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type Session, type SupabaseClient as SupabaseClientOf } from '@supabase/supabase-js';
+import type { Database, Json } from './database.types';
+
+type SupabaseClient = SupabaseClientOf<Database, 'divitap'>;
 import * as SecureStore from 'expo-secure-store';
-import type { LedgerEntry, OutboxMutation, SyncTransportResult } from '@juvaru/core';
-import { getPendingOutbox, saveOutboxReconciliation } from './localDb';
+import {
+  blockingParent,
+  classifySyncError,
+  cursorFilter,
+  PULL_PAGE_SIZE,
+  pullStart,
+  resolveCurrentIdentity,
+  sortForUpload,
+  type LedgerEntry,
+  type OutboxMutation,
+  type PullCursor,
+  type SyncTransportResult,
+} from '@divitap/core';
+import {
+  applyPulledLedgerEntries,
+  applyPulledRows,
+  archiveGroupsMissingFromServer,
+  backfillOutboxForAccount,
+  getAppSetting,
+  getLocalIdentity,
+  listAllOutbox,
+  listLocalFriends,
+  listLocalGroups,
+  requeueOutboxItem,
+  saveOutboxReconciliation,
+  setAppSetting,
+  setOutboxNote,
+} from './localDb';
+import { toServerWrite, type ServerRowContext, type ServerWrite } from './serverRows';
 
 const secureAuthStorage = {
   async getItem(key: string): Promise<string | null> {
@@ -29,12 +59,14 @@ export function getSupabaseClient(): SupabaseClient | null {
   const cfg = getSupabaseConfig();
   if (!cfg) return null;
 
-  client = createClient(cfg.url, cfg.anonKey, {
+  client = createClient<Database, 'divitap'>(cfg.url, cfg.anonKey, {
     auth: {
       storage: secureAuthStorage,
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
+      // Reset and confirmation links come back as divitap://...?code=; the app exchanges the code (Design 4).
+      flowType: 'pkce',
     },
   });
   return client;
@@ -47,6 +79,14 @@ export async function getCurrentSession(): Promise<Session | null> {
   return data.session;
 }
 
+/** The name other members see: the name typed at sign-up, else the part of the email before @. */
+export function accountDisplayName(session: Session | null): string | null {
+  if (!session) return null;
+  const name = (session.user.user_metadata as { full_name?: unknown } | undefined)?.full_name;
+  if (typeof name === 'string' && name.trim()) return name.trim();
+  return session.user.email ? session.user.email.split('@')[0] : null;
+}
+
 export async function signInWithEmail(email: string, password: string): Promise<Session | null> {
   const sb = getSupabaseClient();
   if (!sb) throw new Error('Supabase URL/anon key not configured');
@@ -55,86 +95,185 @@ export async function signInWithEmail(email: string, password: string): Promise<
   return data.session;
 }
 
-export async function signUpWithEmail(email: string, password: string): Promise<Session | null> {
+export async function signUpWithEmail(
+  email: string,
+  password: string,
+  fullName?: string
+): Promise<Session | null> {
   const sb = getSupabaseClient();
   if (!sb) throw new Error('Supabase URL/anon key not configured');
-  const { data, error } = await sb.auth.signUp({ email, password });
+  const trimmedName = fullName?.trim();
+  const { data, error } = await sb.auth.signUp({
+    email,
+    password,
+    options: {
+      emailRedirectTo: 'divitap://auth-callback',
+      ...(trimmedName ? { data: { full_name: trimmedName } } : {}),
+    },
+  });
   if (error) throw error;
   return data.session;
 }
 
+export async function resetPasswordForEmail(email: string): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Supabase URL/anon key not configured');
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: 'divitap://reset-password' });
+  if (error) throw error;
+}
+
+/** Finishes a reset or confirmation link on the phone that asked for it (PKCE). */
+export async function exchangeAuthCode(code: string): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Supabase URL/anon key not configured');
+  const { error } = await sb.auth.exchangeCodeForSession(code);
+  if (error) throw error;
+}
+
+export async function updatePassword(password: string): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Supabase URL/anon key not configured');
+  const { error } = await sb.auth.updateUser({ password });
+  if (error) throw error;
+}
+
+export async function resendSignupEmail(email: string): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Supabase URL/anon key not configured');
+  const { error } = await sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: 'divitap://auth-callback' } });
+  if (error) throw error;
+}
+
+// Set before a sign-out the user asked for, so the listener can tell it from an expired session.
+let expectingSignOut = false;
+
 export async function signOut(): Promise<void> {
   const sb = getSupabaseClient();
   if (!sb) return;
+  expectingSignOut = true;
   await sb.auth.signOut();
 }
 
-export async function pushOutboxMutation(item: OutboxMutation): Promise<SyncTransportResult> {
+/** Calls back when the session ends without the user signing out (expired or revoked). */
+export function subscribeUnexpectedSignOut(onSignedOut: () => void): () => void {
   const sb = getSupabaseClient();
+  if (!sb) return () => undefined;
+  const { data } = sb.auth.onAuthStateChange((event) => {
+    if (event !== 'SIGNED_OUT') return;
+    if (!expectingSignOut) onSignedOut();
+    expectingSignOut = false;
+  });
+  return () => data.subscription.unsubscribe();
+}
+
+/** Sends one prepared write. Inserts are deduplicated by primary key; updates must match the version. */
+export async function pushServerWrite(write: ServerWrite, item: OutboxMutation): Promise<SyncTransportResult> {
+  // The table is chosen at run time by the outbox, so rows are shaped in serverRows.ts; the generated types cannot check this call.
+  const sb = getSupabaseClient() as unknown as SupabaseClientOf | null;
   if (!sb) {
     return { status: 'TRANSIENT_ERROR', errorMessage: 'Supabase client unavailable' };
   }
+  const table = sb.schema('divitap').from(write.table);
 
-  if (item.entityType === 'ledger_entry') {
-    const entry = item.payload as LedgerEntry;
-    const { error } = await sb
-      .schema('juvaru')
-      .from('ledger_entries')
-      .insert({
-        id: entry.id,
-        idempotency_key: entry.idempotencyKey,
-        entry_kind: entry.kind,
-        target_entry_id: entry.targetEntryId ?? null,
-        group_id: entry.groupId ?? null,
-        friend_link_id: entry.friendLinkId ?? null,
-        created_by: entry.createdBy,
-        amount_minor: entry.amountMinor,
-        currency: entry.currency,
-        exchange_rate_micros: entry.exchangeRateMicros,
-        base_currency: entry.baseCurrency ?? null,
-        recurring_rule_id: entry.recurringRuleId ?? null,
-        split_type: entry.splitType ?? null,
-        splits_json: entry.splits,
-        description: entry.description,
-        version: entry.version,
-      });
-
-    if (!error) {
-      return { status: 'APPLIED', serverVersion: entry.version };
-    }
-    if (error.code === '23505') {
-      return { status: 'DUPLICATE_IDEMPOTENCY', serverVersion: entry.version };
-    }
-    return { status: 'TRANSIENT_ERROR', errorMessage: error.message };
+  if (write.kind === 'insert') {
+    const { error } = await table.insert(write.row);
+    if (!error) return { status: 'APPLIED', serverVersion: Number(write.row.version ?? 1) };
+    return classifySyncError(error.code, error.message, Number(write.row.version ?? 1));
   }
 
-  return { status: 'TRANSIENT_ERROR', errorMessage: `Unsupported entityType: ${item.entityType}` };
+  const { data, error } = await table
+    .update(write.fields)
+    .eq('id', write.id)
+    .eq('version', item.expectedVersion)
+    .select('id');
+  if (error) return classifySyncError(error.code, error.message);
+  if (data && data.length > 0) return { status: 'APPLIED', serverVersion: item.expectedVersion + 1 };
+
+  // Nothing matched: either the row changed elsewhere (conflict) or we may not see or change it.
+  const { data: current } = await table.select('version').eq('id', write.id).maybeSingle();
+  if (!current) return { status: 'PERMANENT_ERROR', errorMessage: 'Not allowed to change this row' };
+  return {
+    status: 'CONFLICT',
+    serverVersion: (current as { version: number }).version,
+    errorMessage: 'Changed on another device',
+  };
 }
 
+/**
+ * Uploads the outbox parent-first (Design 2): groups, members, friends, their updates, then ledger rows.
+ * A child waits while its parent is still queued; if the parent was refused, the child says why.
+ */
 export async function flushOutboxToSupabase(): Promise<{
   attempted: number;
   synced: number;
   conflicts: number;
   pending: number;
+  /** Pushes that failed for a reason that may pass; skipped items are not counted (Design 5). */
+  transient: number;
 }> {
-  const pendingItems = await getPendingOutbox();
+  let queue = await listAllOutbox();
+  const pendingItems = sortForUpload(queue.filter((q) => q.status === 'PENDING'));
+
+  // Signed out: nothing can be uploaded, so do not burn retries on guaranteed rejections.
+  const session = await getCurrentSession();
+  if (!session) {
+    return { attempted: 0, synced: 0, conflicts: 0, pending: pendingItems.length, transient: 0 };
+  }
+
+  const sessionUserId = session.user.id;
+  const alias = await getLocalIdentity();
+  if (resolveCurrentIdentity(sessionUserId, alias).state === 'linked') {
+    await backfillOutboxForAccount(sessionUserId);
+    queue = await listAllOutbox();
+  }
+  const [groups, friends] = await Promise.all([listLocalGroups(), listLocalFriends()]);
+  const ctx: ServerRowContext = {
+    sessionUserId,
+    sessionUserName: accountDisplayName(session) ?? 'Member',
+    alias,
+    friendUserIdById: new Map(friends.map((f) => [f.id, f.friendUserId])),
+  };
+  const parentName = new Map<string, string>([
+    ...groups.map((g) => [`group:${g.id}`, g.name] as const),
+    ...friends.map((f) => [`friend:${f.id}`, f.displayName] as const),
+  ]);
+
   let synced = 0;
   let conflicts = 0;
   let remaining = 0;
-
-  for (const item of pendingItems) {
-    const result = await pushOutboxMutation(item);
+  let transient = 0;
+  const toUpload = sortForUpload(queue.filter((q) => q.status === 'PENDING'));
+  for (const item of toUpload) {
+    const block = blockingParent(item, queue);
+    if (block) {
+      remaining += 1;
+      if (block.reason === 'failed') {
+        const name = parentName.get(block.parentKey) ?? 'an earlier change';
+        await setOutboxNote(item.id, `Waiting for ${name}, which could not sync`);
+      }
+      continue;
+    }
+    // Never upload someone else's rows under this session (unlinked placeholder, or another account's data).
+    const write = toServerWrite(item, ctx);
+    if (!write) {
+      remaining += 1;
+      continue;
+    }
+    const result = await pushServerWrite(write, item);
+    if (result.status === 'TRANSIENT_ERROR') transient += 1;
     const updated = await saveOutboxReconciliation(item, result, Date.now());
+    queue = queue.map((q) => (q.id === updated.id ? updated : q));
     if (updated.status === 'SYNCED') synced += 1;
     else if (updated.status === 'CONFLICT') conflicts += 1;
     else remaining += 1;
   }
 
   return {
-    attempted: pendingItems.length,
+    attempted: toUpload.length,
     synced,
     conflicts,
     pending: remaining,
+    transient,
   };
 }
 
@@ -142,9 +281,11 @@ export async function deleteAndAnonymizeRemoteAccount(userId: string): Promise<v
   const sb = getSupabaseClient();
   if (!sb) return;
   const { error } = await sb
-    .schema('juvaru')
+    .schema('divitap')
     .rpc('delete_and_anonymize_account', { target_uid: userId });
   if (error) throw error;
+  // The account is gone: end the session as a sign-out the user asked for.
+  await signOut();
 }
 
 export async function publishRemoteBalanceLink(params: {
@@ -158,14 +299,221 @@ export async function publishRemoteBalanceLink(params: {
 }): Promise<boolean> {
   const sb = getSupabaseClient();
   if (!sb) return false;
-  const { error } = await sb.schema('juvaru').from('balance_share_links').insert({
+  const { error } = await sb.schema('divitap').from('balance_share_links').insert({
     id: params.id,
     share_token: params.shareToken,
     owner_user_id: params.ownerUserId,
     group_id: params.groupId,
     title: params.title,
     currency: params.currency,
-    summary_json: params.summary,
+    summary_json: params.summary as Json[],
   });
   return !error;
+}
+
+export interface GroupInvitation {
+  readonly inviteId: string;
+  readonly groupName: string;
+  readonly inviterName: string;
+}
+
+function requireClient(): SupabaseClient {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Supabase URL/anon key not configured');
+  return sb;
+}
+
+/**
+ * Creates an invitation on the server (Design 2). Returns the code for a link invite, null for email or
+ * phone. The group must already be uploaded, so the caller syncs first.
+ */
+export async function createGroupInvite(params: {
+  groupId: string;
+  channel: 'link' | 'email' | 'phone';
+  target?: string | null;
+  memberId?: string | null;
+}): Promise<string | null> {
+  const { data, error } = await requireClient()
+    .schema('divitap')
+    .rpc('create_group_invite', {
+      p_group_id: params.groupId,
+      p_channel: params.channel,
+      p_target: params.target ?? undefined,
+      p_member_id: params.memberId ?? undefined,
+    });
+  if (error) throw error;
+  return (data as string | null) ?? null;
+}
+
+export async function listMyInvitations(): Promise<GroupInvitation[]> {
+  const { data, error } = await requireClient().schema('divitap').rpc('my_invitations');
+  if (error) throw error;
+  return ((data ?? []) as { invite_id: string; group_name: string; inviter_name: string }[]).map((r) => ({
+    inviteId: r.invite_id,
+    groupName: r.group_name,
+    inviterName: r.inviter_name,
+  }));
+}
+
+/** Accepts a link invite (by its code) or an email/phone invite (by id). Returns the group id. */
+export async function acceptGroupInvite(by: { code: string } | { inviteId: string }): Promise<string> {
+  const sb = requireClient().schema('divitap');
+  const { data, error } =
+    'code' in by
+      ? await sb.rpc('accept_group_invite', { p_token: by.code })
+      : await sb.rpc('accept_group_invite_by_id', { p_invite_id: by.inviteId });
+  if (error) throw error;
+  return data as string;
+}
+
+export async function declineGroupInvite(inviteId: string): Promise<void> {
+  const { error } = await requireClient().schema('divitap').rpc('decline_group_invite_by_id', { p_invite_id: inviteId });
+  if (error) throw error;
+}
+
+const UPDATE_TABLE: Partial<Record<OutboxMutation['entityType'], string>> = {
+  group_update: 'groups',
+  group_member_update: 'group_members',
+  friend_update: 'friends',
+};
+
+/** "Keep mine": re-queues the edit against the version the server has now, then uploads it. */
+export async function keepMineForConflict(item: OutboxMutation): Promise<void> {
+  const table = UPDATE_TABLE[item.entityType];
+  if (!table) return;
+  const { data, error } = await (requireClient() as unknown as SupabaseClientOf)
+    .schema('divitap')
+    .from(table)
+    .select('version')
+    .eq('id', item.entityId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('This row is no longer available');
+  await requeueOutboxItem(item.id, (data as { version: number }).version);
+  await flushOutboxToSupabase();
+}
+
+const ms = (iso: string | null | undefined): number | null => (iso ? Date.parse(iso) : null);
+
+type PulledTable = 'groups' | 'group_members' | 'friends' | 'ledger_entries';
+
+/** Reads every row of one table after its saved cursor, page by page; applies each page before the next. */
+async function pullTable(
+  sb: SupabaseClient,
+  table: PulledTable,
+  sortColumn: 'updated_at' | 'received_at',
+  apply: (rows: Record<string, unknown>[]) => Promise<void>
+): Promise<void> {
+  // Ledger rows are pulled on the server's receive time; the old cursor held a phone-set created_at.
+  const key = sortColumn === 'received_at' ? `pull_cursor_${table}_v2` : `pull_cursor_${table}`;
+  let cursor = pullStart(await getAppSetting<PullCursor>(key));
+  for (;;) {
+    let q = sb.schema('divitap').from(table).select('*');
+    if (cursor) q = q.or(cursorFilter(sortColumn, cursor));
+    const { data, error } = await q.order(sortColumn, { ascending: true }).order('id', { ascending: true }).limit(PULL_PAGE_SIZE);
+    if (error) throw error;
+    const rows = (data ?? []) as Record<string, unknown>[];
+    if (rows.length === 0) return;
+    await apply(rows);
+    const last = rows[rows.length - 1];
+    cursor = { at: String(last[sortColumn]), id: String(last.id) };
+    await setAppSetting(key, cursor);
+    if (rows.length < PULL_PAGE_SIZE) return;
+  }
+}
+
+/**
+ * Downloads what other members (and your other devices) wrote (Design 3): groups, members, your friends,
+ * then ledger rows. Row-level security decides what is readable. Personal data is never downloaded.
+ * Returns how many ledger rows were new.
+ */
+export async function pullFromSupabase(): Promise<number> {
+  const sb = getSupabaseClient();
+  const session = await getCurrentSession();
+  if (!sb || !session) return 0;
+  // Data on this phone that belongs to another account must not be mixed with this account's rows.
+  if (resolveCurrentIdentity(session.user.id, await getLocalIdentity()).state !== 'linked') return 0;
+
+  await pullTable(sb, 'groups', 'updated_at', async (rows) => {
+    await applyPulledRows(
+      'local_groups',
+      rows.map((r) => ({
+        id: String(r.id),
+        version: Number(r.version),
+        values: [r.name as string, r.created_by as string, (r.group_mode as string) ?? 'standard', (r.trip_currency as string) ?? null, ms(r.archived_at as string), ms(r.created_at as string) ?? Date.now()],
+      }))
+    );
+  });
+  await pullTable(sb, 'group_members', 'updated_at', async (rows) => {
+    await applyPulledRows(
+      'local_group_members',
+      rows.map((r) => ({
+        id: String(r.id),
+        version: Number(r.version),
+        values: [
+          r.group_id as string,
+          (r.user_id as string) ?? null,
+          (r.display_name as string) ?? (r.placeholder_name as string) ?? 'Unknown member',
+          (r.role as string) ?? 'member',
+          ms(r.left_at as string),
+          ms(r.joined_at as string) ?? Date.now(),
+        ],
+      }))
+    );
+  });
+  await pullTable(sb, 'friends', 'updated_at', async (rows) => {
+    // shortcut: only your own friend rows (other devices); friends cannot be linked to an account yet,
+    // so rows naming you as the friend do not exist. Store them once a friend-claim flow ships.
+    const mine = rows.filter((r) => r.owner_user_id === session.user.id);
+    await applyPulledRows(
+      'local_friends',
+      mine.map((r) => ({
+        id: String(r.id),
+        version: Number(r.version),
+        values: [r.owner_user_id as string, (r.friend_user_id as string) ?? null, r.display_name as string, (r.placeholder_email as string) ?? null, ms(r.claimed_at as string), ms(r.created_at as string) ?? Date.now(), ms(r.removed_at as string)],
+      }))
+    );
+  });
+  let newEntries = 0;
+  await pullTable(sb, 'ledger_entries', 'received_at', async (rows) => {
+    newEntries += await applyPulledLedgerEntries(
+      rows.map((r) => {
+        const amountMinor = Number(r.amount_minor);
+        const payers = r.payers_json as LedgerEntry['payers'] | null;
+        return {
+          id: String(r.id),
+          // Keys are unique per author on the server. Another author's key is namespaced so it can never
+          // collide with (and silently replace) a row this phone wrote itself.
+          // Rows pulled before this change keep their raw key; harmless, they are skipped by id.
+          idempotencyKey:
+            String(r.created_by) === session.user.id
+              ? String(r.idempotency_key)
+              : `${String(r.created_by)}:${String(r.idempotency_key)}`,
+          kind: r.entry_kind as LedgerEntry['kind'],
+          targetEntryId: (r.target_entry_id as string) ?? null,
+          groupId: (r.group_id as string) ?? null,
+          friendLinkId: (r.friend_link_id as string) ?? null,
+          createdBy: String(r.created_by),
+          amountMinor,
+          currency: String(r.currency),
+          exchangeRateMicros: Number(r.exchange_rate_micros),
+          baseCurrency: (r.base_currency as string) ?? null,
+          recurringRuleId: (r.recurring_rule_id as string) ?? null,
+          category: (r.category as string) ?? null,
+          splitType: (r.split_type as LedgerEntry['splitType']) ?? null,
+          // Rows uploaded before payers were sent (Design 2) were always paid in full by their author.
+          payers: payers && payers.length > 0 ? payers : [{ participantId: String(r.created_by), paidMinor: amountMinor }],
+          splits: (r.splits_json as LedgerEntry['splits']) ?? [],
+          description: String(r.description ?? ''),
+          version: Number(r.version),
+          createdAtMs: ms(r.created_at as string) ?? Date.now(),
+        };
+      })
+    );
+  });
+
+  const { data: ids, error } = await sb.schema('divitap').from('groups').select('id');
+  if (error) throw error;
+  await archiveGroupsMissingFromServer(new Set((ids ?? []).map((g: { id: string }) => g.id)));
+  return newEntries;
 }

@@ -1,0 +1,90 @@
+appId: com.juvaru.app
+---
+# Baseline screenshots of every screen in light and dark. One run; screenshots land in .dev/redesign/baseline/.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-skip-btn"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: .dev/redesign/baseline/light-01-onboarding-guide
+- tapOn:
+    id: "onboarding-skip-btn"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: "welcome-continue-offline-btn"
+    timeout: 15000
+- takeScreenshot: .dev/redesign/baseline/light-02-welcome
+- tapOn:
+    id: "welcome-continue-offline-btn"
+# Seed plausible data: a group with an expense, a friend, a personal entry
+- tapOn:
+    id: "nav-tab-groups"
+- tapOn:
+    id: "group-name-input"
+- inputText: "Montreal Trip"
+- hideKeyboard
+- tapOn:
+    id: "group-members-input"
+- inputText: "Sam, Priya"
+- hideKeyboard
+- tapOn:
+    id: "create-group-btn"
+- tapOn:
+    id: "group-item-0"
+- tapOn:
+    id: "group-add-expense-btn"
+- tapOn:
+    id: "expense-amount-input"
+- inputText: "84.60"
+- hideKeyboard
+- tapOn:
+    id: "expense-description-input"
+- inputText: "Dinner at Joe Beef"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "save-expense-btn"
+    direction: DOWN
+- tapOn:
+    id: "save-expense-btn"
+- tapOn:
+    id: "screen-back-btn"
+- tapOn:
+    id: "nav-tab-friends"
+- tapOn:
+    id: "friend-name-input"
+- inputText: "Alex"
+- hideKeyboard
+- tapOn:
+    id: "add-friend-btn"
+- tapOn:
+    id: "nav-tab-personal"
+- tapOn:
+    id: "personal-amount-input"
+- inputText: "12.40"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "personal-merchant-input"
+    direction: DOWN
+- tapOn:
+    id: "personal-merchant-input"
+- inputText: "Metro"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "personal-add-btn"
+    direction: DOWN
+- tapOn:
+    id: "personal-add-btn"
+- runFlow:
+    file: baseline_screens.yaml
+    env:
+      THEME: light
+- runFlow:
+    file: baseline_screens.yaml
+    env:
+      THEME: dark

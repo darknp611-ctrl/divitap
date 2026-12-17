@@ -1,0 +1,27 @@
+appId: com.divitap.app
+---
+# Fresh install, skip onboarding, continue without an account. Taps Skip again if the first tap did not land.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-skip-btn"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    id: "onboarding-skip-btn"
+    retryTapIfNoChange: true
+- runFlow:
+    when:
+      visible:
+        id: "onboarding-skip-btn"
+    commands:
+      - tapOn:
+          id: "onboarding-skip-btn"
+- extendedWaitUntil:
+    visible:
+      id: "welcome-continue-offline-btn"
+    timeout: 15000
+- tapOn:
+    id: "welcome-continue-offline-btn"

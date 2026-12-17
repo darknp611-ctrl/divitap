@@ -1,10 +1,12 @@
+import type { IdentityState, OutboxMutation } from '@divitap/core';
 import type {
   BudgetRule,
   CaptureRecord,
   LedgerEntry,
   MerchantRule,
+  NotificationDebugLogEntry,
   RecurringRule,
-} from '@juvaru/core';
+} from '@divitap/core';
 import type {
   DigestSettings,
   LocalBalanceLink,
@@ -20,8 +22,11 @@ import type { AppLocale } from '../i18n';
 export type MainTab = 'home' | 'groups' | 'friends' | 'personal' | 'settings';
 
 export type Route =
-  | { name: 'tabs'; tab: MainTab }
-  | { name: 'auth' }
+  | { name: 'onboardingGuide' }
+  | { name: 'welcome' }
+  | { name: 'tabs'; tab: MainTab; focusedCaptureId?: string }
+  | { name: 'auth'; initialMode?: 'signin' | 'create' | 'forgot'; linkExpired?: boolean }
+  | { name: 'setPassword' }
   | { name: 'captureOnboarding' }
   | { name: 'captureHealth' }
   | { name: 'insights' }
@@ -34,6 +39,7 @@ export type Route =
       prefillDescription?: string;
       defaultGroupId?: string;
       defaultFriendId?: string;
+      initialShareScope?: 'group' | 'friend';
       editTarget?: LedgerEntry;
     }
   | { name: 'expenseDetail'; rootEntryId: string }
@@ -47,8 +53,17 @@ export type Route =
       currency?: string;
     };
 
+/** Last sync run that had a session: when, whether every push and pull worked, and the error if not. */
+export interface LastSync {
+  readonly atMs: number;
+  readonly ok: boolean;
+  readonly error: string | null;
+}
+
 export interface AppDataSnapshot {
   readonly currentUserId: string;
+  /** Whose data this phone holds; 'other-account' pauses uploads (docs/architecture/sync/01-identity-migration.md). */
+  readonly identityState: IdentityState;
   readonly currentUserName: string;
   readonly authEmail: string | null;
   readonly groups: readonly LocalGroup[];
@@ -61,12 +76,21 @@ export interface AppDataSnapshot {
   readonly allowlist: readonly string[];
   readonly pendingOutboxCount: number;
   readonly conflictOutboxCount: number;
+  /** Edits the server refused because the row changed on another device (Design 2). */
+  readonly conflictItems: readonly OutboxMutation[];
+  /** Uploads that stopped retrying; Settings offers "Try again" (Design 5). */
+  readonly failedItems: readonly OutboxMutation[];
+  readonly lastSync: LastSync | null;
   readonly captures: readonly CaptureRecord[];
   readonly hasNotificationAccess: boolean;
   readonly isDebugBuild: boolean;
   readonly testPkgAllowed: boolean;
   readonly signedConfigVersion: number;
   readonly locale: AppLocale;
+  readonly homeCurrency: string;
+  readonly isBatteryExempt: boolean;
+  readonly canDrawOverlays: boolean;
+  readonly debugLogs: readonly NotificationDebugLogEntry[];
   readonly budgets: readonly BudgetRule[];
   readonly recurringRules: readonly RecurringRule[];
   readonly merchantRules: readonly MerchantRule[];

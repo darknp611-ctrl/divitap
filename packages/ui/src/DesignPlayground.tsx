@@ -1,157 +1,262 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Wallet } from 'lucide-react-native';
-import { tokens, type ThemeMode } from './theme/tokens';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Home, Plus, Settings, ShieldCheck, Users, Wallet } from 'lucide-react-native';
+import { tokens } from './theme/tokens';
 import { useTheme } from './theme/ThemeProvider';
 import { Amount } from './components/Amount';
 import { Avatar } from './components/Avatar';
+import { BalanceChip } from './components/BalanceChip';
+import { Banner } from './components/Banner';
 import { BottomSheet } from './components/BottomSheet';
+import { BottomTabs } from './components/BottomTabs';
 import { Button } from './components/Button';
 import { Card } from './components/Card';
 import { Chip } from './components/Chip';
 import { EmptyState } from './components/EmptyState';
+import { FloatingActionButton } from './components/FloatingActionButton';
 import { Input } from './components/Input';
 import { ListItem } from './components/ListItem';
+import { SkeletonLoader } from './components/SkeletonLoader';
+import { Snackbar } from './components/Snackbar';
 import { Toggle } from './components/Toggle';
+import { TopBar } from './components/TopBar';
 
-export function DesignPlayground({ onClose }: { onClose: () => void }) {
-  const { colors, mode, scheme, setMode } = useTheme();
-  const [sampleInput, setSampleInput] = useState('24.50');
-  const [sampleToggle, setSampleToggle] = useState(true);
+export interface DesignPlaygroundProps {
+  onClose?: () => void;
+}
+
+export function DesignPlayground({ onClose }: DesignPlaygroundProps) {
+  const { mode, setMode, scheme, colors } = useTheme();
+  const [toggleVal, setToggleVal] = useState(true);
+  const [sampleInput, setSampleInput] = useState('42.50');
   const [sheetOpen, setSheetOpen] = useState(false);
-
-  const modes: ThemeMode[] = ['light', 'dark', 'system'];
-  const colorEntries = Object.entries(colors) as Array<[string, string]>;
+  const [activeTab, setActiveTab] = useState('home');
+  const [snackVisible, setSnackVisible] = useState(true);
 
   return (
-    <ScrollView
-      testID="design-playground-screen"
-      style={[styles.screen, { backgroundColor: colors.background }]}
-      contentContainerStyle={styles.content}
-    >
-      <View style={styles.topRow}>
-        <Text style={[styles.display, { color: colors.text }]}>Design Playground</Text>
-        <Button label="Close" variant="ghost" testID="playground-close-btn" onPress={onClose} />
-      </View>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <TopBar
+        title="Design Playground"
+        subtitle={`Scheme: ${scheme} | Mode: ${mode} (Debug only)`}
+        onBack={onClose}
+        backTestID="playground-close-btn"
+        testID="design-playground-topbar"
+      />
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.container}
+        testID="design-playground-screen"
+      >
+        <View style={styles.chipRow}>
+          <Chip label="Light" selected={mode === 'light'} onPress={() => setMode('light')} />
+          <Chip label="Dark" selected={mode === 'dark'} onPress={() => setMode('dark')} />
+          <Chip label="System" selected={mode === 'system'} onPress={() => setMode('system')} />
+        </View>
 
-      <Text style={[styles.caption, { color: colors.textMuted }]}>
-        Active mode: {mode} (resolved: {scheme})
-      </Text>
-
-      <View style={styles.chipRow}>
-        {modes.map((m) => (
-          <Chip
-            key={m}
-            label={m.toUpperCase()}
-            selected={mode === m}
-            testID={`playground-theme-${m}`}
-            onPress={() => setMode(m)}
-          />
-        ))}
-      </View>
-
-      <Card style={styles.section}>
-        <Text style={[styles.title, { color: colors.text }]}>Color Tokens</Text>
-        {colorEntries.map(([name, hex]) => (
-          <View key={name} style={styles.swatchRow}>
-            <View style={[styles.swatch, { backgroundColor: hex, borderColor: colors.border }]} />
-            <Text style={[styles.body, { color: colors.text }]}>{name}</Text>
-            <Text style={[styles.caption, { color: colors.textMuted }]}>{hex}</Text>
+        <Card style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Color Tokens</Text>
+          <View style={styles.swatchGrid}>
+            {Object.entries(colors).map(([name, value]) => (
+              <View key={name} style={[styles.swatchItem, { borderColor: colors.border }]}>
+                <View
+                  style={[
+                    styles.swatchBox,
+                    { backgroundColor: value, borderColor: colors.border },
+                  ]}
+                />
+                <Text style={[styles.swatchName, { color: colors.text }]}>{name}</Text>
+                <Text style={[styles.swatchHex, { color: colors.textMuted }]}>{value}</Text>
+              </View>
+            ))}
           </View>
-        ))}
-      </Card>
+        </Card>
 
-      <Card style={styles.section}>
-        <Text style={[styles.title, { color: colors.text }]}>Typography</Text>
-        <Text style={[styles.display, { color: colors.text }]}>Display 32</Text>
-        <Text style={[styles.title, { color: colors.text }]}>Title 22</Text>
-        <Text style={[styles.body, { color: colors.text }]}>Body 16</Text>
-        <Text style={[styles.caption, { color: colors.textMuted }]}>Caption 13</Text>
-      </Card>
+        <Card style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Typography & Tabular Amounts</Text>
+          <Text style={[styles.display, { color: colors.text }]}>Display 32</Text>
+          <Text style={[styles.title, { color: colors.text }]}>Title 22</Text>
+          <Text style={[styles.subtitleText, { color: colors.text }]}>Subtitle 18</Text>
+          <Text style={[styles.body, { color: colors.text }]}>Body 16 tabular 123.45</Text>
+          <Text style={[styles.caption, { color: colors.textMuted }]}>Caption 13</Text>
+        </Card>
 
-      <Card style={styles.section}>
-        <Text style={[styles.title, { color: colors.text }]}>UI Kit Components</Text>
-        <View style={styles.stack}>
-          <Button
-            label="Primary Button"
-            icon={<Wallet color={colors.onPrimary} size={18} />}
-            onPress={() => setSheetOpen(true)}
-          />
-          <Button label="Secondary Button" variant="secondary" onPress={() => {}} />
-          <ListItem
-            title="Alex Rivera"
-            subtitle="Settled dinner"
-            left={<Avatar name="Alex Rivera" />}
-            right={<Amount amountMinor={1850} currency="USD" direction="owed" />}
-          />
-          <ListItem
-            title="Sam Chen"
-            subtitle="Coffee split"
-            left={<Avatar name="Sam Chen" />}
-            right={<Amount amountMinor={625} currency="USD" direction="owe" />}
-          />
+        <Card style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Buttons & Disabled Reason</Text>
+          <View style={styles.stack}>
+            <Button label="Primary (Emerald)" onPress={() => {}} variant="primary" />
+            <Button label="Secondary (Azure)" onPress={() => {}} variant="secondary" />
+            <Button label="Destructive (Pink)" onPress={() => {}} variant="destructive" />
+            <Button label="Text Link" onPress={() => {}} variant="text" />
+            <Button label="Ghost Outline" onPress={() => {}} variant="ghost" />
+            <Button
+              label="Disabled Action"
+              disabled
+              disabledReason="Complete required fields above to enable."
+              onPress={() => {}}
+            />
+          </View>
+        </Card>
+
+        <Card style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Banners & Snackbar</Text>
+          <View style={styles.stack}>
+            <Banner tone="info" title="Info banner" message="Uses Brilliant Azure tint." />
+            <Banner tone="warning" title="Warning banner" message="Uses Amber Flame tint." />
+            <Banner tone="error" title="Error banner" message="Uses Bubblegum Pink tint." />
+            <Banner tone="success" title="Success banner" message="Uses Malachite tint." />
+            <Snackbar
+              visible={snackVisible}
+              tone="neutral"
+              message="Saved cleanly without blocking the screen."
+              actionLabel="Hide"
+              onAction={() => setSnackVisible(false)}
+            />
+          </View>
+        </Card>
+
+        <Card style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Inputs & Controls</Text>
           <Input
             label="Amount"
             value={sampleInput}
             onChangeText={setSampleInput}
             keyboardType="decimal-pad"
+            helperText="Tabular numeric entry"
+          />
+          <Input
+            label="With Error"
+            value=""
+            onChangeText={() => {}}
+            placeholder="Required field"
+            error="Please enter a valid email address"
           />
           <Toggle
-            label="Auto-capture allowlist"
-            description="Only read allowlisted wallet apps"
-            value={sampleToggle}
-            onValueChange={setSampleToggle}
+            label="Notification capture"
+            description="Private on-device detection"
+            value={toggleVal}
+            onValueChange={setToggleVal}
           />
-          <EmptyState
-            title="All caught up"
-            description="No unreviewed captures left."
-          />
-        </View>
-      </Card>
+          <View style={[styles.chipRow, { marginTop: tokens.spacing.md }]}>
+            <Chip label="Primary" tone="primary" selected onPress={() => {}} />
+            <Chip label="Selected" tone="secondary" selected onPress={() => {}} />
+            <Chip label="Pending" tone="warning" selected onPress={() => {}} />
+            <Chip label="Highlight" tone="accent" selected onPress={() => {}} />
+          </View>
+        </Card>
 
-      <BottomSheet visible={sheetOpen} title="Sample Sheet" onClose={() => setSheetOpen(false)}>
-        <Text style={[styles.body, { color: colors.textMuted }]}>
-          Respects system reduced motion settings.
-        </Text>
-      </BottomSheet>
-    </ScrollView>
+        <Card style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            Avatars, Balances, Rows, Skeleton & FAB
+          </Text>
+          <View style={styles.chipRow}>
+            <Avatar name="Maya Patel" />
+            <Avatar name="Liam Chen" />
+            <Avatar name="Alex Rivera" />
+            <BalanceChip amountMinor={1850} currency="CAD" />
+            <BalanceChip amountMinor={-625} currency="CAD" />
+            <BalanceChip amountMinor={0} currency="CAD" />
+          </View>
+          <ListItem
+            left={<Avatar name="Coffee Crew" />}
+            title="Blue Bottle Coffee"
+            subtitle="Captured 2m ago"
+            right={<Amount amountMinor={1240} currency="USD" direction="owed" />}
+          />
+          <SkeletonLoader lines={2} />
+          <View style={styles.fabRow}>
+            <FloatingActionButton
+              label="Add Expense"
+              icon={<Plus color={colors.onPrimary} size={20} />}
+              onPress={() => setSheetOpen(true)}
+            />
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setSnackVisible(true)}
+              style={[styles.iconChip, { borderColor: colors.border }]}
+            >
+              <ShieldCheck color={colors.primary} size={20} />
+            </Pressable>
+          </View>
+        </Card>
+
+        <Card style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Empty State & Bottom Tabs</Text>
+          <EmptyState
+            title="No pending items"
+            description="New wallet and bank notifications appear here automatically."
+          />
+          <BottomTabs
+            activeId={activeTab}
+            onSelect={setActiveTab}
+            tabs={[
+              { id: 'home', label: 'Home', icon: (c) => <Home color={c} size={20} />, badgeCount: 2 },
+              { id: 'groups', label: 'Groups', icon: (c) => <Users color={c} size={20} /> },
+              { id: 'personal', label: 'Personal', icon: (c) => <Wallet color={c} size={20} /> },
+              { id: 'settings', label: 'Settings', icon: (c) => <Settings color={c} size={20} /> },
+            ]}
+          />
+        </Card>
+
+        <BottomSheet visible={sheetOpen} title="Preview Sheet" onClose={() => setSheetOpen(false)}>
+          <Text style={[styles.body, { color: colors.text }]}>
+            Reusable bottom sheet respecting OS reduced motion settings.
+          </Text>
+        </BottomSheet>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
+  root: {
     flex: 1,
   },
-  content: {
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.lg,
+  scroll: {
+    flex: 1,
   },
-  topRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  container: {
+    padding: tokens.spacing.md,
+    gap: tokens.spacing.md,
+  },
+  section: {
+    gap: tokens.spacing.md,
+  },
+  sectionTitle: {
+    fontSize: tokens.typography.sizes.subtitle,
+    fontWeight: tokens.typography.weights.bold,
   },
   chipRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: tokens.spacing.sm,
-  },
-  section: {
-    gap: tokens.spacing.sm,
-  },
-  stack: {
-    gap: tokens.spacing.md,
-  },
-  swatchRow: {
-    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: tokens.spacing.xs,
   },
-  swatch: {
-    width: 24,
+  swatchGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: tokens.spacing.sm,
+  },
+  swatchItem: {
+    width: '30%',
+    padding: tokens.spacing.sm,
+    borderRadius: tokens.radius.sm,
+    borderWidth: 1,
+  },
+  swatchBox: {
     height: 24,
     borderRadius: tokens.radius.sm,
     borderWidth: 1,
+    marginBottom: tokens.spacing.xs,
+  },
+  swatchName: {
+    fontSize: tokens.typography.sizes.caption,
+    fontWeight: tokens.typography.weights.semibold,
+  },
+  swatchHex: {
+    fontSize: tokens.typography.sizes.caption,
+  },
+  stack: {
+    gap: tokens.spacing.sm,
   },
   display: {
     fontSize: tokens.typography.sizes.display,
@@ -161,10 +266,29 @@ const styles = StyleSheet.create({
     fontSize: tokens.typography.sizes.title,
     fontWeight: tokens.typography.weights.bold,
   },
+  subtitleText: {
+    fontSize: tokens.typography.sizes.subtitle,
+    fontWeight: tokens.typography.weights.semibold,
+  },
   body: {
     fontSize: tokens.typography.sizes.body,
+    fontVariant: ['tabular-nums'],
   },
   caption: {
     fontSize: tokens.typography.sizes.caption,
+  },
+  fabRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: tokens.spacing.md,
+  },
+  iconChip: {
+    minWidth: 48,
+    minHeight: 48,
+    borderRadius: tokens.radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

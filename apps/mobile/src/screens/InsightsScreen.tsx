@@ -7,7 +7,7 @@ import {
   generateReimbursementCsv,
   generateReimbursementPdf,
   type ReimbursementStatus,
-} from '@juvaru/core';
+} from '@divitap/core';
 import {
   Amount,
   Button,
@@ -17,7 +17,7 @@ import {
   ListItem,
   tokens,
   useTheme,
-} from '@juvaru/ui';
+} from '@divitap/ui';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { t } from '../i18n';
 import type { AppDataSnapshot } from '../types/navigation';
@@ -56,7 +56,7 @@ function buildRecentMonthKeys(anchorMonthKey: string, count: number): string[] {
 export function InsightsScreen({ data, onBack }: InsightsScreenProps) {
   const { colors } = useTheme();
   const [monthKey] = useState(() => currentMonthKey());
-  const defaultCurrency = data.personalSpaces[0]?.currency ?? 'USD';
+  const defaultCurrency = data.personalSpaces[0]?.currency ?? data.homeCurrency;
   const [selectedCurrency, setSelectedCurrency] = useState(defaultCurrency);
   const [reportFilter, setReportFilter] = useState<'all' | ReimbursementStatus>('all');
   const [exportPreview, setExportPreview] = useState<string | null>(null);

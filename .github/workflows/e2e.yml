@@ -1,0 +1,53 @@
+name: E2E (Maestro smoke)
+
+# Nightly and manual. Runs the offline-capable smoke flows on an Android emulator.
+# Flows that need a local Supabase stay in scripts/e2e.ps1 until a backend job exists.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "43 3 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+      - run: npm ci
+      - name: Prebuild and build debug APK
+        working-directory: apps/mobile
+        env:
+          CI: "1"
+        run: |
+          npx expo prebuild --platform android
+          cd android && ./gradlew assembleDebug --no-daemon
+      - name: Install Maestro
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Run smoke flows on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          script: |
+            adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            maestro test .maestro/theme_smoke.yaml .maestro/smoke_settings.yaml .maestro/phase1_navigation_smoke.yaml --format junit --output test-results/e2e.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-results
+          path: test-results/
+          retention-days: 7

@@ -1,5 +1,11 @@
 import React from 'react';
-import { StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from 'react-native';
+import {
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type KeyboardTypeOptions,
+} from 'react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 
@@ -13,6 +19,10 @@ export interface InputProps {
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   multiline?: boolean;
   numberOfLines?: number;
+  editable?: boolean;
+  error?: string;
+  helperText?: string;
+  rightElement?: React.ReactNode;
   testID?: string;
 }
 
@@ -26,35 +36,59 @@ export function Input({
   autoCapitalize = 'sentences',
   multiline = false,
   numberOfLines,
+  editable = true,
+  error,
+  helperText,
+  rightElement,
   testID,
 }: InputProps) {
   const { colors } = useTheme();
+  const borderColor = error ? colors.negative : colors.border;
 
   return (
     <View style={styles.wrapper}>
-      <Text style={[styles.label, { color: colors.textMuted }]}>{label}</Text>
-      <TextInput
-        accessibilityLabel={label}
-        autoCapitalize={autoCapitalize}
-        keyboardType={keyboardType}
-        multiline={multiline}
-        numberOfLines={numberOfLines}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={colors.textMuted}
-        secureTextEntry={secureTextEntry}
-        testID={testID}
-        value={value}
+      <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
+      <View
         style={[
-          styles.input,
-          multiline ? styles.multiline : null,
+          styles.inputBox,
+          multiline ? styles.multilineBox : null,
           {
-            backgroundColor: colors.surface,
-            borderColor: colors.border,
-            color: colors.text,
+            backgroundColor: editable ? colors.surfaceMuted : colors.disabledBg,
+            borderColor,
           },
         ]}
-      />
+      >
+        <TextInput
+          accessibilityLabel={label}
+          autoCapitalize={autoCapitalize}
+          editable={editable}
+          keyboardType={keyboardType}
+          multiline={multiline}
+          numberOfLines={numberOfLines}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor={colors.textMuted}
+          secureTextEntry={secureTextEntry}
+          testID={testID}
+          value={value}
+          style={[
+            styles.input,
+            multiline ? styles.multiline : null,
+            { color: editable ? colors.text : colors.textMuted },
+          ]}
+        />
+        {rightElement ? <View style={styles.right}>{rightElement}</View> : null}
+      </View>
+      {error ? (
+        <Text
+          testID={testID ? `${testID}-error` : undefined}
+          style={[styles.feedback, { color: colors.negative }]}
+        >
+          {error}
+        </Text>
+      ) : helperText ? (
+        <Text style={[styles.feedback, { color: colors.textMuted }]}>{helperText}</Text>
+      ) : null}
     </View>
   );
 }
@@ -65,19 +99,37 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: tokens.typography.sizes.caption,
-    fontWeight: tokens.typography.weights.medium,
+    fontWeight: tokens.typography.weights.semibold,
     marginBottom: tokens.spacing.xs,
   },
-  input: {
+  inputBox: {
     minHeight: 48,
     borderWidth: 1,
-    borderRadius: tokens.radius.sm,
+    borderRadius: tokens.radius.md,
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: tokens.spacing.md,
+  },
+  multilineBox: {
+    minHeight: 96,
+    alignItems: 'flex-start',
+    paddingVertical: tokens.spacing.sm,
+  },
+  input: {
+    flex: 1,
+    minHeight: 46,
     fontSize: tokens.typography.sizes.body,
   },
   multiline: {
-    minHeight: 96,
-    paddingVertical: tokens.spacing.sm,
+    minHeight: 80,
     textAlignVertical: 'top',
+  },
+  right: {
+    marginLeft: tokens.spacing.sm,
+    justifyContent: 'center',
+  },
+  feedback: {
+    fontSize: tokens.typography.sizes.caption,
+    marginTop: tokens.spacing.xs,
   },
 });

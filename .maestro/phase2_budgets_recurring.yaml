@@ -1,12 +1,20 @@
-appId: com.juvaru.app
+appId: com.divitap.app
 tags:
   - full
   - phase2
 ---
 - launchApp:
     clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-skip-btn"
+    timeout: 15000
+- tapOn:
+    id: "onboarding-skip-btn"
+- tapOn:
+    id: "welcome-continue-offline-btn"
 - assertVisible:
-    id: "juvaru-home-screen"
+    id: "divitap-home-screen"
 - tapOn:
     id: "nav-tab-personal"
 - assertVisible:
@@ -77,6 +85,8 @@ tags:
 - assertVisible:
     id: "groups-screen"
 - tapOn:
+    id: "groups-new-open-btn"
+- tapOn:
     id: "group-name-input"
 - inputText: "Euro Trip"
 - hideKeyboard
@@ -98,6 +108,8 @@ tags:
     id: "expense-amount-input"
 - inputText: "10.00"
 - hideKeyboard
+- tapOn:
+    id: "expense-currency-toggle"
 - tapOn:
     id: "expense-currency-EUR"
 - scrollUntilVisible:
@@ -137,6 +149,8 @@ tags:
     id: "save-expense-btn"
 - assertVisible:
     id: "group-detail-screen"
+- tapOn:
+    id: "group-tab-settings"
 - scrollUntilVisible:
     element:
       id: "group-create-link-btn"

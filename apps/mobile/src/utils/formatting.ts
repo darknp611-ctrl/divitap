@@ -1,32 +1,28 @@
-import { resolveEffectiveExpenses, type LedgerEntry } from '@juvaru/core';
+import {
+  currencyExponent,
+  formatMinorUnits,
+  parseAmountToMinor,
+  resolveEffectiveExpenses,
+  type LedgerEntry,
+} from '@divitap/core';
+
+/** Languages that write 12,50 rather than 12.50. */
+const COMMA_DECIMAL = new Set(['fr', 'de', 'es', 'pt-BR', 'id']);
 
 /**
- * Parses a decimal major-unit string (e.g. "24.50" or "24,5") into integer minor units
- * using pure string digit arithmetic (no floating-point math).
- * Returns null if the input is empty or invalid.
+ * Parses a typed amount into integer minor units for `currency` (no floats). Accepts "1,234.56",
+ * "1.234,56" and "12,50"; the app language decides a lone "1.234". Null when empty or invalid.
  */
-export function parseMajorToMinor(raw: string): number | null {
-  const cleaned = raw.trim().replace(',', '.');
-  if (!cleaned) return null;
-  const match = cleaned.match(/^(\d+)(?:\.(\d{0,2}))?$/);
-  if (!match) return null;
-  const whole = Number.parseInt(match[1], 10);
-  const fracPadded = (match[2] ?? '').padEnd(2, '0');
-  const frac = Number.parseInt(fracPadded, 10);
-  const total = whole * 100 + frac;
-  if (!Number.isSafeInteger(total) || total < 0) return null;
-  return total;
+export function parseMajorToMinor(raw: string, currency = 'USD', locale?: string): number | null {
+  return parseAmountToMinor(raw, {
+    exponent: currencyExponent(currency),
+    decimalSeparator: locale && COMMA_DECIMAL.has(locale) ? ',' : '.',
+  });
 }
 
-/**
- * Formats integer minor units as a major-unit string without floats.
- */
-export function formatMinorPlain(amountMinor: number): string {
-  const sign = amountMinor < 0 ? '-' : '';
-  const abs = Math.abs(Math.trunc(amountMinor));
-  const whole = Math.floor(abs / 100);
-  const frac = String(abs % 100).padStart(2, '0');
-  return `${sign}${whole}.${frac}`;
+/** Minor units as a plain major-unit string with the currency's own decimals ("24.50", JPY "1200"). */
+export function formatMinorPlain(amountMinor: number, currency = 'USD'): string {
+  return formatMinorUnits(amountMinor, currencyExponent(currency));
 }
 
 export function currentMonthKey(nowMs: number = Date.now()): string {
