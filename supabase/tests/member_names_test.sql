@@ -18,8 +18,8 @@ BEGIN
   IF (SELECT display_name FROM divitap.profiles WHERE id = 'f0000000-0000-0000-0000-0000000000f1') IS DISTINCT FROM 'Agni Patel' THEN
     RAISE EXCEPTION 'FAIL: sign-up did not create a named profile';
   END IF;
-  IF (SELECT display_name FROM divitap.profiles WHERE id = 'f0000000-0000-0000-0000-0000000000f2') IS DISTINCT FROM 'noname.test' THEN
-    RAISE EXCEPTION 'FAIL: profile without a sign-up name should fall back to the email name';
+  IF (SELECT display_name FROM divitap.profiles WHERE id = 'f0000000-0000-0000-0000-0000000000f2') IS DISTINCT FROM 'Member' THEN
+    RAISE EXCEPTION 'FAIL: profile without a sign-up name should fall back to Member (never the email, migration 12)';
   END IF;
 END $$;
 
@@ -47,7 +47,7 @@ BEGIN
   -- Same backfill the migration runs, on the nameless row above.
   UPDATE divitap.group_members SET display_name = divitap.account_display_name(user_id)
   WHERE user_id IS NOT NULL AND display_name IS NULL;
-  IF (SELECT display_name FROM divitap.group_members WHERE id = 'e3000000-0000-0000-0000-0000000000e4') IS DISTINCT FROM 'noname.test' THEN
+  IF (SELECT display_name FROM divitap.group_members WHERE id = 'e3000000-0000-0000-0000-0000000000e4') IS DISTINCT FROM 'Member' THEN
     RAISE EXCEPTION 'FAIL: backfill did not name the old member';
   END IF;
   RAISE NOTICE 'member_names_test: all checks passed';

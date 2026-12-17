@@ -401,10 +401,11 @@ type PulledTable = 'groups' | 'group_members' | 'friends' | 'ledger_entries';
 async function pullTable(
   sb: SupabaseClient,
   table: PulledTable,
-  sortColumn: 'updated_at' | 'created_at',
+  sortColumn: 'updated_at' | 'received_at',
   apply: (rows: Record<string, unknown>[]) => Promise<void>
 ): Promise<void> {
-  const key = `pull_cursor_${table}`;
+  // Ledger rows are pulled on the server's receive time; the old cursor held a phone-set created_at.
+  const key = sortColumn === 'received_at' ? `pull_cursor_${table}_v2` : `pull_cursor_${table}`;
   let cursor = pullStart(await getAppSetting<PullCursor>(key));
   for (;;) {
     let q = sb.schema('divitap').from(table).select('*');
@@ -474,14 +475,17 @@ export async function pullFromSupabase(): Promise<number> {
     );
   });
   let newEntries = 0;
-  await pullTable(sb, 'ledger_entries', 'created_at', async (rows) => {
+  await pullTable(sb, 'ledger_entries', 'received_at', async (rows) => {
     newEntries += await applyPulledLedgerEntries(
       rows.map((r) => {
         const amountMinor = Number(r.amount_minor);
         const payers = r.payers_json as LedgerEntry['payers'] | null;
         return {
           id: String(r.id),
-          idempotencyKey: String(r.idempotency_key),
+          // Keys are unique per author on the server. Another author's key is namespaced so it can never
+          // collide with (and silently replace) a row this phone wrote itself.
+          idempotencyKey:
+            String(r.created_by) === session.user.id ? String(r.idempotency_key) : `${String(r.created_by)}:${String(r.idempotency_key)}`,
           kind: r.entry_kind as LedgerEntry['kind'],
           targetEntryId: (r.target_entry_id as string) ?? null,
           groupId: (r.group_id as string) ?? null,

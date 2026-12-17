@@ -22,7 +22,7 @@
 - Next: owner approvals, then implement colours and designs 1 -> 5 in order; Steps 3 and 4 after.
 
 # Handoff
-- **Branch:** `phase/2-splitwise-redesign` (uncommitted working tree; see "Changed" below).
+- **Branch:** the phase 2 redesign branch (uncommitted working tree; see "Changed" below).
 - **Done in this pass (verified: lint, typecheck, 45 unit tests, DB tests on embedded Postgres in both a plain and a Supabase-like setup):**
   - Play Store blockers: release signing from env/gradle properties (`plugins/withDiviTapCapture.js`), new icon/adaptive icon/splash, permissions cleanup and `allowBackup=false` (`app.json`), battery settings intent instead of the restricted permission, `expo-splash-screen` added, account deletion scrubs the auth identity, CI permissions narrowed, `release.yml` builds a signed `.aab`.
   - Backend: migration `20261208000005` (Data API grants for `divitap`, idempotency keys as TEXT, account deletion), `supabase/config.jsonc` exposes the `divitap` schema, sync errors classified (`classifySyncError`), signed-out and pre-sign-in entries no longer burn retries.
@@ -34,6 +34,14 @@
 ## Update 2026-12-14
 - Branch `chore/repo-cleanup-audit`. Done: audit, archive move, license clarity, EAS preview channel, CI security/E2E workflows, error-report hook, `localDb` split.
 - Also done: repository layer + ESLint rule, generated Supabase types (`npm run types:db`, linked project), design handoff scaffold, per-file inventory (`docs/reports/file-inventory.md`), env docs now say `apps/mobile/.env.local`.
-- Fixed: amounts use each currency's decimals (JPY 0, KWD 3) in Android alerts, reports, Splitwise import and receipts; Android parser no longer reads `$1,234.56` as `$1.23` (new `MinorUnits.kt`). Verified: 101 JS tests, 9 Kotlin unit tests. Not yet tried on a phone.
+- Fixed: amounts use each currency's decimals (JPY 0, KWD 3) in Android alerts, reports, CSV import and receipts; Android parser no longer reads `$1,234.56` as `$1.23` (new `MinorUnits.kt`). Verified: 101 JS tests, 9 Kotlin unit tests. Not yet tried on a phone.
 - Next: create the real Ed25519 parser-config key pair (placeholder in `signedConfig.ts:36` and `SignedConfigManager.kt:21`); pick a crash vendor for `setErrorSink`; split `App.tsx` (1,081 lines); decide on `react-native-web`.
 - Uncommitted and not mine: `gate.md`, `apps/mobile/package.json` (web deps + my license line), `package-lock.json`.
+
+## Update 2026-12-17: database hardening (local DB tests pass)
+- New `supabase/migrations/20261217000012_integrity_and_equal_rights.sql` + `supabase/tests/hardening_test.sql`. `npm run test:db` passes on local Supabase (all 8 files). Not yet pushed to the hosted project: `db push`, then `npm run types:db`. `member_names_test.sql` now expects the fallback name `Member` instead of the email prefix.
+- Server-set `ledger_entries.received_at`; the client pulls on it (`supabaseClient.ts`, cursor `..._v2`). Idempotency keys are unique per author (`created_by, idempotency_key`); pulled rows of other authors are stored locally as `<author>:<key>`.
+- `friend_user_id` can no longer be set by a client; `counterparty_user_id` must match the friend link. EDIT rows are amount-checked; edit/delete/dispute/comment must target an expense in the same group or friend link.
+- Equal rights: no leader. Any member renames the group, sets `logo`, adds placeholders. Removing or leaving needs a zero balance in every currency (`member_is_settled`); coming back only by a new invitation (the old member row is reopened). 50 active members max.
+- Also: name/size limits, invite block list (`block_inviter`), safe invite labels, share-link expiry, TRUNCATE blocked on ledger and audit log, RLS on `schema_health`, `is_group_member` no longer answers about other people.
+- Not done: the UI to show "settle up first" on removal, a friend-claim flow (so 1:1 entries do not reach the friend yet), quota tables, auth Design 6, hashing `placeholder_email`.

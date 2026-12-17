@@ -32,7 +32,7 @@ All notable changes to DiviTap are documented here. The format is based on [Keep
 - Android payment capture: notification listener, parser, duplicate detection, refunds, Pending Inbox, and consent onboarding.
 - Personal spaces: categories, monthly totals, month-end close, reimbursements, budgets, merchant rules, and on-device suggestions.
 - Sync: append-only ledger, outbox, parent-first upload, pull sync, identity migration, and automatic sync.
-- Imports and reporting: Splitwise CSV import, recurring expenses, multi-currency rates, and read-only balance links.
+- Imports and reporting: CSV import from other expense apps, recurring expenses, multi-currency rates, and read-only balance links.
 - Privacy and account controls: in-app account deletion and export, privacy policy, terms, and Play Store declarations.
 - iOS capture sources: App Intents, Shortcuts templates, Lock Screen widget, share-sheet import, and on-device receipt scanning.
 - Localization in English, French, Spanish, Brazilian Portuguese, German, Indonesian, Hindi and Arabic (right-to-left).

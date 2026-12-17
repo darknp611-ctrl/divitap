@@ -18,7 +18,7 @@ These are product and safety rules, not style preferences.
 - **Unconfirmed captures stay on the device.** Raw notification text is discarded after parsing and is never stored or uploaded.
 - **A capture never creates a shared debt without user confirmation.**
 - **No secrets in git.** The service-role key never goes into the app. Only the anon key ships.
-- **Original name, design, and assets.** Do not copy Splitwise code, text, or visuals.
+- **Original name, design, and assets.** Do not copy any other app's code, text, or visuals.
 - **Never delete or weaken a failing test.** Never claim something works without running it.
 
 ## Branching

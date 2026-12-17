@@ -27,7 +27,7 @@ Pure TypeScript domain logic. No React, React Native, Expo, or UI imports. This 
 | `iosCapture.ts` | iOS capture source parsing |
 | `signedConfig.ts` | Signed parser configuration verification |
 | `recurring.ts` | Recurring expense rules |
-| `importSplitwise.ts` | Splitwise CSV import |
+| `importSplitwise.ts` | CSV import from other expense apps |
 | `personal.ts` | Personal spaces, categories, monthly close |
 | `merchantRules.ts` | Merchant rules and suggestions |
 | `insights.ts` | Insights and summaries |

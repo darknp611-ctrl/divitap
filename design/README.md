@@ -24,7 +24,7 @@ Edit the JSON, regenerate, and commit both. Never edit the generated TypeScript 
 
 ## Brand
 
-The logo is original DiviTap artwork: a white tap-and-split "D" mark on the brand aqua tile. Do not replace it with third-party or Splitwise-derived artwork.
+The logo is original DiviTap artwork: a white tap-and-split "D" mark on the brand aqua tile. Do not replace it with third-party or copied artwork.
 
 Run the asset generator from the repository root:
 

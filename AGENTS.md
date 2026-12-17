@@ -1,6 +1,6 @@
 # DiviTap: agent rules (read every session; keep short)
 ## Product
-Free expense-sharing app (Splitwise-style) with automatic payment capture. Android first, iPhone later. Spec: docs/product/spec.md. Roadmap: docs/product/roadmap.md. Design: docs/design/design-system.md. Current state: docs/engineering/handoff.md. Read docs/engineering/handoff.md first, then only files you need.
+Free expense-sharing app with automatic payment capture. Android first, iPhone later. Spec: docs/product/spec.md. Roadmap: docs/product/roadmap.md. Design: docs/design/design-system.md. Current state: docs/engineering/handoff.md. Read docs/engineering/handoff.md first, then only files you need.
 ## Stack
 React Native + TypeScript; native Kotlin (Android capture); Swift (iOS, Phase 3); local SQLite (local-first); Supabase (Postgres, Auth, RLS, Edge Functions). Money/split logic in packages/core (pure TypeScript, no UI imports).
 ## Non-negotiables
@@ -9,7 +9,7 @@ React Native + TypeScript; native Kotlin (Android capture); Swift (iOS, Phase 3)
 - Unconfirmed captures stay on-device. Raw notification text is discarded after parsing; never stored or uploaded.
 - A capture never creates a shared debt without user confirmation.
 - No secrets in git. Service-role key never in the app. Only .env.example.
-- Original name, design and assets. Do not copy Splitwise code, text or visuals.
+- Original name, design and assets. Do not copy any other app's code, text or visuals.
 - Never delete or weaken a failing test. Never claim it works without running it.
 ## Working loop (every task)
 1 Plan in 10 lines or fewer. 2 Smallest change. 3 Tests alongside. 4 Run lint, typecheck, unit tests. 5 Commit (conventional commits) and push. 6 Append docs/engineering/progress-log.md and update docs/engineering/handoff.md. Prefer small diffs.

@@ -30,7 +30,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/e2e.ps1 -Device <adb
 | `phase1_personal_and_privacy.yaml` | Personal spaces and privacy |
 | `phase1_splits_and_ledger.yaml` | Splits and ledger |
 | `phase2_budgets_recurring.yaml` | Budgets and recurring expenses |
-| `phase2_import_i18n.yaml` | Splitwise import and localization |
+| `phase2_import_i18n.yaml` | CSV import and localization |
 | `phase3_ios_capture_health.yaml` | iOS capture health screen |
 | `phase4_insights_modes_digest.yaml` | Insights, modes, digest |
 | `auth_link_expired.yaml` | Expired auth link |

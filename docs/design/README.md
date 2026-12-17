@@ -54,4 +54,4 @@ Rules:
 
 ## Brand assets
 
-The logo is original DiviTap artwork. Do not replace it with third-party or Splitwise-derived art. The brand and store assets are in `design/brand/` and `design/store/`.
+The logo is original DiviTap artwork. Do not replace it with third-party or copied art. The brand and store assets are in `design/brand/` and `design/store/`.

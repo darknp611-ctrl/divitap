@@ -24,7 +24,7 @@
 | `.maestro/phase1_personal_and_privacy.yaml` | `full` | **PASS** | 1m 9s | Reimbursable personal entry, month-end closing record, and JSON data export |
 | `.maestro/phase1_splits_and_ledger.yaml` | `full` | **PASS** | 1m 40s | Group creation, `AddExpense` equal split, `simplifyDebts`, `ExpenseDetail` comment, and `SettleUp` |
 | `.maestro/phase2_budgets_recurring.yaml` | `full`, `phase2` | **PASS** | 2m 37s | Monthly budgets, carry-forward clearing, EUR -> USD `BigInt` rate conversion, monthly recurring rule, read-only balance link |
-| `.maestro/phase2_import_i18n.yaml` | `full`, `phase2` | **PASS** | 1m 18s | Splitwise CSV import, `EN` <-> `FR` language switch, Privacy Policy modal |
+| `.maestro/phase2_import_i18n.yaml` | `full`, `phase2` | **PASS** | 1m 18s | CSV import from other expense apps, `EN` <-> `FR` language switch, Privacy Policy modal |
 | `.maestro/phase3_ios_capture_health.yaml` | `full`, `phase3` | **PASS** | 44s | `CaptureHealthScreen` diagnostics, iOS Shortcuts templates, Android native `scanReceiptTextTotalOnly` -> Pending Inbox -> `Personal` |
 | `.maestro/phase4_insights_modes_digest.yaml` | `full`, `phase4` | **PASS** | 2m 9s | `InsightsScreen` category chart, monthly trend, subscriptions, CSV & `%PDF-1.4` reimbursement export, Trip (`EUR`) & Household group modes, Daily Digest toggle & Home digest card |
 | `.maestro/smoke_settings.yaml` | — | **PASS** | 10s | Emulator system settings sanity check |

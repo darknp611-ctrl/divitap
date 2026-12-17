@@ -6,7 +6,7 @@
 ![Platform](https://img.shields.io/badge/platform-Android%20first-3DDC84)
 ![Data](https://img.shields.io/badge/data-local--first-0A7EA4)
 
-DiviTap is a Splitwise-style expense-sharing app with one important difference: on Android it can read payment notifications from wallets you approve, suggest the expense, and add it to your ledger only after you confirm. The app is local-first, the ledger is append-only, and raw notification text never leaves the device.
+DiviTap is an expense-sharing app with one important difference: on Android it can read payment notifications from wallets you approve, suggest the expense, and add it to your ledger only after you confirm. The app is local-first, the ledger is append-only, and raw notification text never leaves the device.
 
 The project is an internal pre-release build. Android is the primary target; iOS capture sources exist but still need a macOS/Xcode build and a physical iPhone verification.
 

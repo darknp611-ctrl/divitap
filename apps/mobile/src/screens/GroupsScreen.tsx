@@ -671,7 +671,7 @@ export function GroupsScreen({
                         {isMe ? 'You' : m.displayName}
                       </Text>
                       <Text style={[styles.subtle, { color: colors.textMuted }]}>
-                        {m.role === 'owner' ? 'Owner' : m.userId ? 'Member' : 'Placeholder member'}
+                        {m.userId ? 'Member' : 'Placeholder member'}
                       </Text>
                     </View>
                     <View style={styles.rowAmount}>
