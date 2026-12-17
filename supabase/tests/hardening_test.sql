@@ -60,6 +60,17 @@ BEGIN
   END IF;
 END $$;
 
+-- The statement must raise an error (zero rows is NOT enough, so a typo in an id cannot pass).
+CREATE FUNCTION pg_temp.expect_error(label TEXT, stmt TEXT) RETURNS VOID LANGUAGE plpgsql AS $$
+BEGIN
+  BEGIN
+    EXECUTE stmt;
+  EXCEPTION WHEN OTHERS THEN
+    RETURN;
+  END;
+  RAISE EXCEPTION 'ATTACK SUCCEEDED (no error raised): %', label;
+END $$;
+
 -- The statement must work and touch at least one row.
 CREATE FUNCTION pg_temp.expect_rows(label TEXT, stmt TEXT) RETURNS VOID LANGUAGE plpgsql AS $$
 DECLARE
@@ -165,6 +176,20 @@ BEGIN
     '[{"participantId":"c1000000-0000-0000-0000-00000000000a","paidMinor":500}]',
     '[{"participantId":"c1000000-0000-0000-0000-00000000000b","shareMinor":500}]'));
   PERFORM pg_temp.expect_rows('remove a settled member', 'UPDATE divitap.group_members SET left_at = NOW() WHERE id = ''c3000000-0000-0000-0000-000000000005''');
+  -- Ann is active, so she sees Bo's row: the guard itself must refuse to reopen it.
+  PERFORM pg_temp.expect_error('reopen a removed member directly', 'UPDATE divitap.group_members SET left_at = NULL WHERE id = ''c3000000-0000-0000-0000-000000000005''');
+  PERFORM pg_temp.expect_error('expense naming the removed member', pg_temp.ins('c5000000-0000-0000-0000-000000000022', 'h-x2', 'c1000000-0000-0000-0000-00000000000a', 'c2000000-0000-0000-0000-000000000003', 'EXPENSE', NULL, 100,
+    '[{"participantId":"c1000000-0000-0000-0000-00000000000a","paidMinor":100}]',
+    '[{"participantId":"c1000000-0000-0000-0000-00000000000b","shareMinor":100}]'));
+  PERFORM pg_temp.expect_error('expense naming a stranger', pg_temp.ins('c5000000-0000-0000-0000-000000000023', 'h-x3', 'c1000000-0000-0000-0000-00000000000a', 'c2000000-0000-0000-0000-000000000003', 'EXPENSE', NULL, 100,
+    '[{"participantId":"c1000000-0000-0000-0000-00000000000a","paidMinor":100}]',
+    '[{"participantId":"c1000000-0000-0000-0000-00000000000c","shareMinor":100}]'));
+  PERFORM pg_temp.expect_rows('expense with an uppercase id of an active member', pg_temp.ins('c5000000-0000-0000-0000-000000000024', 'h-x4', 'c1000000-0000-0000-0000-00000000000a', 'c2000000-0000-0000-0000-000000000003', 'EXPENSE', NULL, 100,
+    '[{"participantId":"C1000000-0000-0000-0000-00000000000A","paidMinor":100}]',
+    '[{"participantId":"c3000000-0000-0000-0000-000000000006","shareMinor":100}]'));
+  -- The balance rule also covers placeholders: the expense above made Pat owe 100, so removing Pat is refused.
+  PERFORM pg_temp.expect_denied('remove a placeholder who owes money', 'UPDATE divitap.group_members SET left_at = NOW() WHERE id = ''c3000000-0000-0000-0000-000000000006''');
+  PERFORM pg_temp.expect_rows('remove a placeholder with no balance (Sam)', 'UPDATE divitap.group_members SET left_at = NOW() WHERE id = ''c3000000-0000-0000-0000-000000000007''');
 END $$;
 
 -- Bo is out: no rejoining alone, no reading the group, no adding self.
@@ -172,7 +197,10 @@ SELECT pg_temp.as_user('c1000000-0000-0000-0000-00000000000b');
 DO $$
 BEGIN
   PERFORM pg_temp.expect_denied('rejoin alone', 'UPDATE divitap.group_members SET left_at = NULL WHERE id = ''c3000000-0000-0000-0000-000000000005''');
-  PERFORM pg_temp.expect_denied('add self again', 'INSERT INTO divitap.group_members (id, group_id, user_id) VALUES (''c3000000-0000-0000-0000-000000000008'', ''c2000000-0000-0000-0000-000000000003'', ''c1000000-0000-0000-0000-00000000000b'')');
+  IF divitap.member_is_settled('c3000000-0000-0000-0000-000000000004') THEN
+    RAISE EXCEPTION 'ATTACK SUCCEEDED: a non-member can read balances through member_is_settled';
+  END IF;
+  PERFORM pg_temp.expect_error('add self again', 'INSERT INTO divitap.group_members (id, group_id, user_id) VALUES (''c3000000-0000-0000-0000-000000000008'', ''c2000000-0000-0000-0000-000000000003'', ''c1000000-0000-0000-0000-00000000000b'')');
   IF EXISTS (SELECT 1 FROM divitap.groups WHERE id = 'c2000000-0000-0000-0000-000000000003') THEN
     RAISE EXCEPTION 'ATTACK SUCCEEDED: a removed member still reads the group';
   END IF;
@@ -218,6 +246,13 @@ BEGIN
   END IF;
 END $$;
 SELECT pg_temp.as_user('c1000000-0000-0000-0000-00000000000a');
+SELECT set_config('h.token2', divitap.create_group_invite('c2000000-0000-0000-0000-000000000003', 'link'), true);
+SELECT pg_temp.as_user('c1000000-0000-0000-0000-00000000000c');
+DO $$
+BEGIN
+  PERFORM pg_temp.expect_error('accept a link from a blocked sender', format('SELECT divitap.accept_group_invite(%L)', current_setting('h.token2')));
+END $$;
+SELECT pg_temp.as_user('c1000000-0000-0000-0000-00000000000a');
 DO $$
 BEGIN
   PERFORM pg_temp.expect_denied('a new group named after a link', 'INSERT INTO divitap.groups (id, name, created_by) VALUES (''c2000000-0000-0000-0000-000000000009'', ''www.evil.example refund'', ''c1000000-0000-0000-0000-00000000000a'')');
@@ -229,11 +264,25 @@ DO $$
 DECLARE
   i INT;
 BEGIN
-  FOR i IN 1..46 LOOP
+  i := 0;
+  WHILE (SELECT COUNT(*) FROM divitap.group_members WHERE group_id = 'c2000000-0000-0000-0000-000000000003' AND left_at IS NULL) < 50 LOOP
+    i := i + 1;
     INSERT INTO divitap.group_members (id, group_id, placeholder_name, display_name)
     VALUES (gen_random_uuid(), 'c2000000-0000-0000-0000-000000000003', 'P' || i, 'P' || i);
   END LOOP;
-  PERFORM pg_temp.expect_denied('51st member', 'INSERT INTO divitap.group_members (id, group_id, placeholder_name, display_name) VALUES (gen_random_uuid(), ''c2000000-0000-0000-0000-000000000003'', ''Late'', ''Late'')');
+  PERFORM pg_temp.expect_error('51st member', 'INSERT INTO divitap.group_members (id, group_id, placeholder_name, display_name) VALUES (gen_random_uuid(), ''c2000000-0000-0000-0000-000000000003'', ''Late'', ''Late'')');
+END $$;
+
+-- 7b. Deleting an account leaves its groups and frees the seat
+SELECT pg_temp.as_user('c1000000-0000-0000-0000-00000000000b');
+SELECT divitap.delete_and_anonymize_account('c1000000-0000-0000-0000-00000000000b');
+RESET ROLE;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM divitap.group_members
+                 WHERE id = 'c3000000-0000-0000-0000-000000000005' AND left_at IS NOT NULL AND display_name = 'Deleted user') THEN
+    RAISE EXCEPTION 'a deleted account still holds an active seat or its real name';
+  END IF;
 END $$;
 
 -- 8. The append-only tables cannot be emptied -----------------------------------------------------------------------------

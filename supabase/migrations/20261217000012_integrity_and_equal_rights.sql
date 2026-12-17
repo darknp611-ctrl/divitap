@@ -24,7 +24,12 @@ LANGUAGE sql
 IMMUTABLE
 AS $$
   SELECT left(
-    btrim(regexp_replace(regexp_replace(COALESCE(p, ''), '(https?://|www\.)\S*', '', 'gi'), '[[:cntrl:]]', '', 'g')),
+    btrim(
+      regexp_replace(
+        regexp_replace(
+          regexp_replace(COALESCE(p, ''), '[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]', '', 'g'),
+          '(https?://|www\.|\S+\.[A-Za-z]{2,}(/\S*)?)\S*', '', 'gi'),
+        '[[:cntrl:]]', '', 'g')),
     max_len
   );
 $$;
@@ -61,6 +66,8 @@ SECURITY DEFINER
 SET search_path = divitap, public
 AS $$
 BEGIN
+  -- One writer at a time per group: two parallel joins cannot both see room for the last seat.
+  PERFORM pg_advisory_xact_lock(hashtext(gid::text));
   IF (SELECT COUNT(*) FROM divitap.group_members WHERE group_id = gid AND left_at IS NULL) >= max_members THEN
     RAISE EXCEPTION 'A group can have at most % members', max_members USING ERRCODE = 'check_violation';
   END IF;
@@ -70,8 +77,11 @@ $$;
 -- ---------------------------------------------------------------------------------------------------
 -- 1. Server-owned time
 -- ---------------------------------------------------------------------------------------------------
+-- A constant default adds the column without rewriting the table (and the ledger cannot be UPDATEd to
+-- backfill); existing rows all get the migration time, ordered by id. New rows get the trigger's value.
 ALTER TABLE divitap.ledger_entries
-  ADD COLUMN IF NOT EXISTS received_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp();
+  ADD COLUMN IF NOT EXISTS received_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE divitap.ledger_entries ALTER COLUMN received_at SET DEFAULT clock_timestamp();
 
 CREATE OR REPLACE FUNCTION divitap.stamp_server_time()
 RETURNS TRIGGER
@@ -224,11 +234,18 @@ DECLARE
   paid_sum NUMERIC := 0;
   split_sum NUMERIC := 0;
 BEGIN
+  -- Same lock as removing a member: an expense cannot slip in between "is settled?" and "left".
+  IF NEW.group_id IS NOT NULL THEN
+    PERFORM pg_advisory_xact_lock(hashtext(NEW.group_id::text));
+  END IF;
   IF jsonb_typeof(NEW.payers_json) IS DISTINCT FROM 'array' OR jsonb_typeof(NEW.splits_json) IS DISTINCT FROM 'array' THEN
     RAISE EXCEPTION 'payers_json and splits_json must be arrays' USING ERRCODE = 'check_violation';
   END IF;
   IF jsonb_array_length(NEW.payers_json) > 100 OR jsonb_array_length(NEW.splits_json) > 100 THEN
     RAISE EXCEPTION 'At most 100 payers and 100 splits per entry' USING ERRCODE = 'check_violation';
+  END IF;
+  IF octet_length(NEW.payers_json::text) > 20000 OR octet_length(NEW.splits_json::text) > 20000 THEN
+    RAISE EXCEPTION 'payers_json and splits_json are limited to 20000 bytes each' USING ERRCODE = 'check_violation';
   END IF;
   IF NEW.entry_kind NOT IN ('EXPENSE', 'EDIT', 'SETTLEMENT') THEN
     RETURN NEW;
@@ -258,6 +275,17 @@ BEGIN
     RAISE EXCEPTION 'payers (%) and splits (%) must each add up to amount_minor (%)',
       paid_sum, split_sum, NEW.amount_minor USING ERRCODE = 'check_violation';
   END IF;
+  -- In a group, only active members (by member row id or account id) can pay or owe.
+  IF NEW.group_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM jsonb_array_elements(NEW.payers_json || NEW.splits_json) e
+    WHERE NOT EXISTS (
+      SELECT 1 FROM divitap.group_members m
+      WHERE m.group_id = NEW.group_id AND m.left_at IS NULL
+        AND lower(e->>'participantId') IN (m.id::text, lower(m.user_id::text))
+    )
+  ) THEN
+    RAISE EXCEPTION 'every payer and split must be an active member of the group' USING ERRCODE = 'check_violation';
+  END IF;
   RETURN NEW;
 END;
 $$;
@@ -281,13 +309,13 @@ BEGIN
 
   SELECT * INTO t FROM divitap.ledger_entries WHERE id = NEW.target_entry_id;
   IF t.id IS NULL THEN
-    RAISE EXCEPTION 'target entry not found' USING ERRCODE = 'foreign_key_violation';
+    RAISE EXCEPTION 'target entry is not usable here' USING ERRCODE = 'check_violation';
   END IF;
   IF t.group_id IS DISTINCT FROM NEW.group_id OR t.friend_link_id IS DISTINCT FROM NEW.friend_link_id THEN
-    RAISE EXCEPTION 'target entry belongs to another group or friend link' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'target entry is not usable here' USING ERRCODE = 'check_violation';
   END IF;
   IF NEW.group_id IS NULL AND NEW.friend_link_id IS NULL AND t.created_by IS DISTINCT FROM NEW.created_by THEN
-    RAISE EXCEPTION 'target entry belongs to someone else' USING ERRCODE = 'insufficient_privilege';
+    RAISE EXCEPTION 'target entry is not usable here' USING ERRCODE = 'check_violation';
   END IF;
   IF NEW.entry_kind IN ('EDIT', 'DELETE', 'DISPUTE_OPEN', 'DISPUTE_RESOLVE') AND t.entry_kind <> 'EXPENSE' THEN
     RAISE EXCEPTION '% can only target an expense', NEW.entry_kind USING ERRCODE = 'check_violation';
@@ -378,7 +406,7 @@ CREATE POLICY group_members_update ON divitap.group_members
 CREATE OR REPLACE FUNCTION divitap.member_is_settled(p_member_id UUID)
 RETURNS BOOLEAN
 LANGUAGE plpgsql
-STABLE
+-- VOLATILE on purpose: after taking the group lock it must see rows committed while it waited.
 SECURITY DEFINER
 SET search_path = divitap, public
 AS $$
@@ -427,14 +455,14 @@ BEGIN
       FROM divitap.ledger_entries s WHERE s.group_id = g AND s.entry_kind = 'SETTLEMENT'
     ),
     flows AS (
-      SELECT e.currency, p->>'participantId' AS pid, (p->>'paidMinor')::numeric AS amt
+      SELECT upper(e.currency) AS currency, lower(p->>'participantId') AS pid, (p->>'paidMinor')::numeric AS amt
       FROM effective e, jsonb_array_elements(e.payers_json) p
       UNION ALL
-      SELECT e.currency, s->>'participantId', -(s->>'shareMinor')::numeric
+      SELECT upper(e.currency), lower(s->>'participantId'), -(s->>'shareMinor')::numeric
       FROM effective e, jsonb_array_elements(e.splits_json) s
     )
     SELECT 1 FROM flows
-    WHERE pid IN (p_member_id::text, u::text)
+    WHERE pid IN (p_member_id::text, lower(u::text))
     GROUP BY currency
     HAVING SUM(amt) <> 0
   );
@@ -465,6 +493,9 @@ BEGIN
       RAISE EXCEPTION 'Rejoin a group through a new invitation' USING ERRCODE = 'insufficient_privilege';
     END IF;
     -- Out of a group only when everything is settled.
+    IF OLD.left_at IS NULL AND NEW.left_at IS NOT NULL THEN
+      PERFORM pg_advisory_xact_lock(hashtext(OLD.group_id::text));
+    END IF;
     IF OLD.left_at IS NULL AND NEW.left_at IS NOT NULL AND NOT divitap.member_is_settled(OLD.id) THEN
       RAISE EXCEPTION 'Settle up before removing this member' USING ERRCODE = 'check_violation';
     END IF;
@@ -476,6 +507,8 @@ $$;
 CREATE OR REPLACE FUNCTION divitap.check_group_room()
 RETURNS TRIGGER
 LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = divitap, public
 AS $$
 BEGIN
   PERFORM divitap.assert_group_has_room(NEW.group_id);
@@ -500,12 +533,14 @@ BEGIN
   IF divitap.is_group_member(inv.group_id, uid) THEN
     RAISE EXCEPTION 'Already a member of this group' USING ERRCODE = 'unique_violation';
   END IF;
-  PERFORM divitap.assert_group_has_room(inv.group_id);
 
-  UPDATE divitap.group_members
-  SET left_at = NULL, display_name = COALESCE(name, display_name)
-  WHERE group_id = inv.group_id AND user_id = uid AND left_at IS NOT NULL;
-  IF FOUND THEN
+  -- Rejoining takes a seat again, so check room first. A placeholder claim adds nobody, and a brand-new row
+  -- is checked by the insert trigger.
+  IF EXISTS (SELECT 1 FROM divitap.group_members WHERE group_id = inv.group_id AND user_id = uid AND left_at IS NOT NULL) THEN
+    PERFORM divitap.assert_group_has_room(inv.group_id);
+    UPDATE divitap.group_members
+    SET left_at = NULL, display_name = COALESCE(name, display_name)
+    WHERE group_id = inv.group_id AND user_id = uid AND left_at IS NOT NULL;
     RETURN inv.group_id;
   END IF;
 
@@ -644,6 +679,30 @@ BEGIN
 END;
 $$;
 
+-- A blocked sender's link no longer works for the person who blocked them (same error as an expired link).
+CREATE OR REPLACE FUNCTION divitap.accept_group_invite(p_token TEXT)
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = divitap, public
+AS $$
+DECLARE
+  inv divitap.group_invites;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Sign in to accept an invitation' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  DELETE FROM divitap.group_invites i
+  WHERE i.channel = 'link' AND i.token_hash = divitap.invite_token_hash(p_token) AND i.expires_at > NOW()
+    AND NOT EXISTS (SELECT 1 FROM divitap.blocked_inviters b WHERE b.blocker_id = auth.uid() AND b.blocked_id = i.invited_by)
+  RETURNING i.* INTO inv;
+  IF inv.id IS NULL THEN
+    RAISE EXCEPTION 'This invitation is not valid any more' USING ERRCODE = 'no_data_found';
+  END IF;
+  RETURN divitap.join_from_invite(inv);
+END;
+$$;
+
 -- A share link always expires (default 30 days, at most 90), and its snapshot stays small.
 CREATE OR REPLACE FUNCTION divitap.limit_share_link()
 RETURNS TRIGGER
@@ -681,6 +740,11 @@ BEGIN
   END IF;
 
   PERFORM divitap.delete_invites_for_account(target_uid);
+
+  -- A deleted account leaves every group (even with a balance; deletion is a legal right) and frees its seat.
+  UPDATE divitap.group_members
+  SET left_at = COALESCE(left_at, NOW()), display_name = 'Deleted user'
+  WHERE user_id = target_uid;
 
   DELETE FROM divitap.blocked_inviters WHERE blocker_id = target_uid OR blocked_id = target_uid;
   DELETE FROM divitap.user_preferences WHERE owner_user_id = target_uid;
@@ -738,7 +802,6 @@ BEGIN
   FOREACH fn IN ARRAY ARRAY[
     'divitap.is_group_member(uuid, uuid)',
     'divitap.group_is_empty(uuid)',
-    'divitap.assert_group_has_room(uuid, int)',
     'divitap.member_is_settled(uuid)',
     'divitap.block_inviter(uuid)',
     'divitap.my_invitations()',
@@ -752,6 +815,15 @@ BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO authenticated', fn);
     END IF;
   END LOOP;
+
+  -- Only called from SECURITY DEFINER code (the room trigger and join_from_invite).
+  REVOKE EXECUTE ON FUNCTION divitap.assert_group_has_room(uuid, int) FROM PUBLIC;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    REVOKE EXECUTE ON FUNCTION divitap.assert_group_has_room(uuid, int) FROM anon;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    REVOKE EXECUTE ON FUNCTION divitap.assert_group_has_room(uuid, int) FROM authenticated;
+  END IF;
 
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
     REVOKE ALL ON divitap.schema_health FROM anon;

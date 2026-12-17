@@ -45,3 +45,15 @@
 - Equal rights: no leader. Any member renames the group, sets `logo`, adds placeholders. Removing or leaving needs a zero balance in every currency (`member_is_settled`); coming back only by a new invitation (the old member row is reopened). 50 active members max.
 - Also: name/size limits, invite block list (`block_inviter`), safe invite labels, share-link expiry, TRUNCATE blocked on ledger and audit log, RLS on `schema_health`, `is_group_member` no longer answers about other people.
 - Not done: the UI to show "settle up first" on removal, a friend-claim flow (so 1:1 entries do not reach the friend yet), quota tables, auth Design 6, hashing `placeholder_email`.
+
+### Audit follow-up 2026-12-17 (PR #1): accepted risks and open decisions
+- **Eviction is by design:** any active member can remove any *settled* member (owner's rule); the removed person returns only through a new invitation. A hostile member can therefore evict settled people. Revisit if abuse appears (e.g. require a second member's approval).
+- **Settlements need no confirmation:** a debtor can post a SETTLEMENT that zeroes their own balance and leave. Any member can DELETE it afterwards, but the debtor may already be out. Product decision open: confirm-by-receiver settlements.
+- Only active members can pay/owe in a group entry, so editing an old expense that names a removed member must drop that member from the split. If an upload carries an unmapped alias such as `local-me`, the server now rejects it instead of storing it.
+- Deleting an account leaves all groups at once (even with a balance) and frees the seat.
+- New CHECKs are NOT VALID: they bind new rows and updates, so an *old* group or member row with a link or an over-long name cannot be updated until cleaned up. Forged legacy `friends.friend_user_id` rows (made before this fix) are not cleaned up.
+- Serialization uses one advisory lock per group on ledger inserts, removals and joins; fine at this scale.
+- `received_at` is set at insert, not commit; the 2-minute pull overlap covers late commits.
+- `'owner'` still exists in local data types and one test (display only); `database.types.ts` is stale until `npm run types:db`.
+- Not tested: concurrent transactions, anon-role calls, a legitimate counterparty on a verified friend link (no claim flow exists).
+- Competitor name still appears in code, locale strings, Maestro ids and `importSplitwise.ts` (nominative use for the CSV import; renaming touches UI text and test ids and was not requested).

@@ -484,8 +484,11 @@ export async function pullFromSupabase(): Promise<number> {
           id: String(r.id),
           // Keys are unique per author on the server. Another author's key is namespaced so it can never
           // collide with (and silently replace) a row this phone wrote itself.
+          // Rows pulled before this change keep their raw key; harmless, they are skipped by id.
           idempotencyKey:
-            String(r.created_by) === session.user.id ? String(r.idempotency_key) : `${String(r.created_by)}:${String(r.idempotency_key)}`,
+            String(r.created_by) === session.user.id
+              ? String(r.idempotency_key)
+              : `${String(r.created_by)}:${String(r.idempotency_key)}`,
           kind: r.entry_kind as LedgerEntry['kind'],
           targetEntryId: (r.target_entry_id as string) ?? null,
           groupId: (r.group_id as string) ?? null,
