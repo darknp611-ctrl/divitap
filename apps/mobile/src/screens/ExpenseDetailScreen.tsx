@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Flag, Pencil, SendHorizontal } from 'lucide-react-native';
 import { resolveEffectiveExpenses, type LedgerEntry } from '@divitap/core';
+import { LetterAvatar } from '../components/LetterAvatar';
 import { Amount, Button, tokens, useTheme } from '@divitap/ui';
 import { t } from '../i18n';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -108,9 +109,9 @@ export function ExpenseDetailScreen({
   };
 
   const InfoBox = ({ label, value, accent }: { label: string; value: string; accent?: boolean }) => (
-    <View style={[styles.infoBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <View style={[styles.infoBox, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}>
       <Text style={[styles.infoLabel, { color: colors.textMuted }]}>{label}</Text>
-      <Text style={[styles.infoValue, { color: accent ? colors.primaryFill : colors.text }]} numberOfLines={1}>
+      <Text style={[styles.infoValue, { color: accent ? colors.primary : colors.text }]} numberOfLines={1}>
         {value}
       </Text>
     </View>
@@ -123,8 +124,8 @@ export function ExpenseDetailScreen({
         <View style={styles.topRow}>
           <View style={styles.flex}>
             <View style={styles.tagRow}>
-              <View style={[styles.tag, { backgroundColor: colors.primarySoft, borderColor: colors.primaryFill }]}>
-                <Text style={[styles.tagText, { color: colors.primaryFill }]} numberOfLines={1}>
+              <View style={[styles.tag, { backgroundColor: colors.primaryContainer, borderColor: colors.primary }]}>
+                <Text style={[styles.tagText, { color: colors.primary }]} numberOfLines={1}>
                   {effective.category ?? 'General'}
                 </Text>
               </View>
@@ -137,7 +138,7 @@ export function ExpenseDetailScreen({
             </Text>
           </View>
           <View style={styles.totalCol}>
-            <Amount amountMinor={effective.amountMinor} currency={effective.currency} size="title" color={colors.primaryFill} />
+            <Amount amountMinor={effective.amountMinor} currency={effective.currency} size="display" color={colors.primary} />
             <Text style={[styles.meta, { color: colors.textMuted }]}>Total Bill</Text>
           </View>
         </View>
@@ -149,7 +150,7 @@ export function ExpenseDetailScreen({
           <InfoBox label="Paid By & Freq" value={`${payerName} • ${effective.recurringRuleId ? 'Recurring' : 'One-time'}`} />
         </View>
 
-        <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <View style={[styles.panel, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>Split Breakdown ({splitLabel})</Text>
           {effective.splits.map((s, idx) => {
             const name = nameOf(s.participantId);
@@ -160,9 +161,7 @@ export function ExpenseDetailScreen({
                 style={[styles.splitRow, idx > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}
                 testID={`detail-split-${idx}`}
               >
-                <View style={[styles.initial, { borderColor: colors.primaryFill }]}>
-                  <Text style={[styles.initialText, { color: colors.primaryFill }]}>{name.charAt(0).toUpperCase()}</Text>
-                </View>
+                <LetterAvatar name={name} size={40} />
                 <View style={styles.flex}>
                   <Text style={[styles.splitName, { color: colors.text }]} numberOfLines={1}>
                     {name}
@@ -211,13 +210,13 @@ export function ExpenseDetailScreen({
           </View>
         ) : null}
 
-        <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <View style={[styles.panel, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>
             Comments{comments.length > 0 ? ` (${comments.length})` : ''}
           </Text>
           {comments.map((c, idx) => (
             <View key={c.id} style={styles.commentRow} testID={`expense-comment-${idx}`}>
-              <Text style={[styles.commentAuthor, { color: colors.primaryFill }]}>{nameOf(c.createdBy)}</Text>
+              <Text style={[styles.commentAuthor, { color: colors.primary }]}>{nameOf(c.createdBy)}</Text>
               <Text style={[styles.commentText, { color: colors.text }]}>{c.description}</Text>
             </View>
           ))}
@@ -236,7 +235,7 @@ export function ExpenseDetailScreen({
               accessibilityLabel="Post Comment"
               disabled={busy || !commentText.trim()}
               onPress={() => void appendAction('COMMENT', commentText.trim())}
-              style={[styles.sendBtn, { backgroundColor: commentText.trim() ? colors.primaryFill : colors.border }]}
+              style={[styles.sendBtn, { backgroundColor: commentText.trim() ? colors.primary : colors.border }]}
               testID="expense-comment-btn"
             >
               <SendHorizontal color={colors.onPrimary} size={16} strokeWidth={2} />

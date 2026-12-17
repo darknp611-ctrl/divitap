@@ -33,7 +33,10 @@ import {
   type SplitShare,
   type SplitType,
 } from '@divitap/core';
-import { Amount, Button, Card, Input, ListItem, tokens, useTheme } from '@divitap/ui';
+import { Amount, BottomSheet, Button, Card, Input, ListItem, tokens, useTheme } from '@divitap/ui';
+import { CATEGORIES, detectCategory } from '../data/categories';
+import { Icon } from '../components/Icon';
+import { withAlpha } from '../utils/color';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { t, type TranslationKey } from '../i18n';
 import type { AppDataSnapshot } from '../types/navigation';
@@ -127,6 +130,7 @@ export function AddExpenseScreen({
   const [quickFriendName, setQuickFriendName] = useState('');
   const [showCurrencies, setShowCurrencies] = useState(false);
   const [category, setCategory] = useState(editTarget?.category ?? 'General');
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [shareTab, setShareTab] = useState<'groups' | 'friends'>(() =>
     selectedFriendId || data.groups.every((g) => g.archivedAt) ? 'friends' : 'groups'
   );
@@ -527,7 +531,14 @@ export function AddExpenseScreen({
           ) : null}
           <TextInput
             value={description}
-            onChangeText={setDescription}
+            onChangeText={(text) => {
+              setDescription(text);
+              // Auto-pick only while the category is still the untouched default.
+              if (category === 'General') {
+                const m = detectCategory(text);
+                if (m.category.key !== 'uncategorized') setCategory(m.sub.label);
+              }
+            }}
             placeholder="What was this for? (Dinner, groceries, ride...)"
             placeholderTextColor={colors.textMuted}
             accessibilityLabel="Description"
@@ -550,7 +561,13 @@ export function AddExpenseScreen({
           ) : null}
           <View style={[styles.sectionHead, styles.categoryHead]}>
             <Text style={[styles.rowLabel, { color: colors.textMuted }]}>Category</Text>
-            <Text style={[styles.sectionNote, { color: colors.primary }]}>{category}</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setPickerOpen(true)}
+              testID="expense-category-more-btn"
+            >
+              <Text style={[styles.sectionNote, { color: colors.primary }]}>{category} · All</Text>
+            </Pressable>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
             {EXPENSE_CATEGORIES.map(({ name, Icon }) => (
@@ -867,6 +884,37 @@ export function AddExpenseScreen({
           onPress={() => void handleSave()}
         />
       </ScrollView>
+
+      <BottomSheet visible={pickerOpen} title="Select Category" onClose={() => setPickerOpen(false)} hideDone testID="expense-category-sheet">
+        <ScrollView style={{ maxHeight: 420 }}>
+          {CATEGORIES.map((c) => {
+            const tone = tokens.categories[c.key];
+            return (
+              <View key={c.key} style={{ marginBottom: tokens.spacing.md }}>
+                <Text style={[styles.rowLabel, { color: tone.fill }]}>{c.label}</Text>
+                <View style={styles.chipRow}>
+                  {c.subs.map((sc) => (
+                    <Pressable
+                      key={sc.key}
+                      accessibilityRole="button"
+                      accessibilityLabel={sc.label}
+                      onPress={() => {
+                        setCategory(sc.label);
+                        setPickerOpen(false);
+                      }}
+                      style={[styles.pill, { backgroundColor: withAlpha(tone.fill, 0.18), borderColor: tone.fill }]}
+                      testID={`expense-category-pick-${sc.key}`}
+                    >
+                      <Icon name={sc.icon} size={16} color={tone.fill} />
+                      <Text style={[styles.pillLabel, { color: tone.fill }]}>{sc.label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            );
+          })}
+        </ScrollView>
+      </BottomSheet>
     </View>
   );
 }
