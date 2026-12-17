@@ -58,3 +58,6 @@
 - Tested: removal vs a concurrent expense (two sessions on local Postgres: the expense waited and was refused), anon-role calls. Not tested: a legitimate counterparty on a verified friend link (no claim flow exists).
 - Migrations 12 and 13 are applied to the hosted project (2026-12-17); `database.types.ts` regenerated.
 - Competitor name removed from code, UI strings, test ids and docs (2026-12-17). It remains only in git history and in an old remote branch name.
+
+## Update 2026-12-17: HTML UI redesign (branch `feat/html-ui-redesign`, draft PR #11)
+Done: tokens, fonts, Material icons, floating bottom bar, dark-only theme, Home screen. Todo (see `ui-redesign-checklist.md`): Add Expense, Groups, Group detail, Friends, Friend detail, Expense detail, Capture privacy screen, navigation wiring, Maestro run, APK. Home notes: `+ Alert` adds a local simulated card (id prefix `sim-`, never saved); Trash Delete/Clear all are device-local hides; Settings theme toggle has no effect (dark-only).

@@ -514,7 +514,7 @@ function DiviTapAppShell() {
 
   const applyCaptureDecisionEverywhere = async (
     captureId: string,
-    decision: 'PERSONAL' | 'SHARED' | 'IGNORED'
+    decision: 'PERSONAL' | 'SHARED' | 'IGNORED' | 'UNREVIEWED'
   ) => {
     const updatedNative = divitapCapture.applyDecision(captureId, decision);
     if (!updatedNative) {
@@ -567,6 +567,13 @@ function DiviTapAppShell() {
       prefillDescription: capture.merchant === 'Needs details' ? '' : capture.merchant,
       initialShareScope: 'group',
     });
+  };
+
+  const handleCaptureRestore = (captureId: string) => {
+    void (async () => {
+      await applyCaptureDecisionEverywhere(captureId, 'UNREVIEWED');
+      await refreshAll();
+    })();
   };
 
   const handleCaptureIgnore = (captureId: string) => {
@@ -876,6 +883,12 @@ function DiviTapAppShell() {
             onCapturePerson={handleCapturePerson}
             onCaptureShare={handleCaptureShare}
             onCaptureIgnore={handleCaptureIgnore}
+            onCaptureRestore={handleCaptureRestore}
+            onChangeHomeCurrency={async (cur) => {
+              await setLocalHomeCurrency(cur);
+              divitapCapture.setFallbackCurrency(cur);
+              await refreshAll();
+            }}
             onSaveCaptureExpense={(entry, captureId) => handleSaveExpense(entry, captureId)}
             onNavigate={navigate}
             onSyncNow={() => void handleSyncNow()}

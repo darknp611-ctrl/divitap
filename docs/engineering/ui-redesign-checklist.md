@@ -6,7 +6,7 @@ HTML = visual source of truth. Word doc = requirements. Status is updated as wor
 ## Screens (HTML -> app)
 | # | Mockup | App file | Status |
 |---|--------|----------|--------|
-| 1 | home | `screens/HomeScreen.tsx` | todo |
+| 1 | home | `screens/HomeScreen.tsx` | done (visual not yet checked on device) |
 | 2 | add_expense (+ category, currency sheets) | `screens/AddExpenseScreen.tsx` | todo |
 | 3 | groups (+ New Group, Join sheets) | `screens/GroupsScreen.tsx` | todo |
 | 4 | group_detail (4 tabs, settle sheet) | `screens/GroupsScreen.tsx` | todo |

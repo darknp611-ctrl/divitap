@@ -1,5 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -8,14 +10,6 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import {
-  Camera,
-  ChevronDown,
-  ChevronUp,
-  Plus,
-  Users,
-  X,
-} from 'lucide-react-native';
 import {
   buildDigestSummary,
   computeConvertedNetBalances,
@@ -26,23 +20,24 @@ import {
   type LedgerEntry,
 } from '@divitap/core';
 import {
-  Amount,
   Banner,
   BottomSheet,
   Button,
   Card,
   Chip,
   EmptyState,
-  FloatingActionButton,
-  GradientSurface,
   SkeletonLoader,
   Toggle,
   tokens,
+  type,
   useTheme,
-  Logo,
 } from '@divitap/ui';
 import { t } from '../i18n';
+import { Icon, type IconName } from '../components/Icon';
+import { categoryFromLabel, detectCategory, type CategoryMatch } from '../data/categories';
+import { withAlpha } from '../utils/color';
 import { createUuidV4 } from '../utils/formatting';
+import { CURRENCY_OPTIONS, formatMoney } from '../utils/money';
 import type { AppDataSnapshot, Route } from '../types/navigation';
 
 export interface HomeScreenProps {
@@ -55,8 +50,11 @@ export interface HomeScreenProps {
   onCapturePerson: (capture: CaptureRecord) => void;
   onCaptureShare: (capture: CaptureRecord) => void;
   onCaptureIgnore: (captureId: string) => void;
+  /** Trash bin "Restore": puts an ignored capture back into the Item box. */
+  onCaptureRestore: (captureId: string) => void;
   /** One-tap split from the Route & Split sheet: saves the expense and marks the capture shared. */
   onSaveCaptureExpense: (entry: LedgerEntry, captureId: string) => Promise<void>;
+  onChangeHomeCurrency: (currency: string) => void;
   onNavigate: (route: Route) => void;
   onSyncNow: () => void;
 }
@@ -144,25 +142,46 @@ function buildSampleLedgerEntries(userId: string, currency: string): LedgerEntry
   ];
 }
 
-function Initials({ label, size = 40 }: { label: string; size?: number }) {
+const SIM_PREFIX = 'sim-';
+
+function sourceLabel(pkg: string): string {
+  if (pkg.includes('walletnfcrel')) return 'Google Wallet';
+  if (pkg.includes('spay')) return 'Samsung Wallet';
+  return 'Bank Alert';
+}
+
+function agoLabel(ms: number): string {
+  const min = Math.floor((Date.now() - ms) / 60_000);
+  if (min < 1) return 'Just now';
+  if (min < 60) return `${min}m ago`;
+  const h = Math.floor(min / 60);
+  return h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
+}
+
+/** Colours for a category, straight from the design tokens. */
+function catColors(match: CategoryMatch) {
+  return tokens.categories[match.category.key];
+}
+
+function CategoryTile({ match, size = 40 }: { match: CategoryMatch; size?: number }) {
   const { colors } = useTheme();
-  const letters = label
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w.charAt(0).toUpperCase())
-    .join('') || '?';
   return (
     <View
-      style={[
-        styles.initials,
-        { width: size, height: size, borderRadius: size / 2, borderColor: colors.primaryFill },
-      ]}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size * 0.3,
+        backgroundColor: catColors(match).fill,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
     >
-      <Text style={[styles.initialsText, { color: colors.primaryFill }]}>{letters}</Text>
+      <Icon name={match.sub.icon} size={Math.round(size * 0.5)} color={colors.background} />
     </View>
   );
 }
+
+const FLY_MS = 520;
 
 export function HomeScreen({
   data,
@@ -173,11 +192,13 @@ export function HomeScreen({
   onCapturePersonal,
   onCaptureShare,
   onCaptureIgnore,
+  onCaptureRestore,
   onSaveCaptureExpense,
+  onChangeHomeCurrency,
   onNavigate,
   onSyncNow,
 }: HomeScreenProps) {
-  const { colors } = useTheme();
+  const { colors, reduceMotion } = useTheme();
   const { width: screenWidth } = useWindowDimensions();
   const showDeveloperTools = __DEV__ || data.isDebugBuild;
 
@@ -185,10 +206,34 @@ export function HomeScreen({
   const [splitTargetCapture, setSplitTargetCapture] = useState<CaptureRecord | null>(null);
   const [debugOpen, setDebugOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [currencyOpen, setCurrencyOpen] = useState(false);
+  const [trashOpen, setTrashOpen] = useState(false);
   const [sampleMode, setSampleMode] = useState(false);
   const [simulateLoading, setSimulateLoading] = useState(false);
   const [simulateError, setSimulateError] = useState(false);
   const [simulateOffline, setSimulateOffline] = useState(false);
+  const [cardIndex, setCardIndex] = useState(0);
+  const [simCaptures, setSimCaptures] = useState<CaptureRecord[]>([]);
+  // Trash "Delete" only hides the row on this device for now: captures have no hard-delete path yet.
+  const [hiddenTrashIds, setHiddenTrashIds] = useState<string[]>([]);
+  const [toast, setToast] = useState<string | null>(null);
+  const [alertBanner, setAlertBanner] = useState<CaptureRecord | null>(null);
+  const [leavingId, setLeavingId] = useState<string | null>(null);
+
+  const toastOpacity = useRef(new Animated.Value(0)).current;
+  const leaveAnim = useRef(new Animated.Value(1)).current;
+  const fabSpin = useRef(new Animated.Value(0)).current;
+  const bannerY = useRef(new Animated.Value(-120)).current;
+
+  const showToast = (message: string) => {
+    setToast(message);
+    toastOpacity.setValue(0);
+    Animated.sequence([
+      Animated.timing(toastOpacity, { toValue: 1, duration: 200, useNativeDriver: true }),
+      Animated.delay(1800),
+      Animated.timing(toastOpacity, { toValue: 0, duration: 200, useNativeDriver: true }),
+    ]).start(() => setToast(null));
+  };
 
   const activeLedger = useMemo(
     () =>
@@ -199,19 +244,23 @@ export function HomeScreen({
   );
 
   const activeCaptures = useMemo(() => {
-    const source = sampleMode
-      ? buildSampleCaptures(data.homeCurrency)
-      : data.captures;
+    const source = sampleMode ? buildSampleCaptures(data.homeCurrency) : data.captures;
     // Only captures still waiting for a decision belong in the Item box.
-    return source
+    const waiting = source
       .filter((c) => c.decision === 'UNREVIEWED')
       .sort((a, b) => b.createdAtMs - a.createdAtMs);
-  }, [sampleMode, data.captures, data.homeCurrency]);
+    return sampleMode ? waiting : [...simCaptures, ...waiting];
+  }, [sampleMode, data.captures, data.homeCurrency, simCaptures]);
 
-  const unreviewedCount = useMemo(
-    () => activeCaptures.filter((c) => c.decision === 'UNREVIEWED').length,
-    [activeCaptures]
+  const trashed = useMemo(
+    () =>
+      data.captures
+        .filter((c) => c.decision === 'IGNORED' && !hiddenTrashIds.includes(c.id))
+        .sort((a, b) => b.updatedAtMs - a.updatedAtMs),
+    [data.captures, hiddenTrashIds]
   );
+
+  const unreviewedCount = activeCaptures.length;
 
   const { netHome, owedToYouMinor, youOweMinor } = useMemo(() => {
     const scopeBuckets = new Map<string, LedgerEntry[]>();
@@ -238,12 +287,12 @@ export function HomeScreen({
     return { netHome: net, owedToYouMinor: owed, youOweMinor: owe };
   }, [activeLedger, data.homeCurrency, data.currentUserId]);
 
-  const netDirection = netHome > 0 ? 'owed' : netHome < 0 ? 'owe' : 'neutral';
-  const netLabel =
+  const groupCount = data.groups.filter((g) => !g.archivedAt).length;
+  const netStatus =
     netHome > 0
-      ? t(data.locale, 'homeYouAreOwedLabel')
+      ? `Net positive across ${groupCount} group${groupCount === 1 ? '' : 's'}`
       : netHome < 0
-      ? t(data.locale, 'homeYouOweLabel')
+      ? `Net negative across ${groupCount} group${groupCount === 1 ? '' : 's'}`
       : t(data.locale, 'homeAllSettledLabel');
 
   const recentExpenses = useMemo(
@@ -255,523 +304,694 @@ export function HomeScreen({
     [activeLedger]
   );
 
-  const digest = useMemo(
-    () => buildDigestSummary(activeCaptures, Date.now(), 24),
-    [activeCaptures]
-  );
+  const digest = useMemo(() => buildDigestSummary(activeCaptures, Date.now(), 24), [activeCaptures]);
 
   const handlePullRefresh = () => {
     setRefreshing(true);
     Promise.resolve(onRefresh()).finally(() => setRefreshing(false));
   };
 
-  const captureCardWidth =
-    activeCaptures.length > 1
-      ? Math.max(260, Math.min(340, screenWidth - tokens.spacing.xxl))
-      : Math.max(260, screenWidth - tokens.spacing.md * 2);
+  // Mockup: the card is 100% minus 36px so the next card peeks in; 20px page margins, 12px gap.
+  const gap = 12;
+  const captureCardWidth = activeCaptures.length > 1 ? screenWidth - 40 - 36 : screenWidth - 40;
+
+  const toggleQuickAdd = (open: boolean) => {
+    setQuickAddOpen(open);
+    Animated.timing(fabSpin, { toValue: open ? 1 : 0, duration: 220, useNativeDriver: true }).start();
+  };
+
+  // Current card fades and shrinks (520ms), then the decision is applied.
+  const decide = (item: CaptureRecord, apply: () => void) => {
+    if (item.id.startsWith(SIM_PREFIX)) {
+      setSimCaptures((prev) => prev.filter((c) => c.id !== item.id));
+      showToast('Simulated alert: nothing was saved');
+      return;
+    }
+    if (reduceMotion) {
+      apply();
+      return;
+    }
+    setLeavingId(item.id);
+    leaveAnim.setValue(1);
+    Animated.timing(leaveAnim, {
+      toValue: 0,
+      duration: FLY_MS,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start(() => {
+      setLeavingId(null);
+      apply();
+    });
+  };
+
+  const fireAlert = () => {
+    const sim: CaptureRecord = {
+      id: `${SIM_PREFIX}${createUuidV4()}`,
+      fingerprint: 'sim',
+      sourcePackage: 'com.google.android.apps.walletnfcrel',
+      amountMinor: 1940,
+      currency: data.homeCurrency,
+      merchant: 'Uber Trip Downtown',
+      cardLast4: '0000',
+      status: 'POSTED',
+      decision: 'UNREVIEWED',
+      linkedCaptureId: null,
+      confidence: 1,
+      createdAtMs: Date.now(),
+      updatedAtMs: Date.now(),
+    };
+    setAlertBanner(sim);
+    bannerY.setValue(-120);
+    Animated.sequence([
+      Animated.timing(bannerY, { toValue: 0, duration: 260, useNativeDriver: true }),
+      Animated.delay(3200),
+      Animated.timing(bannerY, { toValue: -120, duration: 200, useNativeDriver: true }),
+    ]).start(() => setAlertBanner(null));
+  };
+
+  const acceptAlert = () => {
+    if (!alertBanner) return;
+    setSimCaptures((prev) => [alertBanner, ...prev]);
+    setAlertBanner(null);
+    bannerY.setValue(-120);
+    setCardIndex(0);
+  };
+
+  const money = (minor: number, cur = data.homeCurrency) => formatMoney(minor, cur);
 
   return (
     <View style={[styles.screenBg, { backgroundColor: colors.background }]}>
-    <ScrollView
-      style={styles.screenBg}
-      contentContainerStyle={styles.container}
-      testID="divitap-home-screen"
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={handlePullRefresh}
-          tintColor={colors.primary}
-        />
-      }
-    >
-      <View style={styles.header}>
-        <View style={styles.brandRow}>
-          <GradientSurface
-            colors={[colors.heroStart, colors.heroMid, colors.heroEnd]}
-            style={[styles.logoTile, { shadowColor: colors.primaryFill }]}
-          >
-            <Logo size={40} markOnly />
-          </GradientSurface>
-          <View
-            style={[styles.logoDot, { backgroundColor: colors.badge, borderColor: colors.background }]}
-          />
-          <View>
-            <Text style={[styles.welcome, { color: colors.primary }]}>
-              {t(data.locale, 'homeWelcomeBack')}
-            </Text>
-            <Text style={[styles.title, { color: colors.text }]} numberOfLines={1} testID="divitap-app-title">
-              {data.authEmail ? data.currentUserName : t(data.locale, 'appName')}
-            </Text>
+      <ScrollView
+        style={styles.screenBg}
+        contentContainerStyle={styles.container}
+        testID="divitap-home-screen"
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={handlePullRefresh} tintColor={colors.primary} />
+        }
+      >
+        <View style={[styles.header, { borderBottomColor: withAlpha(colors.primary, 0.3) }]}>
+          <View style={styles.brandRow}>
+            <View style={[styles.logoTile, { backgroundColor: colors.primary }]}>
+              <Text style={[type.headlineMd, { color: colors.onPrimary }]}>D</Text>
+              <View style={[styles.logoDot, { backgroundColor: colors.pending, borderColor: colors.background }]} />
+            </View>
+            <View>
+              <Text style={[type.labelSm, { color: colors.textMuted }]}>{t(data.locale, 'homeWelcomeBack')}</Text>
+              <Text style={[type.headlineMd, { color: colors.text }]} numberOfLines={1} testID="divitap-app-title">
+                {data.authEmail ? data.currentUserName : t(data.locale, 'appName')}
+              </Text>
+            </View>
           </View>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            data.hasNotificationAccess
-              ? t(data.locale, 'homeCaptureActiveBadge')
-              : t(data.locale, 'homeCaptureOffBadge')
-          }
-          onPress={() => onNavigate({ name: 'captureOnboarding' })}
-          testID="notification-access-status"
-          style={({ pressed }) => [
-            styles.statusPill,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              opacity: pressed ? 0.85 : 1,
-            },
-          ]}
-        >
-          <View
-            style={[
-              styles.statusDot,
-              { backgroundColor: data.hasNotificationAccess ? colors.primaryFill : colors.textMuted },
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              data.hasNotificationAccess ? t(data.locale, 'homeCaptureActiveBadge') : t(data.locale, 'homeCaptureOffBadge')
+            }
+            onPress={() => onNavigate({ name: 'captureOnboarding' })}
+            testID="notification-access-status"
+            style={({ pressed }) => [
+              styles.statusPill,
+              {
+                backgroundColor: data.hasNotificationAccess ? colors.primary : colors.surfaceHigh,
+                opacity: pressed ? 0.85 : 1,
+              },
             ]}
-          />
-          <Text style={[styles.statusPillText, { color: colors.text }]} numberOfLines={1}>
-            {data.hasNotificationAccess
-              ? t(data.locale, 'homeCaptureActiveBadge')
-              : t(data.locale, 'homeCaptureOffBadge')}
-          </Text>
-        </Pressable>
-      </View>
-
-      {simulateOffline ? (
-        <Banner
-          tone="warning"
-          title={t(data.locale, 'homeOfflineBannerTitle')}
-          message={t(data.locale, 'homeOfflineBannerBody')}
-          testID="home-offline-banner"
-        />
-      ) : null}
-
-      {simulateError ? (
-        <Banner
-          tone="error"
-          title={t(data.locale, 'homeErrorBannerTitle')}
-          action={
-            <Button
-              label={t(data.locale, 'homeErrorBannerRetry')}
-              variant="secondary"
-              onPress={() => {
-                setSimulateError(false);
-                onRefresh();
-              }}
-            />
-          }
-          testID="home-error-banner"
-        />
-      ) : null}
-
-      {simulateLoading ? (
-        <Card testID="home-loading-card">
-          <SkeletonLoader lines={4} height={22} />
-        </Card>
-      ) : (
-        <>
-          <GradientSurface
-            colors={[colors.heroStart, colors.heroMid, colors.heroEnd]}
-            style={[styles.heroCard, { borderColor: colors.border }]}
-            testID="balance-summary-card"
           >
-            <View style={styles.heroTopRow}>
-              <Text style={[styles.heroLabel, { color: colors.onHero }]}>
-                {t(data.locale, 'homeBalanceOverallLabel')}
-              </Text>
-              <View style={[styles.heroChip, { borderColor: colors.onHero }]}>
-                <View style={[styles.frost, { backgroundColor: colors.onTile }]} />
-                <Text style={[styles.heroChipText, { color: colors.onHero }]}>{data.homeCurrency}</Text>
-              </View>
-            </View>
-            <Amount
-              amountMinor={netHome}
-              currency={data.homeCurrency}
-              direction={netDirection}
-              label=""
-              size="display"
-              align="start"
-              color={colors.onHero}
-              smallCurrency
-              testID="home-net-balance-amount"
+            <View
+              style={[
+                styles.statusDot,
+                { backgroundColor: data.hasNotificationAccess ? colors.onPrimary : colors.textMuted },
+              ]}
             />
-            <View style={[styles.heroChip, styles.heroStatus, { borderColor: colors.onHero }]}>
-              <View style={[styles.frost, { backgroundColor: colors.onTile }]} />
-              <Text style={[styles.heroChipText, { color: colors.onHero }]}>
-                {netHome === 0 ? `✓ ${t(data.locale, 'homeAllSettledLabel')}` : `✓ ${netLabel}`}
-              </Text>
-            </View>
+            <Text
+              style={[type.labelLg, { color: data.hasNotificationAccess ? colors.onPrimary : colors.text }]}
+              numberOfLines={1}
+            >
+              {data.hasNotificationAccess ? t(data.locale, 'homeCaptureActiveBadge') : t(data.locale, 'homeCaptureOffBadge')}
+            </Text>
+          </Pressable>
+        </View>
 
-            <View style={styles.splitSummaryRow}>
-              <GradientSurface colors={[colors.owedStart, colors.owedEnd]} style={styles.tile}>
-                <View style={styles.splitLabelRow}>
-                  <View style={[styles.splitDot, { backgroundColor: colors.onTile }]} />
-                  <Text style={[styles.tileLabel, { color: colors.onTile }]}>
-                    {t(data.locale, 'homeYouAreOwedLabel')}
-                  </Text>
-                </View>
-                <Amount
-                  amountMinor={owedToYouMinor}
-                  currency={data.homeCurrency}
-                  direction="neutral"
-                  label=""
-                  size="subtitle"
-                  align="start"
-                  color={colors.onTile}
-                  smallCurrency
-                  testID="home-owed-to-you-amount"
-                />
-              </GradientSurface>
-              <GradientSurface colors={[colors.oweStart, colors.oweEnd]} style={styles.tile}>
-                <View style={styles.splitLabelRow}>
-                  <View style={[styles.splitDot, { backgroundColor: colors.onTile }]} />
-                  <Text style={[styles.tileLabel, { color: colors.onTile }]}>
-                    {t(data.locale, 'homeYouOweLabel')}
-                  </Text>
-                </View>
-                <Amount
-                  amountMinor={youOweMinor}
-                  currency={data.homeCurrency}
-                  direction="neutral"
-                  label=""
-                  size="subtitle"
-                  align="start"
-                  color={colors.onTile}
-                  smallCurrency
-                  testID="home-you-owe-amount"
-                />
-              </GradientSurface>
-            </View>
+        {simulateOffline ? (
+          <Banner
+            tone="warning"
+            title={t(data.locale, 'homeOfflineBannerTitle')}
+            message={t(data.locale, 'homeOfflineBannerBody')}
+            testID="home-offline-banner"
+          />
+        ) : null}
 
-            {data.pendingOutboxCount > 0 ? (
-              <View style={styles.syncRow}>
-                <Button
-                  label={`${t(data.locale, 'homeSyncPendingBtn')} (${data.pendingOutboxCount})`}
-                  variant="ghost"
-                  testID="home-sync-now-btn"
-                  onPress={onSyncNow}
-                />
+        {simulateError ? (
+          <Banner
+            tone="error"
+            title={t(data.locale, 'homeErrorBannerTitle')}
+            action={
+              <Button
+                label={t(data.locale, 'homeErrorBannerRetry')}
+                variant="secondary"
+                onPress={() => {
+                  setSimulateError(false);
+                  onRefresh();
+                }}
+              />
+            }
+            testID="home-error-banner"
+          />
+        ) : null}
+
+        {simulateLoading ? (
+          <Card testID="home-loading-card">
+            <SkeletonLoader lines={4} height={22} />
+          </Card>
+        ) : (
+          <>
+            <View style={[styles.heroCard, { backgroundColor: colors.primary }]} testID="balance-summary-card">
+              <View style={styles.heroTopRow}>
+                <Text style={[type.titleMd, { color: colors.onPrimary }]}>{t(data.locale, 'homeBalanceOverallLabel')}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Display currency"
+                  onPress={() => setCurrencyOpen(true)}
+                  testID="home-currency-btn"
+                  style={[styles.heroChip, { backgroundColor: withAlpha(colors.onPrimary, 0.12) }]}
+                >
+                  <Text style={[type.labelLg, { color: colors.onPrimary }]}>{data.homeCurrency}</Text>
+                  <Icon name="expand-more" size={16} color={colors.onPrimary} />
+                </Pressable>
               </View>
-            ) : null}
-          </GradientSurface>
-
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionTitleRow}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                {t(data.locale, 'pendingInboxTitle')}
+              <Text style={[type.displayLgMobile, { color: colors.onPrimary }]} testID="home-net-balance-amount">
+                {`${netHome > 0 ? '+' : netHome < 0 ? '-' : ''}${money(Math.abs(netHome)).replace(' ', '')}`}
               </Text>
+              <View style={[styles.heroChip, styles.heroStatus, { backgroundColor: withAlpha(colors.onPrimary, 0.12) }]}>
+                <Icon name="trending-up" size={16} color={colors.onPrimary} />
+                <Text style={[type.labelLg, { color: colors.onPrimary }]}>{netStatus}</Text>
+              </View>
+
+              <View style={styles.splitSummaryRow}>
+                <View style={[styles.tile, { backgroundColor: colors.owed }]}>
+                  <View style={styles.splitLabelRow}>
+                    <View style={[styles.splitDot, { backgroundColor: colors.onOwed }]} />
+                    <Text style={[type.labelLg, { color: colors.onOwed }]}>{t(data.locale, 'homeYouAreOwedLabel')}</Text>
+                  </View>
+                  <Text style={[type.headlineLg, { color: colors.onOwed }]} testID="home-owed-to-you-amount">
+                    {money(owedToYouMinor).replace(' ', '')}
+                  </Text>
+                </View>
+                <View style={[styles.tile, { backgroundColor: colors.owe }]}>
+                  <View style={styles.splitLabelRow}>
+                    <View style={[styles.splitDot, { backgroundColor: colors.onOwe }]} />
+                    <Text style={[type.labelLg, { color: colors.onOwe }]}>{t(data.locale, 'homeYouOweLabel')}</Text>
+                  </View>
+                  <Text style={[type.headlineLg, { color: colors.onOwe }]} testID="home-you-owe-amount">
+                    {money(youOweMinor).replace(' ', '')}
+                  </Text>
+                </View>
+              </View>
+
+              {data.pendingOutboxCount > 0 ? (
+                <View style={styles.syncRow}>
+                  <Button
+                    label={`${t(data.locale, 'homeSyncPendingBtn')} (${data.pendingOutboxCount})`}
+                    variant="ghost"
+                    testID="home-sync-now-btn"
+                    onPress={onSyncNow}
+                  />
+                </View>
+              ) : null}
+            </View>
+
+            <View style={styles.boxHeader}>
+              <Text style={[type.headlineLg, { color: colors.text }]}>{t(data.locale, 'pendingInboxTitle')}</Text>
               {unreviewedCount > 0 ? (
                 <View
-                  style={[
-                    styles.countBadge,
-                    { backgroundColor: colors.warningSoft, borderColor: colors.warning },
-                  ]}
+                  style={[styles.pillBadge, { backgroundColor: colors.primaryContainer, borderColor: withAlpha(colors.primary, 0.4) }]}
                   testID="home-itembox-count-badge"
                 >
-                  <Text style={[styles.countBadgeText, { color: colors.warning }]}>
+                  <Text style={[type.labelLg, { color: colors.onPrimaryContainer }]}>
                     {`${unreviewedCount} ${
-                      unreviewedCount === 1
-                        ? t(data.locale, 'homeWaitingSingular')
-                        : t(data.locale, 'homeWaitingPlural')
+                      unreviewedCount === 1 ? t(data.locale, 'homeWaitingSingular') : t(data.locale, 'homeWaitingPlural')
                     }`}
                   </Text>
                 </View>
               ) : null}
+              {unreviewedCount > 0 ? (
+                <View style={[styles.pillBadge, { backgroundColor: colors.surfaceHigh, borderColor: colors.border }]}>
+                  <Text style={[type.monoSm, { color: colors.textMuted }]}>
+                    {Math.min(cardIndex + 1, unreviewedCount)}/{unreviewedCount}
+                  </Text>
+                </View>
+              ) : null}
+              <View style={styles.flex} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Simulate payment alert"
+                onPress={fireAlert}
+                testID="home-alert-btn"
+                style={[styles.pillBadge, { backgroundColor: colors.primaryContainer, borderColor: withAlpha(colors.primary, 0.4) }]}
+              >
+                <Text style={[type.labelLg, { color: colors.onPrimaryContainer }]}>+ Alert</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Trash bin"
+                onPress={() => setTrashOpen(true)}
+                testID="home-trash-btn"
+                style={[styles.pillBadge, { backgroundColor: colors.oweContainer, borderColor: withAlpha(colors.owe, 0.4) }]}
+              >
+                <Icon name="delete" size={16} color={colors.owe} />
+                <Text style={[type.labelLg, { color: colors.owe }]}>{trashed.length}</Text>
+              </Pressable>
             </View>
-            <Text style={[styles.caption, { color: colors.textMuted }]}>
+            <Text style={[type.bodyMd, styles.caption, { color: colors.textMuted }]}>
               {t(data.locale, 'confirmBeforeShareNote')}
             </Text>
-          </View>
 
-          {data.digestSettings.enabled ? (
-            <Card testID="home-digest-card">
-              <Text style={[styles.merchant, { color: colors.text }]}>
-                {t(data.locale, 'digestModeTitle')}
-              </Text>
-              <Text
-                style={[styles.caption, { color: colors.textMuted }]}
-                testID="home-digest-summary-text"
-              >
-                {`${digest.captureCount} quiet capture(s) in last 24h${
-                  digest.merchants.length > 0 ? ` • ${digest.merchants.slice(0, 3).join(', ')}` : ''
-                }`}
-              </Text>
-              <View style={styles.syncRow}>
-                <Button
-                  label={t(data.locale, 'instantModeWarningBtn')}
-                  variant="secondary"
-                  testID="home-switch-instant-btn"
-                  onPress={() => void onDisableDigestMode()}
-                />
-              </View>
-            </Card>
-          ) : null}
+            {data.digestSettings.enabled ? (
+              <Card testID="home-digest-card" style={styles.marginX}>
+                <Text style={[type.titleMd, { color: colors.text }]}>{t(data.locale, 'digestModeTitle')}</Text>
+                <Text style={[type.bodySm, { color: colors.textMuted }]} testID="home-digest-summary-text">
+                  {`${digest.captureCount} quiet capture(s) in last 24h${
+                    digest.merchants.length > 0 ? ` • ${digest.merchants.slice(0, 3).join(', ')}` : ''
+                  }`}
+                </Text>
+                <View style={styles.syncRow}>
+                  <Button
+                    label={t(data.locale, 'instantModeWarningBtn')}
+                    variant="secondary"
+                    testID="home-switch-instant-btn"
+                    onPress={() => void onDisableDigestMode()}
+                  />
+                </View>
+              </Card>
+            ) : null}
 
-          <View testID="pending-inbox-list">
-            {activeCaptures.length === 0 ? (
-              <Card style={styles.dashedCard}>
-                <EmptyState
-                  title={t(data.locale, 'captureInboxEmptyTitle')}
-                  description={t(data.locale, 'captureInboxEmptyDesc')}
-                  action={
-                    !data.hasNotificationAccess ? (
-                      <Button
-                        label={t(data.locale, 'authCapturePromptCta')}
-                        variant="primary"
-                        testID="open-access-settings-btn"
-                        onPress={() => onNavigate({ name: 'captureOnboarding' })}
-                      />
-                    ) : undefined
+            <View testID="pending-inbox-list">
+              {activeCaptures.length === 0 ? (
+                <Card style={styles.marginX}>
+                  <EmptyState
+                    title={t(data.locale, 'captureInboxEmptyTitle')}
+                    description={t(data.locale, 'captureInboxEmptyDesc')}
+                    action={
+                      !data.hasNotificationAccess ? (
+                        <Button
+                          label={t(data.locale, 'authCapturePromptCta')}
+                          variant="primary"
+                          testID="open-access-settings-btn"
+                          onPress={() => onNavigate({ name: 'captureOnboarding' })}
+                        />
+                      ) : undefined
+                    }
+                    testID="empty-inbox-text"
+                  />
+                </Card>
+              ) : (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  snapToInterval={captureCardWidth + gap}
+                  decelerationRate="fast"
+                  contentContainerStyle={[styles.carousel, { gap }]}
+                  onMomentumScrollEnd={(e) =>
+                    setCardIndex(Math.round(e.nativeEvent.contentOffset.x / (captureCardWidth + gap)))
                   }
-                  testID="empty-inbox-text"
+                >
+                  {activeCaptures.map((item, idx) => {
+                    const suggestion = suggestForMerchant(item.merchant, data.merchantRules);
+                    const match = suggestion
+                      ? categoryFromLabel(suggestion.suggestedCategory, item.merchant)
+                      : detectCategory(item.merchant);
+                    const cat = catColors(match);
+                    const isFocused = focusedCaptureId === item.id;
+                    const leaving = leavingId === item.id;
+                    return (
+                      <Animated.View
+                        key={item.id}
+                        testID={`capture-card-${idx}`}
+                        style={[
+                          styles.captureCard,
+                          {
+                            width: captureCardWidth,
+                            backgroundColor: cat.container,
+                            borderColor: isFocused ? colors.primary : withAlpha(cat.fill, 0.4),
+                          },
+                          leaving
+                            ? {
+                                opacity: leaveAnim,
+                                transform: [{ scale: leaveAnim.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }],
+                              }
+                            : null,
+                        ]}
+                      >
+                        <View style={styles.cardTop}>
+                          <View style={[styles.sourcePill, { backgroundColor: withAlpha(colors.background, 0.5) }]}>
+                            <Icon name="notifications-none" size={14} color={cat.onContainer} />
+                            <Text style={[type.labelSm, { color: cat.onContainer }]} numberOfLines={1}>
+                              {`${sourceLabel(item.sourcePackage)} • ${agoLabel(item.createdAtMs)}`}
+                            </Text>
+                          </View>
+                          <View style={[styles.catPill, { backgroundColor: withAlpha(cat.fill, 0.2) }]}>
+                            <Text style={[type.labelSm, { color: cat.onContainer }]} numberOfLines={1}>
+                              {match.category.label}
+                            </Text>
+                          </View>
+                        </View>
+                        <View style={[styles.rule, { backgroundColor: withAlpha(cat.fill, 0.3) }]} />
+                        <View style={styles.cardMain}>
+                          <CategoryTile match={match} size={48} />
+                          <View style={styles.flex}>
+                            <Text style={[type.headlineSm, { color: colors.text }]} numberOfLines={2} testID={`capture-merchant-${idx}`}>
+                              {item.merchant}
+                            </Text>
+                            <Text style={[type.bodySm, { color: cat.onContainer }]} numberOfLines={2} testID={`capture-decision-${idx}`}>
+                              {item.needsDetails ? `${t(data.locale, 'needsDetailsBadge')} • ` : ''}
+                              {match.sub.label} • Auto-detected
+                            </Text>
+                            {suggestion ? (
+                              <Text style={[type.labelSm, { color: cat.onContainer }]} numberOfLines={1} testID={`capture-suggestion-${idx}`}>
+                                {`${t(data.locale, 'suggestedLabel')}: ${suggestion.suggestedDecision} • ${suggestion.suggestedCategory}`}
+                              </Text>
+                            ) : null}
+                          </View>
+                          <View style={[styles.amountChip, { backgroundColor: withAlpha(colors.text, 0.1), borderColor: withAlpha(colors.text, 0.2) }]}>
+                            <Text style={[type.titleMd, { color: colors.text }]} testID={`capture-amount-${idx}`}>
+                              {money(item.amountMinor, item.currency)}
+                            </Text>
+                          </View>
+                        </View>
+                        <View style={[styles.rule, { backgroundColor: withAlpha(cat.fill, 0.3) }]} />
+                        <View style={styles.actionsRow}>
+                          <Pressable
+                            accessibilityRole="button"
+                            disabled={sampleMode}
+                            onPress={() => decide(item, () => onCapturePersonal(item))}
+                            style={[styles.capBtn, { backgroundColor: colors.pending }]}
+                            testID={`action-personal-${idx}`}
+                          >
+                            <Text style={[type.labelLg, { color: colors.onPending }]}>{t(data.locale, 'personalBtn')}</Text>
+                          </Pressable>
+                          <Pressable
+                            accessibilityRole="button"
+                            disabled={sampleMode}
+                            onPress={() => setSplitTargetCapture(item)}
+                            style={[styles.capBtn, { backgroundColor: colors.primary }]}
+                            testID={`action-share-${idx}`}
+                          >
+                            <Text style={[type.labelLg, { color: colors.onPrimary }]}>{t(data.locale, 'homeSplitBtn')}</Text>
+                          </Pressable>
+                          <Pressable
+                            accessibilityRole="button"
+                            disabled={sampleMode}
+                            onPress={() => decide(item, () => onCaptureIgnore(item.id))}
+                            style={[styles.capBtn, { backgroundColor: colors.error }]}
+                            testID={`action-ignore-${idx}`}
+                          >
+                            <Text style={[type.labelLg, { color: colors.onError }]}>{t(data.locale, 'ignoreBtn')}</Text>
+                          </Pressable>
+                        </View>
+                      </Animated.View>
+                    );
+                  })}
+                </ScrollView>
+              )}
+            </View>
+
+            <View style={styles.activityHead}>
+              <Text style={[type.headlineLg, styles.flex, { color: colors.text }]}>{t(data.locale, 'homeRecentActivityTitle')}</Text>
+              {recentExpenses.length > 0 ? (
+                <View style={[styles.pillBadge, { backgroundColor: colors.primaryContainer, borderColor: withAlpha(colors.primary, 0.4) }]}>
+                  <Text style={[type.labelLg, { color: colors.onPrimaryContainer }]}>{recentExpenses.length}</Text>
+                </View>
+              ) : null}
+            </View>
+
+            {recentExpenses.length === 0 ? (
+              <Card style={styles.marginX}>
+                <EmptyState
+                  title={t(data.locale, 'homeEmptyActivityTitle')}
+                  description={t(data.locale, 'homeEmptyActivityDesc')}
+                  testID="home-empty-activity"
                 />
               </Card>
             ) : (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.carousel}
-              >
-                {activeCaptures.map((item, idx) => {
-                  const suggestion = suggestForMerchant(item.merchant, data.merchantRules);
-                  const isFocused = focusedCaptureId === item.id;
+              <View style={styles.activityList} testID="home-activity-card">
+                {recentExpenses.map((resolved, idx) => {
+                  const entry = resolved.effectiveEntry;
+                  const paidByMe = entry.payers
+                    .filter((p) => p.participantId === data.currentUserId)
+                    .reduce((acc, p) => acc + p.paidMinor, 0);
+                  const myShare = entry.splits
+                    .filter((s) => s.participantId === data.currentUserId)
+                    .reduce((acc, s) => acc + s.shareMinor, 0);
+                  const netEntry = paidByMe - myShare;
+                  const rowColor = netEntry > 0 ? colors.owed : netEntry < 0 ? colors.owe : colors.textMuted;
+                  const scope = entry.groupId
+                    ? data.groups.find((g) => g.id === entry.groupId)?.name ?? 'Group'
+                    : entry.friendLinkId
+                    ? data.friends.find((f) => f.id === entry.friendLinkId)?.displayName ?? 'Friend'
+                    : 'Direct';
+                  const payerNote = paidByMe > 0 ? 'You paid' : `Split ${entry.splitType ?? 'equal'}`;
+                  const match = categoryFromLabel(entry.category, entry.description);
                   return (
-                    <View
-                      key={item.id}
-                      testID={`capture-card-${idx}`}
-                      style={[
-                        styles.captureCard,
-                        {
-                          width: captureCardWidth,
-                          backgroundColor: colors.surface,
-                          borderColor: isFocused ? colors.primary : colors.warning,
-                        },
-                      ]}
+                    <Pressable
+                      key={resolved.rootId}
+                      accessibilityRole="button"
+                      disabled={sampleMode}
+                      onPress={() => onNavigate({ name: 'expenseDetail', rootEntryId: resolved.rootId })}
+                      style={[styles.activityRow, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}
+                      testID={`home-activity-item-${idx}`}
                     >
-                      <View style={styles.cardTop}>
-                        <Initials label={item.merchant} />
-                        <View style={styles.captureHeadCopy}>
-                          <View style={styles.merchantRow}>
-                            <Text
-                              style={[styles.merchant, styles.shrink, { color: colors.text }]}
-                              numberOfLines={1}
-                              testID={`capture-merchant-${idx}`}
-                            >
-                              {item.merchant}
-                            </Text>
-                            <Text style={[styles.counter, { color: colors.textMuted }]}>
-                              {idx + 1}/{activeCaptures.length}
-                            </Text>
-                          </View>
-                          <Text
-                            style={[styles.statusText, { color: colors.warning }]}
-                            numberOfLines={2}
-                            testID={`capture-decision-${idx}`}
-                          >
-                            {item.needsDetails ? `${t(data.locale, 'needsDetailsBadge')} • ` : ''}
-                            Status: {item.status} | Decision: {item.decision}
-                          </Text>
-                        </View>
-                        <Amount
-                          amountMinor={item.amountMinor}
-                          currency={item.currency}
-                          direction="neutral"
-                          size="body"
-                          align="end"
-                          smallCurrency
-                          testID={`capture-amount-${idx}`}
-                        />
-                      </View>
-
-                      <View style={[styles.suggestionPill, { borderColor: colors.warning, backgroundColor: colors.warningSoft }]}>
-                        <Text
-                          style={[styles.suggestionText, { color: colors.warning }]}
-                          numberOfLines={1}
-                          testID={suggestion ? `capture-suggestion-${idx}` : undefined}
-                        >
-                          {suggestion
-                            ? `${t(data.locale, 'suggestedLabel')}: ${suggestion.suggestedDecision} • ${suggestion.suggestedCategory}`
-                            : 'Tap Split or Personal'}
+                      <CategoryTile match={match} size={48} />
+                      <View style={styles.flex}>
+                        <Text style={[type.titleMd, { color: colors.text }]} numberOfLines={2}>
+                          {entry.description}
+                        </Text>
+                        <Text style={[type.bodyMd, { color: colors.textMuted }]} numberOfLines={1}>
+                          {`${scope} • ${payerNote}${resolved.isDisputed ? ' • Disputed' : ''}`}
                         </Text>
                       </View>
-
-                      <View style={styles.actionsRow}>
-                        <Pressable
-                          accessibilityRole="button"
-                          disabled={sampleMode}
-                          onPress={() => onCapturePersonal(item)}
-                          style={[styles.capBtn, { borderColor: colors.primaryFill }]}
-                          testID={`action-personal-${idx}`}
-                        >
-                          <Text style={[styles.capBtnText, { color: colors.primaryFill }]}>{t(data.locale, 'personalBtn')}</Text>
-                        </Pressable>
-                        <Pressable
-                          accessibilityRole="button"
-                          disabled={sampleMode}
-                          onPress={() => setSplitTargetCapture(item)}
-                          style={[styles.capBtn, { backgroundColor: colors.primaryFill, borderColor: colors.primaryFill }]}
-                          testID={`action-share-${idx}`}
-                        >
-                          <Text style={[styles.capBtnText, { color: colors.onPrimary }]}>{t(data.locale, 'homeSplitBtn')}</Text>
-                        </Pressable>
-                        <Pressable
-                          accessibilityRole="button"
-                          disabled={sampleMode}
-                          onPress={() => onCaptureIgnore(item.id)}
-                          style={styles.capIgnore}
-                          testID={`action-ignore-${idx}`}
-                        >
-                          <Text style={[styles.capBtnText, { color: colors.textMuted }]}>{t(data.locale, 'ignoreBtn')}</Text>
-                        </Pressable>
-                      </View>
-                    </View>
+                      <Text style={[type.titleMd, { color: rowColor }]}>
+                        {netEntry === 0
+                          ? money(entry.amountMinor, entry.currency)
+                          : formatMoney(netEntry, entry.currency, 'auto').replace(' ', '')}
+                      </Text>
+                    </Pressable>
                   );
                 })}
-              </ScrollView>
+              </View>
             )}
-          </View>
+          </>
+        )}
 
-          <View style={styles.activityHead}>
-            <Text style={[styles.sectionTitle, styles.flex, { color: colors.text }]}>
-              {t(data.locale, 'homeRecentActivityTitle')}
-            </Text>
-            {recentExpenses.length > 0 ? (
-              <View style={[styles.roundBadge, { backgroundColor: colors.primarySoft }]}>
-                <Text style={[styles.roundBadgeText, { color: colors.primaryFill }]}>{recentExpenses.length}</Text>
+        {showDeveloperTools ? (
+          <Card style={styles.marginX} testID="home-debug-card">
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setDebugOpen((prev) => !prev)}
+              testID="home-debug-toggle-header"
+              style={styles.debugHeaderBtn}
+            >
+              <Text style={[type.bodySm, { color: colors.textMuted }]}>{t(data.locale, 'homeDebugExpandLabel')}</Text>
+              <Icon name={debugOpen ? 'expand-less' : 'expand-more'} size={18} color={colors.textMuted} />
+            </Pressable>
+            {debugOpen ? (
+              <View style={styles.debugBody}>
+                <Toggle label={t(data.locale, 'homeDebugSampleToggle')} value={sampleMode} testID="home-debug-sample-toggle" onValueChange={setSampleMode} />
+                <Toggle label={t(data.locale, 'homeDebugLoadingToggle')} value={simulateLoading} testID="home-debug-loading-toggle" onValueChange={setSimulateLoading} />
+                <Toggle label={t(data.locale, 'homeDebugErrorToggle')} value={simulateError} testID="home-debug-error-toggle" onValueChange={setSimulateError} />
+                <Toggle label={t(data.locale, 'authOfflinePreviewToggle')} value={simulateOffline} testID="home-debug-offline-toggle" onValueChange={setSimulateOffline} />
+                <Toggle
+                  label={`Debug Shell Allowlist: ${data.testPkgAllowed ? 'ON' : 'OFF'}`}
+                  value={data.testPkgAllowed}
+                  testID="toggle-debug-allowlist-btn"
+                  onValueChange={onToggleTestPkg}
+                />
+                <View style={styles.ctaRow}>
+                  <Chip label="Design Playground" tone="secondary" testID="open-playground-btn" onPress={() => onNavigate({ name: 'playground' })} />
+                </View>
               </View>
             ) : null}
-          </View>
+          </Card>
+        ) : null}
+      </ScrollView>
 
-          {recentExpenses.length === 0 ? (
-            <Card>
-              <EmptyState
-                title={t(data.locale, 'homeEmptyActivityTitle')}
-                description={t(data.locale, 'homeEmptyActivityDesc')}
-                testID="home-empty-activity"
-              />
-            </Card>
+      {alertBanner ? (
+        <Animated.View
+          style={[
+            styles.alertBanner,
+            { backgroundColor: colors.surfaceHigh, borderColor: colors.glassBorder, transform: [{ translateY: bannerY }] },
+          ]}
+        >
+          <Pressable accessibilityRole="button" onPress={acceptAlert} testID="home-alert-banner" style={styles.alertRow}>
+            <View style={[styles.alertIcon, { backgroundColor: colors.primary }]}>
+              <Icon name="notifications-none" size={18} color={colors.onPrimary} />
+            </View>
+            <View style={styles.flex}>
+              <Text style={[type.labelSm, { color: colors.textMuted }]}>Google Wallet • now</Text>
+              <Text style={[type.titleMd, { color: colors.text }]} numberOfLines={2}>
+                {`Paid ${money(alertBanner.amountMinor, alertBanner.currency)} at ${alertBanner.merchant}. Tap to split`}
+              </Text>
+            </View>
+          </Pressable>
+        </Animated.View>
+      ) : null}
+
+      {toast ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.toast, { backgroundColor: colors.surfaceHigh, borderColor: colors.border, opacity: toastOpacity }]}
+        >
+          <Text style={[type.labelLg, { color: colors.text }]}>{toast}</Text>
+        </Animated.View>
+      ) : null}
+
+      <View style={styles.fabWrap} pointerEvents="box-none">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t(data.locale, 'quickAddBtn')}
+          testID="home-fab-btn"
+          onPress={() => toggleQuickAdd(!quickAddOpen)}
+          style={[styles.fab, { backgroundColor: colors.primary }]}
+        >
+          <Animated.View
+            style={{ transform: [{ rotate: fabSpin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '45deg'] }) }] }}
+          >
+            <Icon name="add" size={30} color={colors.onPrimary} />
+          </Animated.View>
+        </Pressable>
+      </View>
+
+      <BottomSheet
+        visible={currencyOpen}
+        title="Display currency"
+        subtitle="Applies to balances and activity"
+        onClose={() => setCurrencyOpen(false)}
+        testID="home-currency-sheet"
+      >
+        <View style={styles.currencyGrid}>
+          {CURRENCY_OPTIONS.map((c) => {
+            const active = c.code === data.homeCurrency;
+            return (
+              <Pressable
+                key={c.code}
+                accessibilityRole="button"
+                onPress={() => {
+                  setCurrencyOpen(false);
+                  if (!active) onChangeHomeCurrency(c.code);
+                }}
+                testID={`home-currency-${c.code}`}
+                style={[
+                  styles.currencyTile,
+                  {
+                    backgroundColor: active ? colors.primaryContainer : colors.surfaceLow,
+                    borderColor: active ? colors.primary : colors.border,
+                  },
+                ]}
+              >
+                <Text style={[type.titleMd, { color: active ? colors.primary : colors.textMuted, minWidth: 26 }]}>{c.symbol}</Text>
+                <View style={styles.flex}>
+                  <Text style={[type.titleMd, { color: active ? colors.onPrimaryContainer : colors.text }]}>{c.code}</Text>
+                  <Text style={[type.bodySm, { color: active ? colors.onPrimaryContainer : colors.textMuted }]} numberOfLines={1}>
+                    {c.label}
+                  </Text>
+                </View>
+                {active ? <Icon name="check-circle" size={20} color={colors.primary} /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      </BottomSheet>
+
+      <BottomSheet
+        visible={trashOpen}
+        title="Trash bin"
+        subtitle={`${trashed.length} item${trashed.length === 1 ? '' : 's'} ignored`}
+        onClose={() => setTrashOpen(false)}
+        testID="home-trash-sheet"
+      >
+        <View style={styles.trashBody}>
+          <View style={[styles.infoLine, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}>
+            <Icon name="info-outline" size={18} color={colors.textMuted} />
+            <Text style={[type.bodySm, styles.flex, { color: colors.textMuted }]}>
+              Restore sends an expense back to your Item box queue.
+            </Text>
+            {trashed.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setHiddenTrashIds((prev) => [...prev, ...trashed.map((c) => c.id)]);
+                  showToast('Trash cleared on this device');
+                }}
+                testID="home-trash-clear-all"
+                style={[styles.clearAll, { borderColor: withAlpha(colors.owe, 0.4), backgroundColor: colors.oweContainer }]}
+              >
+                <Text style={[type.labelLg, { color: colors.owe }]}>Clear all</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          {trashed.length === 0 ? (
+            <Text style={[type.bodyMd, { color: colors.textMuted, textAlign: 'center' }]} testID="home-trash-empty">
+              Trash is empty.
+            </Text>
           ) : (
-            <View style={styles.activityList} testID="home-activity-card">
-              {recentExpenses.map((resolved, idx) => {
-                const entry = resolved.effectiveEntry;
-                const paidByMe = entry.payers
-                  .filter((p) => p.participantId === data.currentUserId)
-                  .reduce((acc, p) => acc + p.paidMinor, 0);
-                const myShare = entry.splits
-                  .filter((s) => s.participantId === data.currentUserId)
-                  .reduce((acc, s) => acc + s.shareMinor, 0);
-                const netEntry = paidByMe - myShare;
-                const rowDirection = netEntry > 0 ? 'owed' : netEntry < 0 ? 'owe' : 'neutral';
-                const rowColor = netEntry > 0 ? colors.positive : netEntry < 0 ? colors.negative : colors.textMuted;
-                const rowLabel =
-                  netEntry > 0
-                    ? t(data.locale, 'homeYouLentLabel')
-                    : netEntry < 0
-                    ? t(data.locale, 'homeYouBorrowedLabel')
-                    : t(data.locale, 'homeNotInvolvedLabel');
-                const scope = entry.groupId
-                  ? data.groups.find((g) => g.id === entry.groupId)?.name ?? 'Group'
-                  : entry.friendLinkId
-                  ? data.friends.find((f) => f.id === entry.friendLinkId)?.displayName ?? 'Friend'
-                  : 'Direct';
+            <ScrollView style={styles.trashList} nestedScrollEnabled>
+              {trashed.map((c, idx) => {
+                const match = detectCategory(c.merchant);
+                const cat = catColors(match);
                 return (
-                  <Pressable
-                    key={resolved.rootId}
-                    accessibilityRole="button"
-                    disabled={sampleMode}
-                    onPress={() => onNavigate({ name: 'expenseDetail', rootEntryId: resolved.rootId })}
-                    style={[styles.activityRow, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                    testID={`home-activity-item-${idx}`}
+                  <View
+                    key={c.id}
+                    style={[styles.trashRow, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}
+                    testID={`home-trash-item-${idx}`}
                   >
-                    <Initials label={entry.description} />
-                    <View style={styles.flex}>
-                      <Text style={[styles.merchant, { color: colors.text }]} numberOfLines={1}>
-                        {entry.description}
-                      </Text>
-                      <Text style={[styles.caption, { color: colors.textMuted }]} numberOfLines={1}>
-                        {scope} • Split: {entry.splitType ?? 'equal'}
-                        {resolved.isDisputed ? ' • Disputed' : ''}
-                      </Text>
+                    <View style={styles.cardMain}>
+                      <CategoryTile match={match} size={48} />
+                      <View style={styles.flex}>
+                        <Text style={[type.titleMd, { color: colors.text }]} numberOfLines={1}>
+                          {c.merchant}
+                        </Text>
+                        <View style={styles.trashMeta}>
+                          <View style={[styles.catPill, { backgroundColor: withAlpha(cat.fill, 0.2) }]}>
+                            <Text style={[type.labelSm, { color: cat.onContainer }]}>{match.category.label}</Text>
+                          </View>
+                          <Text style={[type.bodySm, { color: colors.textMuted }]} numberOfLines={1}>
+                            {sourceLabel(c.sourcePackage)}
+                          </Text>
+                        </View>
+                      </View>
+                      <View style={[styles.amountChip, { backgroundColor: colors.surfaceHigh, borderColor: colors.border }]}>
+                        <Text style={[type.titleMd, { color: colors.text }]}>{money(c.amountMinor, c.currency)}</Text>
+                      </View>
                     </View>
-                    <View style={styles.activityRight}>
-                      <Amount
-                        amountMinor={Math.abs(netEntry !== 0 ? netEntry : entry.amountMinor)}
-                        currency={entry.currency}
-                        direction={rowDirection}
-                        size="body"
-                        align="end"
-                        smallCurrency
-                      />
-                      <Text style={[styles.activityLabel, { color: rowColor }]}>{rowLabel}</Text>
+                    <View style={styles.actionsRow}>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => {
+                          onCaptureRestore(c.id);
+                          showToast('Restored to Item box');
+                        }}
+                        style={[styles.capBtn, { backgroundColor: colors.primary }]}
+                        testID={`home-trash-restore-${idx}`}
+                      >
+                        <Icon name="restore-from-trash" size={18} color={colors.onPrimary} />
+                        <Text style={[type.labelLg, { color: colors.onPrimary }]}>Restore</Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => setHiddenTrashIds((prev) => [...prev, c.id])}
+                        style={[styles.capBtn, { backgroundColor: colors.error }]}
+                        testID={`home-trash-delete-${idx}`}
+                      >
+                        <Icon name="delete-forever" size={18} color={colors.onError} />
+                        <Text style={[type.labelLg, { color: colors.onError }]}>Delete</Text>
+                      </Pressable>
                     </View>
-                  </Pressable>
+                  </View>
                 );
               })}
-            </View>
+            </ScrollView>
           )}
-        </>
-      )}
-
-      {showDeveloperTools ? (
-        <Card style={styles.debugCard} testID="home-debug-card">
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setDebugOpen((prev) => !prev)}
-            testID="home-debug-toggle-header"
-            style={styles.debugHeaderBtn}
-          >
-            <Text style={[styles.caption, { color: colors.textMuted }]}>
-              {t(data.locale, 'homeDebugExpandLabel')}
-            </Text>
-            {debugOpen ? (
-              <ChevronUp color={colors.textMuted} size={18} />
-            ) : (
-              <ChevronDown color={colors.textMuted} size={18} />
-            )}
-          </Pressable>
-          {debugOpen ? (
-            <View style={styles.debugBody}>
-              <Toggle
-                label={t(data.locale, 'homeDebugSampleToggle')}
-                value={sampleMode}
-                testID="home-debug-sample-toggle"
-                onValueChange={setSampleMode}
-              />
-              <Toggle
-                label={t(data.locale, 'homeDebugLoadingToggle')}
-                value={simulateLoading}
-                testID="home-debug-loading-toggle"
-                onValueChange={setSimulateLoading}
-              />
-              <Toggle
-                label={t(data.locale, 'homeDebugErrorToggle')}
-                value={simulateError}
-                testID="home-debug-error-toggle"
-                onValueChange={setSimulateError}
-              />
-              <Toggle
-                label={t(data.locale, 'authOfflinePreviewToggle')}
-                value={simulateOffline}
-                testID="home-debug-offline-toggle"
-                onValueChange={setSimulateOffline}
-              />
-              <Toggle
-                label={`Debug Shell Allowlist: ${data.testPkgAllowed ? 'ON' : 'OFF'}`}
-                value={data.testPkgAllowed}
-                testID="toggle-debug-allowlist-btn"
-                onValueChange={onToggleTestPkg}
-              />
-              <View style={styles.ctaRow}>
-                <Chip
-                  label="Design Playground"
-                  tone="secondary"
-                  testID="open-playground-btn"
-                  onPress={() => onNavigate({ name: 'playground' })}
-                />
-              </View>
-            </View>
-          ) : null}
-        </Card>
-      ) : null}
+        </View>
+      </BottomSheet>
 
       <BottomSheet
         visible={splitTargetCapture !== null}
@@ -783,8 +1003,13 @@ export function HomeScreen({
         {splitTargetCapture ? (() => {
           const cap = splitTargetCapture;
           const suggestion = suggestForMerchant(cap.merchant, data.merchantRules);
+          const match = suggestion
+            ? categoryFromLabel(suggestion.suggestedCategory, cap.merchant)
+            : detectCategory(cap.merchant);
+          const cat = catColors(match);
           // One-tap splits save at rate 1.0, so a foreign-currency capture goes to the full screen.
-          const oneTap = cap.currency === data.homeCurrency && cap.merchant !== 'Needs details';
+          const oneTap =
+            cap.currency === data.homeCurrency && cap.merchant !== 'Needs details' && !cap.id.startsWith(SIM_PREFIX);
           const groups = data.groups.filter((g) => !g.archivedAt);
           const quickSplit = async (target: { groupId?: string; friendId?: string }) => {
             const ids = [data.currentUserId];
@@ -814,163 +1039,150 @@ export function HomeScreen({
                 payers: [{ participantId: data.currentUserId, paidMinor: cap.amountMinor }],
                 splits: splitEqual(cap.amountMinor, ids),
                 description: cap.merchant,
-                category: suggestion?.suggestedCategory ?? 'General',
+                category: suggestion?.suggestedCategory ?? match.category.label,
                 version: 1,
                 createdAtMs: Date.now(),
               },
               cap.id
             );
           };
-          const Tile = ({ label, sub, onPress, testID }: { label: string; sub: string; onPress: () => void; testID: string }) => (
+          const Tile = ({ label, icon, onPress, testID }: { label: string; icon: IconName; onPress: () => void; testID: string }) => (
             <Pressable
               accessibilityRole="button"
               onPress={onPress}
-              style={[styles.routeTile, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
+              style={[styles.routeTile, { backgroundColor: withAlpha(colors.background, 0.6), borderColor: withAlpha(cat.fill, 0.3) }]}
               testID={testID}
             >
-              <Initials label={label} size={32} />
-              <View style={styles.flex}>
-                <Text style={[styles.merchant, { color: colors.text }]} numberOfLines={1}>
-                  {label}
-                </Text>
-                <Text style={[styles.caption, { color: colors.textMuted }]} numberOfLines={1}>
-                  {sub}
-                </Text>
-              </View>
+              <Icon name={icon} size={22} color={colors.primary} />
+              <Text style={[type.titleMd, { color: colors.text }]} numberOfLines={1}>
+                {label}
+              </Text>
+              <Text style={[type.bodySm, { color: colors.textMuted }]}>Equal</Text>
             </Pressable>
           );
+          const topGroups = groups.slice(0, 3);
           return (
-            <View style={styles.routeBody}>
-              <View style={styles.routeHead}>
-                <Text style={[styles.caption, styles.flex, { color: colors.textMuted }]}>
-                  One-tap equal split or custom breakdown
-                </Text>
+            <View style={[styles.routeBody, { backgroundColor: cat.container, borderColor: withAlpha(cat.fill, 0.4) }]}>
+              <View style={styles.cardMain}>
+                <CategoryTile match={match} size={56} />
+                <View style={styles.flex}>
+                  <Text style={[type.headlineSm, { color: colors.text }]} numberOfLines={1}>
+                    {cap.merchant}
+                  </Text>
+                  <Text style={[type.bodySm, { color: cat.onContainer }]}>{`${match.category.label} • ${match.sub.label}`}</Text>
+                </View>
+                <View style={[styles.amountChip, { backgroundColor: withAlpha(colors.background, 0.6), borderColor: withAlpha(cat.fill, 0.3) }]}>
+                  <Text style={[type.titleMd, { color: colors.text }]}>{money(cap.amountMinor, cap.currency)}</Text>
+                </View>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Close"
                   onPress={() => setSplitTargetCapture(null)}
-                  style={[styles.closeBtn, { backgroundColor: colors.primarySoft }]}
+                  style={[styles.closeBtn, { backgroundColor: withAlpha(colors.background, 0.6) }]}
                   testID="home-split-close-btn"
                 >
-                  <X color={colors.primaryFill} size={16} />
+                  <Icon name="close" size={18} color={colors.text} />
                 </Pressable>
               </View>
-              <View style={[styles.routeMerchant, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
-                <Initials label={cap.merchant} />
-                <View style={styles.flex}>
-                  <Text style={[styles.merchant, { color: colors.text }]} numberOfLines={1}>
-                    {cap.merchant}
-                  </Text>
-                  <Text style={[styles.caption, { color: colors.textMuted }]}>
-                    {suggestion?.suggestedCategory ?? 'General'}
-                  </Text>
-                </View>
-                <Amount amountMinor={cap.amountMinor} currency={cap.currency} size="title" align="end" smallCurrency color={colors.primaryFill} />
-              </View>
+              <View style={[styles.rule, { backgroundColor: withAlpha(cat.fill, 0.3) }]} />
 
-              {oneTap && groups.length > 0 ? (
+              {oneTap && (groups.length > 0 || data.friends.length > 0) ? (
                 <>
-                  <Text style={[styles.routeLabel, { color: colors.textMuted }]}>Groups (split equally)</Text>
+                  <View style={styles.routeLabelRow}>
+                    <Text style={[type.labelLg, { color: cat.onContainer }]}>One-tap equal split</Text>
+                    <Text style={[type.labelLg, { color: colors.textMuted }]}>Most used groups</Text>
+                  </View>
                   <View style={styles.routeGrid}>
-                    {groups.map((g, idx) => (
-                      <Tile
-                        key={g.id}
-                        label={g.name}
-                        sub={`${data.groupMembers.filter((m) => m.groupId === g.id).length} members`}
-                        onPress={() => void quickSplit({ groupId: g.id })}
-                        testID={`home-route-group-${idx}`}
-                      />
+                    {topGroups.map((g, idx) => (
+                      <Tile key={g.id} label={g.name} icon="home" onPress={() => void quickSplit({ groupId: g.id })} testID={`home-route-group-${idx}`} />
+                    ))}
+                    {data.friends.slice(0, 3 - topGroups.length).map((f, idx) => (
+                      <Tile key={f.id} label={f.displayName} icon="person" onPress={() => void quickSplit({ friendId: f.id })} testID={`home-route-friend-${idx}`} />
                     ))}
                   </View>
                 </>
               ) : null}
 
-              {oneTap && data.friends.length > 0 ? (
-                <>
-                  <Text style={[styles.routeLabel, { color: colors.textMuted }]}>Friends (50/50)</Text>
-                  <View style={styles.routeGrid}>
-                    {data.friends.map((f, idx) => (
-                      <Tile
-                        key={f.id}
-                        label={f.displayName}
-                        sub="1:1 Split"
-                        onPress={() => void quickSplit({ friendId: f.id })}
-                        testID={`home-route-friend-${idx}`}
-                      />
-                    ))}
-                  </View>
-                </>
-              ) : null}
-
-              <Button
-                label="Custom Split (Exact / % / Itemized)"
+              <Pressable
+                accessibilityRole="button"
                 testID="home-split-choice-group"
                 onPress={() => {
                   setSplitTargetCapture(null);
                   onCaptureShare(cap);
                 }}
-              />
-              <View style={styles.routeActions}>
-                <Button
-                  label="Personal Only"
-                  variant="secondary"
-                  style={styles.flex}
+                style={[styles.customBtn, { backgroundColor: colors.primary }]}
+              >
+                <Icon name="tune" size={20} color={colors.onPrimary} />
+                <Text style={[type.titleMd, { color: colors.onPrimary }]}>Custom Split (Exact / % / Itemized)</Text>
+              </Pressable>
+              <View style={styles.actionsRow}>
+                <Pressable
+                  accessibilityRole="button"
                   testID="home-split-choice-personal"
                   onPress={() => {
                     setSplitTargetCapture(null);
-                    onCapturePersonal(cap);
+                    decide(cap, () => onCapturePersonal(cap));
                   }}
-                />
-                <Button
-                  label="Review Later"
-                  variant="ghost"
-                  style={styles.flex}
+                  style={[styles.capBtn, styles.outlineBtn, { backgroundColor: withAlpha(colors.background, 0.6), borderColor: withAlpha(cat.fill, 0.3) }]}
+                >
+                  <Text style={[type.labelLg, { color: colors.text }]}>Personal Only</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
                   testID="home-split-choice-later"
                   onPress={() => setSplitTargetCapture(null)}
-                />
+                  style={[styles.capBtn, styles.outlineBtn, { backgroundColor: withAlpha(colors.background, 0.6), borderColor: withAlpha(cat.fill, 0.3) }]}
+                >
+                  <Text style={[type.labelLg, { color: colors.text }]}>Review Later</Text>
+                </Pressable>
               </View>
             </View>
           );
         })() : null}
       </BottomSheet>
-    </ScrollView>
-
-      <View style={styles.fabWrap} pointerEvents="box-none">
-        <FloatingActionButton
-          icon={<Plus color={colors.onPrimary} size={26} />}
-          accessibilityLabel={t(data.locale, 'quickAddBtn')}
-          testID="home-fab-btn"
-          onPress={() => setQuickAddOpen(true)}
-        />
-      </View>
 
       <BottomSheet
         visible={quickAddOpen}
         title={t(data.locale, 'quickAddBtn')}
-        onClose={() => setQuickAddOpen(false)}
+        subtitle="Choose how to log an expense"
+        onClose={() => toggleQuickAdd(false)}
         testID="home-quick-add-sheet"
       >
-        <View style={styles.debugBody}>
-          <Button
-            label={t(data.locale, 'quickAddBtn')}
-            variant="primary"
-            icon={<Users color={colors.onPrimary} size={18} />}
+        <View style={styles.quickRow}>
+          <Pressable
+            accessibilityRole="button"
             testID="quick-add-expense-btn"
             onPress={() => {
-              setQuickAddOpen(false);
+              toggleQuickAdd(false);
               onNavigate({ name: 'addExpense' });
             }}
-          />
-          <Button
-            label={t(data.locale, 'scanReceiptPhotoBtn')}
-            variant="secondary"
-            icon={<Camera color={colors.secondary} size={18} />}
+            style={[styles.quickTile, { backgroundColor: colors.primaryContainer, borderColor: withAlpha(colors.primary, 0.4) }]}
+          >
+            <View style={[styles.quickIcon, { backgroundColor: colors.primary }]}>
+              <Icon name="edit-note" size={22} color={colors.onPrimary} />
+            </View>
+            <View style={styles.flex}>
+              <Text style={[type.titleMd, { color: colors.onPrimaryContainer }]}>Add expense</Text>
+              <Text style={[type.bodySm, { color: colors.onPrimaryContainer }]}>Manual</Text>
+            </View>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
             testID="home-receipt-ocr-btn"
             onPress={() => {
-              setQuickAddOpen(false);
+              toggleQuickAdd(false);
               onNavigate({ name: 'captureHealth' });
             }}
-          />
+            style={[styles.quickTile, { backgroundColor: colors.pendingContainer, borderColor: withAlpha(colors.pending, 0.4) }]}
+          >
+            <View style={[styles.quickIcon, { backgroundColor: colors.pending }]}>
+              <Icon name="document-scanner" size={22} color={colors.onPending} />
+            </View>
+            <View style={styles.flex}>
+              <Text style={[type.titleMd, { color: colors.pending }]}>Scan receipt</Text>
+              <Text style={[type.bodySm, { color: colors.pending }]}>Camera</Text>
+            </View>
+          </Pressable>
         </View>
       </BottomSheet>
     </View>
@@ -978,343 +1190,74 @@ export function HomeScreen({
 }
 
 const styles = StyleSheet.create({
-  screenBg: {
-    flex: 1,
-  },
-  container: {
-    paddingHorizontal: tokens.spacing.md + tokens.spacing.xs,
-    paddingTop: tokens.spacing.md,
-    paddingBottom: tokens.spacing.xxl * 3, // clears the floating + button
-    gap: tokens.spacing.lg,
-  },
+  screenBg: { flex: 1 },
+  flex: { flex: 1 },
+  marginX: { marginHorizontal: 20 },
+  caption: { paddingHorizontal: 20 },
+  container: { paddingBottom: 160, gap: tokens.spacing.lg },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: tokens.spacing.sm,
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.sm,
-  },
-  logoTile: {
-    width: 48,
-    height: 48,
-    borderRadius: tokens.radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 6,
-  },
-  logoDot: {
-    position: 'absolute',
-    left: 36,
-    top: 36,
-    width: 14,
-    height: 14,
-    borderRadius: tokens.radius.pill,
-    borderWidth: 2,
-  },
-  logoLetter: {
-    fontSize: tokens.typography.sizes.subtitle,
-    fontWeight: tokens.typography.weights.bold,
-  },
-  welcome: {
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: tokens.typography.weights.medium,
-  },
-  title: {
-    fontSize: tokens.typography.sizes.subtitle,
-    fontWeight: tokens.typography.weights.bold,
-  },
-  statusPill: {
-    minHeight: 36,
-    maxWidth: '60%',
-    borderRadius: tokens.radius.pill,
-    borderWidth: 1,
-    paddingHorizontal: tokens.spacing.md - 2,
-    paddingVertical: tokens.spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.sm,
-  },
-  statusDot: {
-    width: tokens.spacing.sm,
-    height: tokens.spacing.sm,
-    borderRadius: tokens.radius.pill,
-  },
-  statusPillText: {
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: tokens.typography.weights.semibold,
-    flexShrink: 1,
-  },
-  heroCard: {
-    borderRadius: tokens.radius.xl,
-    borderWidth: 1,
-    padding: tokens.spacing.md + tokens.spacing.xs,
-    gap: tokens.spacing.sm + 2,
-  },
-  heroTopRow: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
   },
-  heroLabel: {
-    fontSize: tokens.typography.sizes.caption + 1,
-    fontWeight: tokens.typography.weights.bold,
-  },
-  heroChip: {
-    borderRadius: tokens.radius.pill,
-    borderWidth: 1,
-    paddingHorizontal: tokens.spacing.sm + 2,
-    paddingVertical: 3,
-    overflow: 'hidden',
-    alignSelf: 'flex-start',
-  },
-  heroStatus: {
-    marginTop: tokens.spacing.xs,
-  },
-  frost: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    opacity: 0.4,
-  },
-  heroChipText: {
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: tokens.typography.weights.bold,
-  },
-  tile: {
-    flex: 1,
-    borderRadius: tokens.radius.lg - 4,
-    padding: tokens.spacing.md - 2,
-    gap: tokens.spacing.sm,
-  },
-  tileLabel: {
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: tokens.typography.weights.semibold,
-  },
-  dashedCard: {
-    borderStyle: 'dashed',
-    alignItems: 'center',
-    paddingTop: tokens.spacing.lg,
-  },
-  fabWrap: {
-    position: 'absolute',
-    right: tokens.spacing.md + tokens.spacing.xs,
-    bottom: tokens.spacing.md,
-  },
-  splitSummaryRow: {
-    flexDirection: 'row',
-    marginTop: tokens.spacing.sm,
-    gap: tokens.spacing.sm + tokens.spacing.xs,
-  },
-  splitLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.sm,
-  },
-  splitDot: {
-    width: tokens.spacing.sm,
-    height: tokens.spacing.sm,
-    borderRadius: tokens.radius.pill,
-  },
-  caption: {
-    fontSize: tokens.typography.sizes.caption,
-  },
-  syncRow: {
-    marginTop: tokens.spacing.xs,
-  },
-  sectionHeader: {
-    marginTop: tokens.spacing.xs,
-    gap: tokens.spacing.xs,
-  },
-  sectionTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: tokens.spacing.sm,
-  },
-  sectionTitle: {
-    fontSize: tokens.typography.sizes.subtitle,
-    fontWeight: tokens.typography.weights.bold,
-  },
-  countBadge: {
-    borderRadius: tokens.radius.pill,
-    borderWidth: 1,
-    paddingHorizontal: tokens.spacing.sm,
-    paddingVertical: tokens.spacing.xs,
-  },
-  countBadgeText: {
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: tokens.typography.weights.bold,
-  },
-  carousel: {
-    gap: tokens.spacing.sm,
-  },
-  captureCard: {
-    gap: tokens.spacing.sm + tokens.spacing.xs,
-    borderWidth: 1,
-    borderRadius: tokens.radius.xl,
-    padding: tokens.spacing.md,
-  },
-  merchantRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: tokens.spacing.xs + 2,
-  },
-  counter: {
-    fontSize: tokens.typography.sizes.caption - 1,
-    fontWeight: tokens.typography.weights.semibold,
-  },
-  statusText: {
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: tokens.typography.weights.semibold,
-  },
-  shrink: { flexShrink: 1 },
-  flex: { flex: 1 },
-  initials: {
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  initialsText: {
-    fontSize: tokens.typography.sizes.caption + 1,
-    fontWeight: tokens.typography.weights.bold,
-  },
-  capBtn: {
-    flex: 1,
-    minHeight: 38,
-    borderWidth: 1,
-    borderRadius: tokens.radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  capIgnore: {
-    minHeight: 38,
-    paddingHorizontal: tokens.spacing.sm + tokens.spacing.xs,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  capBtnText: {
-    fontSize: tokens.typography.sizes.body - 1,
-    fontWeight: tokens.typography.weights.bold,
-  },
-  activityHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.sm,
-    marginTop: tokens.spacing.sm,
-  },
-  roundBadge: {
-    minWidth: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: tokens.spacing.xs + 2,
-  },
-  roundBadgeText: {
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: tokens.typography.weights.bold,
-  },
-  activityList: { gap: tokens.spacing.sm },
-  activityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.sm + tokens.spacing.xs,
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: tokens.spacing.sm + tokens.spacing.xs,
-    borderWidth: 1,
-    borderRadius: tokens.radius.lg,
-  },
-  activityRight: { alignItems: 'flex-end' },
-  activityLabel: {
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: tokens.typography.weights.semibold,
-  },
-  routeBody: { gap: tokens.spacing.sm + tokens.spacing.xs },
-  routeHead: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  logoTile: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  logoDot: { position: 'absolute', right: -3, bottom: -3, width: 14, height: 14, borderRadius: 7, borderWidth: 2 },
+  statusPill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, height: 40, borderRadius: 20 },
+  statusDot: { width: 8, height: 8, borderRadius: 4 },
+  heroCard: { marginHorizontal: 20, borderRadius: tokens.radius.hero, padding: 16, gap: 12 },
+  heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 },
+  heroChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 32, borderRadius: 16 },
+  heroStatus: { alignSelf: 'flex-start' },
+  splitSummaryRow: { flexDirection: 'row', gap: 12, marginTop: 4 },
+  tile: { flex: 1, borderRadius: 20, padding: 14, gap: 8 },
+  splitLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  splitDot: { width: 8, height: 8, borderRadius: 4 },
+  syncRow: { marginTop: 4 },
+  boxHeader: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, paddingHorizontal: 20 },
+  pillBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, height: 32, borderRadius: 16, borderWidth: 1 },
+  carousel: { paddingHorizontal: 20 },
+  captureCard: { borderRadius: tokens.radius.hero, borderWidth: 1, padding: 16, gap: 12 },
+  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  sourcePill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 32, borderRadius: 16, flexShrink: 1 },
+  catPill: { paddingHorizontal: 12, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  rule: { height: 1 },
+  cardMain: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  amountChip: { paddingHorizontal: 14, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  actionsRow: { flexDirection: 'row', gap: 8 },
+  capBtn: { flex: 1, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
+  outlineBtn: { borderWidth: 1 },
+  activityHead: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20 },
+  activityList: { gap: 12, paddingHorizontal: 20 },
+  activityRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: tokens.radius.card, borderWidth: 1 },
+  debugHeaderBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
+  debugBody: { gap: 12 },
+  ctaRow: { flexDirection: 'row' },
+  fabWrap: { position: 'absolute', right: 20, bottom: 104 },
+  fab: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', elevation: 6 },
+  alertBanner: { position: 'absolute', top: 40, left: 20, right: 20, borderRadius: 24, borderWidth: 1, padding: 14, elevation: 8 },
+  alertRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  alertIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  toast: { position: 'absolute', bottom: 180, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, borderWidth: 1 },
+  currencyGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  currencyTile: { width: '48.5%', flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 16, borderWidth: 1 },
+  trashBody: { gap: 12 },
+  trashList: { maxHeight: 380 },
+  infoLine: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 16, borderWidth: 1 },
+  clearAll: { paddingHorizontal: 12, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  trashRow: { padding: 12, borderRadius: 20, borderWidth: 1, gap: 12, marginBottom: 12 },
+  trashMeta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  routeBody: { borderRadius: 24, borderWidth: 1, padding: 12, gap: 12 },
+  routeLabelRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  routeGrid: { flexDirection: 'row', gap: 8 },
+  routeTile: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 12, borderRadius: 16, borderWidth: 1 },
+  customBtn: { height: 52, borderRadius: 26, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   closeBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  routeMerchant: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.sm + tokens.spacing.xs,
-    padding: tokens.spacing.md,
-    borderWidth: 1,
-    borderRadius: tokens.radius.lg,
-  },
-  routeLabel: {
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: tokens.typography.weights.bold,
-    letterSpacing: 0.5,
-  },
-  routeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.sm },
-  routeTile: {
-    flexBasis: '47%',
-    flexGrow: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.sm,
-    paddingHorizontal: tokens.spacing.sm + tokens.spacing.xs,
-    paddingVertical: tokens.spacing.sm + 2,
-    borderWidth: 1,
-    borderRadius: tokens.radius.md,
-  },
-  routeActions: { flexDirection: 'row', gap: tokens.spacing.sm },
-  cardTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.sm,
-  },
-  captureHeadCopy: {
-    flex: 1,
-    gap: tokens.spacing.xs,
-  },
-  merchant: {
-    fontSize: tokens.typography.sizes.body,
-    fontWeight: tokens.typography.weights.bold,
-  },
-  suggestionPill: {
-    borderRadius: tokens.radius.sm,
-    borderWidth: 1,
-    paddingHorizontal: tokens.spacing.sm,
-    paddingVertical: tokens.spacing.xs,
-    alignSelf: 'flex-start',
-  },
-  suggestionText: {
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: tokens.typography.weights.semibold,
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    gap: tokens.spacing.sm,
-    alignItems: 'center',
-  },
-  actionBtn: {
-    flexGrow: 1,
-  },
-  ctaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: tokens.spacing.sm,
-    alignItems: 'center',
-  },
-  ctaPrimary: {
-    flex: 1,
-  },
-  debugCard: {
-    gap: tokens.spacing.sm,
-  },
-  debugHeaderBtn: {
-    minHeight: 40,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  debugBody: {
-    gap: tokens.spacing.sm,
-  },
+  quickRow: { flexDirection: 'row', gap: 12 },
+  quickTile: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 28, borderWidth: 1 },
+  quickIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 });
