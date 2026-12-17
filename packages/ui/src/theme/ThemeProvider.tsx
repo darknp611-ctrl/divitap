@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, useColorScheme } from 'react-native';
+import { AccessibilityInfo } from 'react-native';
 import { tokens, type ColorScheme, type ThemeColors, type ThemeMode } from './tokens';
 
 interface ThemeContextValue {
@@ -19,7 +19,6 @@ export function ThemeProvider({
   children: React.ReactNode;
   initialMode?: ThemeMode;
 }) {
-  const systemScheme = useColorScheme();
   const [mode, setMode] = useState<ThemeMode>(initialMode);
   const [reduceMotion, setReduceMotion] = useState(false);
 
@@ -39,8 +38,8 @@ export function ThemeProvider({
     };
   }, []);
 
-  const scheme: ColorScheme =
-    mode === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : mode;
+  // The HTML mockups are dark-only (change log, "Theme"), so the light palette is no longer rendered.
+  const scheme: ColorScheme = 'dark';
 
   const value = useMemo<ThemeContextValue>(
     () => ({

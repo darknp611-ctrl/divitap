@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
+import { Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
+import {
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
+} from '@expo-google-fonts/plus-jakarta-sans';
+import { FiraCode_600SemiBold } from '@expo-google-fonts/fira-code';
+import { MaterialIcons } from '@expo/vector-icons';
 import {
   Alert,
   AppState,
@@ -1057,6 +1066,18 @@ function DiviTapAppShell() {
 }
 
 export default function App() {
+  const [fontsReady, fontError] = useFonts({
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
+    FiraCode_600SemiBold,
+    ...MaterialIcons.font,
+  });
+  // A font failure must not block the app: text falls back to the system font.
+  if (!fontsReady && !fontError) return null;
   return (
     <ThemeProvider>
       <DiviTapAppShell />

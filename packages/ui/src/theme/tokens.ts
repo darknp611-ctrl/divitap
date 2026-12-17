@@ -40,10 +40,31 @@ export const tokens = {
       "oweStart": "#F43F5E",
       "oweEnd": "#E11D48",
       "onTile": "#FFFFFF",
-      "badge": "#FBBF24"
+      "badge": "#FBBF24",
+      "surfaceLow": "#111113",
+      "surfaceHigh": "#27272A",
+      "outlineMuted": "#727879",
+      "primaryContainer": "#004F58",
+      "onPrimaryContainer": "#98F0FF",
+      "owed": "#10B981",
+      "onOwed": "#002113",
+      "owedContainer": "#003824",
+      "onOwedContainer": "#6FFBBE",
+      "owe": "#F43F5E",
+      "onOwe": "#40000D",
+      "oweContainer": "#67001B",
+      "onOweContainer": "#FFDADB",
+      "pending": "#F59E0B",
+      "onPending": "#2A1700",
+      "pendingContainer": "#472A00",
+      "onPendingContainer": "#FFDDB8",
+      "error": "#FF5449",
+      "onError": "#410002",
+      "glass": "rgba(255,255,255,0.14)",
+      "glassBorder": "rgba(255,255,255,0.20)"
     },
     "dark": {
-      "background": "#000000",
+      "background": "#090B0E",
       "surface": "#111113",
       "surfaceMuted": "#18181B",
       "text": "#FAFAFA",
@@ -79,7 +100,28 @@ export const tokens = {
       "oweStart": "#F43F5E",
       "oweEnd": "#E11D48",
       "onTile": "#FFFFFF",
-      "badge": "#FBBF24"
+      "badge": "#FBBF24",
+      "surfaceLow": "#111113",
+      "surfaceHigh": "#27272A",
+      "outlineMuted": "#727879",
+      "primaryContainer": "#004F58",
+      "onPrimaryContainer": "#98F0FF",
+      "owed": "#10B981",
+      "onOwed": "#002113",
+      "owedContainer": "#003824",
+      "onOwedContainer": "#6FFBBE",
+      "owe": "#F43F5E",
+      "onOwe": "#40000D",
+      "oweContainer": "#67001B",
+      "onOweContainer": "#FFDADB",
+      "pending": "#F59E0B",
+      "onPending": "#2A1700",
+      "pendingContainer": "#472A00",
+      "onPendingContainer": "#FFDDB8",
+      "error": "#FF5449",
+      "onError": "#410002",
+      "glass": "rgba(255,255,255,0.14)",
+      "glassBorder": "rgba(255,255,255,0.20)"
     }
   },
   "typography": {
@@ -96,6 +138,11 @@ export const tokens = {
       "medium": "500",
       "semibold": "600",
       "bold": "800"
+    },
+    "families": {
+      "display": "PlusJakartaSans",
+      "body": "Inter",
+      "mono": "FiraCode"
     }
   },
   "spacing": {
@@ -111,7 +158,11 @@ export const tokens = {
     "md": 16,
     "lg": 24,
     "xl": 28,
-    "pill": 999
+    "pill": 999,
+    "xs": 8,
+    "card": 16,
+    "sheet": 24,
+    "hero": 28
   },
   "elevation": {
     "none": {
@@ -131,6 +182,43 @@ export const tokens = {
       "shadowRadius": 12,
       "shadowOffsetY": 4,
       "elevation": 3
+    }
+  },
+  "categories": {
+    "entertainment": {
+      "fill": "#A855F7",
+      "container": "#241238",
+      "onContainer": "#F3E8FF"
+    },
+    "food": {
+      "fill": "#F59E0B",
+      "container": "#2B1904",
+      "onContainer": "#FEF3C7"
+    },
+    "home": {
+      "fill": "#14B8A6",
+      "container": "#092422",
+      "onContainer": "#CCFBF1"
+    },
+    "life": {
+      "fill": "#EC4899",
+      "container": "#2E0F21",
+      "onContainer": "#FCE7F3"
+    },
+    "transport": {
+      "fill": "#3B82F6",
+      "container": "#0F1D3A",
+      "onContainer": "#DBEAFE"
+    },
+    "utilities": {
+      "fill": "#84CC16",
+      "container": "#192607",
+      "onContainer": "#ECFCCB"
+    },
+    "uncategorized": {
+      "fill": "#94A3B8",
+      "container": "#18181B",
+      "onContainer": "#E4E4E7"
     }
   }
 } as const;

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Home, Settings, UserCheck, Users, Wallet } from 'lucide-react-native';
-import { tokens, useTheme } from '@divitap/ui';
+import { tokens, type, useTheme } from '@divitap/ui';
+import { Icon, type IconName } from './Icon';
 import { t, type AppLocale, type TranslationKey } from '../i18n';
 import type { MainTab } from '../types/navigation';
 
@@ -22,105 +22,67 @@ const TABS: ReadonlyArray<{
   { id: 'settings', labelKey: 'navSettings' },
 ];
 
+const ICONS: Record<MainTab, IconName> = {
+  home: 'home',
+  groups: 'groups',
+  friends: 'group',
+  personal: 'account-balance-wallet',
+  settings: 'settings',
+};
+
 export function BottomNav({ activeTab, locale, onSelectTab }: BottomNavProps) {
   const { colors } = useTheme();
 
-  const renderIcon = (id: MainTab, color: string) => {
-    switch (id) {
-      case 'home':
-        return <Home color={color} size={20} />;
-      case 'groups':
-        return <Users color={color} size={20} />;
-      case 'friends':
-        return <UserCheck color={color} size={20} />;
-      case 'personal':
-        return <Wallet color={color} size={20} />;
-      case 'settings':
-        return <Settings color={color} size={20} />;
-    }
-  };
-
   return (
-    <View
-      style={[styles.dock, { backgroundColor: colors.background }]}
-      testID="bottom-nav-bar"
-    >
-      <View
-        style={[
-          styles.bar,
-          { backgroundColor: colors.surface, borderColor: colors.border, shadowColor: colors.primaryFill },
-        ]}
-      >
-      {TABS.map((tabItem) => {
-        const selected = activeTab === tabItem.id;
-        const fg = selected ? colors.onPrimary : colors.textMuted;
-        const label = t(locale, tabItem.labelKey);
-        return (
-          <Pressable
-            key={tabItem.id}
-            accessibilityRole="button"
-            accessibilityLabel={label}
-            accessibilityState={{ selected }}
-            onPress={() => onSelectTab(tabItem.id)}
-            testID={`nav-tab-${tabItem.id}`}
-            style={({ pressed }) => [
-              styles.tab,
-              {
-                backgroundColor: selected ? colors.primaryFill : 'transparent',
-                opacity: pressed ? 0.8 : 1,
-              },
-            ]}
-          >
-            {renderIcon(tabItem.id, fg)}
-            <Text
-              style={[
-                styles.label,
-                {
-                  color: fg,
-                  fontWeight: selected
-                    ? tokens.typography.weights.bold
-                    : tokens.typography.weights.medium,
-                },
-              ]}
-              numberOfLines={1}
+    <View style={[styles.dock, { backgroundColor: colors.background }]} testID="bottom-nav-bar">
+      <View style={[styles.bar, { backgroundColor: colors.glass, borderColor: colors.glassBorder }]}>
+        {TABS.map((tabItem) => {
+          const selected = activeTab === tabItem.id;
+          const fg = selected ? colors.onPrimary : colors.text;
+          const label = t(locale, tabItem.labelKey);
+          return (
+            <Pressable
+              key={tabItem.id}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              accessibilityState={{ selected }}
+              onPress={() => onSelectTab(tabItem.id)}
+              testID={`nav-tab-${tabItem.id}`}
+              style={[styles.tab, { backgroundColor: selected ? colors.primary : 'transparent' }]}
             >
-              {label}
-            </Text>
-          </Pressable>
-        );
-      })}
+              <Icon name={ICONS[tabItem.id]} size={21} color={fg} />
+              <Text style={[type.labelSm, { color: fg, opacity: selected ? 1 : 0.85 }]} numberOfLines={1}>
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  dock: {
-    paddingHorizontal: tokens.spacing.md - 2,
-    paddingTop: tokens.spacing.xs,
-    paddingBottom: tokens.spacing.sm + 2,
-  },
+  // Mockup: fixed bottom-4, inset 20px, p-1.5, rounded-full, translucent glass, border white/20.
+  dock: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 16 },
   bar: {
     flexDirection: 'row',
     borderWidth: 1,
     borderRadius: tokens.radius.pill,
     padding: 6,
-    gap: tokens.spacing.xs,
-    shadowOpacity: 0.28,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 8 },
+    gap: 4,
     elevation: 6,
+        shadowOpacity: 0.3,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
   },
   tab: {
     flex: 1,
-    minHeight: 48,
     borderRadius: tokens.radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: tokens.spacing.sm,
+    paddingVertical: 4,
+    paddingHorizontal: 4,
     gap: 2,
-  },
-  label: {
-    fontSize: tokens.typography.sizes.caption - 1,
   },
 });

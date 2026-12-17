@@ -63,7 +63,8 @@
             "backgroundColor": "#40D8EC"
           }
         }
-      ]
+      ],
+      "expo-font"
     ],
     "owner": "divitap",
     "extra": {
