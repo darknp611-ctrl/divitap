@@ -6,7 +6,7 @@ export * from './sync';
 export * from './personal';
 export * from './merchantRules';
 export * from './recurring';
-export * from './importSplitwise';
+export * from './csvImport';
 export * from './signedConfig';
 export * from './iosCapture';
 export * from './insights';

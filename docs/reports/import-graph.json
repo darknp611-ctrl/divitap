@@ -52,7 +52,7 @@
   "packages/core/src/authLinks.ts",
   "packages/core/src/capture.ts",
   "packages/core/src/identity.ts",
-  "packages/core/src/importSplitwise.ts",
+  "packages/core/src/csvImport.ts",
   "packages/core/src/index.ts",
   "packages/core/src/insights.ts",
   "packages/core/src/iosCapture.ts",
@@ -1287,17 +1287,17 @@
    "typeOnly": true
   },
   {
-   "from": "packages/core/src/importSplitwise.ts",
+   "from": "packages/core/src/csvImport.ts",
    "to": "packages/core/src/ledger.ts",
    "typeOnly": true
   },
   {
-   "from": "packages/core/src/importSplitwise.ts",
+   "from": "packages/core/src/csvImport.ts",
    "to": "packages/core/src/money.ts",
    "typeOnly": false
   },
   {
-   "from": "packages/core/src/importSplitwise.ts",
+   "from": "packages/core/src/csvImport.ts",
    "to": "packages/core/src/splits.ts",
    "typeOnly": true
   },
@@ -1343,7 +1343,7 @@
   },
   {
    "from": "packages/core/src/index.ts",
-   "to": "packages/core/src/importSplitwise.ts",
+   "to": "packages/core/src/csvImport.ts",
    "typeOnly": false
   },
   {

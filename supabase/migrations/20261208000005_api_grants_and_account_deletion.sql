@@ -2,7 +2,7 @@
 --
 -- 1) The app talks to PostgREST with .schema('divitap'); without these grants every call is "permission denied".
 --    Row access is still decided by the RLS policies; the append-only tables stay SELECT + INSERT only.
--- 2) Client idempotency keys are not always UUIDs (capture-route-<id>, splitwise-<row>), so the columns become TEXT.
+-- 2) Client idempotency keys are not always UUIDs (capture-route-<id>, csv-import-<row>), so the columns become TEXT.
 -- 3) delete_and_anonymize_account now also scrubs the auth identity (email, password, sessions), because the
 --    shared ledger keeps FK references to auth.users and cannot lose the row.
 

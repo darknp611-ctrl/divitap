@@ -55,7 +55,7 @@ export interface GroupsScreenProps {
   onRevokeBalanceLink: (id: string) => Promise<void>;
   onToggleRecurringRule: (id: string, active: boolean) => Promise<void>;
   onRunDueRecurring: () => Promise<number>;
-  onImportSplitwiseCsv: (
+  onImportCsv: (
     groupId: string,
     csvText: string
   ) => Promise<{ imported: number; warnings: string[] }>;
@@ -67,7 +67,7 @@ export interface GroupsScreenProps {
   onJoined: () => Promise<void>;
 }
 
-const SAMPLE_SPLITWISE_CSV = [
+const SAMPLE_CSV = [
   'Date,Description,Category,Cost,Currency,You,Sam',
   '2026-12-01,Train Tickets,Travel,40.00,USD,20.00,-20.00',
   '2026-12-02,Museum Pass,Entertainment,30.00,USD,-15.00,15.00',
@@ -151,7 +151,7 @@ export function GroupsScreen({
   onRevokeBalanceLink,
   onToggleRecurringRule,
   onRunDueRecurring,
-  onImportSplitwiseCsv,
+  onImportCsv,
   onQuickAddExpense,
   onNavigate,
   joinCode,
@@ -871,38 +871,38 @@ export function GroupsScreen({
                 />
               </View>
 
-              <View style={sectionCard} testID="group-splitwise-import-card">
-                <Text style={[styles.cardTitle, { color: colors.text }]}>{t(data.locale, 'splitwiseImportTitle')}</Text>
+              <View style={sectionCard} testID="group-csv-import-card">
+                <Text style={[styles.cardTitle, { color: colors.text }]}>{t(data.locale, 'csvImportTitle')}</Text>
                 <TextInput
                   value={csvText}
                   onChangeText={setCsvText}
                   placeholder="Date,Description,Category,Cost,Currency,You,Sam"
                   placeholderTextColor={colors.textMuted}
                   multiline
-                  accessibilityLabel="Splitwise CSV"
+                  accessibilityLabel="CSV import"
                   style={[styles.csvInput, { color: colors.text, backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
-                  testID="splitwise-csv-input"
+                  testID="csv-import-input"
                 />
                 <View style={styles.sheetActions}>
                   <Button
-                    label={t(data.locale, 'splitwiseLoadSampleBtn')}
+                    label={t(data.locale, 'csvLoadSampleBtn')}
                     variant="secondary"
                     style={styles.flex}
-                    testID="splitwise-load-sample-btn"
+                    testID="csv-load-sample-btn"
                     onPress={() => {
-                      setCsvText(SAMPLE_SPLITWISE_CSV);
+                      setCsvText(SAMPLE_CSV);
                       setImportStatus(null);
                     }}
                   />
                   <Button
-                    label={t(data.locale, 'splitwiseImportBtn')}
+                    label={t(data.locale, 'csvImportBtn')}
                     style={styles.flex}
                     disabled={busy || !csvText.trim()}
-                    testID="splitwise-import-btn"
+                    testID="csv-import-btn"
                     onPress={async () => {
                       setBusy(true);
                       try {
-                        const res = await onImportSplitwiseCsv(selectedGroup.id, csvText);
+                        const res = await onImportCsv(selectedGroup.id, csvText);
                         setImportStatus(
                           `Imported ${res.imported} expense(s)${
                             res.warnings.length > 0 ? ` (${res.warnings.length} warning)` : ''
@@ -916,7 +916,7 @@ export function GroupsScreen({
                   />
                 </View>
                 {importStatus ? (
-                  <Text style={[styles.subtle, { color: colors.positive }]} testID="splitwise-import-status">
+                  <Text style={[styles.subtle, { color: colors.positive }]} testID="csv-import-status">
                     {importStatus}
                   </Text>
                 ) : null}

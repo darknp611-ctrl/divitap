@@ -2,7 +2,7 @@ import type { PayerContribution } from './ledger';
 import { currencyExponent, parseMajorToMinorStrict } from './money';
 import type { SplitShare } from './splits';
 
-export interface ImportedSplitwiseExpense {
+export interface ImportedCsvExpense {
   readonly rowNumber: number;
   readonly dateIso: string;
   readonly description: string;
@@ -13,9 +13,9 @@ export interface ImportedSplitwiseExpense {
   readonly splits: readonly SplitShare[];
 }
 
-export interface SplitwiseImportResult {
+export interface CsvImportResult {
   readonly participantNames: readonly string[];
-  readonly expenses: readonly ImportedSplitwiseExpense[];
+  readonly expenses: readonly ImportedCsvExpense[];
   readonly warnings: readonly string[];
 }
 
@@ -67,13 +67,13 @@ function parseCsvRows(input: string): string[][] {
 }
 
 /**
- * Parses standard multi-column Splitwise CSV exports (`Date,Description,Category,Cost,Currency,<Names...>`)
+ * Parses standard multi-column CSV exports from expense apps (`Date,Description,Category,Cost,Currency,<Names...>`)
  * into zero-sum integer minor-unit payer contributions and split shares.
  */
-export function parseSplitwiseCsv(
+export function parseExpenseCsv(
   csvText: string,
   fallbackCurrency = 'USD'
-): SplitwiseImportResult {
+): CsvImportResult {
   const rows = parseCsvRows(csvText);
   if (rows.length < 2) {
     return {
@@ -116,7 +116,7 @@ export function parseSplitwiseCsv(
     };
   }
 
-  const expenses: ImportedSplitwiseExpense[] = [];
+  const expenses: ImportedCsvExpense[] = [];
   const warnings: string[] = [];
 
   for (let r = 1; r < rows.length; r++) {
@@ -172,7 +172,7 @@ export function parseSplitwiseCsv(
     }
 
     // Choose primary payer = person with largest positive net balance, or allocate across positives.
-    // Standard Splitwise export: single payer has +(cost - theirShare), debtors have -(theirShare).
+    // Typical expense-app export: single payer has +(cost - theirShare), debtors have -(theirShare).
     const primaryPayer = positives.slice().sort((a, b) => b.netMinor - a.netMinor)[0];
     const payers: PayerContribution[] = [{ participantId: primaryPayer.name, paidMinor: amountMinor }];
     const splits: SplitShare[] = netByParticipant
@@ -185,7 +185,7 @@ export function parseSplitwiseCsv(
 
     const shareSum = splits.reduce((acc, s) => acc + s.shareMinor, 0);
     if (shareSum !== amountMinor || splits.some((s) => s.shareMinor < 0) || negatives.length === 0) {
-      // Fallback for multi-payer Splitwise rows where a non-primary creditor exists
+      // Fallback for multi-payer rows where a non-primary creditor exists
       const multiPayers: PayerContribution[] = [];
       const multiSplits: SplitShare[] = [];
       for (const n of netByParticipant) {

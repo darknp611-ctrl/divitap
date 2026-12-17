@@ -15,7 +15,7 @@ import {
   detectDeviceDefaultCurrency,
   LOCAL_PLACEHOLDER_USER_ID,
   parseAuthUrl,
-  parseSplitwiseCsv,
+  parseExpenseCsv,
   resolveCurrentIdentity,
   resolveIdFields,
   resolveClaimedMembers,
@@ -588,11 +588,11 @@ function DiviTapAppShell() {
     await refreshAll();
   };
 
-  const handleImportSplitwiseCsv = async (
+  const handleImportCsv = async (
     groupId: string,
     csvText: string
   ): Promise<{ imported: number; warnings: string[] }> => {
-    const parsed = parseSplitwiseCsv(csvText, data.homeCurrency);
+    const parsed = parseExpenseCsv(csvText, data.homeCurrency);
     const existingMembers = data.groupMembers.filter((m) => m.groupId === groupId);
     const idByName = new Map<string, string>();
     idByName.set(data.currentUserName.toLowerCase(), data.currentUserId);
@@ -615,7 +615,7 @@ function DiviTapAppShell() {
       const createdAtMs = Date.parse(exp.dateIso) || Date.now();
       await appendLocalLedgerEntry({
         id: createUuidV4(),
-        idempotencyKey: `splitwise-${groupId}-${exp.rowNumber}-${exp.description}-${exp.amountMinor}`,
+        idempotencyKey: `csv-import-${groupId}-${exp.rowNumber}-${exp.description}-${exp.amountMinor}`,
         kind: 'EXPENSE',
         groupId,
         createdBy: data.currentUserId,
@@ -939,7 +939,7 @@ function DiviTapAppShell() {
               await refreshAll();
               return count;
             }}
-            onImportSplitwiseCsv={handleImportSplitwiseCsv}
+            onImportCsv={handleImportCsv}
             onNavigate={navigate}
           />
         );

@@ -57,4 +57,4 @@
 - `'owner'` still exists in local data types and one test (display only).
 - Tested: removal vs a concurrent expense (two sessions on local Postgres: the expense waited and was refused), anon-role calls. Not tested: a legitimate counterparty on a verified friend link (no claim flow exists).
 - Migrations 12 and 13 are applied to the hosted project (2026-12-17); `database.types.ts` regenerated.
-- Competitor name still appears in code, locale strings, Maestro ids and `importSplitwise.ts` (nominative use for the CSV import; renaming touches UI text and test ids and was not requested).
+- Competitor name removed from code, UI strings, test ids and docs (2026-12-17). It remains only in git history and in an old remote branch name.

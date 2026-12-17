@@ -11,7 +11,7 @@ import {
   generateDueRecurringInstances,
   incrementMonthKey,
   parseMajorToMinorStrict,
-  parseSplitwiseCsv,
+  parseExpenseCsv,
   suggestForMerchant,
   upsertMerchantRule,
   utf8ToBytes,
@@ -209,19 +209,19 @@ describe('recurring expense scheduler', () => {
   });
 });
 
-describe('Splitwise CSV importer', () => {
+describe('CSV importer', () => {
   it('reads costs in the currency\'s own decimals (JPY whole yen, KWD fils)', () => {
     const csv = [
       'Date,Description,Category,Cost,Currency,Alice,Bob',
       '2026-11-20,Ramen,Food,1200,JPY,600,-600',
       '2026-11-21,Taxi,Transport,4.500,KWD,2.250,-2.250',
     ].join('\n');
-    const res = parseSplitwiseCsv(csv);
+    const res = parseExpenseCsv(csv);
     expect(res.warnings).toHaveLength(0);
     expect(res.expenses.map((e) => [e.amountMinor, e.currency])).toEqual([[1200, 'JPY'], [4500, 'KWD']]);
   });
 
-  it('parses quoted Splitwise CSV rows into zero-sum integer minor expenses', () => {
+  it('parses quoted CSV rows into zero-sum integer minor expenses', () => {
     const csv = [
       'Date,Description,Category,Cost,Currency,Alice,Bob,Cara',
       '2026-11-20,"Dinner, Bistro",Food & drink,45.00,USD,30.00,-15.00,-15.00',
@@ -229,7 +229,7 @@ describe('Splitwise CSV importer', () => {
       '2026-12-01,Total balance,,0.00,USD,20.00,-5.00,-15.00',
     ].join('\n');
 
-    const res = parseSplitwiseCsv(csv);
+    const res = parseExpenseCsv(csv);
     expect(res.warnings).toHaveLength(0);
     expect(res.participantNames).toEqual(['Alice', 'Bob', 'Cara']);
     expect(res.expenses).toHaveLength(2);

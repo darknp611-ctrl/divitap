@@ -6,7 +6,7 @@ _2026-12-14, branch `chore/repo-cleanup-audit`. 332 tracked files._
 
 **Findings from this pass (also in the rows below):**
 
-1. Bug, money display: six Kotlin lines format `amountMinor / 100.0`, and `reports.ts` and `importSplitwise.ts` assume 2 decimals. JPY (0) and KWD (3) are supported currencies, so their amounts show or import wrong.
+1. Bug, money display: six Kotlin lines format `amountMinor / 100.0`, and `reports.ts` and `csvImport.ts` assume 2 decimals. JPY (0) and KWD (3) are supported currencies, so their amounts show or import wrong.
 2. Release blocker: the Ed25519 public key for signed parser updates is a placeholder in both `signedConfig.ts:36` and `SignedConfigManager.kt:21`.
 3. Scope gap: capture only understands $ £ € and Canadian/US/EU wallets, while INR and Hindi are offered.
 4. Token drift: `CaptureBanner.kt` has 8 hardcoded colors (its aqua is not a token), and five screens use raw radius/padding numbers.
@@ -374,7 +374,7 @@ Clean results: 0 TODO/FIXME, 0 `console.log` in app code, 0 `@ts-ignore`, 0 `any
 | `packages/core/src/authLinks.ts` | 56 | Parses reset/confirm deep links; maps auth errors to i18n keys; password rule. | Imports from @divitap/core break; typecheck and bundle fail. | run | KEEP | full |  |
 | `packages/core/src/capture.ts` | 411 | Notification parser, fingerprint dedup, refund linking. | Imports from @divitap/core break; typecheck and bundle fail. | run | KEEP | full | Allowlist covers Canada/US/EU wallets only; amount regex knows $ £ € only. No INR/₹ or Indian wallets though INR and Hindi are supported. |
 | `packages/core/src/identity.ts` | 91 | Maps the pre-sign-in local-me id to the real account. | Imports from @divitap/core break; typecheck and bundle fail. | run | KEEP | full |  |
-| `packages/core/src/importSplitwise.ts` | 229 | CSV import from other expense apps into zero-sum payers/splits. | Imports from @divitap/core break; typecheck and bundle fail. | run | KEEP | full | Interop import of a competitor export (no copied code). BUG: amounts parsed with exponent 2 always, so JPY/KWD rows import 100x or 10x off. |
+| `packages/core/src/csvImport.ts` | 229 | CSV import from other expense apps into zero-sum payers/splits. | Imports from @divitap/core break; typecheck and bundle fail. | run | KEEP | full | Interop import of a competitor export (no copied code). BUG: amounts parsed with exponent 2 always, so JPY/KWD rows import 100x or 10x off. |
 | `packages/core/src/index.ts` | 20 | Barrel exporting all 19 core modules. | Imports from @divitap/core break; typecheck and bundle fail. | run | KEEP | full |  |
 | `packages/core/src/insights.ts` | 271 | Category, monthly, subscription and digest analytics. | Imports from @divitap/core break; typecheck and bundle fail. | run | KEEP | full |  |
 | `packages/core/src/iosCapture.ts` | 312 | iOS Shortcuts/receipt-total parsing (Phase 3). | Imports from @divitap/core break; typecheck and bundle fail. | run | KEEP | full | honestNote strings are English literals, not i18n keys. |

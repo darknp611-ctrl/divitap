@@ -35,19 +35,19 @@ tags:
     id: "group-tab-settings"
 - scrollUntilVisible:
     element:
-      id: "splitwise-load-sample-btn"
+      id: "csv-load-sample-btn"
     direction: DOWN
 - tapOn:
-    id: "splitwise-load-sample-btn"
+    id: "csv-load-sample-btn"
 - scrollUntilVisible:
     element:
-      id: "splitwise-import-btn"
+      id: "csv-import-btn"
     direction: DOWN
 - tapOn:
-    id: "splitwise-import-btn"
+    id: "csv-import-btn"
 - scrollUntilVisible:
     element:
-      id: "splitwise-import-status"
+      id: "csv-import-status"
     direction: DOWN
 - assertVisible: "Imported 2 expense(s)."
 - scrollUntilVisible:
