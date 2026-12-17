@@ -93,6 +93,25 @@ export type Database = {
           },
         ]
       }
+      blocked_inviters: {
+        Row: {
+          blocked_id: string
+          blocker_id: string
+          created_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          blocked_id: string
+          blocker_id: string
+          created_at?: string
+        }
+        Update: {
+          blocked_id?: string
+          blocker_id?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
       budgets: {
         Row: {
           category: string
@@ -308,6 +327,7 @@ export type Database = {
           created_by: string
           group_mode: string
           id: string
+          logo: string | null
           name: string
           trip_currency: string | null
           updated_at: string
@@ -320,6 +340,7 @@ export type Database = {
           created_by: string
           group_mode?: string
           id: string
+          logo?: string | null
           name: string
           trip_currency?: string | null
           updated_at?: string
@@ -331,6 +352,7 @@ export type Database = {
           created_by?: string
           group_mode?: string
           id?: string
+          logo?: string | null
           name?: string
           trip_currency?: string | null
           updated_at?: string
@@ -377,6 +399,7 @@ export type Database = {
           id: string
           idempotency_key: string
           payers_json: NonNullable<Json>
+          received_at: string
           recurring_rule_id: string | null
           split_type: string | null
           splits_json: NonNullable<Json>
@@ -400,6 +423,7 @@ export type Database = {
           id: string
           idempotency_key: string
           payers_json?: NonNullable<Json>
+          received_at?: string
           recurring_rule_id?: string | null
           split_type?: string | null
           splits_json?: NonNullable<Json>
@@ -422,6 +446,7 @@ export type Database = {
           id?: string
           idempotency_key?: string
           payers_json?: NonNullable<Json>
+          received_at?: string
           recurring_rule_id?: string | null
           split_type?: string | null
           splits_json?: NonNullable<Json>
@@ -723,6 +748,11 @@ export type Database = {
         Returns: string
       }
       account_display_name: { Args: { p_uid: string }; Returns: string }
+      assert_group_has_room: {
+        Args: { gid: string; max_members?: number }
+        Returns: undefined
+      }
+      block_inviter: { Args: { p_invite_id: string }; Returns: undefined }
       create_group_invite: {
         Args: {
           p_channel: string
@@ -753,6 +783,7 @@ export type Database = {
           title: string
         }[]
       }
+      group_is_empty: { Args: { gid: string }; Returns: boolean }
       invite_token_hash: { Args: { p_token: string }; Returns: string }
       is_group_member: {
         Args: { target_group_id: string; target_user_id: string }
@@ -767,6 +798,7 @@ export type Database = {
         }
         Returns: string
       }
+      member_is_settled: { Args: { p_member_id: string }; Returns: boolean }
       my_invitations: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -794,6 +826,7 @@ export type Database = {
         Returns: undefined
       }
       remove_my_phone: { Args: Record<PropertyKey, never>; Returns: undefined }
+      safe_label: { Args: { max_len?: number; p: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never

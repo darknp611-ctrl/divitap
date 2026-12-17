@@ -51,9 +51,10 @@
 - **Settlements need no confirmation:** a debtor can post a SETTLEMENT that zeroes their own balance and leave. Any member can DELETE it afterwards, but the debtor may already be out. Product decision open: confirm-by-receiver settlements.
 - Only active members can pay/owe in a group entry, so editing an old expense that names a removed member must drop that member from the split. If an upload carries an unmapped alias such as `local-me`, the server now rejects it instead of storing it.
 - Deleting an account leaves all groups at once (even with a balance) and frees the seat.
-- New CHECKs are NOT VALID: they bind new rows and updates, so an *old* group or member row with a link or an over-long name cannot be updated until cleaned up. Forged legacy `friends.friend_user_id` rows (made before this fix) are not cleaned up.
+- The limits are now fully validated (migration 13). Production was checked read-only before the push: 2 groups, 13 ledger rows, no violators, no linked friends, so no forged legacy friend rows existed.
 - Serialization uses one advisory lock per group on ledger inserts, removals and joins; fine at this scale.
 - `received_at` is set at insert, not commit; the 2-minute pull overlap covers late commits.
-- `'owner'` still exists in local data types and one test (display only); `database.types.ts` is stale until `npm run types:db`.
-- Not tested: concurrent transactions, anon-role calls, a legitimate counterparty on a verified friend link (no claim flow exists).
+- `'owner'` still exists in local data types and one test (display only).
+- Tested: removal vs a concurrent expense (two sessions on local Postgres: the expense waited and was refused), anon-role calls. Not tested: a legitimate counterparty on a verified friend link (no claim flow exists).
+- Migrations 12 and 13 are applied to the hosted project (2026-12-17); `database.types.ts` regenerated.
 - Competitor name still appears in code, locale strings, Maestro ids and `importSplitwise.ts` (nominative use for the CSV import; renaming touches UI text and test ids and was not requested).

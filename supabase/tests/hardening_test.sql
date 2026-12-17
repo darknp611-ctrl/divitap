@@ -285,6 +285,17 @@ BEGIN
   END IF;
 END $$;
 
+-- 7c. The anonymous role reaches none of the helpers
+RESET ROLE;
+SET LOCAL ROLE anon;
+DO $$
+BEGIN
+  PERFORM pg_temp.expect_error('anon asks is_group_member', 'SELECT divitap.is_group_member(''c2000000-0000-0000-0000-000000000003'', ''c1000000-0000-0000-0000-00000000000a'')');
+  PERFORM pg_temp.expect_error('anon asks member_is_settled', 'SELECT divitap.member_is_settled(''c3000000-0000-0000-0000-000000000004'')');
+  PERFORM pg_temp.expect_error('anon blocks an inviter', 'SELECT divitap.block_inviter(gen_random_uuid())');
+END $$;
+RESET ROLE;
+
 -- 8. The append-only tables cannot be emptied -----------------------------------------------------------------------------
 RESET ROLE;
 DO $$
