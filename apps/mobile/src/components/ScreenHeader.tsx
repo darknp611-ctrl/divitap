@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ArrowLeft } from 'lucide-react-native';
-import { tokens, useTheme } from '@divitap/ui';
+import { tokens, type, useTheme } from '@divitap/ui';
 
 export interface ScreenHeaderProps {
   title: string;
@@ -24,7 +24,7 @@ export function ScreenHeader({ title, subtitle, onBack, right, testID }: ScreenH
           testID="screen-back-btn"
           style={({ pressed }) => [
             styles.backBtn,
-            { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.8 : 1 },
+            { backgroundColor: 'transparent', borderColor: colors.border, opacity: pressed ? 0.8 : 1 },
           ]}
         >
           <ArrowLeft color={colors.text} size={20} />
@@ -32,13 +32,13 @@ export function ScreenHeader({ title, subtitle, onBack, right, testID }: ScreenH
       ) : null}
       <View style={styles.titleWrap}>
         <Text
-          style={[styles.title, onBack ? null : styles.titleLarge, { color: colors.text }]}
+          style={[onBack ? type.headlineMd : type.displayLgMobile, { color: colors.text }]}
           numberOfLines={1}
         >
           {title}
         </Text>
         {subtitle ? (
-          <Text style={[styles.subtitle, { color: colors.textMuted }]} numberOfLines={1}>
+          <Text style={[type.bodySm, { color: colors.textMuted }]} numberOfLines={1}>
             {subtitle}
           </Text>
         ) : null}

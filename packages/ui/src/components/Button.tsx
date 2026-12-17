@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
+import { type } from '../theme/typography';
 
 export interface ButtonProps {
   label: string;
@@ -39,21 +40,21 @@ export function Button({
     switch (variant) {
       case 'primary':
         return {
-          bg: colors.primaryFill,
+          bg: colors.primary,
           fg: colors.onPrimary,
-          border: colors.primaryFill,
+          border: colors.primary,
         };
       case 'secondary':
         return {
-          bg: colors.secondarySoft,
-          fg: colors.secondary,
-          border: colors.primaryFill,
+          bg: colors.primaryContainer,
+          fg: colors.onPrimaryContainer,
+          border: colors.primary,
         };
       case 'destructive':
         return {
-          bg: colors.negativeFill,
-          fg: colors.onPrimary,
-          border: colors.negativeFill,
+          bg: colors.owe,
+          fg: colors.onOwe,
+          border: colors.owe,
         };
       case 'text':
         return {
@@ -64,7 +65,7 @@ export function Button({
       case 'ghost':
       default:
         return {
-          bg: colors.surface,
+          bg: colors.surfaceHigh,
           fg: disabled ? colors.disabledText : colors.text,
           border: colors.border,
         };
@@ -100,6 +101,7 @@ export function Button({
         <Text
           style={[
             styles.text,
+            type.labelLg,
             { color: palette.fg, marginLeft: icon ? tokens.spacing.sm : 0 },
           ]}
         >
@@ -130,8 +132,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   text: {
-    fontSize: tokens.typography.sizes.body,
-    fontWeight: tokens.typography.weights.bold,
+    fontSize: 14,
   },
   disabledReason: {
     fontSize: tokens.typography.sizes.caption,

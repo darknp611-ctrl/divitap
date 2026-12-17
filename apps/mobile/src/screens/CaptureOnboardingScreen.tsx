@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { PermissionsAndroid, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ShieldCheck } from 'lucide-react-native';
-import { Button, Card, Chip, Toggle, tokens, useTheme } from '@divitap/ui';
+import { Button, Card, Chip, Toggle, tokens, type, useTheme } from '@divitap/ui';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { t, type AppLocale } from '../i18n';
 
@@ -56,14 +56,33 @@ export function CaptureOnboardingScreen({
     }
   };
 
+  const stepsReady = [popupGranted === true, hasNotificationAccess, isBatteryExempt, canDrawOverlays];
+  const readyCount = stepsReady.filter(Boolean).length;
+  const StepNum = ({ n }: { n: number }) => (
+    <View style={[styles.stepNum, { backgroundColor: colors.primaryContainer, borderColor: colors.primary }]}>
+      <Text style={[type.labelLg, { color: colors.onPrimaryContainer }]}>{n}</Text>
+    </View>
+  );
+
   return (
     <View style={styles.root} testID="capture-onboarding-screen">
       <ScreenHeader
-        title="Payment Capture Privacy & Setup"
-        subtitle="Guided 3-step setup for instant real-time capture"
+        title="Payment Capture Privacy"
+        subtitle="Guided 4-step setup • Instant on-device capture"
         onBack={onBack}
       />
       <ScrollView contentContainerStyle={styles.container}>
+        <View testID="onboarding-progress">
+          <View style={styles.progressHead}>
+            <Text style={[type.labelLg, { color: colors.primary }]}>Setup progress</Text>
+            <Text style={[type.monoSm, { color: colors.textMuted }]}>{`${readyCount} of 4 steps ready (1 optional)`}</Text>
+          </View>
+          <View style={styles.progressBars}>
+            {stepsReady.map((ok, i) => (
+              <View key={i} style={[styles.progressBar, { backgroundColor: ok ? colors.owed : colors.surfaceHigh }]} />
+            ))}
+          </View>
+        </View>
         <Card>
           <View style={styles.iconRow}>
             <ShieldCheck color={colors.primary} size={24} />
@@ -90,8 +109,14 @@ export function CaptureOnboardingScreen({
           onValueChange={(next) => void handleToggle(next)}
         />
 
+        <View style={styles.permHead}>
+          <Text style={[type.headlineLg, { color: colors.text }]}>Permissions (4 steps)</Text>
+          <Text style={[type.labelLg, { color: colors.textMuted }]}>3 required • 1 optional</Text>
+        </View>
+
         <Card testID="onboarding-step1-popup-card">
           <View style={styles.stepHeader}>
+            <StepNum n={1} />
             <Text style={[styles.stepTitle, { color: colors.text }]}>
               {t(locale, 'notifPermTitle')}
             </Text>
@@ -112,6 +137,7 @@ export function CaptureOnboardingScreen({
 
         <Card testID="onboarding-step2-access-card">
           <View style={styles.stepHeader}>
+            <StepNum n={2} />
             <Text style={[styles.stepTitle, { color: colors.text }]}>
               {t(locale, 'notifAccessTitle')}
             </Text>
@@ -145,6 +171,7 @@ export function CaptureOnboardingScreen({
 
         <Card testID="onboarding-step3-battery-card">
           <View style={styles.stepHeader}>
+            <StepNum n={3} />
             <Text style={[styles.stepTitle, { color: colors.text }]}>
               {t(locale, 'batteryExemptTitle')}
             </Text>
@@ -166,6 +193,7 @@ export function CaptureOnboardingScreen({
 
         <Card testID="onboarding-step4-overlay-card">
           <View style={styles.stepHeader}>
+            <StepNum n={4} />
             <Text style={[styles.stepTitle, { color: colors.text }]}>
               {t(locale, 'overlayStepTitle')}
             </Text>
@@ -224,6 +252,11 @@ const styles = StyleSheet.create({
     fontSize: tokens.typography.sizes.body,
     marginBottom: tokens.spacing.sm,
   },
+  stepNum: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  progressHead: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: tokens.spacing.sm },
+  progressBars: { flexDirection: 'row', gap: tokens.spacing.sm },
+  progressBar: { flex: 1, height: 6, borderRadius: 3 },
+  permHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   btnStack: {
     gap: tokens.spacing.sm,
   },

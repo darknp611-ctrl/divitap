@@ -7,14 +7,14 @@ HTML = visual source of truth. Word doc = requirements. Status is updated as wor
 | # | Mockup | App file | Status |
 |---|--------|----------|--------|
 | 1 | home | `screens/HomeScreen.tsx` | done (visual not yet checked on device) |
-| 2 | add_expense (+ category, currency sheets) | `screens/AddExpenseScreen.tsx` | todo |
-| 3 | groups (+ New Group, Join sheets) | `screens/GroupsScreen.tsx` | todo |
-| 4 | group_detail (4 tabs, settle sheet) | `screens/GroupsScreen.tsx` | todo |
-| 5 | friends (+ Add Friend sheet) | `screens/FriendsScreen.tsx` | todo |
-| 6 | friend_detail (2 tabs, settle sheet) | `screens/FriendsScreen.tsx` | todo |
-| 7 | expense_detail (expense and settlement modes) | `screens/ExpenseDetailScreen.tsx` | todo |
-| 8 | payment_capture_privacy (4 steps) | `screens/CaptureOnboardingScreen.tsx` | todo |
-| 9 | shared: floating pill bottom bar, tokens, fonts | `components/BottomNav.tsx`, `packages/ui` | todo |
+| 2 | add_expense (+ category, currency sheets) | `screens/AddExpenseScreen.tsx` | partial: recoloured via tokens; no category-picker sheet, no auto-detected category icon |
+| 3 | groups (+ New Group, Join sheets) | `screens/GroupsScreen.tsx` | partial: letter avatars on stable colours, mockup row/quick-add look; sheets restyled via shared BottomSheet |
+| 4 | group_detail (4 tabs, settle sheet) | `screens/GroupsScreen.tsx` | partial: aqua balance box and cards; existing 4 tabs kept; Settle flow is the existing settleUp route |
+| 5 | friends (+ Add Friend sheet) | `screens/FriendsScreen.tsx` | partial: letter avatars, mockup row look |
+| 6 | friend_detail (2 tabs, settle sheet) | `screens/FriendsScreen.tsx` | partial: aqua balance box; tabs not reworked to Ledger / Profile |
+| 7 | expense_detail (expense and settlement modes) | `screens/ExpenseDetailScreen.tsx` | todo (still a full screen, not the bottom sheet) |
+| 8 | payment_capture_privacy (4 steps) | `screens/CaptureOnboardingScreen.tsx` | done: progress bar, numbered steps (not checked on device) |
+| 9 | shared: floating pill bottom bar, tokens, fonts | `components/BottomNav.tsx`, `packages/ui` | done: Button, Card, Chip, Input, BottomSheet, ScreenHeader restyled |
 
 ## Change-log requests 1-21
 Home: 2 swipe cards, 3 Auto-capture permission screen, 4-7 Split menu (header, saved groups, Custom Split to Add Expense), 8 card animation.

@@ -15,7 +15,6 @@ import {
   Button,
   Card,
   EmptyState,
-  GradientSurface,
   Input,
   Toggle,
   tokens,
@@ -26,6 +25,7 @@ import { createUuidV4, formatMinorPlain, parseMajorToMinor } from '../utils/form
 import type { GroupMode } from '../data/localDb';
 import { t, type AppLocale } from '../i18n';
 import { PageTitle } from '../components/PageTitle';
+import { LetterAvatar } from '../components/LetterAvatar';
 import type { AppDataSnapshot, Route } from '../types/navigation';
 
 export interface GroupsScreenProps {
@@ -424,7 +424,7 @@ export function GroupsScreen({
       .reverse();
     const totalGroupSpendMinor = resolvedExpenses.reduce((acc, r) => acc + r.effectiveEntry.amountMinor, 0);
     const activeRecurring = groupRecurring.filter((r) => r.active).length;
-    const sectionCard = [styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }];
+    const sectionCard = [styles.panel, { backgroundColor: colors.surfaceLow, borderColor: colors.border }];
 
     return (
       <View style={styles.root} testID="group-detail-screen">
@@ -442,11 +442,7 @@ export function GroupsScreen({
             >
               <ArrowLeft color={colors.primaryFill} size={20} />
             </Pressable>
-            <View style={[styles.initial, { borderColor: colors.primaryFill }]}>
-              <Text style={[styles.initialText, { color: colors.primaryFill }]}>
-                {selectedGroup.name.charAt(0).toUpperCase()}
-              </Text>
-            </View>
+            <LetterAvatar name={selectedGroup.name} size={52} />
             <View style={styles.flex}>
               <Text style={[styles.detailName, { color: colors.text }]} numberOfLines={1}>
                 {selectedGroup.name}
@@ -466,7 +462,7 @@ export function GroupsScreen({
             </Pressable>
           </View>
 
-          <GradientSurface colors={[colors.heroStart, colors.heroMid, colors.heroEnd]} style={styles.hero} testID="group-balance-card">
+          <View style={[styles.hero, { backgroundColor: colors.primary }]} testID="group-balance-card">
             <View style={styles.heroTop}>
               <View style={styles.flex}>
                 <Text style={[styles.heroLabel, { color: colors.onHero }]}>Your Group Balance</Text>
@@ -487,8 +483,8 @@ export function GroupsScreen({
                       : 'You owe in this group'}
                 </Text>
               </View>
-              <View style={[styles.spendChip, { backgroundColor: colors.primarySoft }]}>
-                <Text style={[styles.spendLabel, { color: colors.text }]}>Total Group Spend</Text>
+              <View style={[styles.spendChip, { backgroundColor: colors.background }]}>
+                <Text style={[styles.spendLabel, { color: colors.textMuted }]}>Total Group Spend</Text>
                 <Text style={[styles.spendValue, { color: colors.text }]}>
                   {displayCurrency} {formatMinorPlain(totalGroupSpendMinor, displayCurrency)}
                 </Text>
@@ -507,14 +503,14 @@ export function GroupsScreen({
               <Pressable
                 accessibilityRole="button"
                 onPress={() => onNavigate({ name: 'settleUp', groupId: selectedGroup.id })}
-                style={[styles.heroBtn, { backgroundColor: colors.surface }]}
+                style={[styles.heroBtn, { backgroundColor: colors.background }]}
                 testID="group-settle-up-btn"
               >
                 <Check color={colors.text} size={18} />
                 <Text style={[styles.heroBtnText, { color: colors.text }]}>Settle Up</Text>
               </Pressable>
             </View>
-          </GradientSurface>
+          </View>
 
           <View style={[styles.segment, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             {DETAIL_TABS.map(({ id, label }) => {
@@ -1035,12 +1031,10 @@ export function GroupsScreen({
                   key={g.id}
                   accessibilityRole="button"
                   onPress={() => onSelectGroup(g.id)}
-                  style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                  style={[styles.row, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}
                   testID={`group-item-${idx}`}
                 >
-                  <View style={[styles.initial, { borderColor: colors.primaryFill }]}>
-                    <Text style={[styles.initialText, { color: colors.primaryFill }]}>{g.name.charAt(0).toUpperCase()}</Text>
-                  </View>
+                  <LetterAvatar name={g.name} size={52} />
                   <View style={styles.flex}>
                     <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>
                       {g.name}
@@ -1073,10 +1067,10 @@ export function GroupsScreen({
                           ? setQuickGroupId(g.id)
                           : onNavigate({ name: 'addExpense', defaultGroupId: g.id })
                       }
-                      style={[styles.quickAdd, { backgroundColor: colors.primaryFill }]}
+                      style={[styles.quickAdd, { backgroundColor: colors.primaryContainer, borderColor: colors.primary }]}
                       testID={`group-quick-add-${idx}`}
                     >
-                      <Plus color={colors.onPrimary} size={18} />
+                      <Plus color={colors.primary} size={18} />
                     </Pressable>
                   ) : null}
                 </Pressable>
@@ -1160,7 +1154,7 @@ const styles = StyleSheet.create({
   initialText: { fontSize: tokens.typography.sizes.body, fontWeight: tokens.typography.weights.bold },
   rowName: { fontSize: tokens.typography.sizes.body, fontWeight: tokens.typography.weights.bold },
   rowAmount: { alignItems: 'flex-end' },
-  quickAdd: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  quickAdd: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   quickRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: tokens.spacing.xs + 2 },
   miniTag: {
     borderWidth: 1,
@@ -1200,7 +1194,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   detailName: { fontSize: tokens.typography.sizes.title, fontWeight: tokens.typography.weights.bold },
-  hero: { borderRadius: tokens.radius.xl, padding: tokens.spacing.md + tokens.spacing.xs, gap: tokens.spacing.md },
+  hero: { borderRadius: tokens.radius.hero, padding: tokens.spacing.md + tokens.spacing.xs, gap: tokens.spacing.md },
   heroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: tokens.spacing.sm },
   heroLabel: { fontSize: tokens.typography.sizes.caption, fontWeight: tokens.typography.weights.semibold },
   heroStatus: { fontSize: tokens.typography.sizes.caption, fontWeight: tokens.typography.weights.semibold },

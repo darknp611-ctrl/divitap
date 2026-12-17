@@ -433,7 +433,7 @@ export function AddExpenseScreen({
   const SectionHead = ({ title, note, noteTone }: { title: string; note?: string; noteTone?: string }) => (
     <View style={styles.sectionHead}>
       <Text style={[styles.sectionTitle, { color: colors.text }]}>{title}</Text>
-      {note ? <Text style={[styles.sectionNote, { color: noteTone ?? colors.primaryFill }]}>{note}</Text> : null}
+      {note ? <Text style={[styles.sectionNote, { color: noteTone ?? colors.primary }]}>{note}</Text> : null}
     </View>
   );
   const Divider = () => <View style={[styles.divider, { backgroundColor: colors.border }]} />;
@@ -445,8 +445,8 @@ export function AddExpenseScreen({
         subtitle={captureId ? 'Review and confirm before sharing' : 'Amount first • 6 split modes'}
         onBack={onBack}
         right={
-          <View style={[styles.headerPill, { borderColor: colors.primaryFill, backgroundColor: colors.primarySoft }]}>
-            <Text style={[styles.pillText, { color: colors.primaryFill }]}>{data.homeCurrency}</Text>
+          <View style={[styles.headerPill, { borderColor: colors.primary, backgroundColor: colors.primaryContainer }]}>
+            <Text style={[styles.pillText, { color: colors.primary }]}>{data.homeCurrency}</Text>
           </View>
         }
       />
@@ -459,7 +459,7 @@ export function AddExpenseScreen({
                 accessibilityRole="button"
                 accessibilityLabel={`Currency ${currency}`}
                 onPress={() => setShowCurrencies((v) => !v)}
-                style={[styles.currencyPill, { backgroundColor: colors.primaryFill }]}
+                style={[styles.currencyPill, { backgroundColor: colors.primary }]}
                 testID="expense-currency-toggle"
               >
                 <Text style={[styles.pillText, { color: colors.onPrimary }]}>{currency}</Text>
@@ -491,7 +491,7 @@ export function AddExpenseScreen({
             </View>
           ) : null}
           <View style={[styles.amountBox, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
-            <Text style={[styles.amountCurrency, { color: colors.primaryFill }]}>{currency}</Text>
+            <Text style={[styles.amountCurrency, { color: colors.primary }]}>{currency}</Text>
             <TextInput
               value={amountText}
               onChangeText={setAmountText}
@@ -550,7 +550,7 @@ export function AddExpenseScreen({
           ) : null}
           <View style={[styles.sectionHead, styles.categoryHead]}>
             <Text style={[styles.rowLabel, { color: colors.textMuted }]}>Category</Text>
-            <Text style={[styles.sectionNote, { color: colors.primaryFill }]}>{category}</Text>
+            <Text style={[styles.sectionNote, { color: colors.primary }]}>{category}</Text>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
             {EXPENSE_CATEGORIES.map(({ name, Icon }) => (
@@ -579,7 +579,7 @@ export function AddExpenseScreen({
                       accessibilityRole="tab"
                       accessibilityState={{ selected: active }}
                       onPress={() => setShareTab(key)}
-                      style={[styles.segmentItem, active && { backgroundColor: colors.primaryFill }]}
+                      style={[styles.segmentItem, active && { backgroundColor: colors.primary }]}
                       testID={`expense-share-tab-${key}`}
                     >
                       <Text style={[styles.segmentText, { color: active ? colors.onPrimary : colors.textMuted }]}>
@@ -657,7 +657,7 @@ export function AddExpenseScreen({
           <Divider />
           <View style={styles.sectionHead}>
             <Text style={[styles.rowLabel, { color: colors.textMuted }]}>Participants</Text>
-            <Text style={[styles.sectionNote, { color: colors.primaryFill }]}>{effectiveSelectedIds.length} selected</Text>
+            <Text style={[styles.sectionNote, { color: colors.primary }]}>{effectiveSelectedIds.length} selected</Text>
           </View>
           <View style={styles.chipRow}>
             {availableParticipants.map((p, idx) => {
@@ -671,11 +671,11 @@ export function AddExpenseScreen({
                   onPress={() => toggleParticipant(p.id)}
                   style={[
                     styles.checkChip,
-                    { borderColor: on ? colors.primaryFill : colors.border, backgroundColor: on ? colors.primarySoft : colors.surfaceMuted },
+                    { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primaryContainer : colors.surfaceMuted },
                   ]}
                   testID={`expense-participant-chip-${idx}`}
                 >
-                  <Text style={[styles.checkChipText, { color: on ? colors.primaryFill : colors.textMuted }]}>
+                  <Text style={[styles.checkChipText, { color: on ? colors.primary : colors.textMuted }]}>
                     {on ? '✓ ' : ''}
                     {p.label}
                   </Text>
@@ -696,7 +696,7 @@ export function AddExpenseScreen({
                   accessibilityRole="radio"
                   accessibilityState={{ selected: on }}
                   onPress={() => setSplitType(st.id)}
-                  style={[styles.gridCell, { backgroundColor: on ? colors.primaryFill : colors.surfaceMuted }]}
+                  style={[styles.gridCell, { backgroundColor: on ? colors.primary : colors.surfaceMuted }]}
                   testID={`split-type-${st.id}`}
                 >
                   <Text style={[styles.gridText, { color: on ? colors.onPrimary : colors.text }]}>{st.label}</Text>
@@ -910,7 +910,7 @@ function Pill({
       style={[
         styles.pill,
         selected
-          ? { backgroundColor: colors.primaryFill, borderColor: colors.primaryFill }
+          ? { backgroundColor: colors.primary, borderColor: colors.primary }
           : { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
       ]}
     >

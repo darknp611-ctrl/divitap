@@ -18,10 +18,9 @@ export function Card({ children, testID, style }: CardProps) {
       style={[
         styles.card,
         {
-          backgroundColor: colors.surface,
+          backgroundColor: colors.surfaceLow,
           borderColor: colors.border,
-          shadowColor: colors.text,
-        },
+                  },
         style,
       ]}
     >
@@ -32,12 +31,8 @@ export function Card({ children, testID, style }: CardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: tokens.radius.xl,
+    borderRadius: tokens.radius.sheet,
     borderWidth: 1,
     padding: tokens.spacing.md + tokens.spacing.xs,
-    shadowOpacity: tokens.elevation.sm.shadowOpacity,
-    shadowRadius: tokens.elevation.sm.shadowRadius,
-    shadowOffset: { width: 0, height: tokens.elevation.sm.shadowOffsetY },
-    elevation: tokens.elevation.sm.elevation,
   },
 });
