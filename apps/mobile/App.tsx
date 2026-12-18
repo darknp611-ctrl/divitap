@@ -38,6 +38,7 @@ import {
 import { BottomSheetHost, DesignPlayground, SkeletonLoader, ThemeProvider, tokens, useTheme } from '@divitap/ui';
 import { t, type AppLocale } from './src/i18n';
 import { applyLayoutDirection } from './src/i18n/direction';
+import { AppBackdrop } from './src/components/AppBackdrop';
 import { BottomNav } from './src/components/BottomNav';
 import {
   addLocalGroupMember,
@@ -1068,6 +1069,7 @@ function DiviTapAppShell() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
+      <AppBackdrop />
       <View style={styles.body}>{renderContent()}</View>
       {bootReady && currentRoute.name === 'tabs' ? (
         <BottomNav activeTab={currentRoute.tab} locale={data.locale} onSelectTab={selectTab} />

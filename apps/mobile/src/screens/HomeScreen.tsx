@@ -32,6 +32,8 @@ import {
   type,
   useTheme,
 } from '@divitap/ui';
+import { HeroCard } from '../components/HeroCard';
+import { useCountUp } from '../components/useCountUp';
 import { t } from '../i18n';
 import { Icon, type IconName } from '../components/Icon';
 import { categoryFromLabel, detectCategory, type CategoryMatch } from '../data/categories';
@@ -291,6 +293,9 @@ export function HomeScreen({
       computeConvertedNetBalances(activeLedger, data.homeCurrency)[data.currentUserId] ?? 0;
     return { netHome: net, owedToYouMinor: owed, youOweMinor: owe };
   }, [activeLedger, data.homeCurrency, data.currentUserId]);
+  const netShown = useCountUp(Math.abs(netHome));
+  const owedShown = useCountUp(owedToYouMinor);
+  const oweShown = useCountUp(youOweMinor);
 
   const groupCount = data.groups.filter((g) => !g.archivedAt).length;
   const netStatus =
@@ -352,7 +357,7 @@ export function HomeScreen({
   const money = (minor: number, cur = data.homeCurrency) => formatMoney(minor, cur);
 
   return (
-    <View style={[styles.screenBg, { backgroundColor: colors.background }]}>
+    <View style={styles.screenBg}>
       <ScrollView
         style={styles.screenBg}
         contentContainerStyle={styles.container}
@@ -437,7 +442,7 @@ export function HomeScreen({
           </Card>
         ) : (
           <>
-            <View style={[styles.heroCard, { backgroundColor: colors.primary }]} testID="balance-summary-card">
+            <HeroCard style={styles.heroCard} testID="balance-summary-card">
               <View style={styles.heroTopRow}>
                 <Text style={[type.titleMd, { color: colors.onPrimary }]}>{t(data.locale, 'homeBalanceOverallLabel')}</Text>
                 <Pressable
@@ -452,7 +457,7 @@ export function HomeScreen({
                 </Pressable>
               </View>
               <Text style={[type.displayLgMobile, { color: colors.onPrimary }]} testID="home-net-balance-amount">
-                {`${netHome > 0 ? '+' : netHome < 0 ? '-' : ''}${money(Math.abs(netHome)).replace(' ', '')}`}
+                {`${netHome > 0 ? '+' : netHome < 0 ? '-' : ''}${money(netShown).replace(' ', '')}`}
               </Text>
               <View style={[styles.heroChip, styles.heroStatus, { backgroundColor: withAlpha(colors.onPrimary, 0.12) }]}>
                 <Icon name="trending-up" size={16} color={colors.onPrimary} />
@@ -466,7 +471,7 @@ export function HomeScreen({
                     <Text style={[type.labelLg, { color: colors.onOwed }]}>{t(data.locale, 'homeYouAreOwedLabel')}</Text>
                   </View>
                   <Text style={[type.headlineLg, { color: colors.onOwed }]} testID="home-owed-to-you-amount">
-                    {money(owedToYouMinor).replace(' ', '')}
+                    {money(owedShown).replace(' ', '')}
                   </Text>
                 </View>
                 <View style={[styles.tile, { backgroundColor: colors.owe }]}>
@@ -475,7 +480,7 @@ export function HomeScreen({
                     <Text style={[type.labelLg, { color: colors.onOwe }]}>{t(data.locale, 'homeYouOweLabel')}</Text>
                   </View>
                   <Text style={[type.headlineLg, { color: colors.onOwe }]} testID="home-you-owe-amount">
-                    {money(youOweMinor).replace(' ', '')}
+                    {money(oweShown).replace(' ', '')}
                   </Text>
                 </View>
               </View>
@@ -490,7 +495,7 @@ export function HomeScreen({
                   />
                 </View>
               ) : null}
-            </View>
+            </HeroCard>
 
             <View style={styles.boxHeader}>
               <Text style={[type.headlineLg, { color: colors.text }]}>{t(data.locale, 'pendingInboxTitle')}</Text>
@@ -803,7 +808,7 @@ export function HomeScreen({
           accessibilityLabel={t(data.locale, 'quickAddBtn')}
           testID="home-fab-btn"
           onPress={() => toggleQuickAdd(!quickAddOpen)}
-          style={[styles.fab, { backgroundColor: colors.primary }]}
+          style={[styles.fab, { backgroundColor: colors.primary, shadowColor: colors.primary }]}
         >
           <Animated.View
             style={{ transform: [{ rotate: fabSpin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '45deg'] }) }] }}
@@ -1162,7 +1167,7 @@ const styles = StyleSheet.create({
   logoDot: { position: 'absolute', right: -3, bottom: -3, width: 14, height: 14, borderRadius: 7, borderWidth: 2 },
   statusPill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, height: 40, borderRadius: 20 },
   statusDot: { width: 8, height: 8, borderRadius: 4 },
-  heroCard: { marginHorizontal: 20, borderRadius: tokens.radius.hero, padding: 16, gap: 12 },
+  heroCard: { marginHorizontal: 20, padding: 16, gap: 12 },
   heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 },
   heroChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 32, borderRadius: 16 },
   heroStatus: { alignSelf: 'flex-start' },
@@ -1192,7 +1197,7 @@ const styles = StyleSheet.create({
   ctaRow: { flexDirection: 'row' },
   trashInner: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   fabWrap: { position: 'absolute', right: 20, bottom: 88 },
-  fab: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', elevation: 6 },
+  fab: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', elevation: 12, shadowOpacity: 0.55, shadowRadius: 16, shadowOffset: { width: 0, height: 8 } },
   toast: { position: 'absolute', bottom: 180, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, borderWidth: 1 },
   currencyGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   currencyTile: { width: '48.5%', flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 16, borderWidth: 1 },

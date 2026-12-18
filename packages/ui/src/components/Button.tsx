@@ -93,7 +93,8 @@ export function Button({
           {
             backgroundColor: palette.bg,
             borderColor: palette.border,
-            opacity: disabled ? 0.72 : pressed ? 0.85 : 1,
+            opacity: disabled ? 0.72 : pressed ? 0.9 : 1,
+            transform: [{ scale: pressed && !disabled ? 0.97 : 1 }],
           },
         ]}
       >

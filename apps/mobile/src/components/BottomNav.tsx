@@ -1,7 +1,9 @@
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { tokens, type, useTheme } from '@divitap/ui';
 import { Icon, type IconName } from './Icon';
+import { withAlpha } from '../utils/color';
 import { t, type AppLocale, type TranslationKey } from '../i18n';
 import type { MainTab } from '../types/navigation';
 
@@ -31,11 +33,45 @@ const ICONS: Record<MainTab, IconName> = {
 };
 
 export function BottomNav({ activeTab, locale, onSelectTab }: BottomNavProps) {
-  const { colors } = useTheme();
+  const { colors, reduceMotion } = useTheme();
+  const [barWidth, setBarWidth] = useState(0);
+  const slide = useRef(new Animated.Value(0)).current;
+  const activeIndex = Math.max(0, TABS.findIndex((x) => x.id === activeTab));
+  const tabWidth = barWidth > 0 ? (barWidth - BAR_PAD * 2 - TAB_GAP * (TABS.length - 1)) / TABS.length : 0;
+
+  useEffect(() => {
+    if (!tabWidth) return;
+    const toValue = activeIndex * (tabWidth + TAB_GAP);
+    if (reduceMotion) slide.setValue(toValue);
+    else Animated.spring(slide, { toValue, friction: 9, tension: 120, useNativeDriver: true }).start();
+  }, [activeIndex, tabWidth, reduceMotion, slide]);
 
   return (
-    <View style={[styles.dock, { backgroundColor: colors.background }]} testID="bottom-nav-bar">
-      <View style={[styles.bar, { backgroundColor: colors.glass, borderColor: colors.glassBorder }]}>
+    <View style={styles.dock} testID="bottom-nav-bar">
+      <View
+        style={[styles.bar, { borderColor: withAlpha(colors.text, 0.2), shadowColor: colors.primary }]}
+        onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
+      >
+        <Svg style={StyleSheet.absoluteFill} preserveAspectRatio="none" viewBox="0 0 100 100" pointerEvents="none">
+          <Defs>
+            <LinearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={colors.text} stopOpacity={0.2} />
+              <Stop offset="0.5" stopColor={colors.text} stopOpacity={0.07} />
+              <Stop offset="1" stopColor={colors.text} stopOpacity={0.12} />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100" height="100" fill={colors.surface} fillOpacity={0.78} />
+          <Rect x="0" y="0" width="100" height="100" fill="url(#glass)" />
+        </Svg>
+        {tabWidth > 0 ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.pill,
+              { width: tabWidth, backgroundColor: colors.primary, shadowColor: colors.primary, transform: [{ translateX: slide }] },
+            ]}
+          />
+        ) : null}
         {TABS.map((tabItem) => {
           const selected = activeTab === tabItem.id;
           const fg = selected ? colors.onPrimary : colors.text;
@@ -48,7 +84,7 @@ export function BottomNav({ activeTab, locale, onSelectTab }: BottomNavProps) {
               accessibilityState={{ selected }}
               onPress={() => onSelectTab(tabItem.id)}
               testID={`nav-tab-${tabItem.id}`}
-              style={[styles.tab, { backgroundColor: selected ? colors.primary : 'transparent' }]}
+              style={styles.tab}
             >
               <Icon name={ICONS[tabItem.id]} size={21} color={fg} />
               <Text style={[type.labelSm, { color: fg, opacity: selected ? 1 : 0.85 }]} numberOfLines={1}>
@@ -62,19 +98,33 @@ export function BottomNav({ activeTab, locale, onSelectTab }: BottomNavProps) {
   );
 }
 
+const BAR_PAD = 6;
+const TAB_GAP = 4;
+
 const styles = StyleSheet.create({
-  // Mockup: fixed bottom-4, inset 20px, p-1.5, rounded-full, translucent glass, border white/20.
   dock: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 16 },
   bar: {
     flexDirection: 'row',
     borderWidth: 1,
     borderRadius: tokens.radius.pill,
-    padding: 6,
-    gap: 4,
-    elevation: 6,
-        shadowOpacity: 0.3,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
+    padding: BAR_PAD,
+    gap: TAB_GAP,
+    overflow: 'hidden',
+    elevation: 10,
+    shadowOpacity: 0.25,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+  },
+  pill: {
+    position: 'absolute',
+    top: BAR_PAD,
+    bottom: BAR_PAD,
+    left: BAR_PAD,
+    borderRadius: tokens.radius.pill,
+    elevation: 4,
+    shadowOpacity: 0.5,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
   },
   tab: {
     flex: 1,

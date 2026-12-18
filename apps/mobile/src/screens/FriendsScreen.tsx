@@ -13,6 +13,7 @@ import {
   tokens,
   useTheme,
 } from '@divitap/ui';
+import { HeroCard } from '../components/HeroCard';
 import { PageTitle } from '../components/PageTitle';
 import { LetterAvatar } from '../components/LetterAvatar';
 import { t } from '../i18n';
@@ -157,7 +158,7 @@ export function FriendsScreen({
             </View>
           </View>
 
-          <View style={[styles.hero, { backgroundColor: colors.primary }]} testID="friend-balance-card">
+          <HeroCard style={styles.hero} testID="friend-balance-card">
             <View style={styles.heroTop}>
               <View style={styles.flex}>
                 <Text style={[styles.heroLabel, { color: colors.onHero }]}>Balance with {friend.displayName}</Text>
@@ -219,7 +220,7 @@ export function FriendsScreen({
                 <Text style={[styles.heroBtnText, { color: colors.text }]}>Settle Up</Text>
               </Pressable>
             </View>
-          </View>
+          </HeroCard>
 
           <View style={[styles.segment, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             {(['ledger', 'profile'] as const).map((key) => {
@@ -555,7 +556,6 @@ const styles = StyleSheet.create({
     fontWeight: tokens.typography.weights.bold,
   },
   hero: {
-    borderRadius: tokens.radius.xl,
     padding: tokens.spacing.lg,
     gap: tokens.spacing.md,
   },

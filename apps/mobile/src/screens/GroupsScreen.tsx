@@ -20,6 +20,7 @@ import {
   tokens,
   useTheme,
 } from '@divitap/ui';
+import { HeroCard } from '../components/HeroCard';
 import { InviteCard, JoinCard } from '../components/GroupInvites';
 import { createUuidV4, formatMinorPlain, parseMajorToMinor } from '../utils/formatting';
 import type { GroupMode } from '../data/localDb';
@@ -462,7 +463,7 @@ export function GroupsScreen({
             </Pressable>
           </View>
 
-          <View style={[styles.hero, { backgroundColor: colors.primary }]} testID="group-balance-card">
+          <HeroCard style={styles.hero} testID="group-balance-card">
             <View style={styles.heroTop}>
               <View style={styles.flex}>
                 <Text style={[styles.heroLabel, { color: colors.onHero }]}>Your Group Balance</Text>
@@ -510,7 +511,7 @@ export function GroupsScreen({
                 <Text style={[styles.heroBtnText, { color: colors.text }]}>Settle Up</Text>
               </Pressable>
             </View>
-          </View>
+          </HeroCard>
 
           <View style={[styles.segment, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             {DETAIL_TABS.map(({ id, label }) => {
@@ -1194,7 +1195,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   detailName: { fontSize: tokens.typography.sizes.title, fontWeight: tokens.typography.weights.bold },
-  hero: { borderRadius: tokens.radius.hero, padding: tokens.spacing.md + tokens.spacing.xs, gap: tokens.spacing.md },
+  hero: { padding: tokens.spacing.md + tokens.spacing.xs, gap: tokens.spacing.md },
   heroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: tokens.spacing.sm },
   heroLabel: { fontSize: tokens.typography.sizes.caption, fontWeight: tokens.typography.weights.semibold },
   heroStatus: { fontSize: tokens.typography.sizes.caption, fontWeight: tokens.typography.weights.semibold },
