@@ -61,7 +61,8 @@ tags:
     id: "auth-privacy-link-btn"
 - assertVisible:
     id: "auth-policy-sheet"
-- tapOn: "Done"
+- tapOn:
+    id: "sheet-close-btn"
 - tapOn:
     id: "auth-tab-signin"
 - tapOn:

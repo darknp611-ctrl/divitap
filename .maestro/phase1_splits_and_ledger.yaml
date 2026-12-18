@@ -55,6 +55,8 @@ tags:
     id: "save-expense-btn"
 - assertVisible:
     id: "group-detail-screen"
+- tapOn:
+    id: "group-tab-balances"
 - assertVisible: "Sam pays You"
 - scrollUntilVisible:
     element:

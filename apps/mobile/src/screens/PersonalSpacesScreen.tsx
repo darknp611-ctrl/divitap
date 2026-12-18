@@ -73,7 +73,12 @@ export function PersonalSpacesScreen({
   const activeSpace =
     data.personalSpaces.find((s) => s.id === selectedSpaceId) ?? data.personalSpaces[0] ?? null;
 
-  const [monthKey] = useState(currentMonthKey());
+  const [monthKey, setMonthKey] = useState(currentMonthKey());
+  const stepMonth = (delta: number) => {
+    const [y, m] = monthKey.split('-').map(Number);
+    const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+    setMonthKey(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`);
+  };
   const [amountText, setAmountText] = useState('');
   const [merchant, setMerchant] = useState('');
   const [category, setCategory] = useState<string>('General');
@@ -270,8 +275,13 @@ export function PersonalSpacesScreen({
           style={[styles.monthPill, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}
           testID="personal-month-badge"
         >
-          <Icon name="calendar-today" size={16} color={colors.primary} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => stepMonth(-1)} testID="personal-month-prev-btn" hitSlop={8}>
+            <Icon name="chevron-left" size={18} color={colors.primary} />
+          </Pressable>
           <Text style={[type.monoSm, { color: colors.text }]}>{monthKey}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => stepMonth(1)} testID="personal-month-next-btn" hitSlop={8}>
+            <Icon name="chevron-right" size={18} color={colors.primary} />
+          </Pressable>
         </View>
       </View>
 

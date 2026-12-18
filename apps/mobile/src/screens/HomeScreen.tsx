@@ -592,8 +592,12 @@ export function HomeScreen({
                           },
                           leaving
                             ? {
-                                opacity: leaveAnim,
-                                transform: [{ scale: leaveAnim.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }],
+                                opacity: leaveAnim.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 0.6, 1] }),
+                                transform: [
+                                  { translateY: leaveAnim.interpolate({ inputRange: [0, 1], outputRange: [260, 0] }) },
+                                  { translateX: leaveAnim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [90, 30, 0] }) },
+                                  { scale: leaveAnim.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) },
+                                ],
                               }
                             : null,
                         ]}

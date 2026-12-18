@@ -90,6 +90,7 @@ function SheetLayer({ title, subtitle, onClose, children, hideDone, testID }: Om
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Close"
+              testID="sheet-close-btn"
               onPress={onClose}
               style={[styles.closeBtn, { backgroundColor: colors.surfaceHigh }]}
             >

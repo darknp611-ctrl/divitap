@@ -119,6 +119,8 @@ export function ExpenseDetailScreen({
 
   return (
     <View style={styles.root} testID="expense-detail-screen">
+      <Pressable accessibilityRole="button" accessibilityLabel="Close expense" onPress={onBack} style={styles.scrim} testID="expense-detail-scrim" />
+      <View style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <ScreenHeader title="Expense" subtitle={status} onBack={onBack} />
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.topRow}>
@@ -258,6 +260,7 @@ export function ExpenseDetailScreen({
           <Button label="Done" style={styles.flex} onPress={onBack} testID="expense-done-btn" />
         </View>
       </ScrollView>
+      </View>
     </View>
   );
 }
@@ -272,7 +275,9 @@ const SPLIT_LABELS: Record<string, string> = {
 };
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
+  root: { flex: 1, justifyContent: 'flex-end' },
+  scrim: { flex: 1 },
+  sheet: { height: '88%', borderTopLeftRadius: tokens.radius.sheet, borderTopRightRadius: tokens.radius.sheet, borderWidth: 1, borderBottomWidth: 0, overflow: 'hidden' },
   flex: { flex: 1 },
   container: {
     paddingHorizontal: tokens.spacing.md,

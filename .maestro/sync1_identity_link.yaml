@@ -45,6 +45,8 @@ tags:
     direction: DOWN
 - tapOn:
     id: "save-expense-btn"
+- tapOn:
+    id: "group-tab-balances"
 - assertVisible: "Sam pays You"
 
 # Sign up, which links this phone's data to the new account.
