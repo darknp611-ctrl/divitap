@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 import { Wallet } from 'lucide-react-native';
 import {
   buildMonthCloseSummary,
@@ -9,7 +10,6 @@ import {
 } from '@divitap/core';
 import {
   Amount,
-  GradientSurface,
   Button,
   Card,
   Chip,
@@ -18,11 +18,13 @@ import {
   ListItem,
   Toggle,
   tokens,
+  type,
   useTheme,
 } from '@divitap/ui';
 import type { PersonalEntryRecord } from '../data/localDb';
 import { t } from '../i18n';
-import { PageTitle } from '../components/PageTitle';
+import { Icon } from '../components/Icon';
+import { categoryShares } from '../utils/categoryShares';
 import type { AppDataSnapshot } from '../types/navigation';
 import {
   computeUserSharedShareForMonth,
@@ -43,6 +45,14 @@ export interface PersonalSpacesScreenProps {
   onLearnMerchantRule: (merchant: string, category: string) => Promise<void>;
   onOpenInsights: () => void;
 }
+
+type PersonalTab = 'entries' | 'budgets' | 'carry' | 'space';
+const TABS: ReadonlyArray<{ id: PersonalTab; label: string }> = [
+  { id: 'entries', label: 'Entries' },
+  { id: 'budgets', label: 'Budgets' },
+  { id: 'carry', label: 'Carry-Forward' },
+  { id: 'space', label: 'New Space' },
+];
 
 const CATEGORIES = ['General', 'Food', 'Transport', 'Utilities', 'Work'] as const;
 const BUDGET_CATEGORIES = ['ALL', ...CATEGORIES] as const;
@@ -71,6 +81,7 @@ export function PersonalSpacesScreen({
   const [budgetCategory, setBudgetCategory] = useState<string>('ALL');
   const [budgetLimitText, setBudgetLimitText] = useState('');
   const [newSpaceName, setNewSpaceName] = useState('');
+  const [tab, setTab] = useState<PersonalTab>('entries');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -128,7 +139,17 @@ export function PersonalSpacesScreen({
     [data.merchantRules, merchant]
   );
 
-  const personalSpendMinor = monthSummary?.personalSpendMinor ?? 0;
+  const shares = useMemo(() => categoryShares(spaceEntries), [spaceEntries]);
+  const shareColor = (name: string): string => {
+    switch (name) {
+      case 'Utilities': return colors.mint;
+      case 'Food': return tokens.categories.food.fill;
+      case 'Transport': return tokens.categories.transport.fill;
+      case 'General': return colors.chartSecondary;
+      case 'Work': return tokens.categories.entertainment.fill;
+      default: return tokens.categories.uncategorized.fill;
+    }
+  };
   const combinedMonthTotalMinor = monthSummary?.combinedTotalMinor ?? sharedShareMinor;
   const carryForwardCount = monthSummary?.carryForwardItems.length ?? 0;
 
@@ -232,59 +253,151 @@ export function PersonalSpacesScreen({
     }
   };
 
+  const C = 2 * Math.PI * 78;
+  let offset = 0;
+  const arcs = shares.map((sh) => {
+    const len = (sh.percent / 100) * C;
+    const arc = { name: sh.category, dash: Math.max(len - 4, 1), offset: -offset, color: shareColor(sh.category) };
+    offset += len;
+    return arc;
+  });
+
   return (
     <ScrollView contentContainerStyle={styles.container} testID="personal-spaces-screen">
-      <PageTitle title={t(data.locale, 'navPersonal')} badge={monthKey} testID="personal-month-badge" />
-
-      <View style={styles.chipRow}>
-        {data.personalSpaces.map((s, idx) => (
-          <Chip
-            key={s.id}
-            label={`${s.name} (${s.currency})`}
-            selected={activeSpace?.id === s.id}
-            testID={`personal-space-chip-${idx}`}
-            onPress={() => setSelectedSpaceId(s.id)}
-          />
-        ))}
+      <View style={styles.headRow}>
+        <Text style={[type.headlineLg, { color: colors.text }]}>{t(data.locale, 'navPersonal')}</Text>
+        <View
+          style={[styles.monthPill, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}
+          testID="personal-month-badge"
+        >
+          <Icon name="calendar-today" size={16} color={colors.primary} />
+          <Text style={[type.monoSm, { color: colors.text }]}>{monthKey}</Text>
+        </View>
       </View>
 
-      <GradientSurface
-        colors={[colors.heroStart, colors.heroMid, colors.heroEnd]}
-        style={[styles.heroCard, { borderColor: colors.border }]}
+      <View style={styles.spaceRow}>
+        <View style={[styles.segment, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}>
+          {data.personalSpaces.map((sp, idx) => {
+            const on = activeSpace?.id === sp.id;
+            return (
+              <Pressable
+                key={sp.id}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                onPress={() => setSelectedSpaceId(sp.id)}
+                style={[styles.segmentItem, on && { backgroundColor: colors.primary }]}
+                testID={`personal-space-chip-${idx}`}
+              >
+                <Text style={[type.labelSm, { color: on ? colors.onPrimary : colors.textMuted }]} numberOfLines={1}>
+                  {`${sp.name} (${sp.currency})`}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Add new private space"
+          onPress={() => setTab('space')}
+          style={[styles.plusBtn, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}
+          testID="personal-quick-new-space-btn"
+        >
+          <Icon name="add" size={20} color={colors.text} />
+        </Pressable>
+      </View>
+
+      <View
+        style={[styles.hero, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}
         testID="personal-monthly-summary-card"
       >
-        <Text style={[styles.heroTitle, { color: colors.onTile }]}>Monthly Total ({monthKey})</Text>
-        <View style={[styles.heroRow, { borderBottomColor: colors.onTile }]}>
-          <Text style={[styles.heroText, { color: colors.onTile }]}>Personal Expenses</Text>
-          <Amount amountMinor={personalSpendMinor} currency={spaceCurrency} color={colors.onTile} />
-        </View>
-        <View style={[styles.heroRow, { borderBottomColor: colors.onTile }]}>
-          <Text style={[styles.heroText, { color: colors.onTile }]}>Your Share of Shared Expenses</Text>
-          <Amount amountMinor={sharedShareMinor} currency={spaceCurrency} color={colors.onTile} />
-        </View>
-        <View style={styles.heroRow} testID="personal-combined-total-row">
-          <View style={styles.heroCopy}>
-            <Text style={[styles.heroTotalLabel, { color: colors.onTile }]}>Combined Personal Total</Text>
-            <Text style={[styles.heroSub, { color: colors.onTile }]}>
-              {`${carryForwardCount} uncleared reimbursable items`}
-            </Text>
+        <View style={styles.headRow}>
+          <Text style={[type.labelLg, { color: colors.textMuted }]}>Monthly Total ({monthKey})</Text>
+          <View style={[styles.tagPill, { backgroundColor: colors.primaryContainer, borderColor: colors.primary }]}>
+            <Text style={[type.monoSm, { color: colors.primary }]}>BY CATEGORY</Text>
           </View>
-          <Amount
-            amountMinor={combinedMonthTotalMinor}
-            currency={spaceCurrency}
-            size="title"
-            color={colors.onTile}
-            testID="personal-combined-total-amount"
-          />
         </View>
-        <Button
-          label={t(data.locale, 'openInsightsBtn')}
-          variant="ghost"
-          testID="personal-open-insights-btn"
+        <View style={styles.donutWrap} testID="personal-donut">
+          <Svg width={208} height={208} viewBox="0 0 200 200" accessibilityLabel={`Spending by category: ${shares.map((x) => `${x.category} ${x.percent}%`).join(', ') || 'none yet'}`}>
+            <Circle cx={100} cy={100} r={78} fill="none" stroke={colors.surface} strokeWidth={20} />
+            {arcs.map((a) => (
+              <Circle
+                key={a.name}
+                cx={100}
+                cy={100}
+                r={78}
+                fill="none"
+                stroke={a.color}
+                strokeWidth={20}
+                strokeDasharray={`${a.dash} ${C}`}
+                strokeDashoffset={a.offset}
+                rotation={-90}
+                originX={100}
+                originY={100}
+              />
+            ))}
+          </Svg>
+          <View style={styles.donutCenter} pointerEvents="none" testID="personal-combined-total-row">
+            <Amount
+              amountMinor={combinedMonthTotalMinor}
+              currency={spaceCurrency}
+              size="title"
+              testID="personal-combined-total-amount"
+            />
+            <Text style={[type.labelSm, { color: colors.textMuted }]}>Combined Personal Total</Text>
+          </View>
+        </View>
+        {shares.length > 0 ? (
+          <View style={[styles.legend, { borderTopColor: colors.border }]}>
+            {shares.map((sh, idx) => (
+              <View key={sh.category} style={styles.legendRow} testID={`personal-legend-${idx}`}>
+                <View style={styles.legendName}>
+                  <View style={[styles.dot, { backgroundColor: shareColor(sh.category) }]} />
+                  <Text style={[type.bodySm, { color: colors.text }]}>{sh.category}</Text>
+                </View>
+                <View style={styles.legendName}>
+                  <Amount amountMinor={sh.amountMinor} currency={spaceCurrency} size="body" />
+                  <Text style={[type.monoSm, { color: shareColor(sh.category) }]}>{`${sh.percent}%`}</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        <Text style={[type.bodySm, { color: colors.textMuted }]}>
+          {`${carryForwardCount} uncleared reimbursable items`}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
           onPress={onOpenInsights}
-        />
-      </GradientSurface>
+          style={[styles.reportsBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+          testID="personal-open-insights-btn"
+        >
+          <Icon name="bar-chart" size={18} color={colors.primary} />
+          <Text style={[type.labelLg, { color: colors.text }]}>{t(data.locale, 'openInsightsBtn')}</Text>
+        </Pressable>
+      </View>
 
+      <View style={[styles.segment, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}>
+        {TABS.map(({ id, label }) => {
+          const on = tab === id;
+          return (
+            <Pressable
+              key={id}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              onPress={() => setTab(id)}
+              style={[styles.segmentItem, on && { backgroundColor: colors.primary }]}
+              testID={`personal-tab-${id}`}
+            >
+              <Text style={[type.labelSm, { color: on ? colors.onPrimary : colors.textMuted }]} numberOfLines={1}>
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {tab === 'entries' ? (
+        <>
       <Card testID="add-personal-entry-card">
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Add Personal Expense</Text>
         <Input
@@ -388,6 +501,11 @@ export function PersonalSpacesScreen({
         />
       </Card>
 
+        </>
+      ) : null}
+
+      {tab === 'budgets' ? (
+        <>
       <Card testID="personal-budgets-card">
         <Text style={[styles.sectionTitle, { color: colors.text }]}>
           {t(data.locale, 'budgetsTitle')} ({monthKey})
@@ -445,6 +563,11 @@ export function PersonalSpacesScreen({
         ))}
       </Card>
 
+        </>
+      ) : null}
+
+      {tab === 'carry' ? (
+        <>
       <Card testID="personal-carry-forward-card">
         <Text style={[styles.sectionTitle, { color: colors.text }]}>
           {t(data.locale, 'carryForwardTitle')}
@@ -485,6 +608,10 @@ export function PersonalSpacesScreen({
         ))}
       </Card>
 
+        </>
+      ) : null}
+
+      {tab === 'space' ? (
       <Card>
         <Text style={[styles.sectionTitle, { color: colors.text }]}>New Private Space</Text>
         <Input
@@ -502,46 +629,42 @@ export function PersonalSpacesScreen({
           onPress={() => void handleCreateSpace()}
         />
       </Card>
+      ) : null}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  heroCard: {
-    borderRadius: tokens.radius.xl,
-    borderWidth: 1,
-    padding: tokens.spacing.md + tokens.spacing.xs,
-    gap: tokens.spacing.sm,
-  },
-  heroTitle: {
-    fontSize: tokens.typography.sizes.subtitle,
-    fontWeight: tokens.typography.weights.bold,
-    marginBottom: tokens.spacing.xs,
-  },
-  heroRow: {
+  headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm },
+  monthPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 6,
+    paddingHorizontal: tokens.spacing.sm + tokens.spacing.xs,
+    paddingVertical: 6,
+    borderRadius: tokens.radius.pill,
+    borderWidth: 1,
+  },
+  spaceRow: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs },
+  segment: { flex: 1, flexDirection: 'row', padding: 4, gap: 4, borderRadius: tokens.radius.pill, borderWidth: 1 },
+  segmentItem: { flex: 1, paddingVertical: 8, paddingHorizontal: 4, borderRadius: tokens.radius.pill, alignItems: 'center' },
+  plusBtn: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  hero: { borderRadius: tokens.radius.hero, borderWidth: 1, padding: tokens.spacing.md, gap: tokens.spacing.md },
+  tagPill: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: tokens.radius.pill, borderWidth: 1 },
+  donutWrap: { alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
+  donutCenter: { position: 'absolute', alignItems: 'center', justifyContent: 'center', paddingHorizontal: tokens.spacing.md },
+  legend: { gap: tokens.spacing.xs, paddingTop: tokens.spacing.sm, borderTopWidth: 1 },
+  legendRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  legendName: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  reportsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: tokens.spacing.sm,
-    paddingVertical: tokens.spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'transparent',
-  },
-  heroText: {
-    fontSize: tokens.typography.sizes.caption + 1,
-    fontWeight: tokens.typography.weights.medium,
-    flexShrink: 1,
-  },
-  heroCopy: {
-    flex: 1,
-  },
-  heroTotalLabel: {
-    fontSize: tokens.typography.sizes.body,
-    fontWeight: tokens.typography.weights.bold,
-  },
-  heroSub: {
-    fontSize: tokens.typography.sizes.caption - 1,
-    marginTop: 2,
+    paddingVertical: tokens.spacing.md,
+    borderRadius: tokens.radius.pill,
+    borderWidth: 1,
   },
   container: {
     padding: tokens.spacing.lg,

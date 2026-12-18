@@ -21,6 +21,12 @@ tags:
     id: "personal-spaces-screen"
 - scrollUntilVisible:
     element:
+      id: "personal-tab-budgets"
+    direction: UP
+- tapOn:
+    id: "personal-tab-budgets"
+- scrollUntilVisible:
+    element:
       id: "budget-limit-input"
     direction: DOWN
 - tapOn:
@@ -39,6 +45,12 @@ tags:
     direction: DOWN
 - assertVisible:
     id: "budget-item-0"
+- scrollUntilVisible:
+    element:
+      id: "personal-tab-entries"
+    direction: UP
+- tapOn:
+    id: "personal-tab-entries"
 - scrollUntilVisible:
     element:
       id: "personal-amount-input"
@@ -65,9 +77,21 @@ tags:
     id: "personal-add-btn"
 - scrollUntilVisible:
     element:
+      id: "personal-tab-budgets"
+    direction: UP
+- tapOn:
+    id: "personal-tab-budgets"
+- scrollUntilVisible:
+    element:
       id: "budget-over-badge-0"
     direction: DOWN
 - assertVisible: "Over budget"
+- scrollUntilVisible:
+    element:
+      id: "personal-tab-carry"
+    direction: UP
+- tapOn:
+    id: "personal-tab-carry"
 - scrollUntilVisible:
     element:
       id: "carry-forward-item-0"
