@@ -217,13 +217,11 @@ export function HomeScreen({
   // Trash "Delete" only hides the row on this device for now: captures have no hard-delete path yet.
   const [hiddenTrashIds, setHiddenTrashIds] = useState<string[]>([]);
   const [toast, setToast] = useState<string | null>(null);
-  const [alertBanner, setAlertBanner] = useState<CaptureRecord | null>(null);
   const [leavingId, setLeavingId] = useState<string | null>(null);
 
   const toastOpacity = useRef(new Animated.Value(0)).current;
   const leaveAnim = useRef(new Animated.Value(1)).current;
   const fabSpin = useRef(new Animated.Value(0)).current;
-  const bannerY = useRef(new Animated.Value(-120)).current;
 
   const showToast = (message: string) => {
     setToast(message);
@@ -342,39 +340,6 @@ export function HomeScreen({
       setLeavingId(null);
       apply();
     });
-  };
-
-  const fireAlert = () => {
-    const sim: CaptureRecord = {
-      id: `${SIM_PREFIX}${createUuidV4()}`,
-      fingerprint: 'sim',
-      sourcePackage: 'com.google.android.apps.walletnfcrel',
-      amountMinor: 1940,
-      currency: data.homeCurrency,
-      merchant: 'Uber Trip Downtown',
-      cardLast4: '0000',
-      status: 'POSTED',
-      decision: 'UNREVIEWED',
-      linkedCaptureId: null,
-      confidence: 1,
-      createdAtMs: Date.now(),
-      updatedAtMs: Date.now(),
-    };
-    setAlertBanner(sim);
-    bannerY.setValue(-120);
-    Animated.sequence([
-      Animated.timing(bannerY, { toValue: 0, duration: 260, useNativeDriver: true }),
-      Animated.delay(3200),
-      Animated.timing(bannerY, { toValue: -120, duration: 200, useNativeDriver: true }),
-    ]).start(() => setAlertBanner(null));
-  };
-
-  const acceptAlert = () => {
-    if (!alertBanner) return;
-    setSimCaptures((prev) => [alertBanner, ...prev]);
-    setAlertBanner(null);
-    bannerY.setValue(-120);
-    setCardIndex(0);
   };
 
   const money = (minor: number, cur = data.homeCurrency) => formatMoney(minor, cur);
@@ -542,15 +507,6 @@ export function HomeScreen({
                 </View>
               ) : null}
               <View style={styles.flex} />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Simulate payment alert"
-                onPress={fireAlert}
-                testID="home-alert-btn"
-                style={[styles.pillBadge, { backgroundColor: colors.primaryContainer, borderColor: withAlpha(colors.primary, 0.4) }]}
-              >
-                <Text style={[type.labelLg, { color: colors.onPrimaryContainer }]}>+ Alert</Text>
-              </Pressable>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Trash bin"
@@ -813,27 +769,6 @@ export function HomeScreen({
           </Card>
         ) : null}
       </ScrollView>
-
-      {alertBanner ? (
-        <Animated.View
-          style={[
-            styles.alertBanner,
-            { backgroundColor: colors.surfaceHigh, borderColor: colors.glassBorder, transform: [{ translateY: bannerY }] },
-          ]}
-        >
-          <Pressable accessibilityRole="button" onPress={acceptAlert} testID="home-alert-banner" style={styles.alertRow}>
-            <View style={[styles.alertIcon, { backgroundColor: colors.primary }]}>
-              <Icon name="notifications-none" size={18} color={colors.onPrimary} />
-            </View>
-            <View style={styles.flex}>
-              <Text style={[type.labelSm, { color: colors.textMuted }]}>Google Wallet • now</Text>
-              <Text style={[type.titleMd, { color: colors.text }]} numberOfLines={2}>
-                {`Paid ${money(alertBanner.amountMinor, alertBanner.currency)} at ${alertBanner.merchant}. Tap to split`}
-              </Text>
-            </View>
-          </Pressable>
-        </Animated.View>
-      ) : null}
 
       {toast ? (
         <Animated.View
@@ -1237,11 +1172,8 @@ const styles = StyleSheet.create({
   debugHeaderBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   debugBody: { gap: 12 },
   ctaRow: { flexDirection: 'row' },
-  fabWrap: { position: 'absolute', right: 20, bottom: 104 },
+  fabWrap: { position: 'absolute', right: 20, bottom: 88 },
   fab: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', elevation: 6 },
-  alertBanner: { position: 'absolute', top: 40, left: 20, right: 20, borderRadius: 24, borderWidth: 1, padding: 14, elevation: 8 },
-  alertRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  alertIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   toast: { position: 'absolute', bottom: 180, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, borderWidth: 1 },
   currencyGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   currencyTile: { width: '48.5%', flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 16, borderWidth: 1 },
