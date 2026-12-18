@@ -34,7 +34,9 @@ import {
   type SplitType,
 } from '@divitap/core';
 import { Amount, BottomSheet, Button, Card, Input, ListItem, tokens, useTheme } from '@divitap/ui';
-import { CATEGORIES, detectCategory } from '../data/categories';
+import { CATEGORIES, categoryFromLabel, detectCategory } from '../data/categories';
+import { CategoryOrb } from '../components/CategoryOrb';
+import { SlideIn } from '../components/SlideIn';
 import { Icon } from '../components/Icon';
 import { withAlpha } from '../utils/color';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -131,6 +133,7 @@ export function AddExpenseScreen({
   const [showCurrencies, setShowCurrencies] = useState(false);
   const [category, setCategory] = useState(editTarget?.category ?? 'General');
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [catAuto, setCatAuto] = useState(!editTarget);
   const [shareTab, setShareTab] = useState<'groups' | 'friends'>(() =>
     selectedFriendId || data.groups.every((g) => g.archivedAt) ? 'friends' : 'groups'
   );
@@ -442,6 +445,14 @@ export function AddExpenseScreen({
   );
   const Divider = () => <View style={[styles.divider, { backgroundColor: colors.border }]} />;
 
+  const catMatch = useMemo(() => {
+    for (const c of CATEGORIES) {
+      const s = c.subs.find((x) => x.label === category);
+      if (s) return { category: c, sub: s };
+    }
+    return categoryFromLabel(category, description);
+  }, [category, description]);
+
   return (
     <View style={styles.root} testID="add-expense-screen">
       <ScreenHeader
@@ -455,6 +466,7 @@ export function AddExpenseScreen({
         }
       />
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <SlideIn index={0}>
         <Card style={styles.card}>
           <View style={styles.sectionHead}>
             <Text style={[styles.cardLabel, { color: colors.text }]}>Total Amount</Text>
@@ -529,22 +541,28 @@ export function AddExpenseScreen({
               ) : null}
             </View>
           ) : null}
+          <View style={[styles.descRow, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
+          <CategoryOrb
+            icon={catMatch.sub.icon}
+            fill={tokens.categories[catMatch.category.key].fill}
+            label={catMatch.sub.label}
+            onPress={() => setPickerOpen(true)}
+            testID="expense-category-orb"
+          />
           <TextInput
             value={description}
             onChangeText={(text) => {
               setDescription(text);
-              // Auto-pick only while the category is still the untouched default.
-              if (category === 'General') {
-                const m = detectCategory(text);
-                if (m.category.key !== 'uncategorized') setCategory(m.sub.label);
-              }
+              // Follows the text until the user picks a category by hand.
+              if (catAuto) setCategory(detectCategory(text).sub.label);
             }}
             placeholder="What was this for? (Dinner, groceries, ride...)"
             placeholderTextColor={colors.textMuted}
             accessibilityLabel="Description"
-            style={[styles.descInput, { color: colors.text, backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
+            style={[styles.descInput, { color: colors.text }]}
             testID="expense-description-input"
           />
+          </View>
           {merchantSuggestion ? (
             <View style={styles.chipRow}>
               <Pill
@@ -577,12 +595,17 @@ export function AddExpenseScreen({
                 Icon={Icon}
                 selected={category === name}
                 testID={`expense-category-${name}`}
-                onPress={() => setCategory(name)}
+                onPress={() => {
+                  setCatAuto(false);
+                  setCategory(name);
+                }}
               />
             ))}
           </ScrollView>
         </Card>
+        </SlideIn>
 
+        <SlideIn index={1}>
         <Card style={styles.card}>
           <View style={styles.sectionHead}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Share With</Text>
@@ -701,7 +724,9 @@ export function AddExpenseScreen({
             })}
           </View>
         </Card>
+        </SlideIn>
 
+        <SlideIn index={2}>
         <Card style={styles.card}>
           <SectionHead title="Split Mode" note={SPLIT_NOTES[splitType]} />
           <View style={styles.grid}>
@@ -831,6 +856,7 @@ export function AddExpenseScreen({
             </View>
           ) : null}
         </Card>
+        </SlideIn>
 
         {!editTarget ? (
           <Card style={styles.card} testID="recurring-schedule-card">
@@ -899,6 +925,7 @@ export function AddExpenseScreen({
                       accessibilityRole="button"
                       accessibilityLabel={sc.label}
                       onPress={() => {
+                        setCatAuto(false);
                         setCategory(sc.label);
                         setPickerOpen(false);
                       }}
@@ -1083,13 +1110,12 @@ const styles = StyleSheet.create({
     fontWeight: tokens.typography.weights.bold,
     paddingVertical: tokens.spacing.sm,
   },
+  descRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: tokens.radius.md, padding: 6, marginTop: tokens.spacing.sm },
   descInput: {
-    borderWidth: 1,
-    borderRadius: tokens.radius.lg,
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: tokens.spacing.sm + tokens.spacing.xs,
+    flex: 1,
+    minWidth: 0,
+    paddingHorizontal: tokens.spacing.xs,
     fontSize: tokens.typography.sizes.body,
-    marginTop: tokens.spacing.sm,
   },
   chipRow: {
     flexDirection: 'row',

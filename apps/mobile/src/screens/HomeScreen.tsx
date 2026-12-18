@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -221,6 +221,7 @@ export function HomeScreen({
 
   const toastOpacity = useRef(new Animated.Value(0)).current;
   const leaveAnim = useRef(new Animated.Value(1)).current;
+  const trashPop = useRef(new Animated.Value(1)).current;
   const fabSpin = useRef(new Animated.Value(0)).current;
 
   const showToast = (message: string) => {
@@ -257,6 +258,12 @@ export function HomeScreen({
         .sort((a, b) => b.updatedAtMs - a.updatedAtMs),
     [data.captures, hiddenTrashIds]
   );
+
+  useEffect(() => {
+    if (reduceMotion || trashed.length === 0) return;
+    trashPop.setValue(1.35);
+    Animated.spring(trashPop, { toValue: 1, friction: 4, tension: 180, useNativeDriver: true }).start();
+  }, [trashed.length, trashPop, reduceMotion]);
 
   const unreviewedCount = activeCaptures.length;
 
@@ -512,10 +519,17 @@ export function HomeScreen({
                 accessibilityLabel="Trash bin"
                 onPress={() => setTrashOpen(true)}
                 testID="home-trash-btn"
-                style={[styles.pillBadge, { backgroundColor: colors.oweContainer, borderColor: withAlpha(colors.owe, 0.4) }]}
+                style={[
+                  styles.pillBadge,
+                  trashed.length > 0
+                    ? { backgroundColor: colors.oweContainer, borderColor: withAlpha(colors.owe, 0.4) }
+                    : { backgroundColor: colors.surfaceHigh, borderColor: colors.border },
+                ]}
               >
-                <Icon name="delete" size={16} color={colors.owe} />
-                <Text style={[type.labelLg, { color: colors.owe }]}>{trashed.length}</Text>
+                <Animated.View style={[styles.trashInner, { transform: [{ scale: trashPop }] }]}>
+                  <Icon name="delete" size={16} color={trashed.length > 0 ? colors.owe : colors.textMuted} />
+                  <Text style={[type.labelLg, { color: trashed.length > 0 ? colors.owe : colors.textMuted }]}>{trashed.length}</Text>
+                </Animated.View>
               </Pressable>
             </View>
             <Text style={[type.bodyMd, styles.caption, { color: colors.textMuted }]}>
@@ -1176,6 +1190,7 @@ const styles = StyleSheet.create({
   debugHeaderBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   debugBody: { gap: 12 },
   ctaRow: { flexDirection: 'row' },
+  trashInner: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   fabWrap: { position: 'absolute', right: 20, bottom: 88 },
   fab: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', elevation: 6 },
   toast: { position: 'absolute', bottom: 180, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, borderWidth: 1 },
