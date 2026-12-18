@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Animated, Easing, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useTheme } from '@divitap/ui';
 
@@ -12,12 +12,17 @@ interface GlowProps {
   rx: number;
   ry: number;
   ms: number;
+  /** Drift distance as a fraction of the screen, and its phase so pools never move in step. */
+  drift: number;
 }
 
-/** One full-screen light pool that slowly brightens and dims. */
-function Glow({ id, color, opacity, cx, cy, rx, ry, ms }: GlowProps) {
+/** One light pool that drifts across the screen on its own path while it brightens and dims. */
+function Glow({ id, color, opacity, cx, cy, rx, ry, ms, drift }: GlowProps) {
   const { reduceMotion } = useTheme();
+  const { width, height } = useWindowDimensions();
   const breathe = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+  const dx = useRef(new Animated.Value(0)).current;
+  const dy = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (reduceMotion) return;
@@ -27,13 +32,38 @@ function Glow({ id, color, opacity, cx, cy, rx, ry, ms }: GlowProps) {
         Animated.timing(breathe, { toValue: 0, duration: ms, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
       ])
     );
+    const sway = (v: Animated.Value, period: number) =>
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(v, { toValue: 1, duration: period, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+          Animated.timing(v, { toValue: -1, duration: period, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        ])
+      );
+    const sx = sway(dx, ms * 1.3);
+    const sy = sway(dy, ms * 0.9);
     loop.start();
-    return () => loop.stop();
-  }, [breathe, ms, reduceMotion]);
+    sx.start();
+    sy.start();
+    return () => {
+      loop.stop();
+      sx.stop();
+      sy.stop();
+    };
+  }, [breathe, dx, dy, ms, reduceMotion]);
 
   return (
     <Animated.View
-      style={[StyleSheet.absoluteFill, { opacity: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] }) }]}
+      style={[
+        StyleSheet.absoluteFill,
+        {
+          opacity: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }),
+          transform: [
+            { translateX: dx.interpolate({ inputRange: [-1, 1], outputRange: [-width * drift, width * drift] }) },
+            { translateY: dy.interpolate({ inputRange: [-1, 1], outputRange: [-height * drift * 0.6, height * drift * 0.6] }) },
+            { scale: 1.4 },
+          ],
+        },
+      ]}
     >
       <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
         <Defs>
@@ -48,7 +78,7 @@ function Glow({ id, color, opacity, cx, cy, rx, ry, ms }: GlowProps) {
   );
 }
 
-/** Fixed app background: deep night gradient with three slowly breathing light pools (aqua, indigo, amber). */
+/** Fixed app background: deep night gradient with three light pools that drift and breathe (aqua, indigo, amber). */
 export function AppBackdrop() {
   const { colors, scheme } = useTheme();
   const dark = scheme === 'dark';
@@ -66,9 +96,9 @@ export function AppBackdrop() {
         <Rect x="0" y="0" width="100" height="100" fill={colors.background} />
         <Rect x="0" y="0" width="100" height="100" fill="url(#night)" />
       </Svg>
-      <Glow id="glow-aqua" color={dark ? colors.primary : colors.primaryFill} opacity={dark ? 0.55 : 0.35} cx={0.1} cy={0.05} rx={1} ry={0.65} ms={7000} />
-      <Glow id="glow-indigo" color={colors.chartSecondary} opacity={dark ? 0.55 : 0.28} cx={0.95} cy={0.95} rx={1} ry={0.6} ms={9000} />
-      <Glow id="glow-amber" color={colors.pending} opacity={dark ? 0.26 : 0.2} cx={0.05} cy={0.6} rx={0.7} ry={0.4} ms={11000} />
+      <Glow id="glow-aqua" color={dark ? colors.primary : colors.primaryFill} opacity={dark ? 0.55 : 0.35} cx={0.1} cy={0.05} rx={1} ry={0.65} ms={7000} drift={0.14} />
+      <Glow id="glow-indigo" color={colors.chartSecondary} opacity={dark ? 0.55 : 0.28} cx={0.95} cy={0.95} rx={1} ry={0.6} ms={9000} drift={0.12} />
+      <Glow id="glow-amber" color={colors.pending} opacity={dark ? 0.26 : 0.2} cx={0.05} cy={0.6} rx={0.7} ry={0.4} ms={11000} drift={0.16} />
     </View>
   );
 }
