@@ -1,4 +1,4 @@
-import { currencyExponent, formatMinorUnits } from '@divitap/core';
+import { currencyExponent, formatMinorUnits, groupThousands } from '@divitap/core';
 
 /** The 14 display currencies from the mockups' currency sheet. */
 export const CURRENCY_OPTIONS: ReadonlyArray<{ code: string; symbol: string; label: string }> = [
@@ -24,7 +24,7 @@ export function currencySymbol(code: string): string {
 
 /** "$ 64.20" style (symbol, space, figure), as drawn in the mockups. `sign` adds + or -. */
 export function formatMoney(amountMinor: number, currency: string, sign: 'none' | 'auto' = 'none'): string {
-  const figure = formatMinorUnits(Math.abs(amountMinor), currencyExponent(currency));
+  const figure = groupThousands(formatMinorUnits(Math.abs(amountMinor), currencyExponent(currency)));
   const prefix = sign === 'auto' ? (amountMinor > 0 ? '+' : amountMinor < 0 ? '-' : '') : '';
   return `${prefix}${currencySymbol(currency)} ${figure}`;
 }

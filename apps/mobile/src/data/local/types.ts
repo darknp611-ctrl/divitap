@@ -64,6 +64,7 @@ export interface PersonalEntryRecord {
   readonly reimbursementStatus: 'none' | 'awaiting_payment' | 'reimbursed';
   readonly isMonthClosing: boolean;
   readonly createdAtMs: number;
+  readonly kind?: 'expense' | 'income';
 }
 
 export interface LocalConsentRecord {

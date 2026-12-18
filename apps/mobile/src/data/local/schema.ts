@@ -186,6 +186,8 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
     `ALTER TABLE local_group_members ADD COLUMN version INTEGER NOT NULL DEFAULT 1;`,
     `ALTER TABLE local_friends ADD COLUMN version INTEGER NOT NULL DEFAULT 1;`,
     `ALTER TABLE local_friends ADD COLUMN removed_at_ms INTEGER;`,
+    // Personal entries can be income; older rows stay expenses.
+    `ALTER TABLE local_personal_entries ADD COLUMN kind TEXT NOT NULL DEFAULT 'expense';`,
   ];
   for (const sql of safeAlters) {
     try {

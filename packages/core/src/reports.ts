@@ -1,5 +1,5 @@
 import { currencyExponent, formatMinorUnits } from './money';
-import type { PersonalEntryInput, ReimbursementStatus } from './personal';
+import { isIncomeEntry, type PersonalEntryInput, type ReimbursementStatus } from './personal';
 
 /** JPY has 0 decimals, KWD 3: the currency decides where the point goes. */
 function formatMinorDecimal(amountMinor: number, currency: string): string {
@@ -24,6 +24,7 @@ export function generateReimbursementCsv(
   const items = entries.filter(
     (e) =>
       !e.isMonthClosing &&
+      !isIncomeEntry(e) &&
       e.isReimbursable &&
       e.monthKey === monthKey &&
       (statusFilter === 'all' || e.reimbursementStatus === statusFilter)
@@ -84,7 +85,7 @@ export function generateReimbursementPdf(
   employeeName: string
 ): { readonly pdfContent: string; readonly itemCount: number } {
   const items = entries.filter(
-    (e) => !e.isMonthClosing && e.isReimbursable && e.monthKey === monthKey
+    (e) => !e.isMonthClosing && !isIncomeEntry(e) && e.isReimbursable && e.monthKey === monthKey
   );
 
   const reportLines: string[] = [

@@ -1,7 +1,7 @@
 import type { CaptureRecord } from './capture';
 import type { LedgerEntry } from './ledger';
 import { resolveEffectiveExpenses } from './ledger';
-import type { PersonalEntryInput } from './personal';
+import { isIncomeEntry, type PersonalEntryInput } from './personal';
 import type { RecurringRule } from './recurring';
 
 export interface CategorySpendPoint {
@@ -57,7 +57,7 @@ export function computeCategoryBreakdown(
   const byCategory = new Map<string, number>();
 
   for (const e of personalEntries) {
-    if (e.isMonthClosing || e.monthKey !== monthKey) continue;
+    if (e.isMonthClosing || isIncomeEntry(e) || e.monthKey !== monthKey) continue;
     if (e.currency.trim().toUpperCase() !== normalizedCurrency) continue;
     const cat = e.category.trim() || 'General';
     byCategory.set(cat, (byCategory.get(cat) ?? 0) + e.amountMinor);
@@ -107,6 +107,7 @@ export function computeMonthlySpendSeries(
       .filter(
         (e) =>
           !e.isMonthClosing &&
+          !isIncomeEntry(e) &&
           e.monthKey === monthKey &&
           e.currency.trim().toUpperCase() === normalizedCurrency
       )
@@ -188,7 +189,7 @@ export function detectSubscriptions(
 
   const groups = new Map<string, PersonalEntryInput[]>();
   for (const entry of personalEntries) {
-    if (entry.isMonthClosing) continue;
+    if (entry.isMonthClosing || isIncomeEntry(entry)) continue;
     const norm = normalizeMerchantForSub(entry.merchant);
     if (!norm) continue;
     const key = `${norm}:${entry.currency.toUpperCase()}`;

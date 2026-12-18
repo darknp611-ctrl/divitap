@@ -126,6 +126,7 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { InsightsScreen } from './src/screens/InsightsScreen';
 import { OnboardingGuideScreen } from './src/screens/OnboardingGuideScreen';
 import { PersonalSpacesScreen } from './src/screens/PersonalSpacesScreen';
+import { seedDemoPersonalData } from './src/data/local/demoData';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { SettleUpScreen } from './src/screens/SettleUpScreen';
 import { WelcomeScreen } from './src/screens/WelcomeScreen';
@@ -1059,6 +1060,12 @@ function DiviTapAppShell() {
               await setLocalDigestSettings({ enabled, hour: data.digestSettings.hour });
               divitapCapture.setDigestModeEnabled(enabled);
               await refreshAll();
+            }}
+            onLoadDemoData={async () => {
+              const space = await getOrCreateDefaultPersonalSpace(data.currentUserId, data.homeCurrency);
+              const count = await seedDemoPersonalData(space.id, space.currency);
+              await refreshAll();
+              return count;
             }}
             onNavigate={navigate}
           />

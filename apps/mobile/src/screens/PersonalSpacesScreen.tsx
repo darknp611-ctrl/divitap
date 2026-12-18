@@ -5,6 +5,7 @@ import { Wallet } from 'lucide-react-native';
 import {
   buildMonthCloseSummary,
   computeBudgetProgress,
+  computeMonthCashflow,
   suggestForMerchant,
   type BudgetRule,
 } from '@divitap/core';
@@ -24,7 +25,11 @@ import {
 import type { PersonalEntryRecord } from '../data/localDb';
 import { t } from '../i18n';
 import { Icon } from '../components/Icon';
+import { withAlpha } from '../utils/color';
 import { categoryShares } from '../utils/categoryShares';
+import { BudgetBar } from '../components/personal/BudgetBar';
+import { CashflowCard } from '../components/personal/CashflowCard';
+import { categoryTone, dayHeading, groupByDay, trailingMonthKeys } from '../utils/personalView';
 import type { AppDataSnapshot } from '../types/navigation';
 import {
   computeUserSharedShareForMonth,
@@ -54,7 +59,21 @@ const TABS: ReadonlyArray<{ id: PersonalTab; label: string }> = [
   { id: 'space', label: 'New Space' },
 ];
 
-const CATEGORIES = ['General', 'Food', 'Transport', 'Utilities', 'Work'] as const;
+const CATEGORIES = [
+  'General',
+  'Food',
+  'Groceries',
+  'Dining',
+  'Transport',
+  'Utilities',
+  'Rent',
+  'Shopping',
+  'Health',
+  'Subscriptions',
+  'Entertainment',
+  'Work',
+] as const;
+const INCOME_CATEGORIES = ['Salary', 'Freelance', 'Gift', 'Refund', 'Other income'] as const;
 const BUDGET_CATEGORIES = ['ALL', ...CATEGORIES] as const;
 
 export function PersonalSpacesScreen({
@@ -66,7 +85,7 @@ export function PersonalSpacesScreen({
   onLearnMerchantRule,
   onOpenInsights,
 }: PersonalSpacesScreenProps) {
-  const { colors } = useTheme();
+  const { colors, categories } = useTheme();
   const [selectedSpaceId, setSelectedSpaceId] = useState<string | null>(
     data.personalSpaces[0]?.id ?? null
   );
@@ -81,7 +100,13 @@ export function PersonalSpacesScreen({
   };
   const [amountText, setAmountText] = useState('');
   const [merchant, setMerchant] = useState('');
+  const [entryKind, setEntryKind] = useState<'expense' | 'income'>('expense');
   const [category, setCategory] = useState<string>('General');
+  const chooseKind = (k: 'expense' | 'income') => {
+    setEntryKind(k);
+    setCategory(k === 'income' ? 'Salary' : 'General');
+    if (k === 'income') setIsReimbursable(false);
+  };
   const [isReimbursable, setIsReimbursable] = useState(false);
   const [budgetCategory, setBudgetCategory] = useState<string>('ALL');
   const [budgetLimitText, setBudgetLimitText] = useState('');
@@ -125,6 +150,20 @@ export function PersonalSpacesScreen({
     [activeSpace, data.personalEntries, monthKey, sharedShareMinor, spaceCurrency]
   );
 
+  const cashflow = useMemo(
+    () => computeMonthCashflow(data.personalEntries, monthKey, activeSpace?.id ?? '', spaceCurrency),
+    [activeSpace, data.personalEntries, monthKey, spaceCurrency]
+  );
+  const trend = useMemo(
+    () =>
+      trailingMonthKeys(monthKey, 3).map((k) =>
+        computeMonthCashflow(data.personalEntries, k, activeSpace?.id ?? '', spaceCurrency)
+      ),
+    [activeSpace, data.personalEntries, monthKey, spaceCurrency]
+  );
+  const dayGroups = useMemo(() => groupByDay(spaceEntries.filter((e) => !e.isMonthClosing)), [spaceEntries]);
+  const closingEntries = useMemo(() => spaceEntries.filter((e) => e.isMonthClosing), [spaceEntries]);
+
   const budgetProgressList = useMemo(
     () =>
       activeSpace
@@ -144,17 +183,25 @@ export function PersonalSpacesScreen({
     [data.merchantRules, merchant]
   );
 
-  const shares = useMemo(() => categoryShares(spaceEntries), [spaceEntries]);
-  const shareColor = (name: string): string => {
-    switch (name) {
-      case 'Utilities': return colors.mint;
-      case 'Food': return tokens.categories.food.fill;
-      case 'Transport': return tokens.categories.transport.fill;
-      case 'General': return colors.chartSecondary;
-      case 'Work': return tokens.categories.entertainment.fill;
-      default: return tokens.categories.uncategorized.fill;
-    }
-  };
+  const shares = useMemo(
+    () => categoryShares(spaceEntries.filter((e) => e.kind !== 'income')),
+    [spaceEntries]
+  );
+  const shareColor = (name: string): string =>
+    categoryTone(name, categories, { mint: colors.mint, indigo: colors.chartSecondary, coral: colors.owe });
+  const legendRows = useMemo(() => {
+    if (shares.length <= 6) return shares;
+    const top = shares.slice(0, 5);
+    const rest = shares.slice(5);
+    return [
+      ...top,
+      {
+        category: `Other (${rest.length})`,
+        amountMinor: rest.reduce((a, r) => a + r.amountMinor, 0),
+        percent: rest.reduce((a, r) => a + r.percent, 0),
+      },
+    ];
+  }, [shares]);
   const combinedMonthTotalMinor = monthSummary?.combinedTotalMinor ?? sharedShareMinor;
   const carryForwardCount = monthSummary?.carryForwardItems.length ?? 0;
 
@@ -177,13 +224,14 @@ export function PersonalSpacesScreen({
         category,
         merchant: merchant.trim() || category,
         monthKey,
-        isReimbursable,
-        reimbursementStatus: isReimbursable ? 'awaiting_payment' : 'none',
+        isReimbursable: entryKind === 'expense' && isReimbursable,
+        reimbursementStatus: entryKind === 'expense' && isReimbursable ? 'awaiting_payment' : 'none',
         isMonthClosing: false,
         createdAtMs: Date.now(),
+        kind: entryKind,
       };
       await onAddPersonalEntry(entry);
-      if (merchant.trim()) {
+      if (merchant.trim() && entryKind === 'expense') {
         await onLearnMerchantRule(merchant.trim(), category);
       }
       setAmountText('');
@@ -316,12 +364,14 @@ export function PersonalSpacesScreen({
         </Pressable>
       </View>
 
+      <CashflowCard month={cashflow} trend={trend} currency={spaceCurrency} />
+
       <View
         style={[styles.hero, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}
         testID="personal-monthly-summary-card"
       >
         <View style={styles.headRow}>
-          <Text style={[type.labelLg, { color: colors.textMuted }]}>Monthly Total ({monthKey})</Text>
+          <Text style={[type.labelLg, { color: colors.textMuted }]}>Where it went ({monthKey})</Text>
           <View style={[styles.tagPill, { backgroundColor: colors.primaryContainer, borderColor: colors.primary }]}>
             <Text style={[type.monoSm, { color: colors.primary }]}>BY CATEGORY</Text>
           </View>
@@ -350,15 +400,16 @@ export function PersonalSpacesScreen({
             <Amount
               amountMinor={combinedMonthTotalMinor}
               currency={spaceCurrency}
-              size="title"
+              size="subtitle"
+              smallCurrency
               testID="personal-combined-total-amount"
             />
             <Text style={[type.labelSm, styles.donutLabel, { color: colors.textMuted }]}>Combined Personal Total</Text>
           </View>
         </View>
-        {shares.length > 0 ? (
+        {legendRows.length > 0 ? (
           <View style={[styles.legend, { borderTopColor: colors.border }]}>
-            {shares.map((sh, idx) => (
+            {legendRows.map((sh, idx) => (
               <View key={sh.category} style={styles.legendRow} testID={`personal-legend-${idx}`}>
                 <View style={styles.legendName}>
                   <View style={[styles.dot, { backgroundColor: shareColor(sh.category) }]} />
@@ -409,7 +460,28 @@ export function PersonalSpacesScreen({
       {tab === 'entries' ? (
         <>
       <Card testID="add-personal-entry-card">
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Add Personal Expense</Text>
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>
+          {entryKind === 'income' ? 'Add Income' : 'Add Personal Expense'}
+        </Text>
+        <View style={[styles.segment, styles.kindSegment, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          {(['expense', 'income'] as const).map((k) => {
+            const on = entryKind === k;
+            return (
+              <Pressable
+                key={k}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                onPress={() => chooseKind(k)}
+                style={[styles.segmentItem, on && { backgroundColor: k === 'income' ? colors.owed : colors.primaryFill }]}
+                testID={`personal-kind-${k}`}
+              >
+                <Text style={[type.labelLg, { color: on ? (k === 'income' ? colors.onOwed : colors.onPrimary) : colors.textMuted }]}>
+                  {k === 'income' ? 'Income' : 'Expense'}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
         <Input
           label={`Amount (${spaceCurrency})`}
           value={amountText}
@@ -422,10 +494,10 @@ export function PersonalSpacesScreen({
           label="Merchant or Note"
           value={merchant}
           onChangeText={setMerchant}
-          placeholder="Coffee, transit, groceries..."
+          placeholder={entryKind === 'income' ? 'Employer, client, refund...' : 'Coffee, transit, groceries...'}
           testID="personal-merchant-input"
         />
-        {merchantSuggestion ? (
+        {merchantSuggestion && entryKind === 'expense' ? (
           <View style={styles.chipRow}>
             <Chip
               label={`${t(data.locale, 'suggestedLabel')}: ${merchantSuggestion.suggestedCategory}`}
@@ -437,7 +509,7 @@ export function PersonalSpacesScreen({
         ) : null}
         <Text style={[styles.label, { color: colors.textMuted }]}>Category</Text>
         <View style={styles.chipRow}>
-          {CATEGORIES.map((c) => (
+          {(entryKind === 'income' ? INCOME_CATEGORIES : CATEGORIES).map((c) => (
             <Chip
               key={c}
               label={c}
@@ -448,18 +520,20 @@ export function PersonalSpacesScreen({
           ))}
         </View>
         <View style={styles.spacer} />
-        <Toggle
-          label="Reimbursable (carries forward if uncleared)"
-          value={isReimbursable}
-          testID="personal-reimbursable-toggle"
-          onValueChange={setIsReimbursable}
-        />
+        {entryKind === 'expense' ? (
+          <Toggle
+            label="Reimbursable (carries forward if uncleared)"
+            value={isReimbursable}
+            testID="personal-reimbursable-toggle"
+            onValueChange={setIsReimbursable}
+          />
+        ) : null}
         {errorMsg ? (
           <Text style={[styles.error, { color: colors.negative }]}>{errorMsg}</Text>
         ) : null}
         <View style={styles.spacer} />
         <Button
-          label="Add Personal Expense"
+          label={entryKind === 'income' ? 'Add Income' : 'Add Personal Expense'}
           disabled={busy || !activeSpace}
           icon={<Wallet color={colors.onPrimary} size={18} />}
           testID="personal-add-btn"
@@ -476,30 +550,56 @@ export function PersonalSpacesScreen({
             testID="personal-empty-state"
           />
         ) : (
-          spaceEntries.map((item, idx) => (
-            <ListItem
-              key={item.id}
-              title={item.merchant}
-              subtitle={`${item.category}${item.isMonthClosing ? ' • CLOSING RECORD' : ''}${
-                item.isReimbursable ? ` • ${item.reimbursementStatus}` : ''
-              }`}
-              testID={`personal-entry-item-${idx}`}
-              right={
-                <Amount amountMinor={item.amountMinor} currency={item.currency} />
-              }
-              onPress={
-                item.isReimbursable
-                  ? () =>
-                      void onUpdateReimbursement(
-                        item.id,
-                        item.reimbursementStatus === 'awaiting_payment'
-                          ? 'reimbursed'
-                          : 'awaiting_payment'
-                      )
-                  : undefined
-              }
-            />
-          ))
+          <>
+            {dayGroups.map((g) => (
+              <View key={g.dayKey} style={styles.dayBlock}>
+                <Text style={[type.monoSm, styles.dayHeading, { color: colors.textMuted }]}>{dayHeading(g.dayKey)}</Text>
+                {g.items.map((item) => {
+                  const idx = spaceEntries.indexOf(item);
+                  const isIncome = item.kind === 'income';
+                  return (
+                    <ListItem
+                      key={item.id}
+                      title={item.merchant}
+                      subtitle={`${item.category}${item.isReimbursable ? ` • ${item.reimbursementStatus}` : ''}`}
+                      testID={`personal-entry-item-${idx}`}
+                      left={
+                        <View style={[styles.catDot, { backgroundColor: withAlpha(shareColor(item.category), 0.22) }]}>
+                          <View style={[styles.catDotInner, { backgroundColor: isIncome ? colors.owed : shareColor(item.category) }]} />
+                        </View>
+                      }
+                      right={
+                        <Amount
+                          amountMinor={item.amountMinor}
+                          currency={item.currency}
+                          direction={isIncome ? 'owed' : 'neutral'}
+                          label=""
+                        />
+                      }
+                      onPress={
+                        item.isReimbursable
+                          ? () =>
+                              void onUpdateReimbursement(
+                                item.id,
+                                item.reimbursementStatus === 'awaiting_payment' ? 'reimbursed' : 'awaiting_payment'
+                              )
+                          : undefined
+                      }
+                    />
+                  );
+                })}
+              </View>
+            ))}
+            {closingEntries.map((item) => (
+              <ListItem
+                key={item.id}
+                title={item.merchant}
+                subtitle="CLOSING RECORD"
+                testID={`personal-entry-item-${spaceEntries.indexOf(item)}`}
+                right={<Amount amountMinor={item.amountMinor} currency={item.currency} />}
+              />
+            ))}
+          </>
         )}
         <View style={styles.spacer} />
         <Button
@@ -551,24 +651,12 @@ export function PersonalSpacesScreen({
           <View style={styles.spacer} />
         ) : null}
         {budgetProgressList.map((bp, idx) => (
-          <ListItem
+          <BudgetBar
             key={bp.budgetId}
-            title={bp.category}
-            subtitle={`${bp.percentUsed}%${bp.isOverBudget ? ` • ${t(data.locale, 'overBudgetBadge')}` : ''}`}
+            progress={bp}
+            overLabel={t(data.locale, 'overBudgetBadge')}
             testID={`budget-item-${idx}`}
-            right={
-              <View style={styles.budgetRight}>
-                <Amount amountMinor={bp.spentMinor} currency={bp.currency} />
-                {bp.isOverBudget ? (
-                  <Text
-                    style={[styles.overBudgetText, { color: colors.negative }]}
-                    testID={`budget-over-badge-${idx}`}
-                  >
-                    {t(data.locale, 'overBudgetBadge')}
-                  </Text>
-                ) : null}
-              </View>
-            }
+            badgeTestID={`budget-over-badge-${idx}`}
           />
         ))}
       </Card>
@@ -657,6 +745,11 @@ const styles = StyleSheet.create({
   },
   spaceRow: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs },
   segment: { flex: 1, flexDirection: 'row', padding: 4, gap: 4, borderRadius: tokens.radius.pill, borderWidth: 1 },
+  kindSegment: { flex: 0, marginBottom: tokens.spacing.sm },
+  dayBlock: { gap: 2 },
+  dayHeading: { paddingTop: tokens.spacing.sm, paddingBottom: 2 },
+  catDot: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  catDotInner: { width: 12, height: 12, borderRadius: 6 },
   segmentItem: { flex: 1, paddingVertical: 8, paddingHorizontal: 4, borderRadius: tokens.radius.pill, alignItems: 'center' },
   plusBtn: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   hero: { borderRadius: tokens.radius.hero, borderWidth: 1, padding: tokens.spacing.md, gap: tokens.spacing.md },

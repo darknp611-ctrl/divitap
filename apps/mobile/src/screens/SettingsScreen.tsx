@@ -45,6 +45,8 @@ export interface SettingsScreenProps {
   onChangeLocale: (locale: AppLocale) => Promise<void>;
   onChangeHomeCurrency: (currency: string) => Promise<void>;
   onToggleDigestMode: (enabled: boolean) => Promise<void>;
+  /** Debug builds only: fill Personal with three months of sample income and spending. */
+  onLoadDemoData?: () => Promise<number>;
   onNavigate: (route: Route) => void;
 }
 
@@ -72,6 +74,7 @@ export function SettingsScreen({
   onChangeLocale,
   onChangeHomeCurrency,
   onToggleDigestMode,
+  onLoadDemoData,
   onNavigate,
 }: SettingsScreenProps) {
   const { colors, mode, setMode } = useTheme();
@@ -406,6 +409,16 @@ export function SettingsScreen({
             testID="settings-export-btn"
             onPress={() => void handleExport()}
           />
+          {data.isDebugBuild && onLoadDemoData ? (
+            <Button
+              label="Load 3 months of sample data"
+              variant="secondary"
+              testID="settings-load-demo-btn"
+              onPress={() => {
+                void onLoadDemoData().then((count) => setStatusMsg(`Loaded ${count} sample entries`));
+              }}
+            />
+          ) : null}
           {!confirmDelete ? (
             <Button
               label={t(data.locale, 'deleteAccountBtn')}

@@ -3,6 +3,13 @@ import { resolveEffectiveExpenses } from './ledger';
 
 export type ReimbursementStatus = 'none' | 'awaiting_payment' | 'reimbursed';
 
+/** Entry direction. Missing means expense, so records written before income existed keep working. */
+export type PersonalEntryKind = 'expense' | 'income';
+
+export function isIncomeEntry(e: { readonly kind?: PersonalEntryKind }): boolean {
+  return e.kind === 'income';
+}
+
 export interface PersonalEntryInput {
   readonly id: string;
   readonly idempotencyKey: string;
@@ -16,6 +23,7 @@ export interface PersonalEntryInput {
   readonly reimbursementStatus: ReimbursementStatus;
   readonly isMonthClosing: boolean;
   readonly createdAtMs: number;
+  readonly kind?: PersonalEntryKind;
 }
 
 export interface BudgetRule {
@@ -106,6 +114,7 @@ export function computeBudgetProgress(
       e.spaceId === spaceId &&
       e.monthKey === monthKey &&
       !e.isMonthClosing &&
+      !isIncomeEntry(e) &&
       e.currency.trim().toUpperCase() === normalizedCurrency
   );
 
@@ -154,6 +163,7 @@ export function buildMonthCloseSummary(
       e.spaceId === spaceId &&
       e.monthKey === monthKey &&
       !e.isMonthClosing &&
+      !isIncomeEntry(e) &&
       e.currency.trim().toUpperCase() === normalizedCurrency
   );
 
@@ -177,4 +187,35 @@ export function buildMonthCloseSummary(
     reimbursedMinor,
     carryForwardItems,
   };
+}
+
+export interface MonthCashflow {
+  readonly monthKey: string;
+  readonly currency: string;
+  readonly incomeMinor: number;
+  readonly expenseMinor: number;
+  readonly netMinor: number;
+  /** Whole percent of income kept, 0 when there is no income. Can be negative when spending exceeds income. */
+  readonly savingsRatePercent: number;
+}
+
+/** Income, personal spend and what is left for one space and month. Integer minor units only. */
+export function computeMonthCashflow(
+  entries: readonly PersonalEntryInput[],
+  monthKey: string,
+  spaceId: string,
+  currency: string
+): MonthCashflow {
+  const cur = currency.trim().toUpperCase();
+  let incomeMinor = 0;
+  let expenseMinor = 0;
+  for (const e of entries) {
+    if (e.spaceId !== spaceId || e.monthKey !== monthKey || e.isMonthClosing) continue;
+    if (e.currency.trim().toUpperCase() !== cur) continue;
+    if (isIncomeEntry(e)) incomeMinor += e.amountMinor;
+    else expenseMinor += e.amountMinor;
+  }
+  const netMinor = incomeMinor - expenseMinor;
+  const savingsRatePercent = incomeMinor > 0 ? Math.floor((netMinor * 100) / incomeMinor) : 0;
+  return { monthKey, currency: cur, incomeMinor, expenseMinor, netMinor, savingsRatePercent };
 }

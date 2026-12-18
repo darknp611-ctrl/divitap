@@ -4,9 +4,25 @@ import { placeholderOwnedBy } from './outbox';
 import { getLocalDb } from './schema';
 import { type LocalPersonalSpace, type PersonalEntryRecord } from './types';
 
-export async function getOrCreateDefaultPersonalSpace(
+const DEFAULT_SPACE_NAME = 'Personal Budget';
+let defaultSpaceQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Finds or creates the default personal space. Calls run one after another: two refreshes racing at start-up
+ * used to both find nothing and both insert, leaving two identical "Personal Budget" spaces.
+ */
+export function getOrCreateDefaultPersonalSpace(
   ownerUserId: string,
   defaultCurrency: string = detectDeviceDefaultCurrency()
+): Promise<LocalPersonalSpace> {
+  const run = defaultSpaceQueue.then(() => findOrCreateDefaultSpace(ownerUserId, defaultCurrency));
+  defaultSpaceQueue = run.catch(() => undefined);
+  return run;
+}
+
+async function findOrCreateDefaultSpace(
+  ownerUserId: string,
+  defaultCurrency: string
 ): Promise<LocalPersonalSpace> {
   const db = await getLocalDb();
   const existing = await db.getAllAsync<{
@@ -16,12 +32,19 @@ export async function getOrCreateDefaultPersonalSpace(
     currency: string;
     created_at_ms: number;
   }>(
-    `SELECT * FROM local_personal_spaces WHERE owner_user_id IN (?, ?) ORDER BY created_at_ms ASC LIMIT 1`,
+    `SELECT * FROM local_personal_spaces WHERE owner_user_id IN (?, ?) ORDER BY created_at_ms ASC, id ASC`,
     [ownerUserId, await placeholderOwnedBy(ownerUserId)]
   );
 
   if (existing.length > 0) {
     const r = existing[0];
+    // Fold earlier duplicates of the default space into the first one: move their entries and budgets, then drop the empty copies.
+    const dupes = existing.slice(1).filter((d) => d.name === DEFAULT_SPACE_NAME && d.name === r.name && d.currency === r.currency);
+    for (const d of dupes) {
+      await db.runAsync(`UPDATE local_personal_entries SET space_id = ? WHERE space_id = ?`, [r.id, d.id]);
+      await db.runAsync(`UPDATE local_budgets SET space_id = ? WHERE space_id = ?`, [r.id, d.id]);
+      await db.runAsync(`DELETE FROM local_personal_spaces WHERE id = ?`, [d.id]);
+    }
     return {
       id: r.id,
       ownerUserId: r.owner_user_id,
@@ -34,7 +57,7 @@ export async function getOrCreateDefaultPersonalSpace(
   const space: LocalPersonalSpace = {
     id: createUuidV4(),
     ownerUserId,
-    name: 'Personal Budget',
+    name: DEFAULT_SPACE_NAME,
     currency: defaultCurrency,
     createdAtMs: Date.now(),
   };
@@ -88,8 +111,8 @@ export async function appendLocalPersonalEntry(entry: PersonalEntryRecord): Prom
   await db.runAsync(
     `INSERT OR IGNORE INTO local_personal_entries (
       id, idempotency_key, space_id, amount_minor, currency, category,
-      merchant, month_key, is_reimbursable, reimbursement_status, is_month_closing, created_at_ms
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      merchant, month_key, is_reimbursable, reimbursement_status, is_month_closing, created_at_ms, kind
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       entry.id,
       entry.idempotencyKey,
@@ -103,6 +126,7 @@ export async function appendLocalPersonalEntry(entry: PersonalEntryRecord): Prom
       entry.reimbursementStatus,
       entry.isMonthClosing ? 1 : 0,
       entry.createdAtMs,
+      entry.kind === 'income' ? 'income' : 'expense',
     ]
   );
 }
@@ -123,6 +147,7 @@ export async function listLocalPersonalEntries(spaceId?: string): Promise<Person
         reimbursement_status: PersonalEntryRecord['reimbursementStatus'];
         is_month_closing: number;
         created_at_ms: number;
+        kind: string;
       }>(`SELECT * FROM local_personal_entries WHERE space_id = ? ORDER BY created_at_ms DESC`, [
         spaceId,
       ])
@@ -139,6 +164,7 @@ export async function listLocalPersonalEntries(spaceId?: string): Promise<Person
         reimbursement_status: PersonalEntryRecord['reimbursementStatus'];
         is_month_closing: number;
         created_at_ms: number;
+        kind: string;
       }>(`SELECT * FROM local_personal_entries ORDER BY created_at_ms DESC`);
 
   return rows.map((r) => ({
@@ -154,6 +180,7 @@ export async function listLocalPersonalEntries(spaceId?: string): Promise<Person
     reimbursementStatus: r.reimbursement_status,
     isMonthClosing: r.is_month_closing === 1,
     createdAtMs: r.created_at_ms,
+    kind: r.kind === 'income' ? 'income' : 'expense',
   }));
 }
 
