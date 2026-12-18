@@ -18,9 +18,11 @@ export function Card({ children, testID, style }: CardProps) {
       style={[
         styles.card,
         {
-          backgroundColor: colors.surfaceLow,
+          // Slightly see-through so the ambient backdrop glows through; brighter top edge reads as raised.
+          backgroundColor: `${colors.surfaceLow.slice(0, 7)}d1`,
           borderColor: colors.border,
-                  },
+          borderTopColor: `${colors.text.slice(0, 7)}29`,
+        },
         style,
       ]}
     >

@@ -328,7 +328,7 @@ export function PersonalSpacesScreen({
         </View>
         <View style={styles.donutWrap} testID="personal-donut">
           <Svg width={208} height={208} viewBox="0 0 200 200" accessibilityLabel={`Spending by category: ${shares.map((x) => `${x.category} ${x.percent}%`).join(', ') || 'none yet'}`}>
-            <Circle cx={100} cy={100} r={78} fill="none" stroke={colors.surface} strokeWidth={20} />
+            <Circle cx={100} cy={100} r={78} fill="none" stroke={colors.surfaceHigh} strokeWidth={20} />
             {arcs.map((a) => (
               <Circle
                 key={a.name}

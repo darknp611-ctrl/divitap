@@ -58,6 +58,8 @@ tags:
 - tapOn:
     id: "group-tab-balances"
 - assertVisible: "Sam pays You"
+- tapOn:
+    id: "group-tab-expenses"
 - scrollUntilVisible:
     element:
       id: "group-expense-item-0"
