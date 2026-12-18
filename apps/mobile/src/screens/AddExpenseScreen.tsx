@@ -95,7 +95,7 @@ export function AddExpenseScreen({
   onCreateRecurringRule,
   onBack,
 }: AddExpenseScreenProps) {
-  const { colors } = useTheme();
+  const { colors, categories } = useTheme();
 
   const initialAmount = editTarget
     ? formatMinorPlain(editTarget.amountMinor, editTarget.currency)
@@ -475,7 +475,7 @@ export function AddExpenseScreen({
                 accessibilityRole="button"
                 accessibilityLabel={`Currency ${currency}`}
                 onPress={() => setShowCurrencies((v) => !v)}
-                style={[styles.currencyPill, { backgroundColor: colors.primary }]}
+                style={[styles.currencyPill, { backgroundColor: colors.primaryFill }]}
                 testID="expense-currency-toggle"
               >
                 <Text style={[styles.pillText, { color: colors.onPrimary }]}>{currency}</Text>
@@ -544,7 +544,7 @@ export function AddExpenseScreen({
           <View style={[styles.descRow, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
           <CategoryOrb
             icon={catMatch.sub.icon}
-            fill={tokens.categories[catMatch.category.key].fill}
+            fill={categories[catMatch.category.key].fill}
             label={catMatch.sub.label}
             onPress={() => setPickerOpen(true)}
             testID="expense-category-orb"
@@ -619,7 +619,7 @@ export function AddExpenseScreen({
                       accessibilityRole="tab"
                       accessibilityState={{ selected: active }}
                       onPress={() => setShareTab(key)}
-                      style={[styles.segmentItem, active && { backgroundColor: colors.primary }]}
+                      style={[styles.segmentItem, active && { backgroundColor: colors.primaryFill }]}
                       testID={`expense-share-tab-${key}`}
                     >
                       <Text style={[styles.segmentText, { color: active ? colors.onPrimary : colors.textMuted }]}>
@@ -914,7 +914,7 @@ export function AddExpenseScreen({
       <BottomSheet visible={pickerOpen} title="Select Category" onClose={() => setPickerOpen(false)} hideDone testID="expense-category-sheet">
         <ScrollView style={{ maxHeight: 420 }}>
           {CATEGORIES.map((c) => {
-            const tone = tokens.categories[c.key];
+            const tone = categories[c.key];
             return (
               <View key={c.key} style={{ marginBottom: tokens.spacing.md }}>
                 <Text style={[styles.rowLabel, { color: tone.fill }]}>{c.label}</Text>
@@ -985,7 +985,7 @@ function Pill({
       style={[
         styles.pill,
         selected
-          ? { backgroundColor: colors.primary, borderColor: colors.primary }
+          ? { backgroundColor: colors.primaryFill, borderColor: colors.primaryFill }
           : { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
       ]}
     >

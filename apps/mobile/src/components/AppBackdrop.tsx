@@ -50,24 +50,25 @@ function Glow({ id, color, opacity, cx, cy, rx, ry, ms }: GlowProps) {
 
 /** Fixed app background: deep night gradient with three slowly breathing light pools (aqua, indigo, amber). */
 export function AppBackdrop() {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  const dark = scheme === 'dark';
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
         <Defs>
           <LinearGradient id="night" x1="0" y1="0" x2="0.3" y2="1">
             <Stop offset="0" stopColor={colors.primaryContainer} stopOpacity={1} />
-            <Stop offset="0.45" stopColor={colors.primaryContainer} stopOpacity={0.55} />
-            <Stop offset="0.75" stopColor={colors.chartSecondary} stopOpacity={0.35} />
-            <Stop offset="1" stopColor={colors.chartSecondary} stopOpacity={0.6} />
+            <Stop offset="0.45" stopColor={colors.primaryContainer} stopOpacity={dark ? 0.55 : 0.7} />
+            <Stop offset="0.75" stopColor={colors.chartSecondary} stopOpacity={dark ? 0.35 : 0.14} />
+            <Stop offset="1" stopColor={colors.chartSecondary} stopOpacity={dark ? 0.6 : 0.22} />
           </LinearGradient>
         </Defs>
         <Rect x="0" y="0" width="100" height="100" fill={colors.background} />
         <Rect x="0" y="0" width="100" height="100" fill="url(#night)" />
       </Svg>
-      <Glow id="glow-aqua" color={colors.primary} opacity={0.55} cx={0.1} cy={0.05} rx={1} ry={0.65} ms={7000} />
-      <Glow id="glow-indigo" color={colors.chartSecondary} opacity={0.55} cx={0.95} cy={0.95} rx={1} ry={0.6} ms={9000} />
-      <Glow id="glow-amber" color={colors.pending} opacity={0.26} cx={0.05} cy={0.6} rx={0.7} ry={0.4} ms={11000} />
+      <Glow id="glow-aqua" color={dark ? colors.primary : colors.primaryFill} opacity={dark ? 0.55 : 0.35} cx={0.1} cy={0.05} rx={1} ry={0.65} ms={7000} />
+      <Glow id="glow-indigo" color={colors.chartSecondary} opacity={dark ? 0.55 : 0.28} cx={0.95} cy={0.95} rx={1} ry={0.6} ms={9000} />
+      <Glow id="glow-amber" color={colors.pending} opacity={dark ? 0.26 : 0.2} cx={0.05} cy={0.6} rx={0.7} ry={0.4} ms={11000} />
     </View>
   );
 }

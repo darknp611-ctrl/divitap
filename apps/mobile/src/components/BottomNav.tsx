@@ -33,7 +33,8 @@ const ICONS: Record<MainTab, IconName> = {
 };
 
 export function BottomNav({ activeTab, locale, onSelectTab }: BottomNavProps) {
-  const { colors, reduceMotion } = useTheme();
+  const { colors, scheme, reduceMotion } = useTheme();
+  const dark = scheme === 'dark';
   const [barWidth, setBarWidth] = useState(0);
   const slide = useRef(new Animated.Value(0)).current;
   const activeIndex = Math.max(0, TABS.findIndex((x) => x.id === activeTab));
@@ -49,18 +50,18 @@ export function BottomNav({ activeTab, locale, onSelectTab }: BottomNavProps) {
   return (
     <View style={styles.dock} testID="bottom-nav-bar">
       <View
-        style={[styles.bar, { borderColor: withAlpha(colors.text, 0.2), shadowColor: colors.primary }]}
+        style={[styles.bar, { borderColor: dark ? withAlpha(colors.text, 0.2) : colors.glassBorder, shadowColor: colors.primary }]}
         onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
       >
         <Svg style={StyleSheet.absoluteFill} preserveAspectRatio="none" viewBox="0 0 100 100" pointerEvents="none">
           <Defs>
             <LinearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={colors.text} stopOpacity={0.2} />
-              <Stop offset="0.5" stopColor={colors.text} stopOpacity={0.07} />
-              <Stop offset="1" stopColor={colors.text} stopOpacity={0.12} />
+              <Stop offset="0" stopColor={dark ? colors.text : colors.surface} stopOpacity={dark ? 0.2 : 0.7} />
+              <Stop offset="0.5" stopColor={dark ? colors.text : colors.surface} stopOpacity={dark ? 0.07 : 0.25} />
+              <Stop offset="1" stopColor={dark ? colors.text : colors.surface} stopOpacity={dark ? 0.12 : 0.4} />
             </LinearGradient>
           </Defs>
-          <Rect x="0" y="0" width="100" height="100" fill={colors.surface} fillOpacity={0.78} />
+          <Rect x="0" y="0" width="100" height="100" fill={colors.surface} fillOpacity={dark ? 0.78 : 0.62} />
           <Rect x="0" y="0" width="100" height="100" fill="url(#glass)" />
         </Svg>
         {tabWidth > 0 ? (
@@ -68,7 +69,7 @@ export function BottomNav({ activeTab, locale, onSelectTab }: BottomNavProps) {
             pointerEvents="none"
             style={[
               styles.pill,
-              { width: tabWidth, backgroundColor: colors.primary, shadowColor: colors.primary, transform: [{ translateX: slide }] },
+              { width: tabWidth, backgroundColor: colors.primaryFill, shadowColor: colors.primary, transform: [{ translateX: slide }] },
             ]}
           />
         ) : null}

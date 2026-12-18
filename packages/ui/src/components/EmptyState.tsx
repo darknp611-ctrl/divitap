@@ -45,7 +45,7 @@ export function EmptyState({ title, description, icon, action, testID }: EmptySt
             style={[
               styles.halo,
               {
-                backgroundColor: colors.primary,
+                backgroundColor: colors.primaryFill,
                 opacity: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.1, 0.22] }),
                 transform: [{ scale: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1.08] }) }],
               },

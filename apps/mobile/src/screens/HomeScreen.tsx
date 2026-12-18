@@ -161,20 +161,20 @@ function agoLabel(ms: number): string {
   return h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
 }
 
-/** Colours for a category, straight from the design tokens. */
-function catColors(match: CategoryMatch) {
-  return tokens.categories[match.category.key];
+/** Colours for a category from the design tokens, for the active theme. */
+function catColors(match: CategoryMatch, categories: ReturnType<typeof useTheme>['categories']) {
+  return categories[match.category.key];
 }
 
 function CategoryTile({ match, size = 40 }: { match: CategoryMatch; size?: number }) {
-  const { colors } = useTheme();
+  const { colors, categories } = useTheme();
   return (
     <View
       style={{
         width: size,
         height: size,
         borderRadius: size * 0.3,
-        backgroundColor: catColors(match).fill,
+        backgroundColor: catColors(match, categories).fill,
         alignItems: 'center',
         justifyContent: 'center',
       }}
@@ -201,7 +201,7 @@ export function HomeScreen({
   onNavigate,
   onSyncNow,
 }: HomeScreenProps) {
-  const { colors, reduceMotion } = useTheme();
+  const { colors, categories, reduceMotion } = useTheme();
   const { width: screenWidth } = useWindowDimensions();
   const showDeveloperTools = __DEV__ || data.isDebugBuild;
 
@@ -594,7 +594,7 @@ export function HomeScreen({
                     const match = suggestion
                       ? categoryFromLabel(suggestion.suggestedCategory, item.merchant)
                       : detectCategory(item.merchant);
-                    const cat = catColors(match);
+                    const cat = catColors(match, categories);
                     const isFocused = focusedCaptureId === item.id;
                     const leaving = leavingId === item.id;
                     return (
@@ -671,7 +671,7 @@ export function HomeScreen({
                             accessibilityRole="button"
                             disabled={sampleMode}
                             onPress={() => setSplitTargetCapture(item)}
-                            style={[styles.capBtn, { backgroundColor: colors.primary }]}
+                            style={[styles.capBtn, { backgroundColor: colors.primaryFill }]}
                             testID={`action-share-${idx}`}
                           >
                             <Text style={[type.labelLg, { color: colors.onPrimary }]}>{t(data.locale, 'homeSplitBtn')}</Text>
@@ -807,7 +807,7 @@ export function HomeScreen({
           accessibilityLabel={t(data.locale, 'quickAddBtn')}
           testID="home-fab-btn"
           onPress={() => toggleQuickAdd(!quickAddOpen)}
-          style={[styles.fab, { backgroundColor: colors.primary, shadowColor: colors.primary }]}
+          style={[styles.fab, { backgroundColor: colors.primaryFill, shadowColor: colors.primary }]}
         >
           <Animated.View
             style={{ transform: [{ rotate: fabSpin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '45deg'] }) }] }}
@@ -893,7 +893,7 @@ export function HomeScreen({
             <ScrollView style={styles.trashList} nestedScrollEnabled>
               {trashed.map((c, idx) => {
                 const match = detectCategory(c.merchant);
-                const cat = catColors(match);
+                const cat = catColors(match, categories);
                 return (
                   <View
                     key={c.id}
@@ -926,7 +926,7 @@ export function HomeScreen({
                           onCaptureRestore(c.id);
                           showToast('Restored to Item box');
                         }}
-                        style={[styles.capBtn, { backgroundColor: colors.primary }]}
+                        style={[styles.capBtn, { backgroundColor: colors.primaryFill }]}
                         testID={`home-trash-restore-${idx}`}
                       >
                         <Icon name="restore-from-trash" size={18} color={colors.onPrimary} />
@@ -963,7 +963,7 @@ export function HomeScreen({
           const match = suggestion
             ? categoryFromLabel(suggestion.suggestedCategory, cap.merchant)
             : detectCategory(cap.merchant);
-          const cat = catColors(match);
+          const cat = catColors(match, categories);
           // One-tap splits save at rate 1.0, so a foreign-currency capture goes to the full screen.
           const oneTap =
             cap.currency === data.homeCurrency && cap.merchant !== 'Needs details' && !cap.id.startsWith(SIM_PREFIX);
@@ -1067,7 +1067,7 @@ export function HomeScreen({
                   setSplitTargetCapture(null);
                   onCaptureShare(cap);
                 }}
-                style={[styles.customBtn, { backgroundColor: colors.primary }]}
+                style={[styles.customBtn, { backgroundColor: colors.primaryFill }]}
               >
                 <Icon name="tune" size={20} color={colors.onPrimary} />
                 <Text style={[type.titleMd, { color: colors.onPrimary }]}>Custom Split (Exact / % / Itemized)</Text>
@@ -1115,7 +1115,7 @@ export function HomeScreen({
             }}
             style={[styles.quickTile, { backgroundColor: colors.primaryContainer, borderColor: withAlpha(colors.primary, 0.4) }]}
           >
-            <View style={[styles.quickIcon, { backgroundColor: colors.primary }]}>
+            <View style={[styles.quickIcon, { backgroundColor: colors.primaryFill }]}>
               <Icon name="edit-note" size={22} color={colors.onPrimary} />
             </View>
             <View style={styles.flex}>

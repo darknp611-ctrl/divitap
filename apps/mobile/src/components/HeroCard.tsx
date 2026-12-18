@@ -20,7 +20,10 @@ export function HeroCard({
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }) {
-  const { colors, reduceMotion } = useTheme();
+  const { colors, scheme, reduceMotion } = useTheme();
+  const dark = scheme === 'dark';
+  const hi = dark ? colors.text : colors.surface;
+  const lo = dark ? colors.background : colors.text;
   const gradId = useRef(`hero-grad-${nextId++}`).current;
   const tiltX = useRef(new Animated.Value(0)).current;
   const tiltY = useRef(new Animated.Value(0)).current;
@@ -56,7 +59,7 @@ export function HeroCard({
       onTouchCancel={release}
       style={[
         styles.card,
-        { backgroundColor: colors.primary, shadowColor: colors.primary },
+        { backgroundColor: colors.primaryFill, shadowColor: colors.primary },
         style,
         {
           transform: [
@@ -70,9 +73,9 @@ export function HeroCard({
       <Svg style={StyleSheet.absoluteFill} preserveAspectRatio="none" viewBox="0 0 100 100" pointerEvents="none">
         <Defs>
           <LinearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={colors.text} stopOpacity={0.28} />
-            <Stop offset="0.45" stopColor={colors.text} stopOpacity={0} />
-            <Stop offset="1" stopColor={colors.background} stopOpacity={0.42} />
+            <Stop offset="0" stopColor={hi} stopOpacity={dark ? 0.28 : 0.4} />
+            <Stop offset="0.45" stopColor={hi} stopOpacity={0} />
+            <Stop offset="1" stopColor={lo} stopOpacity={dark ? 0.42 : 0.3} />
           </LinearGradient>
         </Defs>
         <Rect x="0" y="0" width="100" height="100" fill={`url(#${gradId})`} />
@@ -82,13 +85,13 @@ export function HeroCard({
         style={[
           styles.sheen,
           {
-            backgroundColor: withAlpha(colors.text, 0.22),
+            backgroundColor: withAlpha(hi, 0.22),
             opacity: sheen.interpolate({ inputRange: [0, 0.15, 0.85, 1], outputRange: [0, 1, 1, 0] }),
             transform: [{ translateX: sheen.interpolate({ inputRange: [0, 1], outputRange: [-160, 520] }) }, { rotate: '18deg' }],
           },
         ]}
       />
-      <View style={[styles.edge, { borderColor: withAlpha(colors.text, 0.18) }]} pointerEvents="none" />
+      <View style={[styles.edge, { borderColor: withAlpha(hi, 0.18) }]} pointerEvents="none" />
       {children}
     </Animated.View>
   );

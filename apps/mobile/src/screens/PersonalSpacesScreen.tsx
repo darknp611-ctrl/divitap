@@ -295,7 +295,7 @@ export function PersonalSpacesScreen({
                 accessibilityRole="tab"
                 accessibilityState={{ selected: on }}
                 onPress={() => setSelectedSpaceId(sp.id)}
-                style={[styles.segmentItem, on && { backgroundColor: colors.primary }]}
+                style={[styles.segmentItem, on && { backgroundColor: colors.primaryFill }]}
                 testID={`personal-space-chip-${idx}`}
               >
                 <Text style={[type.labelSm, { color: on ? colors.onPrimary : colors.textMuted }]} numberOfLines={1}>
@@ -395,7 +395,7 @@ export function PersonalSpacesScreen({
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
               onPress={() => setTab(id)}
-              style={[styles.segmentItem, on && { backgroundColor: colors.primary }]}
+              style={[styles.segmentItem, on && { backgroundColor: colors.primaryFill }]}
               testID={`personal-tab-${id}`}
             >
               <Text style={[type.labelSm, { color: on ? colors.onPrimary : colors.textMuted }]} numberOfLines={1}>

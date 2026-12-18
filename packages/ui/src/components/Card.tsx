@@ -11,7 +11,7 @@ export interface CardProps {
 }
 
 export function Card({ children, testID, style }: CardProps) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
 
   return (
     <View
@@ -22,7 +22,7 @@ export function Card({ children, testID, style }: CardProps) {
           // Slightly see-through so the ambient backdrop glows through; brighter top edge reads as raised.
           backgroundColor: `${colors.surfaceLow.slice(0, 7)}d1`,
           borderColor: colors.border,
-          borderTopColor: `${colors.text.slice(0, 7)}29`,
+          borderTopColor: scheme === 'dark' ? `${colors.text.slice(0, 7)}29` : colors.surface,
         },
         style,
       ]}

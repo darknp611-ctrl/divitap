@@ -2,11 +2,18 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import { AccessibilityInfo, useColorScheme } from 'react-native';
 import { tokens, type ColorScheme, type ThemeColors, type ThemeMode } from './tokens';
 
+export interface CategoryTone {
+  readonly fill: string;
+  readonly container: string;
+  readonly onContainer: string;
+}
+
 interface ThemeContextValue {
   mode: ThemeMode;
   setMode: (mode: ThemeMode) => void;
   scheme: ColorScheme;
   colors: ThemeColors;
+  categories: Record<keyof typeof tokens.categories, CategoryTone>;
   reduceMotion: boolean;
 }
 
@@ -48,6 +55,7 @@ export function ThemeProvider({
       setMode,
       scheme,
       colors: tokens.colors[scheme],
+      categories: scheme === 'light' ? tokens.categoriesLight : tokens.categories,
       reduceMotion,
     }),
     [mode, scheme, reduceMotion]
@@ -64,6 +72,7 @@ export function useTheme(): ThemeContextValue {
       setMode: () => {},
       scheme: 'light',
       colors: tokens.colors.light,
+      categories: tokens.categoriesLight,
       reduceMotion: false,
     };
   }

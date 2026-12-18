@@ -5,7 +5,7 @@ import { withAlpha } from '../utils/color';
 
 /** Signed-in person's avatar: gradient disc, light ring, initial, and a softly pulsing status dot. */
 export function ProfileBadge({ name, live }: { name: string; live: boolean }) {
-  const { colors, reduceMotion } = useTheme();
+  const { colors, scheme, reduceMotion } = useTheme();
   const pulse = useRef(new Animated.Value(0)).current;
   const initial = (name.trim()[0] ?? 'D').toUpperCase();
 
@@ -24,7 +24,7 @@ export function ProfileBadge({ name, live }: { name: string; live: boolean }) {
   return (
     <View style={styles.wrap}>
       <View style={[styles.ring, { borderColor: withAlpha(colors.primary, 0.55), shadowColor: colors.primary }]}>
-        <GradientSurface colors={[colors.primary, colors.primaryContainer]} style={styles.disc}>
+        <GradientSurface colors={scheme === 'dark' ? [colors.primary, colors.primaryContainer] : [colors.primary, colors.secondary]} style={styles.disc}>
           <Text style={[type.headlineMd, { color: colors.onPrimary }]}>{initial}</Text>
         </GradientSurface>
       </View>

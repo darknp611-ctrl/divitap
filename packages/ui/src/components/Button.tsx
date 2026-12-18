@@ -41,7 +41,7 @@ export function Button({
     switch (variant) {
       case 'primary':
         return {
-          bg: colors.primary,
+          bg: colors.primaryFill,
           fg: colors.onPrimary,
           border: colors.primary,
         };
