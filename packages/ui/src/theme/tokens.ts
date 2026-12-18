@@ -61,7 +61,9 @@ export const tokens = {
       "error": "#FF5449",
       "onError": "#410002",
       "glass": "rgba(255,255,255,0.14)",
-      "glassBorder": "rgba(255,255,255,0.20)"
+      "glassBorder": "rgba(255,255,255,0.20)",
+      "mint": "#34D399",
+      "chartSecondary": "#818CF8"
     },
     "dark": {
       "background": "#090B0E",
@@ -121,7 +123,9 @@ export const tokens = {
       "error": "#FF5449",
       "onError": "#410002",
       "glass": "rgba(255,255,255,0.14)",
-      "glassBorder": "rgba(255,255,255,0.20)"
+      "glassBorder": "rgba(255,255,255,0.20)",
+      "mint": "#34D399",
+      "chartSecondary": "#818CF8"
     }
   },
   "typography": {
