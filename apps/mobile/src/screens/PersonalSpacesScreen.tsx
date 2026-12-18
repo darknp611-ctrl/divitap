@@ -569,7 +569,7 @@ export function PersonalSpacesScreen({
                     <ListItem
                       key={item.id}
                       title={item.merchant}
-                      subtitle={`${item.category}${item.isReimbursable ? ` • ${item.reimbursementStatus}` : ''}`}
+                      subtitle={`${item.category}${item.isReimbursable ? ` • ${item.reimbursementStatus === 'awaiting_payment' ? 'Awaiting reimbursement' : 'Reimbursed'}` : ''}`}
                       testID={`personal-entry-item-${idx}`}
                       left={
                         <View style={[styles.catDot, { backgroundColor: withAlpha(shareColor(item.category), 0.22) }]}>
@@ -610,7 +610,7 @@ export function PersonalSpacesScreen({
               <ListItem
                 key={item.id}
                 title={item.merchant}
-                subtitle="CLOSING RECORD"
+                subtitle={`${item.category} • CLOSING RECORD`}
                 testID={`personal-entry-item-${spaceEntries.indexOf(item)}`}
                 right={<Amount amountMinor={item.amountMinor} currency={item.currency} />}
               />
