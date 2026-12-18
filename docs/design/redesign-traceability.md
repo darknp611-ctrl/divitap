@@ -1,6 +1,6 @@
 # Redesign traceability
 
-Tests: `npm run lint`, `npm run typecheck`, `npm run test` (110 pass), `npm run docs:check`, DB tests in CI. No Maestro run yet; no screenshot evidence committed yet.
+Tests: lint, typecheck, 110 unit tests, docs:check, DB tests in CI (green on #11 before this branch). Maestro on a Galaxy Tab S10 Lite (SM-X400, Android 16, debug arm64): group2_home_redesign, phase1_navigation_smoke, phase2_budgets_recurring, phase1_personal_and_privacy passed (exit 0). smoke_settings fails: it asserts text from stock Android Settings that Samsung One UI lacks. Others not run. Evidence: `docs/design/redesign-evidence/home`, `personal` (tablet screenshots, not compared pixel-by-pixel against the HTML).
 
 | Requirement | Files | Tests | Visual evidence | Status |
 |---|---|---|---|---|
@@ -12,3 +12,5 @@ Tests: `npm run lint`, `npm run typecheck`, `npm run test` (110 pass), `npm run 
 | DOC-003 | `screens/CaptureOnboardingScreen.tsx` | none | phone screenshot not saved | done |
 
 Backend: no new Supabase migrations in this PR. Candidates (DOC-017 rates, DOC-018 capture delete) need your approval before drafting; nothing was applied to the hosted project.
+
+Change after review: `+ Alert` button and its simulation removed from Home (user request); the `+` button sits at bottom 88 (was 104). DOC-008 changes to: Scan receipt only.
