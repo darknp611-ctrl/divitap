@@ -343,7 +343,7 @@ export function PersonalSpacesScreen({
               size="title"
               testID="personal-combined-total-amount"
             />
-            <Text style={[type.labelSm, { color: colors.textMuted }]}>Combined Personal Total</Text>
+            <Text style={[type.labelSm, styles.donutLabel, { color: colors.textMuted }]}>Combined Personal Total</Text>
           </View>
         </View>
         {shares.length > 0 ? (
@@ -652,6 +652,7 @@ const styles = StyleSheet.create({
   hero: { borderRadius: tokens.radius.hero, borderWidth: 1, padding: tokens.spacing.md, gap: tokens.spacing.md },
   tagPill: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: tokens.radius.pill, borderWidth: 1 },
   donutWrap: { alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
+  donutLabel: { textAlign: 'center', maxWidth: 110 },
   donutCenter: { position: 'absolute', alignItems: 'center', justifyContent: 'center', paddingHorizontal: tokens.spacing.md },
   legend: { gap: tokens.spacing.xs, paddingTop: tokens.spacing.sm, borderTopWidth: 1 },
   legendRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
