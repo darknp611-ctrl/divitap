@@ -161,7 +161,13 @@ export function PersonalSpacesScreen({
       ),
     [activeSpace, data.personalEntries, monthKey, spaceCurrency]
   );
-  const dayGroups = useMemo(() => groupByDay(spaceEntries.filter((e) => !e.isMonthClosing)), [spaceEntries]);
+  const [showAll, setShowAll] = useState(false);
+  const ENTRY_LIMIT = 12;
+  const realEntries = useMemo(() => spaceEntries.filter((e) => !e.isMonthClosing), [spaceEntries]);
+  const dayGroups = useMemo(
+    () => groupByDay(showAll ? realEntries : [...realEntries].sort((a, b) => b.createdAtMs - a.createdAtMs).slice(0, ENTRY_LIMIT)),
+    [realEntries, showAll]
+  );
   const closingEntries = useMemo(() => spaceEntries.filter((e) => e.isMonthClosing), [spaceEntries]);
 
   const budgetProgressList = useMemo(
@@ -188,7 +194,9 @@ export function PersonalSpacesScreen({
     [spaceEntries]
   );
   const shareColor = (name: string): string =>
-    categoryTone(name, categories, { mint: colors.mint, indigo: colors.chartSecondary, coral: colors.owe });
+    name.startsWith('Other (')
+      ? colors.textMuted
+      : categoryTone(name, categories, { mint: colors.mint, indigo: colors.chartSecondary, coral: colors.owe });
   const legendRows = useMemo(() => {
     if (shares.length <= 6) return shares;
     const top = shares.slice(0, 5);
@@ -590,6 +598,14 @@ export function PersonalSpacesScreen({
                 })}
               </View>
             ))}
+            {realEntries.length > ENTRY_LIMIT ? (
+              <Button
+                label={showAll ? 'Show fewer' : `Show all ${realEntries.length} entries`}
+                variant="ghost"
+                testID="personal-show-all-btn"
+                onPress={() => setShowAll((v) => !v)}
+              />
+            ) : null}
             {closingEntries.map((item) => (
               <ListItem
                 key={item.id}

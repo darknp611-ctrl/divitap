@@ -35,7 +35,7 @@ import {
   type LedgerEntry,
   type RecurringRule,
 } from '@divitap/core';
-import { BottomSheetHost, DesignPlayground, SkeletonLoader, ThemeProvider, tokens, useTheme } from '@divitap/ui';
+import { BottomSheetHost, DesignPlayground, SkeletonLoader, ThemeProvider, tokens, useTheme, type ThemeMode } from '@divitap/ui';
 import { t, type AppLocale } from './src/i18n';
 import { applyLayoutDirection } from './src/i18n/direction';
 import { AppBackdrop } from './src/components/AppBackdrop';
@@ -1088,6 +1088,13 @@ function DiviTapAppShell() {
 }
 
 export default function App() {
+  // undefined = still reading the saved theme; null = nothing saved yet (dark is the default).
+  const [savedMode, setSavedMode] = useState<ThemeMode | null | undefined>(undefined);
+  useEffect(() => {
+    getAppSetting<ThemeMode>('theme_mode')
+      .then((m) => setSavedMode(m === 'light' || m === 'dark' || m === 'system' ? m : null))
+      .catch(() => setSavedMode(null));
+  }, []);
   const [fontsReady, fontError] = useFonts({
     Inter_500Medium,
     Inter_600SemiBold,
@@ -1099,9 +1106,9 @@ export default function App() {
     ...MaterialIcons.font,
   });
   // A font failure must not block the app: text falls back to the system font.
-  if (!fontsReady && !fontError) return null;
+  if ((!fontsReady && !fontError) || savedMode === undefined) return null;
   return (
-    <ThemeProvider>
+    <ThemeProvider initialMode={savedMode ?? 'dark'} onModeChange={(m) => void setAppSetting('theme_mode', m)}>
       <DiviTapAppShell />
     </ThemeProvider>
   );

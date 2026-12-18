@@ -10,8 +10,20 @@ import { currentMonthKey } from '../../utils/formatting';
 import { shortMonth } from '../../utils/personalView';
 import { MonthBars } from './MonthBars';
 
-function money(minor: number, currency: string): string {
-  return `${currency} ${groupThousands(formatMinorUnits(Math.abs(minor), currencyExponent(currency)))}`;
+function figure(minor: number, currency: string): string {
+  return groupThousands(formatMinorUnits(Math.abs(minor), currencyExponent(currency)));
+}
+
+/** The currency code drawn small beside the figure, so large numbers keep their weight. */
+function Money({ minor, currency, style, testID, sign = '' }: { minor: number; currency: string; style: object; testID?: string; sign?: string }) {
+  const flat = StyleSheet.flatten(style) as { fontSize?: number };
+  return (
+    <Text style={style} testID={testID} accessibilityLabel={`${sign}${currency} ${figure(minor, currency)}`}>
+      {sign}
+      <Text style={{ fontSize: Math.round((flat.fontSize ?? 16) * 0.5) }}>{`${currency} `}</Text>
+      {figure(minor, currency)}
+    </Text>
+  );
 }
 
 /** The first thing on Personal: what came in, what went out and what is left this month, with a 3-month comparison. */
@@ -52,9 +64,7 @@ export function CashflowCard({
           </Text>
         </View>
       </View>
-      <Text style={[type.displayLgMobile, { color: colors.onPrimary }]} testID="personal-net-amount">
-        {`${positive ? '' : '-'}${money(net, currency)}`}
-      </Text>
+      <Money minor={net} currency={currency} sign={positive ? '' : '-'} style={[type.displayLgMobile, { color: colors.onPrimary }]} testID="personal-net-amount" />
 
       <View style={styles.tiles}>
         <View style={[styles.tile, { backgroundColor: colors.owed }]}>
@@ -62,18 +72,14 @@ export function CashflowCard({
             <Icon name="arrow-downward" size={14} color={colors.onOwed} />
             <Text style={[type.labelLg, { color: colors.onOwed }]}>Income</Text>
           </View>
-          <Text style={[type.headlineLg, { color: colors.onOwed }]} testID="personal-income-amount">
-            {money(month.incomeMinor, currency)}
-          </Text>
+          <Money minor={month.incomeMinor} currency={currency} style={[type.headlineLg, { color: colors.onOwed }]} testID="personal-income-amount" />
         </View>
         <View style={[styles.tile, { backgroundColor: colors.owe }]}>
           <View style={styles.tileLabel}>
             <Icon name="arrow-upward" size={14} color={colors.onOwe} />
             <Text style={[type.labelLg, { color: colors.onOwe }]}>Spent</Text>
           </View>
-          <Text style={[type.headlineLg, { color: colors.onOwe }]} testID="personal-spent-amount">
-            {money(month.expenseMinor, currency)}
-          </Text>
+          <Money minor={month.expenseMinor} currency={currency} style={[type.headlineLg, { color: colors.onOwe }]} testID="personal-spent-amount" />
         </View>
       </View>
 

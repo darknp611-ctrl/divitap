@@ -12,11 +12,12 @@ import {
   Toggle,
   tokens,
   useTheme,
-  type ThemeMode,
 } from '@divitap/ui';
 import { LOCALES, t, type AppLocale } from '../i18n';
 import type { AppDataSnapshot, Route } from '../types/navigation';
 import { SettingsSection } from '../components/SettingsSection';
+import { ProfileCard } from '../components/settings/ProfileCard';
+import { ThemePicker } from '../components/settings/ThemePicker';
 
 const SECTIONS = ['capture', 'digest', 'theme', 'currency', 'language', 'privacy'] as const;
 type SectionId = (typeof SECTIONS)[number];
@@ -97,7 +98,6 @@ export function SettingsScreen({
   });
 
   const canOpenPlayground = __DEV__ || data.isDebugBuild;
-  const themeModes: ThemeMode[] = ['light', 'dark', 'system'];
   const allowSet = new Set(
     data.allowlist.length > 0 ? data.allowlist : Array.from(DEFAULT_WALLET_ALLOWLIST)
   );
@@ -149,6 +149,18 @@ export function SettingsScreen({
       {signedOutNotice ? (
         <Banner tone="warning" title={t(data.locale, 'signedOutNotice')} testID="settings-signed-out-banner" />
       ) : null}
+
+      <ProfileCard
+        name={data.authEmail ? data.currentUserName : t(data.locale, 'appName')}
+        email={data.authEmail}
+        captureOn={data.hasNotificationAccess}
+        pendingOutbox={data.pendingOutboxCount}
+        stats={[
+          { label: 'Groups', value: data.groups.length },
+          { label: 'Friends', value: data.friends.length },
+          { label: 'Personal entries', value: data.personalEntries.length },
+        ]}
+      />
 
       <SettingsSection
         testID="settings-account-card"
@@ -323,17 +335,7 @@ export function SettingsScreen({
         badge={mode}
         {...sectionProps('theme')}
       >
-        <View style={styles.chipRow}>
-          {themeModes.map((m) => (
-            <Chip
-              key={m}
-              label={`Theme: ${m}`}
-              selected={mode === m}
-              testID={`settings-theme-${m}`}
-              onPress={() => setMode(m)}
-            />
-          ))}
-        </View>
+        <ThemePicker mode={mode} onChange={setMode} />
         {canOpenPlayground ? (
           <View style={styles.btnStack}>
             <Button

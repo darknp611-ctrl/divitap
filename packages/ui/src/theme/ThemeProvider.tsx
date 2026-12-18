@@ -22,11 +22,21 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 export function ThemeProvider({
   children,
   initialMode = 'dark',
+  onModeChange,
 }: {
   children: React.ReactNode;
   initialMode?: ThemeMode;
+  /** Called when the person picks a theme, so the app can remember it. */
+  onModeChange?: (mode: ThemeMode) => void;
 }) {
-  const [mode, setMode] = useState<ThemeMode>(initialMode);
+  const [mode, setModeState] = useState<ThemeMode>(initialMode);
+  const setMode = React.useCallback(
+    (next: ThemeMode) => {
+      setModeState(next);
+      onModeChange?.(next);
+    },
+    [onModeChange]
+  );
   const [reduceMotion, setReduceMotion] = useState(false);
 
   useEffect(() => {

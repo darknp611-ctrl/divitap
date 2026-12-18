@@ -52,8 +52,8 @@ export function MonthBars({
             const eh = bar(p.expenseMinor);
             return (
               <React.Fragment key={p.monthKey}>
-                <Rect x={cx - BAR_W - GAP / 2} y={H - 1 - ih} width={BAR_W} height={ih} rx={8} fill={incomeColor} opacity={on ? 1 : 0.55} />
-                <Rect x={cx + GAP / 2} y={H - 1 - eh} width={BAR_W} height={eh} rx={8} fill={spentColor} opacity={on ? 1 : 0.55} />
+                <Rect x={cx - BAR_W - GAP / 2} y={H - 1 - ih} width={BAR_W} height={ih} rx={8} fill={incomeColor} opacity={on ? 1 : 0.8} />
+                <Rect x={cx + GAP / 2} y={H - 1 - eh} width={BAR_W} height={eh} rx={8} fill={spentColor} opacity={on ? 1 : 0.8} />
               </React.Fragment>
             );
           })}
