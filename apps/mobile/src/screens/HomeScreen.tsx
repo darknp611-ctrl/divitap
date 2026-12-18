@@ -33,6 +33,7 @@ import {
   useTheme,
 } from '@divitap/ui';
 import { HeroCard } from '../components/HeroCard';
+import { ProfileBadge } from '../components/ProfileBadge';
 import { useCountUp } from '../components/useCountUp';
 import { t } from '../i18n';
 import { Icon, type IconName } from '../components/Icon';
@@ -368,13 +369,10 @@ export function HomeScreen({
       >
         <View style={[styles.header, { borderBottomColor: withAlpha(colors.primary, 0.3) }]}>
           <View style={styles.brandRow}>
-            <View style={[styles.logoTile, { backgroundColor: colors.primary }]}>
-              <Text style={[type.headlineMd, { color: colors.onPrimary }]}>D</Text>
-              <View style={[styles.logoDot, { backgroundColor: colors.pending, borderColor: colors.background }]} />
-            </View>
-            <View>
-              <Text style={[type.labelSm, { color: colors.textMuted }]}>{t(data.locale, 'homeWelcomeBack')}</Text>
-              <Text style={[type.headlineMd, { color: colors.text }]} numberOfLines={1} testID="divitap-app-title">
+            <ProfileBadge name={data.authEmail ? data.currentUserName : t(data.locale, 'appName')} live={data.hasNotificationAccess} />
+            <View style={styles.flex}>
+              <Text style={[type.labelSm, { color: colors.primary }]}>{t(data.locale, 'homeWelcomeBack')}</Text>
+              <Text style={[type.headlineLg, { color: colors.text }]} numberOfLines={1} testID="divitap-app-title">
                 {data.authEmail ? data.currentUserName : t(data.locale, 'appName')}
               </Text>
             </View>
@@ -389,7 +387,8 @@ export function HomeScreen({
             style={({ pressed }) => [
               styles.statusPill,
               {
-                backgroundColor: data.hasNotificationAccess ? colors.primary : colors.surfaceHigh,
+                backgroundColor: data.hasNotificationAccess ? withAlpha(colors.primary, 0.16) : colors.surfaceHigh,
+                borderColor: data.hasNotificationAccess ? withAlpha(colors.primary, 0.55) : colors.border,
                 opacity: pressed ? 0.85 : 1,
               },
             ]}
@@ -397,11 +396,11 @@ export function HomeScreen({
             <View
               style={[
                 styles.statusDot,
-                { backgroundColor: data.hasNotificationAccess ? colors.onPrimary : colors.textMuted },
+                { backgroundColor: data.hasNotificationAccess ? colors.primary : colors.textMuted },
               ]}
             />
             <Text
-              style={[type.labelLg, { color: data.hasNotificationAccess ? colors.onPrimary : colors.text }]}
+              style={[type.labelLg, { color: data.hasNotificationAccess ? colors.primary : colors.text }]}
               numberOfLines={1}
             >
               {data.hasNotificationAccess ? t(data.locale, 'homeCaptureActiveBadge') : t(data.locale, 'homeCaptureOffBadge')}
@@ -1162,10 +1161,8 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     borderBottomWidth: 1,
   },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  logoTile: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  logoDot: { position: 'absolute', right: -3, bottom: -3, width: 14, height: 14, borderRadius: 7, borderWidth: 2 },
-  statusPill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, height: 40, borderRadius: 20 },
+  brandRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  statusPill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, height: 40, borderRadius: 20, borderWidth: 1 },
   statusDot: { width: 8, height: 8, borderRadius: 4 },
   heroCard: { marginHorizontal: 20, padding: 16, gap: 12 },
   heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 },

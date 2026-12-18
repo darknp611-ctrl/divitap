@@ -1,5 +1,5 @@
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { Sparkles } from 'lucide-react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
@@ -14,7 +14,26 @@ export interface EmptyStateProps {
 }
 
 export function EmptyState({ title, description, icon, action, testID }: EmptyStateProps) {
-  const { colors } = useTheme();
+  const { colors, reduceMotion } = useTheme();
+  const spin = useRef(new Animated.Value(0)).current;
+  const breathe = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (reduceMotion) return;
+    const orbit = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 9000, easing: Easing.linear, useNativeDriver: true }));
+    const breath = Animated.loop(
+      Animated.sequence([
+        Animated.timing(breathe, { toValue: 1, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(breathe, { toValue: 0, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      ])
+    );
+    orbit.start();
+    breath.start();
+    return () => {
+      orbit.stop();
+      breath.stop();
+    };
+  }, [breathe, reduceMotion, spin]);
 
   return (
     <View testID={testID} style={styles.container}>
@@ -22,13 +41,28 @@ export function EmptyState({ title, description, icon, action, testID }: EmptySt
         <View style={styles.icon}>{icon}</View>
       ) : (
         <View style={styles.shapeStage}>
+          <Animated.View
+            style={[
+              styles.halo,
+              {
+                backgroundColor: colors.primary,
+                opacity: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.1, 0.22] }),
+                transform: [{ scale: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1.08] }) }],
+              },
+            ]}
+          />
+          <View style={[styles.ring, { borderColor: colors.primary }]} />
+          <Animated.View
+            style={[styles.orbit, { transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }]}
+          >
+            <View style={[styles.orbitDot, { backgroundColor: colors.badge, borderColor: colors.surface, shadowColor: colors.badge }]} />
+          </Animated.View>
           <GradientSurface
             colors={[colors.heroStart, colors.heroMid, colors.heroEnd]}
-            style={styles.outerRing}
+            style={[styles.outerRing, { shadowColor: colors.primary }]}
           >
             <Sparkles color={colors.onTile} size={26} />
           </GradientSurface>
-          <View style={[styles.orbitDot, { backgroundColor: colors.badge, borderColor: colors.surface }]} />
         </View>
       )}
       <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
@@ -47,9 +81,12 @@ const styles = StyleSheet.create({
   icon: {
     marginBottom: tokens.spacing.md,
   },
+  halo: { position: 'absolute', width: 112, height: 112, borderRadius: 56 },
+  ring: { position: 'absolute', width: 92, height: 92, borderRadius: 46, borderWidth: 1, opacity: 0.35 },
+  orbit: { position: 'absolute', width: 92, height: 92, alignItems: 'center' },
   shapeStage: {
-    width: 72,
-    height: 72,
+    width: 112,
+    height: 112,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: tokens.spacing.md,
@@ -59,17 +96,23 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
+    elevation: 10,
+    shadowOpacity: 0.6,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
     alignItems: 'center',
     justifyContent: 'center',
   },
   orbitDot: {
-    position: 'absolute',
-    top: 4,
-    right: 6,
     width: 12,
-    height: 14,
-    borderRadius: 7,
+    height: 12,
+    borderRadius: 6,
     borderWidth: 2,
+    marginTop: -6,
+    shadowOpacity: 0.9,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 4,
   },
   title: {
     fontSize: tokens.typography.sizes.title,

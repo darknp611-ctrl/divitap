@@ -16,6 +16,7 @@ export * from './components/GradientSurface';
 export * from './components/Input';
 export * from './components/ListItem';
 export * from './components/Logo';
+export * from './components/Sheen';
 export * from './components/SkeletonLoader';
 export * from './components/Snackbar';
 export * from './components/Toggle';

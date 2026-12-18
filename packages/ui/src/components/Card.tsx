@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
+import { Sheen } from './Sheen';
 
 export interface CardProps {
   children: React.ReactNode;
@@ -26,6 +27,7 @@ export function Card({ children, testID, style }: CardProps) {
         style,
       ]}
     >
+      <Sheen radius={tokens.radius.sheet} highlight={0.07} shade={0.1} />
       {children}
     </View>
   );
