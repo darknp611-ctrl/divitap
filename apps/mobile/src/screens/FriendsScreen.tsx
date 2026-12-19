@@ -8,13 +8,14 @@ import {
   Button,
   Card,
   EmptyState,
-  GradientSurface,
   Input,
   ListItem,
   tokens,
   useTheme,
 } from '@divitap/ui';
+import { HeroCard } from '../components/HeroCard';
 import { PageTitle } from '../components/PageTitle';
+import { LetterAvatar } from '../components/LetterAvatar';
 import { t } from '../i18n';
 import type { AppDataSnapshot, Route } from '../types/navigation';
 import type { LocalFriend } from '../data/localDb';
@@ -102,11 +103,7 @@ export function FriendsScreen({
     }
   };
 
-  const Initial = ({ label }: { label: string }) => (
-    <View style={[styles.initial, { borderColor: colors.primaryFill }]}>
-      <Text style={[styles.initialText, { color: colors.primaryFill }]}>{label.trim().charAt(0).toUpperCase() || '?'}</Text>
-    </View>
-  );
+  const Initial = ({ label }: { label: string }) => <LetterAvatar name={label} size={52} />;
 
   const selectedFriend = data.friends.find((f) => f.id === selectedFriendId) ?? null;
 
@@ -161,7 +158,7 @@ export function FriendsScreen({
             </View>
           </View>
 
-          <GradientSurface colors={[colors.heroStart, colors.heroMid, colors.heroEnd]} style={styles.hero} testID="friend-balance-card">
+          <HeroCard style={styles.hero} testID="friend-balance-card">
             <View style={styles.heroTop}>
               <View style={styles.flex}>
                 <Text style={[styles.heroLabel, { color: colors.onHero }]}>Balance with {friend.displayName}</Text>
@@ -182,8 +179,8 @@ export function FriendsScreen({
                       : `You owe ${friend.displayName}`}
                 </Text>
               </View>
-              <View style={[styles.entriesChip, { backgroundColor: colors.primarySoft }]}>
-                <Text style={[styles.entriesLabel, { color: colors.text }]}>Shared entries</Text>
+              <View style={[styles.entriesChip, { backgroundColor: colors.background }]}>
+                <Text style={[styles.entriesLabel, { color: colors.textMuted }]}>Shared entries</Text>
                 <Text style={[styles.entriesValue, { color: colors.text }]}>
                   {ledger.items.length} {ledger.items.length === 1 ? 'item' : 'items'}
                 </Text>
@@ -216,14 +213,14 @@ export function FriendsScreen({
                     currency: data.homeCurrency,
                   })
                 }
-                style={[styles.heroBtn, { backgroundColor: colors.surface }]}
+                style={[styles.heroBtn, { backgroundColor: colors.background }]}
                 testID="friend-detail-settle-btn"
               >
                 <Check color={colors.text} size={18} />
                 <Text style={[styles.heroBtnText, { color: colors.text }]}>Settle Up</Text>
               </Pressable>
             </View>
-          </GradientSurface>
+          </HeroCard>
 
           <View style={[styles.segment, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             {(['ledger', 'profile'] as const).map((key) => {
@@ -382,7 +379,7 @@ export function FriendsScreen({
                   key={f.id}
                   accessibilityRole="button"
                   onPress={() => onSelectFriend(f.id)}
-                  style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                  style={[styles.row, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}
                   testID={`friend-item-${idx}`}
                 >
                   <Initial label={f.displayName} />
@@ -408,10 +405,10 @@ export function FriendsScreen({
                     accessibilityLabel={`Add expense with ${f.displayName}`}
                     hitSlop={8}
                     onPress={() => onNavigate({ name: 'addExpense', defaultFriendId: f.id })}
-                    style={[styles.quickAdd, { backgroundColor: colors.primaryFill }]}
+                    style={[styles.quickAdd, { backgroundColor: colors.primaryContainer, borderColor: colors.primary }]}
                     testID={`friend-quick-add-${idx}`}
                   >
-                    <Plus color={colors.onPrimary} size={18} />
+                    <Plus color={colors.primary} size={18} />
                   </Pressable>
                 </Pressable>
               );
@@ -534,9 +531,10 @@ const styles = StyleSheet.create({
     fontSize: tokens.typography.sizes.caption,
   },
   quickAdd: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -558,7 +556,6 @@ const styles = StyleSheet.create({
     fontWeight: tokens.typography.weights.bold,
   },
   hero: {
-    borderRadius: tokens.radius.xl,
     padding: tokens.spacing.lg,
     gap: tokens.spacing.md,
   },

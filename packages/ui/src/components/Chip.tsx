@@ -2,6 +2,8 @@ import React from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
+import { type } from '../theme/typography';
+import { Sheen } from './Sheen';
 
 export interface ChipProps {
   label: string;
@@ -41,8 +43,8 @@ export function Chip({
   const active = resolveTone();
   // Selection chips are solid aqua; status tones (positive/negative/warning) stay soft badges.
   const solid = selected && (tone === 'primary' || tone === 'secondary' || tone === 'accent');
-  const bg = solid ? colors.primaryFill : selected ? active.bg : colors.surfaceMuted;
-  const border = solid ? colors.primaryFill : selected ? active.border : colors.border;
+  const bg = solid ? colors.primary : selected ? active.bg : colors.surfaceLow;
+  const border = solid ? colors.primary : selected ? active.border : colors.border;
   const fg = solid ? colors.onPrimary : selected ? active.fg : colors.text;
 
   return (
@@ -60,12 +62,15 @@ export function Chip({
           borderColor: border,
           opacity: pressed ? 0.85 : 1,
         },
+        solid && { ...styles.glow, shadowColor: colors.primary },
       ]}
     >
+      <Sheen radius={tokens.radius.pill} highlight={solid ? 0.26 : 0.1} shade={solid ? 0.2 : 0.12} />
       <Text
         style={[
           styles.label,
-          { color: fg, fontWeight: selected ? tokens.typography.weights.bold : tokens.typography.weights.medium },
+          type.labelLg,
+          { color: fg },
         ]}
       >
         {label}
@@ -76,7 +81,7 @@ export function Chip({
 
 const styles = StyleSheet.create({
   chip: {
-    minHeight: 48,
+    minHeight: 40,
     paddingHorizontal: tokens.spacing.md,
     paddingVertical: tokens.spacing.sm,
     borderRadius: tokens.radius.pill,
@@ -84,8 +89,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  glow: {
+    elevation: 6,
+    shadowOpacity: 0.45,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+  },
   label: {
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: tokens.typography.weights.semibold,
+    fontSize: 13,
   },
 });

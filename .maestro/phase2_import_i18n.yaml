@@ -52,8 +52,14 @@ tags:
 - assertVisible: "Imported 2 expense(s)."
 - scrollUntilVisible:
     element:
-      text: "Train Tickets"
+      id: "group-tab-expenses"
     direction: UP
+- tapOn:
+    id: "group-tab-expenses"
+- scrollUntilVisible:
+    element:
+      text: "Train Tickets"
+    direction: DOWN
 - assertVisible: "Train Tickets"
 - tapOn:
     id: "nav-tab-settings"
@@ -79,7 +85,8 @@ tags:
     id: "privacy-policy-modal"
 - assertVisible:
     id: "privacy-policy-body"
-- tapOn: "Done"
+- tapOn:
+    id: "sheet-close-btn"
 - scrollUntilVisible:
     element:
       id: "settings-lang-en"

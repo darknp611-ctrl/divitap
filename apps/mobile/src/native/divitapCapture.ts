@@ -35,6 +35,7 @@ interface DiviTapCaptureNative {
   getDebugLogs?(): NotificationDebugLogEntry[];
   clearDebugLogs?(): boolean;
   applyDecision(captureId: string, decision: UserDecision): boolean;
+  deleteIgnoredCaptures?(ids: string[]): number;
   clearInbox(): boolean;
   generateRandomHexKey(): string;
   getParserConfigVersion(): number;
@@ -143,6 +144,10 @@ export const divitapCapture = {
   },
   applyDecision(captureId: string, decision: UserDecision): boolean {
     return nativeModule ? nativeModule.applyDecision(captureId, decision) : false;
+  },
+  /** Permanently removes ignored captures from the device. Returns how many rows were removed. */
+  deleteIgnoredCaptures(ids: string[]): number {
+    return nativeModule?.deleteIgnoredCaptures ? nativeModule.deleteIgnoredCaptures(ids) : 0;
   },
   clearInbox(): boolean {
     return nativeModule ? nativeModule.clearInbox() : false;

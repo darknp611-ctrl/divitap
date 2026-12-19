@@ -1,4 +1,5 @@
 export * from './money';
+export * from './rates';
 export * from './capture';
 export * from './splits';
 export * from './ledger';

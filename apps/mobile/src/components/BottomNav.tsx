@@ -1,7 +1,9 @@
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Home, Settings, UserCheck, Users, Wallet } from 'lucide-react-native';
-import { tokens, useTheme } from '@divitap/ui';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { tokens, type, useTheme } from '@divitap/ui';
+import { Icon, type IconName } from './Icon';
+import { withAlpha } from '../utils/color';
 import { t, type AppLocale, type TranslationKey } from '../i18n';
 import type { MainTab } from '../types/navigation';
 
@@ -22,105 +24,116 @@ const TABS: ReadonlyArray<{
   { id: 'settings', labelKey: 'navSettings' },
 ];
 
-export function BottomNav({ activeTab, locale, onSelectTab }: BottomNavProps) {
-  const { colors } = useTheme();
+const ICONS: Record<MainTab, IconName> = {
+  home: 'home',
+  groups: 'groups',
+  friends: 'group',
+  personal: 'account-balance-wallet',
+  settings: 'settings',
+};
 
-  const renderIcon = (id: MainTab, color: string) => {
-    switch (id) {
-      case 'home':
-        return <Home color={color} size={20} />;
-      case 'groups':
-        return <Users color={color} size={20} />;
-      case 'friends':
-        return <UserCheck color={color} size={20} />;
-      case 'personal':
-        return <Wallet color={color} size={20} />;
-      case 'settings':
-        return <Settings color={color} size={20} />;
-    }
-  };
+export function BottomNav({ activeTab, locale, onSelectTab }: BottomNavProps) {
+  const { colors, scheme, reduceMotion } = useTheme();
+  const dark = scheme === 'dark';
+  const [barWidth, setBarWidth] = useState(0);
+  const slide = useRef(new Animated.Value(0)).current;
+  const activeIndex = Math.max(0, TABS.findIndex((x) => x.id === activeTab));
+  const tabWidth = barWidth > 0 ? (barWidth - BAR_PAD * 2 - TAB_GAP * (TABS.length - 1)) / TABS.length : 0;
+
+  useEffect(() => {
+    if (!tabWidth) return;
+    const toValue = activeIndex * (tabWidth + TAB_GAP);
+    if (reduceMotion) slide.setValue(toValue);
+    else Animated.spring(slide, { toValue, friction: 9, tension: 120, useNativeDriver: true }).start();
+  }, [activeIndex, tabWidth, reduceMotion, slide]);
 
   return (
-    <View
-      style={[styles.dock, { backgroundColor: colors.background }]}
-      testID="bottom-nav-bar"
-    >
+    <View style={styles.dock} testID="bottom-nav-bar">
       <View
-        style={[
-          styles.bar,
-          { backgroundColor: colors.surface, borderColor: colors.border, shadowColor: colors.primaryFill },
-        ]}
+        style={[styles.bar, { borderColor: dark ? withAlpha(colors.text, 0.2) : colors.glassBorder, shadowColor: colors.primary }]}
+        onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
       >
-      {TABS.map((tabItem) => {
-        const selected = activeTab === tabItem.id;
-        const fg = selected ? colors.onPrimary : colors.textMuted;
-        const label = t(locale, tabItem.labelKey);
-        return (
-          <Pressable
-            key={tabItem.id}
-            accessibilityRole="button"
-            accessibilityLabel={label}
-            accessibilityState={{ selected }}
-            onPress={() => onSelectTab(tabItem.id)}
-            testID={`nav-tab-${tabItem.id}`}
-            style={({ pressed }) => [
-              styles.tab,
-              {
-                backgroundColor: selected ? colors.primaryFill : 'transparent',
-                opacity: pressed ? 0.8 : 1,
-              },
+        <Svg style={StyleSheet.absoluteFill} preserveAspectRatio="none" viewBox="0 0 100 100" pointerEvents="none">
+          <Defs>
+            <LinearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={dark ? colors.text : colors.surface} stopOpacity={dark ? 0.2 : 0.7} />
+              <Stop offset="0.5" stopColor={dark ? colors.text : colors.surface} stopOpacity={dark ? 0.07 : 0.25} />
+              <Stop offset="1" stopColor={dark ? colors.text : colors.surface} stopOpacity={dark ? 0.12 : 0.4} />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100" height="100" fill={colors.surface} fillOpacity={dark ? 0.78 : 0.62} />
+          <Rect x="0" y="0" width="100" height="100" fill="url(#glass)" />
+        </Svg>
+        {tabWidth > 0 ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.pill,
+              { width: tabWidth, backgroundColor: colors.primaryFill, shadowColor: colors.primary, transform: [{ translateX: slide }] },
             ]}
-          >
-            {renderIcon(tabItem.id, fg)}
-            <Text
-              style={[
-                styles.label,
-                {
-                  color: fg,
-                  fontWeight: selected
-                    ? tokens.typography.weights.bold
-                    : tokens.typography.weights.medium,
-                },
-              ]}
-              numberOfLines={1}
+          />
+        ) : null}
+        {TABS.map((tabItem) => {
+          const selected = activeTab === tabItem.id;
+          const fg = selected ? colors.onPrimary : colors.text;
+          const label = t(locale, tabItem.labelKey);
+          return (
+            <Pressable
+              key={tabItem.id}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              accessibilityState={{ selected }}
+              onPress={() => onSelectTab(tabItem.id)}
+              testID={`nav-tab-${tabItem.id}`}
+              style={styles.tab}
             >
-              {label}
-            </Text>
-          </Pressable>
-        );
-      })}
+              <Icon name={ICONS[tabItem.id]} size={21} color={fg} />
+              <Text style={[type.labelSm, { color: fg, opacity: selected ? 1 : 0.85 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
     </View>
   );
 }
 
+const BAR_PAD = 6;
+const TAB_GAP = 4;
+
 const styles = StyleSheet.create({
-  dock: {
-    paddingHorizontal: tokens.spacing.md - 2,
-    paddingTop: tokens.spacing.xs,
-    paddingBottom: tokens.spacing.sm + 2,
-  },
+  dock: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 16 },
   bar: {
     flexDirection: 'row',
     borderWidth: 1,
     borderRadius: tokens.radius.pill,
-    padding: 6,
-    gap: tokens.spacing.xs,
-    shadowOpacity: 0.28,
-    shadowRadius: 16,
+    padding: BAR_PAD,
+    gap: TAB_GAP,
+    overflow: 'hidden',
+    elevation: 10,
+    shadowOpacity: 0.25,
+    shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },
-    elevation: 6,
+  },
+  pill: {
+    position: 'absolute',
+    top: BAR_PAD,
+    bottom: BAR_PAD,
+    left: BAR_PAD,
+    borderRadius: tokens.radius.pill,
+    elevation: 4,
+    shadowOpacity: 0.5,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
   },
   tab: {
     flex: 1,
-    minHeight: 48,
     borderRadius: tokens.radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: tokens.spacing.sm,
+    paddingVertical: 4,
+    paddingHorizontal: 2,
     gap: 2,
-  },
-  label: {
-    fontSize: tokens.typography.sizes.caption - 1,
   },
 });

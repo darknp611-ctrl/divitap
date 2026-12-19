@@ -66,6 +66,13 @@ export function formatMinorUnits(amountMinor: number, exponent = 2): string {
   return `${sign}${Math.floor(abs / scale)}.${String(abs % scale).padStart(exponent, '0')}`;
 }
 
+/** Adds thousands separators to the whole part of a plain figure: "1234567.50" -> "1,234,567.50". Display only. */
+export function groupThousands(figure: string): string {
+  const [whole, frac] = figure.split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return frac === undefined ? grouped : `${grouped}.${frac}`;
+}
+
 /**
  * Resolves a default 3-letter ISO currency code from a BCP-47 device locale.
  */

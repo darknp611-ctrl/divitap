@@ -33,7 +33,13 @@ import {
   type SplitShare,
   type SplitType,
 } from '@divitap/core';
-import { Amount, Button, Card, Input, ListItem, tokens, useTheme } from '@divitap/ui';
+import { fetchRateMicros } from '../data/fxRates';
+import { Amount, BottomSheet, Button, Card, Input, ListItem, tokens, useTheme } from '@divitap/ui';
+import { CATEGORIES, categoryFromLabel, detectCategory } from '../data/categories';
+import { CategoryOrb } from '../components/CategoryOrb';
+import { SlideIn } from '../components/SlideIn';
+import { Icon } from '../components/Icon';
+import { withAlpha } from '../utils/color';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { t, type TranslationKey } from '../i18n';
 import type { AppDataSnapshot } from '../types/navigation';
@@ -90,7 +96,7 @@ export function AddExpenseScreen({
   onCreateRecurringRule,
   onBack,
 }: AddExpenseScreenProps) {
-  const { colors } = useTheme();
+  const { colors, categories } = useTheme();
 
   const initialAmount = editTarget
     ? formatMinorPlain(editTarget.amountMinor, editTarget.currency)
@@ -127,6 +133,8 @@ export function AddExpenseScreen({
   const [quickFriendName, setQuickFriendName] = useState('');
   const [showCurrencies, setShowCurrencies] = useState(false);
   const [category, setCategory] = useState(editTarget?.category ?? 'General');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [catAuto, setCatAuto] = useState(!editTarget);
   const [shareTab, setShareTab] = useState<'groups' | 'friends'>(() =>
     selectedFriendId || data.groups.every((g) => g.archivedAt) ? 'friends' : 'groups'
   );
@@ -335,6 +343,21 @@ export function AddExpenseScreen({
     }
   };
 
+  const [rateBusy, setRateBusy] = useState(false);
+  const [rateNote, setRateNote] = useState<string | null>(null);
+  const handleFetchRate = async () => {
+    setRateBusy(true);
+    setRateNote(null);
+    const micros = await fetchRateMicros(currency, data.homeCurrency);
+    setRateBusy(false);
+    if (micros === null) {
+      setRateNote('Could not get a rate. Check your connection or type one in.');
+      return;
+    }
+    setExchangeRateMicrosText(String(micros));
+    setRateNote(`Today's reference rate: 1 ${currency} = ${(micros / 1_000_000).toFixed(4)} ${data.homeCurrency}`);
+  };
+
   const parsedRateMicros = useMemo(() => {
     if (currency === data.homeCurrency) return DEFAULT_EXCHANGE_RATE_MICROS;
     const cleaned = exchangeRateMicrosText.trim();
@@ -433,10 +456,18 @@ export function AddExpenseScreen({
   const SectionHead = ({ title, note, noteTone }: { title: string; note?: string; noteTone?: string }) => (
     <View style={styles.sectionHead}>
       <Text style={[styles.sectionTitle, { color: colors.text }]}>{title}</Text>
-      {note ? <Text style={[styles.sectionNote, { color: noteTone ?? colors.primaryFill }]}>{note}</Text> : null}
+      {note ? <Text style={[styles.sectionNote, { color: noteTone ?? colors.primary }]}>{note}</Text> : null}
     </View>
   );
   const Divider = () => <View style={[styles.divider, { backgroundColor: colors.border }]} />;
+
+  const catMatch = useMemo(() => {
+    for (const c of CATEGORIES) {
+      const s = c.subs.find((x) => x.label === category);
+      if (s) return { category: c, sub: s };
+    }
+    return categoryFromLabel(category, description);
+  }, [category, description]);
 
   return (
     <View style={styles.root} testID="add-expense-screen">
@@ -445,12 +476,13 @@ export function AddExpenseScreen({
         subtitle={captureId ? 'Review and confirm before sharing' : 'Amount first • 6 split modes'}
         onBack={onBack}
         right={
-          <View style={[styles.headerPill, { borderColor: colors.primaryFill, backgroundColor: colors.primarySoft }]}>
-            <Text style={[styles.pillText, { color: colors.primaryFill }]}>{data.homeCurrency}</Text>
+          <View style={[styles.headerPill, { borderColor: colors.primary, backgroundColor: colors.primaryContainer }]}>
+            <Text style={[styles.pillText, { color: colors.primary }]}>{data.homeCurrency}</Text>
           </View>
         }
       />
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <SlideIn index={0}>
         <Card style={styles.card}>
           <View style={styles.sectionHead}>
             <Text style={[styles.cardLabel, { color: colors.text }]}>Total Amount</Text>
@@ -491,7 +523,7 @@ export function AddExpenseScreen({
             </View>
           ) : null}
           <View style={[styles.amountBox, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
-            <Text style={[styles.amountCurrency, { color: colors.primaryFill }]}>{currency}</Text>
+            <Text style={[styles.amountCurrency, { color: colors.primary }]}>{currency}</Text>
             <TextInput
               value={amountText}
               onChangeText={setAmountText}
@@ -516,6 +548,16 @@ export function AddExpenseScreen({
                 keyboardType="number-pad"
                 testID="expense-rate-micros-input"
               />
+              <Button
+                label={rateBusy ? 'Getting rate...' : "Get today's rate"}
+                variant="ghost"
+                disabled={rateBusy}
+                onPress={() => void handleFetchRate()}
+                testID="expense-rate-fetch-btn"
+              />
+              <Text style={[styles.label, { color: colors.textMuted }]}>
+                {rateNote ?? 'Sends only the two currency codes to a public rates service.'}
+              </Text>
               {convertedHomePreviewMinor !== null ? (
                 <ListItem
                   title={`Converted (${data.homeCurrency})`}
@@ -525,15 +567,28 @@ export function AddExpenseScreen({
               ) : null}
             </View>
           ) : null}
+          <View style={[styles.descRow, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
+          <CategoryOrb
+            icon={catMatch.sub.icon}
+            fill={categories[catMatch.category.key].fill}
+            label={catMatch.sub.label}
+            onPress={() => setPickerOpen(true)}
+            testID="expense-category-orb"
+          />
           <TextInput
             value={description}
-            onChangeText={setDescription}
+            onChangeText={(text) => {
+              setDescription(text);
+              // Follows the text until the user picks a category by hand.
+              if (catAuto) setCategory(detectCategory(text).sub.label);
+            }}
             placeholder="What was this for? (Dinner, groceries, ride...)"
             placeholderTextColor={colors.textMuted}
             accessibilityLabel="Description"
-            style={[styles.descInput, { color: colors.text, backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
+            style={[styles.descInput, { color: colors.text }]}
             testID="expense-description-input"
           />
+          </View>
           {merchantSuggestion ? (
             <View style={styles.chipRow}>
               <Pill
@@ -550,7 +605,13 @@ export function AddExpenseScreen({
           ) : null}
           <View style={[styles.sectionHead, styles.categoryHead]}>
             <Text style={[styles.rowLabel, { color: colors.textMuted }]}>Category</Text>
-            <Text style={[styles.sectionNote, { color: colors.primaryFill }]}>{category}</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setPickerOpen(true)}
+              testID="expense-category-more-btn"
+            >
+              <Text style={[styles.sectionNote, { color: colors.primary }]}>{category} · All</Text>
+            </Pressable>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
             {EXPENSE_CATEGORIES.map(({ name, Icon }) => (
@@ -560,12 +621,17 @@ export function AddExpenseScreen({
                 Icon={Icon}
                 selected={category === name}
                 testID={`expense-category-${name}`}
-                onPress={() => setCategory(name)}
+                onPress={() => {
+                  setCatAuto(false);
+                  setCategory(name);
+                }}
               />
             ))}
           </ScrollView>
         </Card>
+        </SlideIn>
 
+        <SlideIn index={1}>
         <Card style={styles.card}>
           <View style={styles.sectionHead}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Share With</Text>
@@ -657,7 +723,7 @@ export function AddExpenseScreen({
           <Divider />
           <View style={styles.sectionHead}>
             <Text style={[styles.rowLabel, { color: colors.textMuted }]}>Participants</Text>
-            <Text style={[styles.sectionNote, { color: colors.primaryFill }]}>{effectiveSelectedIds.length} selected</Text>
+            <Text style={[styles.sectionNote, { color: colors.primary }]}>{effectiveSelectedIds.length} selected</Text>
           </View>
           <View style={styles.chipRow}>
             {availableParticipants.map((p, idx) => {
@@ -671,11 +737,11 @@ export function AddExpenseScreen({
                   onPress={() => toggleParticipant(p.id)}
                   style={[
                     styles.checkChip,
-                    { borderColor: on ? colors.primaryFill : colors.border, backgroundColor: on ? colors.primarySoft : colors.surfaceMuted },
+                    { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primaryContainer : colors.surfaceMuted },
                   ]}
                   testID={`expense-participant-chip-${idx}`}
                 >
-                  <Text style={[styles.checkChipText, { color: on ? colors.primaryFill : colors.textMuted }]}>
+                  <Text style={[styles.checkChipText, { color: on ? colors.primary : colors.textMuted }]}>
                     {on ? '✓ ' : ''}
                     {p.label}
                   </Text>
@@ -684,7 +750,9 @@ export function AddExpenseScreen({
             })}
           </View>
         </Card>
+        </SlideIn>
 
+        <SlideIn index={2}>
         <Card style={styles.card}>
           <SectionHead title="Split Mode" note={SPLIT_NOTES[splitType]} />
           <View style={styles.grid}>
@@ -696,7 +764,7 @@ export function AddExpenseScreen({
                   accessibilityRole="radio"
                   accessibilityState={{ selected: on }}
                   onPress={() => setSplitType(st.id)}
-                  style={[styles.gridCell, { backgroundColor: on ? colors.primaryFill : colors.surfaceMuted }]}
+                  style={[styles.gridCell, { backgroundColor: on ? colors.primary : colors.surfaceMuted }]}
                   testID={`split-type-${st.id}`}
                 >
                   <Text style={[styles.gridText, { color: on ? colors.onPrimary : colors.text }]}>{st.label}</Text>
@@ -814,6 +882,7 @@ export function AddExpenseScreen({
             </View>
           ) : null}
         </Card>
+        </SlideIn>
 
         {!editTarget ? (
           <Card style={styles.card} testID="recurring-schedule-card">
@@ -867,6 +936,38 @@ export function AddExpenseScreen({
           onPress={() => void handleSave()}
         />
       </ScrollView>
+
+      <BottomSheet visible={pickerOpen} title="Select Category" onClose={() => setPickerOpen(false)} hideDone testID="expense-category-sheet">
+        <ScrollView style={{ maxHeight: 420 }}>
+          {CATEGORIES.map((c) => {
+            const tone = categories[c.key];
+            return (
+              <View key={c.key} style={{ marginBottom: tokens.spacing.md }}>
+                <Text style={[styles.rowLabel, { color: tone.fill }]}>{c.label}</Text>
+                <View style={styles.chipRow}>
+                  {c.subs.map((sc) => (
+                    <Pressable
+                      key={sc.key}
+                      accessibilityRole="button"
+                      accessibilityLabel={sc.label}
+                      onPress={() => {
+                        setCatAuto(false);
+                        setCategory(sc.label);
+                        setPickerOpen(false);
+                      }}
+                      style={[styles.pill, { backgroundColor: withAlpha(tone.fill, 0.18), borderColor: tone.fill }]}
+                      testID={`expense-category-pick-${sc.key}`}
+                    >
+                      <Icon name={sc.icon} size={16} color={tone.fill} />
+                      <Text style={[styles.pillLabel, { color: tone.fill }]}>{sc.label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            );
+          })}
+        </ScrollView>
+      </BottomSheet>
     </View>
   );
 }
@@ -1035,13 +1136,12 @@ const styles = StyleSheet.create({
     fontWeight: tokens.typography.weights.bold,
     paddingVertical: tokens.spacing.sm,
   },
+  descRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: tokens.radius.md, padding: 6, marginTop: tokens.spacing.sm },
   descInput: {
-    borderWidth: 1,
-    borderRadius: tokens.radius.lg,
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: tokens.spacing.sm + tokens.spacing.xs,
+    flex: 1,
+    minWidth: 0,
+    paddingHorizontal: tokens.spacing.xs,
     fontSize: tokens.typography.sizes.body,
-    marginTop: tokens.spacing.sm,
   },
   chipRow: {
     flexDirection: 'row',

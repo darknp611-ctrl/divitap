@@ -83,3 +83,17 @@ export async function updateLocalSupplementalCaptureDecision(
   );
   return res.changes > 0;
 }
+
+/** Permanently removes ignored captures held in the local inbox. Rows that are not ignored are never touched. */
+export async function deleteLocalSupplementalIgnored(ids: string[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  const db = await getLocalDb();
+  let removed = 0;
+  await db.withTransactionAsync(async () => {
+    for (const id of ids) {
+      const res = await db.runAsync(`DELETE FROM local_capture_inbox WHERE id = ? AND decision = 'IGNORED'`, [id]);
+      removed += res.changes;
+    }
+  });
+  return removed;
+}

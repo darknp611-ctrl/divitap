@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
+import { Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
+import {
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
+} from '@expo-google-fonts/plus-jakarta-sans';
+import { FiraCode_600SemiBold } from '@expo-google-fonts/fira-code';
+import { MaterialIcons } from '@expo/vector-icons';
 import {
   Alert,
   AppState,
@@ -26,9 +35,10 @@ import {
   type LedgerEntry,
   type RecurringRule,
 } from '@divitap/core';
-import { BottomSheetHost, DesignPlayground, SkeletonLoader, ThemeProvider, tokens, useTheme } from '@divitap/ui';
+import { BottomSheetHost, DesignPlayground, SkeletonLoader, ThemeProvider, tokens, useTheme, type ThemeMode } from '@divitap/ui';
 import { t, type AppLocale } from './src/i18n';
 import { applyLayoutDirection } from './src/i18n/direction';
+import { AppBackdrop } from './src/components/AppBackdrop';
 import { BottomNav } from './src/components/BottomNav';
 import {
   addLocalGroupMember,
@@ -82,6 +92,7 @@ import {
   toggleLocalRecurringRule,
   updateLocalGroupMode,
   updateLocalSupplementalCaptureDecision,
+  deleteLocalSupplementalIgnored,
   updatePersonalReimbursementStatus,
   upsertLocalBudget,
   upsertLocalSupplementalCapture,
@@ -116,6 +127,7 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { InsightsScreen } from './src/screens/InsightsScreen';
 import { OnboardingGuideScreen } from './src/screens/OnboardingGuideScreen';
 import { PersonalSpacesScreen } from './src/screens/PersonalSpacesScreen';
+import { seedDemoPersonalData } from './src/data/local/demoData';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { SettleUpScreen } from './src/screens/SettleUpScreen';
 import { WelcomeScreen } from './src/screens/WelcomeScreen';
@@ -505,7 +517,7 @@ function DiviTapAppShell() {
 
   const applyCaptureDecisionEverywhere = async (
     captureId: string,
-    decision: 'PERSONAL' | 'SHARED' | 'IGNORED'
+    decision: 'PERSONAL' | 'SHARED' | 'IGNORED' | 'UNREVIEWED'
   ) => {
     const updatedNative = divitapCapture.applyDecision(captureId, decision);
     if (!updatedNative) {
@@ -558,6 +570,22 @@ function DiviTapAppShell() {
       prefillDescription: capture.merchant === 'Needs details' ? '' : capture.merchant,
       initialShareScope: 'group',
     });
+  };
+
+  // Trash "Delete" and "Clear all": removes ignored captures from the device for good (never rows in any other state).
+  const handleCaptureDelete = (captureIds: string[]) => {
+    void (async () => {
+      divitapCapture.deleteIgnoredCaptures(captureIds);
+      await deleteLocalSupplementalIgnored(captureIds);
+      await refreshAll();
+    })();
+  };
+
+  const handleCaptureRestore = (captureId: string) => {
+    void (async () => {
+      await applyCaptureDecisionEverywhere(captureId, 'UNREVIEWED');
+      await refreshAll();
+    })();
   };
 
   const handleCaptureIgnore = (captureId: string) => {
@@ -867,6 +895,13 @@ function DiviTapAppShell() {
             onCapturePerson={handleCapturePerson}
             onCaptureShare={handleCaptureShare}
             onCaptureIgnore={handleCaptureIgnore}
+            onCaptureRestore={handleCaptureRestore}
+            onCaptureDelete={handleCaptureDelete}
+            onChangeHomeCurrency={async (cur) => {
+              await setLocalHomeCurrency(cur);
+              divitapCapture.setFallbackCurrency(cur);
+              await refreshAll();
+            }}
             onSaveCaptureExpense={(entry, captureId) => handleSaveExpense(entry, captureId)}
             onNavigate={navigate}
             onSyncNow={() => void handleSyncNow()}
@@ -1037,6 +1072,12 @@ function DiviTapAppShell() {
               divitapCapture.setDigestModeEnabled(enabled);
               await refreshAll();
             }}
+            onLoadDemoData={async () => {
+              const space = await getOrCreateDefaultPersonalSpace(data.currentUserId, data.homeCurrency);
+              const count = await seedDemoPersonalData(space.id, space.currency);
+              await refreshAll();
+              return count;
+            }}
             onNavigate={navigate}
           />
         );
@@ -1046,6 +1087,7 @@ function DiviTapAppShell() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
+      <AppBackdrop />
       <View style={styles.body}>{renderContent()}</View>
       {bootReady && currentRoute.name === 'tabs' ? (
         <BottomNav activeTab={currentRoute.tab} locale={data.locale} onSelectTab={selectTab} />
@@ -1057,8 +1099,27 @@ function DiviTapAppShell() {
 }
 
 export default function App() {
+  // undefined = still reading the saved theme; null = nothing saved yet (dark is the default).
+  const [savedMode, setSavedMode] = useState<ThemeMode | null | undefined>(undefined);
+  useEffect(() => {
+    getAppSetting<ThemeMode>('theme_mode')
+      .then((m) => setSavedMode(m === 'light' || m === 'dark' || m === 'system' ? m : null))
+      .catch(() => setSavedMode(null));
+  }, []);
+  const [fontsReady, fontError] = useFonts({
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
+    FiraCode_600SemiBold,
+    ...MaterialIcons.font,
+  });
+  // A font failure must not block the app: text falls back to the system font.
+  if ((!fontsReady && !fontError) || savedMode === undefined) return null;
   return (
-    <ThemeProvider>
+    <ThemeProvider initialMode={savedMode ?? 'dark'} onModeChange={(m) => void setAppSetting('theme_mode', m)}>
       <DiviTapAppShell />
     </ThemeProvider>
   );

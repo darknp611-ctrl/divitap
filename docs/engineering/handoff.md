@@ -1,3 +1,9 @@
+# Handoff (2026-12-18, PR #13 `feat/ui-redesign-complete`)
+- Done and verified on the Galaxy Tab: redesign (dark + real light theme, remembered across restarts), live backdrop, Personal income/cashflow/budgets/sample data, Settings profile card + theme picker. 12 Maestro flows pass (animations must be off, see `testing.md`). 153 unit tests pass.
+- Done since: phone-size fixes, Expense detail sheet, Home arc, local permanent capture delete, "Get today's rate" button. Open: re-run Maestro and check Trash delete + rate button on a device; no pixel-exact comparison with the HTML (mockups need an internet-loaded stylesheet; compared against the owner's phone screenshots by eye).
+- Note: commit f3f11e7 swept in the owner's pending `apps/mobile/package.json` / lockfile hunks (a `license` line, `react-dom`, `react-native-web`).
+- Latest debug APK: see the PR #13 release assets (the newest `pr13-test-*`).
+
 ## Current state (2026-12-12, branch `phase/3-launch-polish`)
 
 > **2026-12-12 redesign:** the app now uses the owner's aqua design (tokens + shared components + Home/Settings layout). Styling only. Not yet checked: dark mode on device, full Maestro suite, the owner's phone (Wi-Fi debugging was offline). Custom fonts (Inter / Plus Jakarta Sans) not added; Android system font is used.
@@ -58,3 +64,6 @@
 - Tested: removal vs a concurrent expense (two sessions on local Postgres: the expense waited and was refused), anon-role calls. Not tested: a legitimate counterparty on a verified friend link (no claim flow exists).
 - Migrations 12 and 13 are applied to the hosted project (2026-12-17); `database.types.ts` regenerated.
 - Competitor name removed from code, UI strings, test ids and docs (2026-12-17). It remains only in git history and in an old remote branch name.
+
+## Update 2026-12-17: HTML UI redesign (branch `feat/html-ui-redesign`, draft PR #11)
+Done: tokens, fonts, Material icons, floating bottom bar, dark-only theme, Home screen. Todo (see `ui-redesign-checklist.md`): Add Expense, Groups, Group detail, Friends, Friend detail, Expense detail, Capture privacy screen, navigation wiring, Maestro run, APK. Home notes: `+ Alert` adds a local simulated card (id prefix `sim-`, never saved); Trash Delete/Clear all are device-local hides; Settings theme toggle has no effect (dark-only).

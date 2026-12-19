@@ -55,7 +55,11 @@ tags:
     id: "save-expense-btn"
 - assertVisible:
     id: "group-detail-screen"
+- tapOn:
+    id: "group-tab-balances"
 - assertVisible: "Sam pays You"
+- tapOn:
+    id: "group-tab-expenses"
 - scrollUntilVisible:
     element:
       id: "group-expense-item-0"
@@ -103,4 +107,7 @@ tags:
     id: "save-settlement-btn"
 - assertVisible:
     id: "group-detail-screen"
-- assertVisible: "All settled up in USD."
+- tapOn:
+    id: "group-tab-balances"
+# The default currency follows the device region (USD on the emulator, CAD on the tablet).
+- assertVisible: "All settled up in [A-Z]{3}\\."

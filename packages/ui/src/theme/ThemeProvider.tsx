@@ -2,11 +2,18 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import { AccessibilityInfo, useColorScheme } from 'react-native';
 import { tokens, type ColorScheme, type ThemeColors, type ThemeMode } from './tokens';
 
+export interface CategoryTone {
+  readonly fill: string;
+  readonly container: string;
+  readonly onContainer: string;
+}
+
 interface ThemeContextValue {
   mode: ThemeMode;
   setMode: (mode: ThemeMode) => void;
   scheme: ColorScheme;
   colors: ThemeColors;
+  categories: Record<keyof typeof tokens.categories, CategoryTone>;
   reduceMotion: boolean;
 }
 
@@ -14,13 +21,22 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({
   children,
-  initialMode = 'system',
+  initialMode = 'dark',
+  onModeChange,
 }: {
   children: React.ReactNode;
   initialMode?: ThemeMode;
+  /** Called when the person picks a theme, so the app can remember it. */
+  onModeChange?: (mode: ThemeMode) => void;
 }) {
-  const systemScheme = useColorScheme();
-  const [mode, setMode] = useState<ThemeMode>(initialMode);
+  const [mode, setModeState] = useState<ThemeMode>(initialMode);
+  const setMode = React.useCallback(
+    (next: ThemeMode) => {
+      setModeState(next);
+      onModeChange?.(next);
+    },
+    [onModeChange]
+  );
   const [reduceMotion, setReduceMotion] = useState(false);
 
   useEffect(() => {
@@ -39,8 +55,9 @@ export function ThemeProvider({
     };
   }, []);
 
-  const scheme: ColorScheme =
-    mode === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : mode;
+  // Dark is the default (the mockups are dark); Settings > Theme can switch to light or follow the system.
+  const systemScheme = useColorScheme();
+  const scheme: ColorScheme = mode === 'system' ? (systemScheme === 'light' ? 'light' : 'dark') : mode;
 
   const value = useMemo<ThemeContextValue>(
     () => ({
@@ -48,6 +65,7 @@ export function ThemeProvider({
       setMode,
       scheme,
       colors: tokens.colors[scheme],
+      categories: scheme === 'light' ? tokens.categoriesLight : tokens.categories,
       reduceMotion,
     }),
     [mode, scheme, reduceMotion]
@@ -64,6 +82,7 @@ export function useTheme(): ThemeContextValue {
       setMode: () => {},
       scheme: 'light',
       colors: tokens.colors.light,
+      categories: tokens.categoriesLight,
       reduceMotion: false,
     };
   }

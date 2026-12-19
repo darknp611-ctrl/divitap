@@ -200,6 +200,10 @@ class DiviTapCaptureModule : Module() {
       CaptureStore(context).updateDecision(captureId, parsedDecision)
     }
 
+    Function("deleteIgnoredCaptures") { ids: List<String> ->
+      CaptureStore(context).deleteIgnored(ids)
+    }
+
     Function("clearInbox") {
       CaptureStore(context).clearAll()
       true

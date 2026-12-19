@@ -16,6 +16,7 @@ INSERT INTO divitap.invite_send_log (invited_by, channel, target, sent_at) VALUE
 SELECT divitap.purge_expired_invites();
 
 DO $$
+DECLARE n_jobs INT;
 BEGIN
   IF (SELECT COUNT(*) FROM divitap.group_invites WHERE group_id = 'e2000000-0000-0000-0000-0000000000e2') <> 1
      OR EXISTS (SELECT 1 FROM divitap.group_invites WHERE target = 'old@example.com') THEN
@@ -25,8 +26,12 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM divitap.invite_send_log WHERE target = 'new@example.com') THEN
     RAISE EXCEPTION 'old send-log row kept, or recent one removed';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'divitap-purge-expired-invites') THEN
-    RAISE EXCEPTION 'daily purge job not scheduled';
+  -- pg_cron is absent on plain Postgres (CI); the schedule is only checked where the extension exists.
+  IF to_regclass('cron.job') IS NOT NULL THEN
+    EXECUTE $q$SELECT count(*) FROM cron.job WHERE jobname = 'divitap-purge-expired-invites'$q$ INTO n_jobs;
+    IF n_jobs = 0 THEN
+      RAISE EXCEPTION 'daily purge job not scheduled';
+    END IF;
   END IF;
 END $$;
 

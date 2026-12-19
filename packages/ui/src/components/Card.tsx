@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
+import { Sheen } from './Sheen';
 
 export interface CardProps {
   children: React.ReactNode;
@@ -10,7 +11,7 @@ export interface CardProps {
 }
 
 export function Card({ children, testID, style }: CardProps) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
 
   return (
     <View
@@ -18,13 +19,15 @@ export function Card({ children, testID, style }: CardProps) {
       style={[
         styles.card,
         {
-          backgroundColor: colors.surface,
+          // Slightly see-through so the ambient backdrop glows through; brighter top edge reads as raised.
+          backgroundColor: `${colors.surfaceLow.slice(0, 7)}d1`,
           borderColor: colors.border,
-          shadowColor: colors.text,
+          borderTopColor: scheme === 'dark' ? `${colors.text.slice(0, 7)}29` : colors.surface,
         },
         style,
       ]}
     >
+      <Sheen radius={tokens.radius.sheet} highlight={0.07} shade={0.1} />
       {children}
     </View>
   );
@@ -32,12 +35,8 @@ export function Card({ children, testID, style }: CardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: tokens.radius.xl,
+    borderRadius: tokens.radius.sheet,
     borderWidth: 1,
     padding: tokens.spacing.md + tokens.spacing.xs,
-    shadowOpacity: tokens.elevation.sm.shadowOpacity,
-    shadowRadius: tokens.elevation.sm.shadowRadius,
-    shadowOffset: { width: 0, height: tokens.elevation.sm.shadowOffsetY },
-    elevation: tokens.elevation.sm.elevation,
   },
 });

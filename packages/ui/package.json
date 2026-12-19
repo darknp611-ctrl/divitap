@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
+    "@expo/vector-icons": "*",
     "lucide-react-native": "*",
     "react": "*",
     "react-native": "*",

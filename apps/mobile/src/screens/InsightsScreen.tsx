@@ -170,7 +170,7 @@ export function InsightsScreen({ data, onBack }: InsightsScreenProps) {
                       style={[
                         styles.barFill,
                         {
-                          backgroundColor: colors.primary,
+                          backgroundColor: colors.primaryFill,
                           width: `${Math.max(4, pt.percentOfTotal)}%`,
                         },
                       ]}

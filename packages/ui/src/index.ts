@@ -1,5 +1,6 @@
 export * from './theme/tokens';
 export * from './theme/ThemeProvider';
+export * from './theme/typography';
 export * from './components/Amount';
 export * from './components/Avatar';
 export * from './components/BalanceChip';
@@ -15,6 +16,7 @@ export * from './components/GradientSurface';
 export * from './components/Input';
 export * from './components/ListItem';
 export * from './components/Logo';
+export * from './components/Sheen';
 export * from './components/SkeletonLoader';
 export * from './components/Snackbar';
 export * from './components/Toggle';

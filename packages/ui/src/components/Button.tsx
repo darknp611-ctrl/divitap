@@ -2,6 +2,8 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
+import { type } from '../theme/typography';
+import { Sheen } from './Sheen';
 
 export interface ButtonProps {
   label: string;
@@ -41,19 +43,19 @@ export function Button({
         return {
           bg: colors.primaryFill,
           fg: colors.onPrimary,
-          border: colors.primaryFill,
+          border: colors.primary,
         };
       case 'secondary':
         return {
-          bg: colors.secondarySoft,
-          fg: colors.secondary,
-          border: colors.primaryFill,
+          bg: colors.primaryContainer,
+          fg: colors.onPrimaryContainer,
+          border: colors.primary,
         };
       case 'destructive':
         return {
-          bg: colors.negativeFill,
-          fg: colors.onPrimary,
-          border: colors.negativeFill,
+          bg: colors.owe,
+          fg: colors.onOwe,
+          border: colors.owe,
         };
       case 'text':
         return {
@@ -64,7 +66,7 @@ export function Button({
       case 'ghost':
       default:
         return {
-          bg: colors.surface,
+          bg: colors.surfaceHigh,
           fg: disabled ? colors.disabledText : colors.text,
           border: colors.border,
         };
@@ -72,6 +74,7 @@ export function Button({
   };
 
   const palette = resolveColors();
+  const raised = !disabled && (variant === 'primary' || variant === 'destructive' || variant === 'secondary');
 
   return (
     // `style` sizes the whole button (e.g. flex: 1 in a row); on the inner Pressable alone it had no effect.
@@ -92,14 +95,19 @@ export function Button({
           {
             backgroundColor: palette.bg,
             borderColor: palette.border,
-            opacity: disabled ? 0.72 : pressed ? 0.85 : 1,
+            opacity: disabled ? 0.72 : pressed ? 0.9 : 1,
+            transform: [{ scale: pressed && !disabled ? 0.97 : 1 }],
           },
+          raised && styles.raised,
+          raised && { shadowColor: palette.border },
         ]}
       >
+        {raised ? <Sheen radius={tokens.radius.pill} highlight={0.26} shade={0.22} /> : null}
         {icon}
         <Text
           style={[
             styles.text,
+            type.labelLg,
             { color: palette.fg, marginLeft: icon ? tokens.spacing.sm : 0 },
           ]}
         >
@@ -129,9 +137,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  raised: {
+    elevation: 8,
+    shadowOpacity: 0.45,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+  },
   text: {
-    fontSize: tokens.typography.sizes.body,
-    fontWeight: tokens.typography.weights.bold,
+    fontSize: 14,
   },
   disabledReason: {
     fontSize: tokens.typography.sizes.caption,
