@@ -45,7 +45,7 @@ jobs:
           script: |
             adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
             maestro test .maestro/theme_smoke.yaml .maestro/smoke_settings.yaml .maestro/phase1_navigation_smoke.yaml --format junit --output test-results/e2e.xml
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: e2e-results
