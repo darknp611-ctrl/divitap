@@ -32,7 +32,7 @@ export function SetPasswordScreen({ locale, onDone }: { locale: AppLocale; onDon
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.background }]} testID="set-password-screen">
+    <View style={styles.root} testID="set-password-screen">
       <TopBar title={t(locale, 'setPasswordTitle')} onBack={onDone} backTestID="screen-back-btn" />
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         {saved ? <Banner tone="success" title={t(locale, 'setPasswordDone')} testID="set-password-done" /> : null}

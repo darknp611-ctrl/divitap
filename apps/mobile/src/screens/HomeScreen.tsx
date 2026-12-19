@@ -1208,7 +1208,7 @@ const styles = StyleSheet.create({
   debugBody: { gap: 12 },
   ctaRow: { flexDirection: 'row' },
   trashInner: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  fabWrap: { position: 'absolute', right: 20, bottom: 88 },
+  fabWrap: { position: 'absolute', right: 42, bottom: 10 },
   fab: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', elevation: 12, shadowOpacity: 0.55, shadowRadius: 16, shadowOffset: { width: 0, height: 8 } },
   toast: { position: 'absolute', bottom: 180, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, borderWidth: 1 },
   currencyGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
