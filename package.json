@@ -27,6 +27,6 @@
     "supabase": "^3.5.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.53.0",
-    "vitest": "^4.1.0"
+    "vitest": "^5.1.2"
   }
 }
