@@ -92,6 +92,7 @@ import {
   toggleLocalRecurringRule,
   updateLocalGroupMode,
   updateLocalSupplementalCaptureDecision,
+  deleteLocalSupplementalIgnored,
   updatePersonalReimbursementStatus,
   upsertLocalBudget,
   upsertLocalSupplementalCapture,
@@ -571,6 +572,15 @@ function DiviTapAppShell() {
     });
   };
 
+  // Trash "Delete" and "Clear all": removes ignored captures from the device for good (never rows in any other state).
+  const handleCaptureDelete = (captureIds: string[]) => {
+    void (async () => {
+      divitapCapture.deleteIgnoredCaptures(captureIds);
+      await deleteLocalSupplementalIgnored(captureIds);
+      await refreshAll();
+    })();
+  };
+
   const handleCaptureRestore = (captureId: string) => {
     void (async () => {
       await applyCaptureDecisionEverywhere(captureId, 'UNREVIEWED');
@@ -886,6 +896,7 @@ function DiviTapAppShell() {
             onCaptureShare={handleCaptureShare}
             onCaptureIgnore={handleCaptureIgnore}
             onCaptureRestore={handleCaptureRestore}
+            onCaptureDelete={handleCaptureDelete}
             onChangeHomeCurrency={async (cur) => {
               await setLocalHomeCurrency(cur);
               divitapCapture.setFallbackCurrency(cur);

@@ -401,6 +401,24 @@ class CaptureStore(context: Context) : SQLiteOpenHelper(
     return list
   }
 
+  /** Permanently removes captures the user ignored. Rows that are unreviewed or confirmed are never touched. */
+  @Synchronized
+  fun deleteIgnored(ids: Collection<String>): Int {
+    if (ids.isEmpty()) return 0
+    val db = writableDatabase
+    var removed = 0
+    db.beginTransaction()
+    try {
+      for (id in ids) {
+        removed += db.delete(TABLE_CAPTURES, "id = ? AND user_decision = ?", arrayOf(id, UserDecision.IGNORED.name))
+      }
+      db.setTransactionSuccessful()
+    } finally {
+      db.endTransaction()
+    }
+    return removed
+  }
+
   @Synchronized
   fun clearAll() {
     writableDatabase.delete(TABLE_CAPTURES, null, null)

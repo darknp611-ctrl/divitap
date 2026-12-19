@@ -55,6 +55,7 @@ export interface HomeScreenProps {
   onCaptureIgnore: (captureId: string) => void;
   /** Trash bin "Restore": puts an ignored capture back into the Item box. */
   onCaptureRestore: (captureId: string) => void;
+  onCaptureDelete: (captureIds: string[]) => void;
   /** One-tap split from the Route & Split sheet: saves the expense and marks the capture shared. */
   onSaveCaptureExpense: (entry: LedgerEntry, captureId: string) => Promise<void>;
   onChangeHomeCurrency: (currency: string) => void;
@@ -184,7 +185,7 @@ function CategoryTile({ match, size = 40 }: { match: CategoryMatch; size?: numbe
   );
 }
 
-const FLY_MS = 520;
+const FLY_MS = 720;
 
 export function HomeScreen({
   data,
@@ -196,6 +197,7 @@ export function HomeScreen({
   onCaptureShare,
   onCaptureIgnore,
   onCaptureRestore,
+  onCaptureDelete,
   onSaveCaptureExpense,
   onChangeHomeCurrency,
   onNavigate,
@@ -224,6 +226,8 @@ export function HomeScreen({
 
   const toastOpacity = useRef(new Animated.Value(0)).current;
   const leaveAnim = useRef(new Animated.Value(1)).current;
+  // Sideways progress runs on a different curve from the drop, which bends the straight line into an arc.
+  const leaveArc = useRef(new Animated.Value(1)).current;
   const trashPop = useRef(new Animated.Value(1)).current;
   const fabSpin = useRef(new Animated.Value(0)).current;
 
@@ -344,18 +348,21 @@ export function HomeScreen({
     }
     setLeavingId(item.id);
     leaveAnim.setValue(1);
-    Animated.timing(leaveAnim, {
-      toValue: 0,
-      duration: FLY_MS,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start(() => {
+    leaveArc.setValue(1);
+    Animated.parallel([
+      Animated.timing(leaveAnim, { toValue: 0, duration: FLY_MS, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+      Animated.timing(leaveArc, { toValue: 0, duration: FLY_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+    ]).start(() => {
       setLeavingId(null);
       apply();
     });
   };
 
   const money = (minor: number, cur = data.homeCurrency) => formatMoney(minor, cur);
+
+  // On narrow phones the pill keeps only the status word ("off", "active") so the name keeps its room.
+  const fullCaptureLabel = t(data.locale, data.hasNotificationAccess ? 'homeCaptureActiveBadge' : 'homeCaptureOffBadge');
+  const captureBadgeLabel = screenWidth < 400 ? (fullCaptureLabel.split(' ').pop() ?? fullCaptureLabel) : fullCaptureLabel;
 
   return (
     <View style={styles.screenBg}>
@@ -402,8 +409,10 @@ export function HomeScreen({
             <Text
               style={[type.labelLg, { color: data.hasNotificationAccess ? colors.primary : colors.text }]}
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
             >
-              {data.hasNotificationAccess ? t(data.locale, 'homeCaptureActiveBadge') : t(data.locale, 'homeCaptureOffBadge')}
+              {captureBadgeLabel}
             </Text>
           </Pressable>
         </View>
@@ -610,11 +619,12 @@ export function HomeScreen({
                           },
                           leaving
                             ? {
-                                opacity: leaveAnim.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 0.6, 1] }),
+                                opacity: leaveAnim.interpolate({ inputRange: [0, 0.12, 1], outputRange: [0, 0.9, 1] }),
                                 transform: [
-                                  { translateY: leaveAnim.interpolate({ inputRange: [0, 1], outputRange: [260, 0] }) },
-                                  { translateX: leaveAnim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [90, 30, 0] }) },
-                                  { scale: leaveAnim.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) },
+                                  { translateX: leaveArc.interpolate({ inputRange: [0, 1], outputRange: [150, 0] }) },
+                                  { translateY: leaveAnim.interpolate({ inputRange: [0, 1], outputRange: [380, 0] }) },
+                                  { rotate: leaveAnim.interpolate({ inputRange: [0, 1], outputRange: ['14deg', '0deg'] }) },
+                                  { scale: leaveAnim.interpolate({ inputRange: [0, 1], outputRange: [0.22, 1] }) },
                                 ],
                               }
                             : null,
@@ -875,8 +885,10 @@ export function HomeScreen({
               <Pressable
                 accessibilityRole="button"
                 onPress={() => {
-                  setHiddenTrashIds((prev) => [...prev, ...trashed.map((c) => c.id)]);
-                  showToast('Trash cleared on this device');
+                  const ids = trashed.map((c) => c.id);
+                  setHiddenTrashIds((prev) => [...prev, ...ids]);
+                  onCaptureDelete(ids);
+                  showToast('Trash emptied');
                 }}
                 testID="home-trash-clear-all"
                 style={[styles.clearAll, { borderColor: withAlpha(colors.owe, 0.4), backgroundColor: colors.oweContainer }]}
@@ -934,7 +946,10 @@ export function HomeScreen({
                       </Pressable>
                       <Pressable
                         accessibilityRole="button"
-                        onPress={() => setHiddenTrashIds((prev) => [...prev, c.id])}
+                        onPress={() => {
+                          setHiddenTrashIds((prev) => [...prev, c.id]);
+                          onCaptureDelete([c.id]);
+                        }}
                         style={[styles.capBtn, { backgroundColor: colors.error }]}
                         testID={`home-trash-delete-${idx}`}
                       >
@@ -1162,7 +1177,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   brandRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  statusPill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, height: 40, borderRadius: 20, borderWidth: 1 },
+  statusPill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, height: 40, borderRadius: 20, borderWidth: 1, flexShrink: 1, maxWidth: 160 },
   statusDot: { width: 8, height: 8, borderRadius: 4 },
   heroCard: { marginHorizontal: 20, padding: 16, gap: 12 },
   heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 },

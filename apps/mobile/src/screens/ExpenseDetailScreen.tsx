@@ -8,6 +8,7 @@ import { t } from '../i18n';
 import { ScreenHeader } from '../components/ScreenHeader';
 import type { AppDataSnapshot, Route } from '../types/navigation';
 import { createUuidV4, formatMinorPlain } from '../utils/formatting';
+import { withAlpha } from '../utils/color';
 
 export interface ExpenseDetailScreenProps {
   data: AppDataSnapshot;
@@ -119,10 +120,11 @@ export function ExpenseDetailScreen({
 
   return (
     <View style={styles.root} testID="expense-detail-screen">
-      <Pressable accessibilityRole="button" accessibilityLabel="Close expense" onPress={onBack} style={styles.scrim} testID="expense-detail-scrim" />
+      <Pressable accessibilityRole="button" accessibilityLabel="Close expense" onPress={onBack} style={[styles.scrim, { backgroundColor: withAlpha(colors.background, 0.55) }]} testID="expense-detail-scrim" />
       <View style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <View style={[styles.handle, { backgroundColor: withAlpha(colors.textMuted, 0.45) }]} />
       <ScreenHeader title="Expense" subtitle={status} onBack={onBack} />
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
         <View style={styles.topRow}>
           <View style={styles.flex}>
             <View style={styles.tagRow}>
@@ -277,7 +279,9 @@ const SPLIT_LABELS: Record<string, string> = {
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
   scrim: { flex: 1 },
-  sheet: { height: '88%', borderTopLeftRadius: tokens.radius.sheet, borderTopRightRadius: tokens.radius.sheet, borderWidth: 1, borderBottomWidth: 0, overflow: 'hidden' },
+  handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginTop: 10 },
+  scroll: { flexGrow: 0 },
+  sheet: { maxHeight: '88%', width: '100%', maxWidth: 720, alignSelf: 'center', borderTopLeftRadius: tokens.radius.sheet, borderTopRightRadius: tokens.radius.sheet, borderWidth: 1, borderBottomWidth: 0, overflow: 'hidden' },
   flex: { flex: 1 },
   container: {
     paddingHorizontal: tokens.spacing.md,

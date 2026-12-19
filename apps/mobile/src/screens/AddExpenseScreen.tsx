@@ -33,6 +33,7 @@ import {
   type SplitShare,
   type SplitType,
 } from '@divitap/core';
+import { fetchRateMicros } from '../data/fxRates';
 import { Amount, BottomSheet, Button, Card, Input, ListItem, tokens, useTheme } from '@divitap/ui';
 import { CATEGORIES, categoryFromLabel, detectCategory } from '../data/categories';
 import { CategoryOrb } from '../components/CategoryOrb';
@@ -342,6 +343,21 @@ export function AddExpenseScreen({
     }
   };
 
+  const [rateBusy, setRateBusy] = useState(false);
+  const [rateNote, setRateNote] = useState<string | null>(null);
+  const handleFetchRate = async () => {
+    setRateBusy(true);
+    setRateNote(null);
+    const micros = await fetchRateMicros(currency, data.homeCurrency);
+    setRateBusy(false);
+    if (micros === null) {
+      setRateNote('Could not get a rate. Check your connection or type one in.');
+      return;
+    }
+    setExchangeRateMicrosText(String(micros));
+    setRateNote(`Today's reference rate: 1 ${currency} = ${(micros / 1_000_000).toFixed(4)} ${data.homeCurrency}`);
+  };
+
   const parsedRateMicros = useMemo(() => {
     if (currency === data.homeCurrency) return DEFAULT_EXCHANGE_RATE_MICROS;
     const cleaned = exchangeRateMicrosText.trim();
@@ -532,6 +548,16 @@ export function AddExpenseScreen({
                 keyboardType="number-pad"
                 testID="expense-rate-micros-input"
               />
+              <Button
+                label={rateBusy ? 'Getting rate...' : "Get today's rate"}
+                variant="ghost"
+                disabled={rateBusy}
+                onPress={() => void handleFetchRate()}
+                testID="expense-rate-fetch-btn"
+              />
+              <Text style={[styles.label, { color: colors.textMuted }]}>
+                {rateNote ?? 'Sends only the two currency codes to a public rates service.'}
+              </Text>
               {convertedHomePreviewMinor !== null ? (
                 <ListItem
                   title={`Converted (${data.homeCurrency})`}

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { ArrowLeft, Check, ChevronRight, LogIn, Plus, Search, Share2 } from 'lucide-react-native';
 import {
   computeConvertedNetBalances,
@@ -954,6 +954,7 @@ export function GroupsScreen({
     );
   }
 
+  const compact = useWindowDimensions().width < 400;
   const q = query.trim().toLowerCase();
   const visible = data.groups.filter(
     (g) =>
@@ -974,10 +975,11 @@ export function GroupsScreen({
                 accessibilityRole="button"
                 onPress={() => setJoinOpen(true)}
                 style={[styles.outlinePill, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                accessibilityLabel="Join a group"
                 testID="groups-join-open-btn"
               >
                 <LogIn color={colors.primaryFill} size={16} />
-                <Text style={[styles.outlinePillText, { color: colors.primaryFill }]}>Join</Text>
+                {compact ? null : <Text style={[styles.outlinePillText, { color: colors.primaryFill }]}>Join</Text>}
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -986,7 +988,7 @@ export function GroupsScreen({
                 testID="groups-new-open-btn"
               >
                 <Plus color={colors.onPrimary} size={18} />
-                <Text style={[styles.newBtnText, { color: colors.onPrimary }]}>New Group</Text>
+                <Text style={[styles.newBtnText, { color: colors.onPrimary }]}>{compact ? 'New' : 'New Group'}</Text>
               </Pressable>
             </View>
           }

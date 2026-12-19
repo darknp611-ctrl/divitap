@@ -88,7 +88,7 @@ export function BottomNav({ activeTab, locale, onSelectTab }: BottomNavProps) {
               style={styles.tab}
             >
               <Icon name={ICONS[tabItem.id]} size={21} color={fg} />
-              <Text style={[type.labelSm, { color: fg, opacity: selected ? 1 : 0.85 }]} numberOfLines={1}>
+              <Text style={[type.labelSm, { color: fg, opacity: selected ? 1 : 0.85 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                 {label}
               </Text>
             </Pressable>
@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 4,
-    paddingHorizontal: 4,
+    paddingHorizontal: 2,
     gap: 2,
   },
 });

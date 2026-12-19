@@ -18,7 +18,7 @@ function figure(minor: number, currency: string): string {
 function Money({ minor, currency, style, testID, sign = '' }: { minor: number; currency: string; style: object; testID?: string; sign?: string }) {
   const flat = StyleSheet.flatten(style) as { fontSize?: number };
   return (
-    <Text style={style} testID={testID} accessibilityLabel={`${sign}${currency} ${figure(minor, currency)}`}>
+    <Text style={style} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} testID={testID} accessibilityLabel={`${sign}${currency} ${figure(minor, currency)}`}>
       {sign}
       <Text style={{ fontSize: Math.round((flat.fontSize ?? 16) * 0.5) }}>{`${currency} `}</Text>
       {figure(minor, currency)}
@@ -56,10 +56,10 @@ export function CashflowCard({
   return (
     <HeroCard style={styles.card} testID="personal-cashflow-card">
       <View style={styles.top}>
-        <Text style={[type.titleMd, { color: colors.onPrimary }]}>Left this month</Text>
+        <Text style={[type.titleMd, styles.title, { color: colors.onPrimary }]} numberOfLines={1}>Left this month</Text>
         <View style={[styles.chip, { backgroundColor: withAlpha(colors.onPrimary, 0.12) }]}>
           <Icon name={positive ? 'trending-up' : 'trending-down'} size={16} color={colors.onPrimary} />
-          <Text style={[type.labelLg, { color: colors.onPrimary }]} testID="personal-savings-rate">
+          <Text style={[type.labelLg, { color: colors.onPrimary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} testID="personal-savings-rate">
             {status}
           </Text>
         </View>
@@ -111,6 +111,7 @@ export function CashflowCard({
 const styles = StyleSheet.create({
   card: { padding: 16, gap: 12 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 4 },
+  title: { flexShrink: 0 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 32, borderRadius: 16, flexShrink: 1 },
   tiles: { flexDirection: 'row', gap: 12 },
   tile: { flex: 1, borderRadius: 20, padding: 14, gap: 8 },
