@@ -1,8 +1,8 @@
 # Handoff (2026-12-18, PR #13 `feat/ui-redesign-complete`)
 - Done and verified on the Galaxy Tab: redesign (dark + real light theme, remembered across restarts), live backdrop, Personal income/cashflow/budgets/sample data, Settings profile card + theme picker. 12 Maestro flows pass (animations must be off, see `testing.md`). 153 unit tests pass.
-- Open: phone-size (360x640) check and pixel comparison with the HTML; Expense detail as a bottom sheet; Home flying-icon arc; live currency rates and permanent capture delete (backend migrations need the owner's yes); decide whether to delete remote branch `chore/repo-cleanup-audit`.
+- Done since: phone-size fixes, Expense detail sheet, Home arc, local permanent capture delete, "Get today's rate" button. Open: re-run Maestro and check Trash delete + rate button on a device; no pixel-exact comparison with the HTML (mockups need an internet-loaded stylesheet; compared against the owner's phone screenshots by eye).
 - Note: commit f3f11e7 swept in the owner's pending `apps/mobile/package.json` / lockfile hunks (a `license` line, `react-dom`, `react-native-web`).
-- Latest APK: release `pr13-test-a7fbeab` (debug, arm64).
+- Latest debug APK: see the PR #13 release assets (the newest `pr13-test-*`).
 
 ## Current state (2026-12-12, branch `phase/3-launch-polish`)
 
