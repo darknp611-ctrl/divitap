@@ -238,7 +238,7 @@ export function AuthScreen({
     : undefined;
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.background }]} testID="auth-screen">
+    <View style={styles.root} testID="auth-screen">
       <TopBar
         title={headerTitle}
         subtitle={hasBackend ? undefined : t(locale, 'welcomeOfflinePill')}
