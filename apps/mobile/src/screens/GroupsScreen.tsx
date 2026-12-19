@@ -159,6 +159,7 @@ export function GroupsScreen({
   onJoined,
 }: GroupsScreenProps) {
   const { colors } = useTheme();
+  const compact = useWindowDimensions().width < 400;
   const [groupName, setGroupName] = useState('');
   const [initialMembers, setInitialMembers] = useState('');
   const [newGroupMode, setNewGroupMode] = useState<GroupMode>('standard');
@@ -954,7 +955,6 @@ export function GroupsScreen({
     );
   }
 
-  const compact = useWindowDimensions().width < 400;
   const q = query.trim().toLowerCase();
   const visible = data.groups.filter(
     (g) =>
