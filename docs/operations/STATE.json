@@ -4,5 +4,36 @@
     "parent_hash": null,
     "learned_rules_count": 0,
     "last_adaptation_id": null
-  }
+  },
+  "run_started_at": "2026-12-20T06:04:49Z",
+  "run_wall_clock_deadline": "2026-12-20T12:34:49Z",
+  "workstreams": {
+    "W1": {
+      "status": "not_started"
+    },
+    "W2": {
+      "status": "not_started"
+    },
+    "W3": {
+      "status": "queued",
+      "next_step": "Settings HTML missing from design/reference/; user must supply it (TODO-001)"
+    },
+    "W4": {
+      "status": "not_started"
+    },
+    "W5": {
+      "status": "not_started"
+    },
+    "W6": {
+      "status": "not_started"
+    },
+    "W7": {
+      "status": "not_started"
+    },
+    "W8": {
+      "status": "not_started"
+    }
+  },
+  "current_branch": "feat/autonomous-run",
+  "prs": {}
 }
