@@ -31,3 +31,28 @@
 ### DEC-W2-4 — `suggestCategory` is separate from `detectCategory`
 - **Why:** the task asked for a pure core helper returning the Personal screen's category labels; the mobile `detectCategory` uses a different category set (Add Expense).
 - **Reverse:** merge both keyword tables later.
+### DEC-004 — Sub-PRs are not merged, so the final draft PR to main stays small
+- **Why:** the master prompt forbids merging any PR, and workstream PRs target `feat/autonomous-run`. Until you merge them, the integration branch has only the run docs and PR #16's commit.
+- **Alternatives:** merging sub-branches locally (rejected: it defeats per-PR review).
+- **Reverse:** merge the sub-PRs in order W7, W6, W5, W4, W8, W2, W1, then the draft PR carries everything.
+
+### DEC-005 — Device testing builds from a local, unpushed merge branch
+- **Why:** each workstream lives on its own branch; the Android build folder exists only in the main checkout. A local branch `w-test` merges them for the tablet.
+- **Reverse:** delete the local branch.
+
+### DEC-006 — Bug report uses the system Share sheet, not a clipboard copy
+- **Why:** no clipboard package is installed and new native dependencies need a rebuild and your sign-off.
+- **Reverse:** add `expo-clipboard` and call it next to `Share.share`.
+
+### DEC-007 — Free-tier limits are counted per calendar month; a limit blocks new actions only
+- **Why:** the brief gives "3 capture notifications" without a period. Per month matches how the app already groups data.
+- **Alternatives:** lifetime counts (would lock new users forever).
+- **Reverse:** change `LIMITS` and the counting window in one place.
+
+### DEC-008 — iOS model detection is user-stated, not read from the device
+- **Why:** reading the iPhone model needs `expo-device` (a new native module). The guide asks "Does your iPhone have an Action Button?" instead.
+- **Reverse:** add `expo-device` and derive it.
+
+### DEC-009 — Sentry SDK not wired
+- **Why:** needs a Sentry account and DSN (free signup) plus a native rebuild. The vendor-neutral `setErrorSink` hook is ready; the Report a bug flow already works without it.
+- **Reverse:** see TODO-003.

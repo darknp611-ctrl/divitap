@@ -1,6 +1,6 @@
 # Queue for the user
 
-### TODO-001 — Settings HTML reference is missing
+### TODO-001 — RESOLVED: Settings HTML reference was missing (user supplied it)
 - **Workstream:** W3
 - **Why queued:** `design/reference/` has no `settings*.html` (only the Home change-log .docx, 9 HTML pages and ~50 screenshots).
 - **Exact steps for user:** put the Settings mockup at `design/reference/divitap_settings.html` (any `settings*.html` name works) and resume with `.claude/resume-prompt.md`.
@@ -21,3 +21,14 @@
 - **Expected time:** 5 min
 - **What the run did in the meantime:** profiles and debt accounts work fully on-device; nothing syncs `kind` yet.
 - **What happens after user completes:** a later sync slice can upload `kind`.
+### TODO-003 — Sentry free account for crash reports
+- **Workstream:** W6
+- **Why queued:** needs your signup and a DSN; the app must be rebuilt with the SDK.
+- **Exact steps for user:** create a free Sentry project (React Native), copy the DSN into EAS secrets as `SENTRY_DSN` (never into git), then resume the run.
+- **Expected time:** 15 min
+- **What the run did in the meantime:** error IDs, scrubbed log buffer and the in-app Report a bug sheet, plus `setErrorSink` so Sentry plugs in with a few lines.
+
+### TODO-004 — Decide on plaintext share tokens
+- **Workstream:** W5
+- **Why queued:** changing token storage affects existing share links; your call. See BUG-001 in FOUND-BUGS.md.
+- **Expected time:** 5 min

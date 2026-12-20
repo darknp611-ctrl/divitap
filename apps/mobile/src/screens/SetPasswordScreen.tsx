@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { authErrorKey, checkPassword } from '@divitap/core';
-import { Banner, Button, Card, Input, TopBar, tokens, useTheme } from '@divitap/ui';
+import { Banner, Button, Card, Input, TopBar, tokens } from '@divitap/ui';
 import { updatePassword } from '../data/repository';
 import { t, type AppLocale } from '../i18n';
 
 /** Opened from a password-reset link once its code is exchanged; the user is signed in here (Design 4). */
 export function SetPasswordScreen({ locale, onDone }: { locale: AppLocale; onDone: () => void }) {
-  const { colors } = useTheme();
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);

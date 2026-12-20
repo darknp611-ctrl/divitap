@@ -9,31 +9,46 @@
   "run_wall_clock_deadline": "2026-12-20T12:34:49Z",
   "workstreams": {
     "W1": {
-      "status": "not_started"
+      "status": "in_progress",
+      "next_step": "Maestro run on tablet in progress; then Trash delete + rate button on device, then pixel compare"
     },
     "W2": {
-      "status": "not_started"
+      "status": "in_progress",
+      "next_step": "aligning to divitap_personal_v2.html (user supplied); PR 21"
     },
     "W3": {
-      "status": "queued",
-      "next_step": "Settings HTML missing from design/reference/; user must supply it (TODO-001)"
+      "status": "in_progress",
+      "next_step": "subagent on w3/settings from divitap_settings.html (user supplied it 2026-12-20)"
     },
     "W4": {
-      "status": "not_started"
+      "status": "in_progress",
+      "last_commit": "w4/ios-shortcuts",
+      "next_step": "guide screen UI; EAS simulator build + physical iPhone queued"
     },
     "W5": {
-      "status": "not_started"
+      "status": "done",
+      "next_step": "PR 20 open; hosted db push, uptime account queued"
     },
     "W6": {
-      "status": "not_started"
+      "status": "in_progress",
+      "next_step": "PR 18 has docs + core helpers; in-app Report a bug UI and Sentry wiring remain"
     },
     "W7": {
-      "status": "not_started"
+      "status": "done",
+      "next_step": "PR 17 open; drafts are short, lawyer review required"
     },
     "W8": {
-      "status": "not_started"
+      "status": "in_progress",
+      "next_step": "PR 22 open; device verification pending"
     }
   },
   "current_branch": "feat/autonomous-run",
-  "prs": {}
+  "prs": {
+    "W7": "https://github.com/darknp611-ctrl/divitap/pull/17",
+    "W6": "https://github.com/darknp611-ctrl/divitap/pull/18",
+    "W5": "https://github.com/darknp611-ctrl/divitap/pull/20",
+    "W2": "https://github.com/darknp611-ctrl/divitap/pull/21",
+    "W8": "https://github.com/darknp611-ctrl/divitap/pull/22"
+  },
+  "last_checkpoint": "2026-12-20T06:12:28Z"
 }
