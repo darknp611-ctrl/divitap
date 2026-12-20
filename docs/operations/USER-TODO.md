@@ -14,7 +14,6 @@
 - **Exact steps for user:** merge PR #16 and review `docs/adaptive-levels` when convenient.
 - **Expected time:** 5 min
 
-<<<<<<< HEAD
 ### TODO-003 — Sentry free account for crash reports
 - **Workstream:** W6
 - **Why queued:** needs your signup and a DSN; the app must be rebuilt with the SDK.
@@ -26,7 +25,6 @@
 - **Workstream:** W5
 - **Why queued:** changing token storage affects existing share links; your call. See BUG-001 in FOUND-BUGS.md.
 - **Expected time:** 5 min
-=======
 ### TODO-W2-1 — Review and apply draft migration `personal_space_kind`
 - **Workstream:** W2
 - **Why queued:** the run never applies anything to hosted Supabase.
@@ -34,4 +32,3 @@
 - **Expected time:** 5 min
 - **What the run did in the meantime:** profiles and debt accounts work fully on-device; nothing syncs `kind` yet.
 - **What happens after user completes:** a later sync slice can upload `kind`.
->>>>>>> origin/w2/personal

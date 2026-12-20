@@ -18,9 +18,6 @@ export * from './pull';
 export * from './syncBackoff';
 export * from './authLinks';
 export * from './pairwise';
-<<<<<<< HEAD
 export * from './bugReport';
-=======
 export * from './debt';
 export * from './routing';
->>>>>>> origin/w2/personal
