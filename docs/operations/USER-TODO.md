@@ -13,3 +13,9 @@
 - **Why queued:** the run never merges. PR #16 (plus button, splash logo, bottom band) is cherry-picked into `feat/autonomous-run`; `docs/adaptive-levels` is the base.
 - **Exact steps for user:** merge PR #16 and review `docs/adaptive-levels` when convenient.
 - **Expected time:** 5 min
+
+### TODO-W7 — Legal drafts need lawyer review
+- **Workstream:** W7
+- **Why queued:** drafts in `docs/legal/` are templates, not legal advice. Existing `privacy-policy.md` and `terms.md` were kept; new fuller drafts are `privacy-policy-draft.md` and `terms-of-service.md`.
+- **Exact steps for user:** fill the placeholders (company, contact, governing law), then work through `docs/legal/lawyer-checklist.md` with counsel.
+- **Expected time:** 1 hour to fill, plus lawyer time
