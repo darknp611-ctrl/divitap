@@ -4,7 +4,25 @@
 
 export type ErrorSink = (report: { name: string; message: string; stack?: string; context: string }) => void;
 
+import { makeErrorId } from '@divitap/core';
+
 let sink: ErrorSink | null = null;
+const recent: string[] = [];
+let lastErrorId: string | null = null;
+
+/** Keeps the last few non-sensitive lines for the bug report. Callers pass context labels, never user data. */
+export function recordLog(line: string): void {
+  recent.push(line.slice(0, 200));
+  if (recent.length > 20) recent.shift();
+}
+
+export function getRecentLogs(): readonly string[] {
+  return recent;
+}
+
+export function getLastErrorId(): string | null {
+  return lastErrorId;
+}
 
 export function setErrorSink(next: ErrorSink | null): void {
   sink = next;
@@ -19,6 +37,8 @@ export function redact(text: string): string {
 
 export function reportError(err: unknown, context: string): void {
   const e = err instanceof Error ? err : new Error(String(err));
+  lastErrorId = makeErrorId(new Date());
+  recordLog(`${context}: ${e.name} ${lastErrorId}`);
   const report = { name: e.name, message: redact(e.message), stack: e.stack, context };
   if (__DEV__) console.error(`[DiviTap] ${context}:`, e);
   try {
