@@ -513,7 +513,7 @@ export function PersonalSpacesScreen({
       <QuickCaptureCard currency={data.homeCurrency} locale={data.locale} onCapture={handleCapturePayment} />
 
       <View
-        style={[styles.hero, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}
+        style={[styles.hero, { backgroundColor: `${colors.surfaceLow.slice(0, 7)}d1`, borderColor: colors.border }]}
         testID="personal-monthly-summary-card"
       >
         <View style={styles.headRow}>

@@ -1,6 +1,8 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { Button, tokens, type, useTheme } from '@divitap/ui';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { tokens, type, useTheme } from '@divitap/ui';
+import { HeroCard } from '../HeroCard';
+import { withAlpha } from '../../utils/color';
 import { money } from './money';
 
 export interface OutflowHeroProps {
@@ -26,45 +28,54 @@ export function OutflowHero(p: OutflowHeroProps) {
   const allRouted = p.rightCount === 0;
   const rightTone = p.rightCount !== undefined ? (allRouted ? colors.owed : colors.pending) : colors.owe;
   return (
-    <View style={[styles.card, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]} testID="personal-outflow-card">
+    <HeroCard style={styles.card} testID="personal-outflow-card">
       <View style={styles.top}>
         <View style={styles.flex}>
-          <Text style={[type.labelSm, { color: colors.textMuted }]} testID="personal-outflow-subtitle">{p.subtitle}</Text>
-          <Text style={[type.headlineLg, { color: colors.text }]} testID="personal-outflow-total">{money(p.totalMinor, p.currency)}</Text>
+          <Text style={[type.labelSm, { color: withAlpha(colors.onPrimary, 0.75) }]} testID="personal-outflow-subtitle">{p.subtitle}</Text>
+          <Text style={[type.headlineLg, { color: colors.onPrimary }]} testID="personal-outflow-total">{money(p.totalMinor, p.currency)}</Text>
         </View>
         {p.broughtForwardMinor !== undefined ? (
-          <View style={[styles.chip, { backgroundColor: colors.primaryContainer }]} testID="personal-debt-brought-forward">
-            <Text style={[type.monoSm, { color: colors.primary }]}>{`Brought forward: ${money(p.broughtForwardMinor, p.currency)}`}</Text>
+          <View style={[styles.chip, { backgroundColor: withAlpha(colors.onPrimary, 0.12) }]} testID="personal-debt-brought-forward">
+            <Text style={[type.monoSm, { color: colors.onPrimary }]}>{`Brought forward: ${money(p.broughtForwardMinor, p.currency)}`}</Text>
           </View>
         ) : null}
       </View>
-      <View style={[styles.bar, { backgroundColor: colors.owe }]} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: p.barPercent }}>
+      <View style={[styles.bar, { backgroundColor: withAlpha(colors.onPrimary, 0.2) }]} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: p.barPercent }}>
         <View style={{ width: `${p.barPercent}%`, height: '100%', backgroundColor: colors.owed }} />
       </View>
       <View style={styles.boxes}>
-        <View style={[styles.box, { backgroundColor: colors.surface }]} testID="personal-outflow-left">
-          <Text style={[type.labelSm, { color: colors.textMuted }]}>{p.leftLabel}</Text>
-          <Text style={[type.titleMd, { color: colors.text }]}>{money(p.leftMinor, p.currency)}</Text>
+        <View style={[styles.box, { backgroundColor: withAlpha(colors.onPrimary, 0.12) }]} testID="personal-outflow-left">
+          <Text style={[type.labelSm, { color: withAlpha(colors.onPrimary, 0.75) }]}>{p.leftLabel}</Text>
+          <Text style={[type.titleMd, { color: colors.onPrimary }]}>{money(p.leftMinor, p.currency)}</Text>
         </View>
-        <View style={[styles.box, { backgroundColor: colors.surface, borderColor: rightTone, borderWidth: 1 }]} testID="personal-outflow-right">
-          <Text style={[type.labelSm, { color: colors.textMuted }]}>{allRouted ? 'All Routed' : p.rightLabel}</Text>
-          <Text style={[type.titleMd, { color: colors.text }]} testID="personal-to-route-count">
+        <View style={[styles.box, { backgroundColor: withAlpha(colors.onPrimary, 0.12), borderColor: rightTone, borderWidth: 2 }]} testID="personal-outflow-right">
+          <Text style={[type.labelSm, { color: withAlpha(colors.onPrimary, 0.75) }]}>{allRouted ? 'All Routed' : p.rightLabel}</Text>
+          <Text style={[type.titleMd, { color: colors.onPrimary }]} testID="personal-to-route-count">
             {p.rightCount !== undefined ? (allRouted ? '✓' : String(p.rightCount)) : money(p.rightMinor ?? 0, p.currency)}
           </Text>
         </View>
       </View>
       {p.onSettle && (p.settleMinor ?? 0) > 0 ? (
-        <Button label={`Settle Balance (${money(p.settleMinor ?? 0, p.currency)})`} testID="personal-debt-settle-btn" onPress={p.onSettle} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Settle Balance (${money(p.settleMinor ?? 0, p.currency)})`}
+          onPress={p.onSettle}
+          testID="personal-debt-settle-btn"
+          style={[styles.settle, { backgroundColor: colors.onPrimary }]}
+        >
+          <Text style={[type.labelLg, { color: colors.primaryFill }]}>{`Settle Balance (${money(p.settleMinor ?? 0, p.currency)})`}</Text>
+        </Pressable>
       ) : null}
       {p.feedback ? (
-        <Text style={[type.bodySm, { color: colors.owed }]} testID="personal-debt-feedback">{p.feedback}</Text>
+        <Text style={[type.bodySm, { color: colors.onPrimary }]} testID="personal-debt-feedback">{p.feedback}</Text>
       ) : null}
-    </View>
+    </HeroCard>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: tokens.radius.lg, borderWidth: 1, padding: tokens.spacing.md, gap: tokens.spacing.sm },
+  card: { padding: tokens.spacing.md, gap: tokens.spacing.sm },
+  settle: { alignItems: 'center', justifyContent: 'center', height: 44, borderRadius: tokens.radius.pill },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: tokens.spacing.sm },
   flex: { flex: 1 },
   chip: { paddingHorizontal: tokens.spacing.sm, paddingVertical: tokens.spacing.xs, borderRadius: tokens.radius.pill },
