@@ -1,6 +1,6 @@
 # Queue for the user
 
-### TODO-001 — Settings HTML reference is missing
+### TODO-001 — RESOLVED: Settings HTML reference was missing (user supplied it)
 - **Workstream:** W3
 - **Why queued:** `design/reference/` has no `settings*.html` (only the Home change-log .docx, 9 HTML pages and ~50 screenshots).
 - **Exact steps for user:** put the Settings mockup at `design/reference/divitap_settings.html` (any `settings*.html` name works) and resume with `.claude/resume-prompt.md`.
