@@ -7,6 +7,12 @@ describe('bug report', () => {
     expect(s).toBe('Walmart [amount] paid by [email] id [id] card #');
     expect(s).not.toMatch(/12|4242|a@b/);
   });
+  it('scrubs plus-addressed emails and stays fast on long runs of plus signs', () => {
+    expect(scrubText('mail x+y@example.co.uk now')).toBe('mail [email] now');
+    const start = Date.now();
+    scrubText('+'.repeat(50000), 50000);
+    expect(Date.now() - start).toBeLessThan(500);
+  });
   it('removes short amounts the old redactor missed', () => {
     expect(scrubText('total 9.99 CAD')).not.toMatch(/9/);
   });
