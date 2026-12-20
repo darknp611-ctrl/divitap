@@ -25,3 +25,7 @@
 - **Workstream:** W5
 - **Why queued:** changing token storage affects existing share links; your call. See BUG-001 in FOUND-BUGS.md.
 - **Expected time:** 5 min
+
+### TODO-005 — Merge order for the workstream PRs
+
+Merge #24, #17, #18, #20, #19, #22, #21, #23 into `feat/autonomous-run`, one at a time. They conflict on shared docs, `packages/core/src/index.ts` and `App.tsx`; keep both sides (this was already done on the local `w-test` branch). Then merge `feat/autonomous-run` into `main` and decide on PR #16.
