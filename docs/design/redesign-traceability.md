@@ -18,3 +18,15 @@ Change after review: `+ Alert` button and its simulation removed from Home (user
 Motion and patterns added: Home trash button is grey when empty and red when it holds items, with a bounce when a payment is ignored; Add Expense has a round category button (icon and colour follow the detected category, e.g. Walmart gives Groceries, until you pick one by hand) and the cards slide in one after another; all skipped under reduced motion. Not yet checked on a device.
 
 Premium pass (glass bottom bar with sliding pill, ambient backdrop, raised tilting hero cards, count-up balances, see-through cards) checked on the tablet (SM-X400, debug arm64). Evidence: docs/design/redesign-evidence/home (home, quick-add, groups, friends), personal, add-expense (round category button, 'Walmart' picks Groceries). Maestro: group1_onboarding_auth, phase2_import_i18n, capture_prepare, group2_home_redesign, phase1_navigation_smoke pass. phase1_splits_and_ledger step fixed, not rerun. capture_smoke and sync1_identity_link fail for environment reasons (no notification access / no local Supabase). A light system navigation strip appeared at the bottom on this device; not caused by the app code.
+
+## Premium and paywall (W8): no visual reference
+
+No HTML or screenshot reference exists for these; they are built from `docs/design/design-system.md` tokens and existing components (Card, Banner, Button, ListItem).
+
+| ID | Screen / element | Source | Status |
+|---|---|---|---|
+| PAY-001 | Paywall screen: Free vs Premium table built from `LIMITS`, feature rows, Upgrade, Restore purchases, Close | none (no visual reference) | built; not checked on a device |
+| PAY-002 | Settings "DiviTap Premium" card with View button | none (no visual reference) | built; not checked on a device |
+| PAY-003 | Home banner "captured payments limit reached" with Upgrade | none (no visual reference) | built; not checked on a device |
+| PAY-004 | Insights monthly-trend chart replaced by an Upgrade card on Free | none (no visual reference) | built; not checked on a device |
+| PAY-005 | AdSlot placeholder ("Ad space", dashed box) on the paywall for a Free manual-entry lockout | none (no visual reference) | built; no ad SDK |

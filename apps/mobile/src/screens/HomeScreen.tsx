@@ -61,6 +61,8 @@ export interface HomeScreenProps {
   onChangeHomeCurrency: (currency: string) => void;
   onNavigate: (route: Route) => void;
   onSyncNow: () => void;
+  /** Set when the Free plan's monthly captured-payment limit is used up; shows an Upgrade banner. */
+  captureLimitMessage?: string;
 }
 
 function buildSampleCaptures(currency: string): CaptureRecord[] {
@@ -202,6 +204,7 @@ export function HomeScreen({
   onChangeHomeCurrency,
   onNavigate,
   onSyncNow,
+  captureLimitMessage,
 }: HomeScreenProps) {
   const { colors, categories, reduceMotion } = useTheme();
   const { width: screenWidth } = useWindowDimensions();
@@ -441,6 +444,23 @@ export function HomeScreen({
               />
             }
             testID="home-error-banner"
+          />
+        ) : null}
+
+        {captureLimitMessage ? (
+          <Banner
+            tone="info"
+            title={captureLimitMessage}
+            testID="home-capture-limit-banner"
+            action={
+              <Button
+                label="Upgrade"
+                variant="secondary"
+                testID="home-capture-limit-upgrade-btn"
+                accessibilityLabel="Upgrade to DiviTap Premium"
+                onPress={() => onNavigate({ name: 'paywall', reason: 'captureNotifications' })}
+              />
+            }
           />
         ) : null}
 
