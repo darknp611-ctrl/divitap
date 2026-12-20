@@ -13,3 +13,15 @@
 - **Why queued:** the run never merges. PR #16 (plus button, splash logo, bottom band) is cherry-picked into `feat/autonomous-run`; `docs/adaptive-levels` is the base.
 - **Exact steps for user:** merge PR #16 and review `docs/adaptive-levels` when convenient.
 - **Expected time:** 5 min
+
+### TODO-003 — Sentry free account for crash reports
+- **Workstream:** W6
+- **Why queued:** needs your signup and a DSN; the app must be rebuilt with the SDK.
+- **Exact steps for user:** create a free Sentry project (React Native), copy the DSN into EAS secrets as `SENTRY_DSN` (never into git), then resume the run.
+- **Expected time:** 15 min
+- **What the run did in the meantime:** error IDs, scrubbed log buffer and the in-app Report a bug sheet, plus `setErrorSink` so Sentry plugs in with a few lines.
+
+### TODO-004 — Decide on plaintext share tokens
+- **Workstream:** W5
+- **Why queued:** changing token storage affects existing share links; your call. See BUG-001 in FOUND-BUGS.md.
+- **Expected time:** 5 min
