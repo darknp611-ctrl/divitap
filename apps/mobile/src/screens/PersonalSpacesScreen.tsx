@@ -425,9 +425,9 @@ export function PersonalSpacesScreen({
   return (
     <ScrollView contentContainerStyle={styles.container} testID="personal-spaces-screen">
       <View style={styles.headRow}>
-        <View>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[type.headlineLg, { color: colors.text }]}>{t(data.locale, 'navPersonal')}</Text>
-          <Text style={[type.bodySm, { color: colors.textMuted }]}>Personal + Group Share Control Center</Text>
+          <Text style={[type.bodySm, { color: colors.textMuted }]} numberOfLines={1}>Personal + Group Share Control Center</Text>
         </View>
         <View
           style={[styles.monthPill, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}
@@ -948,6 +948,7 @@ const styles = StyleSheet.create({
   monthPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     gap: 6,
     paddingHorizontal: tokens.spacing.sm + tokens.spacing.xs,
     paddingVertical: 6,
