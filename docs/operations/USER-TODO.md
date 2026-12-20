@@ -16,7 +16,7 @@
 
 ### TODO-W8-1 — Review and apply the entitlements migration
 - **Workstream:** W8
-- **Why queued:** `supabase/migrations/20261220000014_entitlements.sql` is a draft; the run never applies migrations to the hosted project. Tested only on a throwaway local database (migrations 1-13 except the pg_cron one, then `supabase/tests/entitlements_test.sql`: passed).
+- **Why queued:** `supabase/migrations/20261220000016_entitlements.sql` is a draft; the run never applies migrations to the hosted project. Tested only on a throwaway local database (migrations 1-13 except the pg_cron one, then `supabase/tests/entitlements_test.sql`: passed).
 - **Exact steps for user:** read the migration (owner can read own row, clients cannot write), run `npm run test:db`, then `supabase db push`. Nothing in the app reads this table yet.
 - **Expected time:** 10 min
 - **What the run did in the meantime:** the app keeps the plan on the phone (debug builds use a test purchase; release builds stay Free).
