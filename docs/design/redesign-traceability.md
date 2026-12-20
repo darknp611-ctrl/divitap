@@ -28,3 +28,8 @@ Tablet: Galaxy Tab S10 Lite (SM-X400), debug build of the combined branch, anima
 - Get today's rate: with USD chosen the button filled 1443700 micros and showed 'Today's reference rate: 1 USD = 1.4437 CAD' (w1/10). The call needs network and sends only the two currency codes.
 - Maestro, previous APK, animations off: 12 flows passed, capture_prepare and capture_smoke passed after allowing the listener with adb. Not run: sync1, sync2, smoke_settings (need local Supabase or a signed-in state), phase3_ios (iOS).
 - Not done: pixel comparison against the HTML, 360x640 and other sizes.
+
+### Combined build (w-test: W2 Personal v2, W3 Settings, W6, W8) on the tablet, 2026-12-20
+
+- Personal and Settings render from the new mockups (w2w3/01, w2w3/02). Maestro: 11 flows pass (auth_link_expired, friends_remove, group1, group2, phase1 x3, phase2 x2, phase4, theme_smoke). Not run: capture_smoke on this build, sync1, sync2, smoke_settings, phase3_ios.
+- Two flows were changed for intended behaviour, not weakened: phase2_budgets_recurring scrolls DOWN to the tabs (the richer Personal page moved them below the fold); phase4_insights_modes_digest now asserts the locked trend card and its upgrade button, because the trend chart is a Premium feature (W8).
