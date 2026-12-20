@@ -32,3 +32,14 @@ Designed from docs/design/design-system.md and the existing Personal components.
 | PER-005 | Auto-category button next to merchant | Done, no visual reference | `personal-auto-category-btn`; sets the category chip row (the existing picker stays visible, not hidden behind the button). |
 | PER-006 | "Where each payment goes" routing list | Done, no visual reference | `personal-routing-card`, `personal-route-select-*`, `personal-route-option-*-*`, `personal-route-confirm-*`. Only captures the user already marked Personal. |
 | PER-007 | Recent activities per profile | Done, no visual reference | `personal-recent-card`, `personal-recent-item-*`; latest 5 across months. |
+## Premium and paywall (W8): no visual reference
+
+No HTML or screenshot reference exists for these; they are built from `docs/design/design-system.md` tokens and existing components (Card, Banner, Button, ListItem).
+
+| ID | Screen / element | Source | Status |
+|---|---|---|---|
+| PAY-001 | Paywall screen: Free vs Premium table built from `LIMITS`, feature rows, Upgrade, Restore purchases, Close | none (no visual reference) | built; not checked on a device |
+| PAY-002 | Settings "DiviTap Premium" card with View button | none (no visual reference) | built; not checked on a device |
+| PAY-003 | Home banner "captured payments limit reached" with Upgrade | none (no visual reference) | built; not checked on a device |
+| PAY-004 | Insights monthly-trend chart replaced by an Upgrade card on Free | none (no visual reference) | built; not checked on a device |
+| PAY-005 | AdSlot placeholder ("Ad space", dashed box) on the paywall for a Free manual-entry lockout | none (no visual reference) | built; no ad SDK |

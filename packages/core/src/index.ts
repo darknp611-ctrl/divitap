@@ -21,3 +21,5 @@ export * from './pairwise';
 export * from './bugReport';
 export * from './debt';
 export * from './routing';
+export * from './entitlements';
+export * from './billing';

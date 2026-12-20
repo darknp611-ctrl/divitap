@@ -18,6 +18,7 @@ import type {
   PersonalEntryRecord,
 } from '../data/localDb';
 import type { AppLocale } from '../i18n';
+import type { GateKey } from '../entitlements/usage';
 
 export type MainTab = 'home' | 'groups' | 'friends' | 'personal' | 'settings';
 
@@ -30,6 +31,7 @@ export type Route =
   | { name: 'captureOnboarding' }
   | { name: 'captureHealth' }
   | { name: 'insights' }
+  | { name: 'paywall'; reason?: GateKey }
   | { name: 'playground' }
   | {
       name: 'addExpense';
