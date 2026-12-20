@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { Bell, CircleDollarSign, Globe, Palette, Shield, User, Watch } from 'lucide-react-native';
-import { DEFAULT_WALLET_ALLOWLIST, SUPPORTED_CURRENCIES, type OutboxMutation } from '@divitap/core';
+import { buildReportPacket, DEFAULT_WALLET_ALLOWLIST, SUPPORTED_CURRENCIES, type OutboxMutation } from '@divitap/core';
+import appConfig from '../../app.json';
+import { getLastErrorId, getRecentLogs } from '../observability';
 import {
   Banner,
   BottomSheet,
@@ -82,6 +84,18 @@ export function SettingsScreen({
   const [exportPreview, setExportPreview] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [policyVisible, setPolicyVisible] = useState(false);
+  const [reportVisible, setReportVisible] = useState(false);
+  const reportPacket = () => {
+    const c = Platform.constants as { Brand?: string; Model?: string; Release?: string; osVersion?: string };
+    return buildReportPacket({
+      errorId: getLastErrorId() ?? undefined,
+      appVersion: appConfig.expo.version,
+      build: String(appConfig.expo.android.versionCode),
+      deviceModel: [c.Brand, c.Model].filter(Boolean).join(' ') || Platform.OS,
+      osVersion: `${Platform.OS} ${c.Release ?? c.osVersion ?? String(Platform.Version)}`,
+      logLines: getRecentLogs(),
+    });
+  };
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [openSections, setOpenSections] = useState<ReadonlySet<SectionId>>(new Set());
   const allOpen = openSections.size === SECTIONS.length;
@@ -411,6 +425,12 @@ export function SettingsScreen({
             testID="settings-export-btn"
             onPress={() => void handleExport()}
           />
+          <Button
+            label="Report a bug"
+            variant="secondary"
+            testID="settings-report-bug-btn"
+            onPress={() => setReportVisible(true)}
+          />
           {data.isDebugBuild && onLoadDemoData ? (
             <Button
               label="Load 3 months of sample data"
@@ -447,6 +467,25 @@ export function SettingsScreen({
           </Text>
         ) : null}
       </SettingsSection>
+
+      <BottomSheet
+        visible={reportVisible}
+        title="Report a bug"
+        onClose={() => setReportVisible(false)}
+        testID="report-bug-modal"
+      >
+        <Text style={[styles.body, { color: colors.textMuted }]}>
+          This text has no amounts, merchants, emails or notification text. Share it, then attach a screenshot you checked yourself.
+        </Text>
+        <Text selectable style={[styles.mono, { color: colors.text }]} testID="report-bug-packet">
+          {reportPacket()}
+        </Text>
+        <Button
+          label="Share report"
+          testID="report-bug-share-btn"
+          onPress={() => void Share.share({ message: reportPacket() })}
+        />
+      </BottomSheet>
 
       <BottomSheet
         visible={policyVisible}
