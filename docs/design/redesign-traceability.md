@@ -18,3 +18,13 @@ Change after review: `+ Alert` button and its simulation removed from Home (user
 Motion and patterns added: Home trash button is grey when empty and red when it holds items, with a bounce when a payment is ignored; Add Expense has a round category button (icon and colour follow the detected category, e.g. Walmart gives Groceries, until you pick one by hand) and the cards slide in one after another; all skipped under reduced motion. Not yet checked on a device.
 
 Premium pass (glass bottom bar with sliding pill, ambient backdrop, raised tilting hero cards, count-up balances, see-through cards) checked on the tablet (SM-X400, debug arm64). Evidence: docs/design/redesign-evidence/home (home, quick-add, groups, friends), personal, add-expense (round category button, 'Walmart' picks Groceries). Maestro: group1_onboarding_auth, phase2_import_i18n, capture_prepare, group2_home_redesign, phase1_navigation_smoke pass. phase1_splits_and_ledger step fixed, not rerun. capture_smoke and sync1_identity_link fail for environment reasons (no notification access / no local Supabase). A light system navigation strip appeared at the bottom on this device; not caused by the app code.
+
+## W1 leftovers verified on device (2026-12-20)
+
+Tablet: Galaxy Tab S10 Lite (SM-X400), debug build of the combined branch, animations off for Maestro only, restored to 1.0 afterwards.
+
+- Capture to trash to permanent delete: fake payment posted with `adb cmd notification post`, shown in the Item box, Ignore moves it to the Trash bin (badge turns red), Delete removes it, and after a force-stop and relaunch it does not come back (w1/01 to w1/05).
+- Plus menu opens Add Expense and Scan receipt (w1/06). Add Expense currency picker lists 14 currencies (w1/08).
+- Get today's rate: with USD chosen the button filled 1443700 micros and showed 'Today's reference rate: 1 USD = 1.4437 CAD' (w1/10). The call needs network and sends only the two currency codes.
+- Maestro, previous APK, animations off: 12 flows passed, capture_prepare and capture_smoke passed after allowing the listener with adb. Not run: sync1, sync2, smoke_settings (need local Supabase or a signed-in state), phase3_ios (iOS).
+- Not done: pixel comparison against the HTML, 360x640 and other sizes.
