@@ -33,7 +33,7 @@ export function WelcomeScreen({
 
   return (
     <ScrollView
-      style={[styles.root, { backgroundColor: colors.background }]}
+      style={styles.root}
       contentContainerStyle={styles.container}
       testID="welcome-screen"
     >

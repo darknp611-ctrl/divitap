@@ -1,0 +1,56 @@
+{
+  "level_state": {
+    "current": "L0",
+    "parent_hash": null,
+    "learned_rules_count": 0,
+    "last_adaptation_id": null
+  },
+  "run_started_at": "2026-12-20T06:04:49Z",
+  "run_wall_clock_deadline": "2026-12-20T12:34:49Z",
+  "workstreams": {
+    "W1": {
+      "status": "done_pending_review",
+      "next_step": "PR 24 open; device checks for trash delete and live rate done; pixel compare and small sizes not done"
+    },
+    "W2": {
+      "status": "in_review",
+      "next_step": "rebuilt from divitap_personal_v2.html; PR 21; device check pending on new build"
+    },
+    "W3": {
+      "status": "in_review",
+      "next_step": "PR 23 open; device check of Settings pending on new build"
+    },
+    "W4": {
+      "status": "in_progress",
+      "last_commit": "w4/ios-shortcuts",
+      "next_step": "guide screen UI; EAS simulator build + physical iPhone queued"
+    },
+    "W5": {
+      "status": "done",
+      "next_step": "PR 20 open; hosted db push, uptime account queued"
+    },
+    "W6": {
+      "status": "in_progress",
+      "next_step": "PR 18 has docs + core helpers; in-app Report a bug UI and Sentry wiring remain"
+    },
+    "W7": {
+      "status": "done",
+      "next_step": "PR 17 open; drafts are short, lawyer review required"
+    },
+    "W8": {
+      "status": "in_progress",
+      "next_step": "PR 22 open; device verification pending"
+    }
+  },
+  "current_branch": "feat/autonomous-run",
+  "prs": {
+    "W7": "https://github.com/darknp611-ctrl/divitap/pull/17",
+    "W6": "https://github.com/darknp611-ctrl/divitap/pull/18",
+    "W5": "https://github.com/darknp611-ctrl/divitap/pull/20",
+    "W2": "https://github.com/darknp611-ctrl/divitap/pull/21",
+    "W8": "https://github.com/darknp611-ctrl/divitap/pull/22",
+    "W1": "https://github.com/darknp611-ctrl/divitap/pull/24",
+    "W3": "https://github.com/darknp611-ctrl/divitap/pull/23"
+  },
+  "last_checkpoint": "2026-12-20T06:12:28Z"
+}

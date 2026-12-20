@@ -61,6 +61,8 @@ export interface HomeScreenProps {
   onChangeHomeCurrency: (currency: string) => void;
   onNavigate: (route: Route) => void;
   onSyncNow: () => void;
+  /** Set when the Free plan's monthly captured-payment limit is used up; shows an Upgrade banner. */
+  captureLimitMessage?: string;
 }
 
 function buildSampleCaptures(currency: string): CaptureRecord[] {
@@ -202,6 +204,7 @@ export function HomeScreen({
   onChangeHomeCurrency,
   onNavigate,
   onSyncNow,
+  captureLimitMessage,
 }: HomeScreenProps) {
   const { colors, categories, reduceMotion } = useTheme();
   const { width: screenWidth } = useWindowDimensions();
@@ -441,6 +444,23 @@ export function HomeScreen({
               />
             }
             testID="home-error-banner"
+          />
+        ) : null}
+
+        {captureLimitMessage ? (
+          <Banner
+            tone="info"
+            title={captureLimitMessage}
+            testID="home-capture-limit-banner"
+            action={
+              <Button
+                label="Upgrade"
+                variant="secondary"
+                testID="home-capture-limit-upgrade-btn"
+                accessibilityLabel="Upgrade to DiviTap Premium"
+                onPress={() => onNavigate({ name: 'paywall', reason: 'captureNotifications' })}
+              />
+            }
           />
         ) : null}
 
@@ -1208,7 +1228,7 @@ const styles = StyleSheet.create({
   debugBody: { gap: 12 },
   ctaRow: { flexDirection: 'row' },
   trashInner: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  fabWrap: { position: 'absolute', right: 20, bottom: 88 },
+  fabWrap: { position: 'absolute', right: 42, bottom: 10 },
   fab: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', elevation: 12, shadowOpacity: 0.55, shadowRadius: 16, shadowOffset: { width: 0, height: 8 } },
   toast: { position: 'absolute', bottom: 180, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, borderWidth: 1 },
   currencyGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

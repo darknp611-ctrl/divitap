@@ -1,0 +1,26 @@
+# Migration rollbacks
+
+Supabase migrations only go forward. A "rollback" is a **new** migration that undoes the change. Rule: every new migration carries a rollback note in its header; this file covers the existing ones. Written from reading the files; the rollback statements below were **not** each executed. Back up first (`scripts/db-backup.ps1`).
+
+| # | Change | Reversible? | Rollback |
+|---|---|---|---|
+| 1 phase0_health | `schema_health` table | yes | Drop the table (only the db_smoke test uses it) |
+| 2 phase1_foundation | Core tables, RLS, triggers (ledger append-only) | no, in practice | Restore from backup. Dropping tables destroys user data. |
+| 3 phase2_launch | share links, budgets, merchant rules, recurring; 2 functions | data loss if dropped | Restore from backup; functions can be dropped |
+| 4 phase4_insights_modes | `user_preferences`, redefines `delete_and_anonymize_account` | partly | Drop table (loses preferences); function: re-apply the migration 3 version |
+| 5 api_grants_and_account_deletion | grants, anon execute on share-link reader, deletion function | yes | `REVOKE EXECUTE` from anon on the reader; re-apply previous function body |
+| 6 rls_parent_ownership | Replaces 5 policies | yes | Re-create the previous policy definitions from migrations 2-3 |
+| 7 parent_first_and_invites | invites tables/RPCs, new columns, version triggers | partly | Drop functions/triggers; columns hold data, keep them (additive) |
+| 8 purge_expired_invites | function + daily `pg_cron` job | yes | `SELECT cron.unschedule('divitap-purge-expired-invites');` then drop the function |
+| 9 member_names | functions, signup trigger, backfill of display names | partly | Drop trigger `trg_divitap_new_user_profile` on `auth.users`; restore function bodies from migration 7; the backfill is not undoable (and harmless) |
+| 10 remove_friend | `friends.removed_at` | yes | Drop the column (un-hides removed friends) |
+| 11 expense_category | `ledger_entries.category` | yes | Drop the column (loses categories; the ledger is append-only, so confirm first) |
+| 12 integrity_and_equal_rights | constraints (NOT VALID), policies, triggers, RPC rewrites, indexes, `blocked_inviters`, `logo` | no (large) | Restore from backup, or revert policy by policy; constraints can be dropped by name |
+| 13 validate_limits | `VALIDATE CONSTRAINT` | n/a | Nothing to undo; validation only checks existing rows |
+| 14 secdef_search_path_pg_temp (draft) | search_path on DEFINER functions | yes | Loop in the file header sets `divitap, public` again |
+
+## Procedure
+1. Take a backup (`scripts/db-backup.ps1`) and note the time.
+2. Reproduce the rollback on a scratch database (create it, apply migrations in order, apply the rollback, run `supabase/tests`).
+3. Only then apply to hosted, in a new numbered migration file, never by editing history.
+4. For app-breaking releases, prefer rolling back the app via EAS Update (`ota-updates.md`) first: it is faster and touches no data.

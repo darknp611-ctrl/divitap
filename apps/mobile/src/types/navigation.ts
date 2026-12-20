@@ -15,9 +15,11 @@ import type {
   LocalGroup,
   LocalGroupMember,
   LocalPersonalSpace,
+  PendingPaymentRecord,
   PersonalEntryRecord,
 } from '../data/localDb';
 import type { AppLocale } from '../i18n';
+import type { GateKey } from '../entitlements/usage';
 
 export type MainTab = 'home' | 'groups' | 'friends' | 'personal' | 'settings';
 
@@ -30,6 +32,7 @@ export type Route =
   | { name: 'captureOnboarding' }
   | { name: 'captureHealth' }
   | { name: 'insights' }
+  | { name: 'paywall'; reason?: GateKey }
   | { name: 'playground' }
   | {
       name: 'addExpense';
@@ -96,4 +99,8 @@ export interface AppDataSnapshot {
   readonly merchantRules: readonly MerchantRule[];
   readonly balanceLinks: readonly LocalBalanceLink[];
   readonly digestSettings: DigestSettings;
+  /** Capture ids already filed into a profile (Personal "Where each payment goes"). */
+  readonly routedCaptureIds: readonly string[];
+  /** Hand-captured payments waiting for a profile (Personal "Captured Payments"). */
+  readonly pendingPayments: readonly PendingPaymentRecord[];
 }

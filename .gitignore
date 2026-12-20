@@ -24,3 +24,6 @@ graphify-out/
 
 # Untracked scratch: old build/test output and redesign screenshots
 _attic/
+
+# DB backups (contain user data)
+backups/

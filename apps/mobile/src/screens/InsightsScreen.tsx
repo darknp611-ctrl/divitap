@@ -26,6 +26,9 @@ import { currentMonthKey } from '../utils/formatting';
 export interface InsightsScreenProps {
   data: AppDataSnapshot;
   onBack: () => void;
+  /** Free plan: the monthly trend chart is a Premium feature; show an Upgrade card instead. */
+  chartLocked?: boolean;
+  onUpgrade?: () => void;
 }
 
 const REPORT_FILTERS: ReadonlyArray<'all' | ReimbursementStatus> = [
@@ -53,7 +56,7 @@ function buildRecentMonthKeys(anchorMonthKey: string, count: number): string[] {
   return result;
 }
 
-export function InsightsScreen({ data, onBack }: InsightsScreenProps) {
+export function InsightsScreen({ data, onBack, chartLocked, onUpgrade }: InsightsScreenProps) {
   const { colors } = useTheme();
   const [monthKey] = useState(() => currentMonthKey());
   const defaultCurrency = data.personalSpaces[0]?.currency ?? data.homeCurrency;
@@ -182,6 +185,23 @@ export function InsightsScreen({ data, onBack }: InsightsScreenProps) {
           )}
         </Card>
 
+        {chartLocked ? (
+          <Card testID="insights-trend-locked-card">
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              {t(data.locale, 'monthlyTrendTitle')}
+            </Text>
+            <Text style={[styles.caption, { color: colors.textMuted }]}>
+              Chart view is part of DiviTap Premium.
+            </Text>
+            <Button
+              label="Upgrade"
+              variant="secondary"
+              testID="insights-trend-upgrade-btn"
+              accessibilityLabel="Upgrade to DiviTap Premium"
+              onPress={() => onUpgrade?.()}
+            />
+          </Card>
+        ) : (
         <Card testID="insights-trend-card">
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
             {t(data.locale, 'monthlyTrendTitle')}
@@ -217,6 +237,7 @@ export function InsightsScreen({ data, onBack }: InsightsScreenProps) {
             })}
           </View>
         </Card>
+        )}
 
         <Card testID="insights-subscriptions-card">
           <Text style={[styles.sectionTitle, { color: colors.text }]}>

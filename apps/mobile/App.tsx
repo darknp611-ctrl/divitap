@@ -51,6 +51,11 @@ import {
   createLocalFriend,
   createLocalGroup,
   createLocalPersonalSpace,
+  listRoutedCaptureIds,
+  listPendingPayments,
+  addPendingPayment,
+  routePendingPayment,
+  routeLocalCapture,
   createLocalRecurringRule,
   deleteAndAnonymizeLocalData,
   exportAllLocalData,
@@ -118,6 +123,9 @@ import { installGlobalErrorHandler, reportError } from './src/observability';
 import { divitapCapture } from './src/native/divitapCapture';
 import { AddExpenseScreen } from './src/screens/AddExpenseScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
+import { PaywallScreen } from './src/screens/PaywallScreen';
+import { useEntitlements } from './src/entitlements/useEntitlements';
+import { gateMessage, isBlocked, type GateKey } from './src/entitlements/usage';
 import { CaptureHealthScreen } from './src/screens/CaptureHealthScreen';
 import { CaptureOnboardingScreen } from './src/screens/CaptureOnboardingScreen';
 import { ExpenseDetailScreen } from './src/screens/ExpenseDetailScreen';
@@ -170,6 +178,8 @@ const INITIAL_SNAPSHOT: AppDataSnapshot = {
   merchantRules: [],
   balanceLinks: [],
   digestSettings: { enabled: false, hour: 20 },
+  routedCaptureIds: [],
+  pendingPayments: [],
 };
 
 function parseCaptureIdFromUrl(url: string | null | undefined): string | undefined {
@@ -197,6 +207,7 @@ function DiviTapAppShell() {
   const initialLaunchResolvedRef = useRef(false);
 
   const currentRoute = routeStack[routeStack.length - 1];
+  const entitlements = useEntitlements(data, data.isDebugBuild);
 
   const syncRunnerRef = useRef<ReturnType<typeof createSyncRunner> | null>(null);
 
@@ -235,6 +246,8 @@ function DiviTapAppShell() {
         supplementalCaptures,
         digestSettings,
         firstLaunchGuideDone,
+        routedCaptureIds,
+        pendingPayments,
       ] = await Promise.all([
         listLocalGroups(),
         listLocalGroupMembers(),
@@ -253,6 +266,8 @@ function DiviTapAppShell() {
         listLocalSupplementalCaptures(),
         getLocalDigestSettings(),
         getFirstLaunchGuideDone(),
+        listRoutedCaptureIds(),
+        listPendingPayments(),
       ]);
 
       const lastSync = await getAppSetting<LastSync>('last_sync');
@@ -333,6 +348,8 @@ function DiviTapAppShell() {
         merchantRules,
         balanceLinks,
         digestSettings,
+        routedCaptureIds,
+        pendingPayments,
       });
 
       if (!initialLaunchResolvedRef.current) {
@@ -496,7 +513,16 @@ function DiviTapAppShell() {
     );
   };
 
+  /** True (and opens the paywall) when the Free plan blocks this NEW action. Existing data is untouched. */
+  const lockedOut = (key: GateKey): boolean => {
+    if (!isBlocked(entitlements.tier, entitlements.usage, key)) return false;
+    setRouteStack((prev) => [...prev, { name: 'paywall', reason: key }]);
+    return true;
+  };
+
   const navigate = (route: Route) => {
+    // A new manual expense counts against the Free limit; confirming a capture or editing does not.
+    if (route.name === 'addExpense' && !route.captureId && !route.editTarget && lockedOut('manualEntries')) return;
     setRouteStack((prev) => [...prev, route]);
   };
 
@@ -827,7 +853,17 @@ function DiviTapAppShell() {
       );
     }
     if (currentRoute.name === 'insights') {
-      return <InsightsScreen data={data} onBack={goBack} />;
+      return (
+        <InsightsScreen
+          data={data}
+          onBack={goBack}
+          chartLocked={!entitlements.hasFeature('chartView')}
+          onUpgrade={() => navigate({ name: 'paywall', reason: 'chartView' })}
+        />
+      );
+    }
+    if (currentRoute.name === 'paywall') {
+      return <PaywallScreen entitlements={entitlements} reason={currentRoute.reason} onClose={goBack} />;
     }
     if (currentRoute.name === 'addExpense') {
       return (
@@ -905,6 +941,11 @@ function DiviTapAppShell() {
             onSaveCaptureExpense={(entry, captureId) => handleSaveExpense(entry, captureId)}
             onNavigate={navigate}
             onSyncNow={() => void handleSyncNow()}
+            captureLimitMessage={
+              entitlements.canUse('captureNotifications').allowed
+                ? undefined
+                : gateMessage('captureNotifications', entitlements.tier)
+            }
           />
         );
       case 'groups':
@@ -918,7 +959,7 @@ function DiviTapAppShell() {
             }}
             selectedGroupId={selectedGroupId}
             onSelectGroup={setSelectedGroupId}
-            onQuickAddExpense={(entry) => handleSaveExpense(entry)}
+            onQuickAddExpense={(entry) => (lockedOut('manualEntries') ? Promise.resolve() : handleSaveExpense(entry))}
             onCreateGroup={async (name, extraMemberNames, groupMode, tripCurrency) => {
               await createLocalGroup({
                 name,
@@ -1008,11 +1049,25 @@ function DiviTapAppShell() {
           <PersonalSpacesScreen
             data={data}
             onAddPersonalEntry={async (entry: PersonalEntryRecord) => {
+              if (lockedOut('manualEntries')) return;
               await appendLocalPersonalEntry(entry);
               await refreshAll();
             }}
-            onCreateSpace={async (name, currency) => {
-              await createLocalPersonalSpace(data.currentUserId, name, currency);
+            onCreateSpace={async (name, currency, kind) => {
+              if (lockedOut('personalProfiles')) return;
+              await createLocalPersonalSpace(data.currentUserId, name, currency, kind);
+              await refreshAll();
+            }}
+            onRouteCapture={async (captureId, spaceId, entry) => {
+              await routeLocalCapture(captureId, spaceId, entry);
+              await refreshAll();
+            }}
+            onCapturePayment={async (payment) => {
+              await addPendingPayment(payment);
+              await refreshAll();
+            }}
+            onRoutePending={async (pendingId, spaceId, entry) => {
+              await routePendingPayment(pendingId, spaceId, entry);
               await refreshAll();
             }}
             onUpdateReimbursement={async (entryId, status) => {

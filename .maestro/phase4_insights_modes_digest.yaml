@@ -53,12 +53,13 @@ tags:
     id: "insights-screen"
 - assertVisible:
     id: "insights-category-row-0"
+# The trend chart is a Premium feature; a free user sees the locked card.
 - scrollUntilVisible:
     element:
-      id: "insights-trend-chart"
+      id: "insights-trend-locked-card"
     direction: DOWN
 - assertVisible:
-    id: "insights-trend-chart"
+    id: "insights-trend-upgrade-btn"
 - scrollUntilVisible:
     element:
       id: "insights-subscriptions-card"

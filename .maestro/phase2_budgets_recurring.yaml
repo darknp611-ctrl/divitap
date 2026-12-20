@@ -22,7 +22,7 @@ tags:
 - scrollUntilVisible:
     element:
       id: "personal-tab-budgets"
-    direction: UP
+    direction: DOWN
 - tapOn:
     id: "personal-tab-budgets"
 - scrollUntilVisible:
@@ -54,7 +54,7 @@ tags:
 - scrollUntilVisible:
     element:
       id: "personal-amount-input"
-    direction: UP
+    direction: DOWN
 - tapOn:
     id: "personal-amount-input"
 - inputText: "25.00"
