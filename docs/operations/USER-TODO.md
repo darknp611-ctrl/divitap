@@ -21,12 +21,13 @@
 - **Expected time:** 5 min
 - **What the run did in the meantime:** profiles and debt accounts work fully on-device; nothing syncs `kind` yet.
 - **What happens after user completes:** a later sync slice can upload `kind`.
-### TODO-003 — Sentry free account for crash reports
-- **Workstream:** W6
-- **Why queued:** needs your signup and a DSN; the app must be rebuilt with the SDK.
-- **Exact steps for user:** create a free Sentry project (React Native), copy the DSN into EAS secrets as `SENTRY_DSN` (never into git), then resume the run.
-- **Expected time:** 15 min
-- **What the run did in the meantime:** error IDs, scrubbed log buffer and the in-app Report a bug sheet, plus `setErrorSink` so Sentry plugs in with a few lines.
+### TODO-003 — UPDATED: Sentry free account for crash reports (wiring now done, only your DSN is missing)
+- **Workstream:** W6 (continued in audit/phase0-device-pass)
+- **Why queued:** needs your signup and a DSN; no code or build step is left for us to do.
+- **Exact steps for user:** create a free Sentry project (React Native platform), copy its DSN, and set `EXPO_PUBLIC_SENTRY_DSN` in `apps/mobile/.env.local` (never commit it) or as an EAS secret for release builds.
+- **Expected time:** 10 min
+- **What the run did in the meantime:** installed `@sentry/react-native`, added its Expo config plugin, and wired `setErrorSink` to `Sentry.captureException` in `apps/mobile/src/sentry.ts` - with no DSN set this is a verified no-op (unit-tested), so nothing changed for users today. Only the already-redacted `{ name, message, stack, context }` report would ever leave the device.
+- **What happens after user completes:** rebuild the debug APK (native deps changed - needs a fresh `expo prebuild`), trigger a test error on-device, confirm it lands in the Sentry dashboard with no PII, then the same DSN goes into EAS secrets for release builds.
 
 ### TODO-004 — Decide on plaintext share tokens
 - **Workstream:** W5

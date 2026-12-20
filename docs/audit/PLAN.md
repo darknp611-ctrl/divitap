@@ -23,10 +23,17 @@ merge/build a release APK — those are one-way/user-facing and wait for your go
   a screen with 6 split modes and heavy Maestro coverage; same reasoning as FIX-002.
 - FIX-005: Personal subtitle ellipsis renders as ".." not "…". Deferred: likely a custom-font
   glyph issue, needs a closer look at the font files before touching it.
-- Supabase live: no project ref/token search done yet — needs `.env*`/`eas.json` inspection and,
-  before any `db push`, a review of the generated SQL with you.
-- Sentry live: not installed. Needs a free Sentry account + DSN, which is yours to create (or
-  approve me creating via the Sentry API if you have a personal token already in `.env.local`).
+- Supabase live: reviewed the 3 unapplied draft migrations (14 search_path hardening, 15
+  personal_space kind, 16 entitlements table + RLS) — all small, additive, non-destructive,
+  already have rollback notes, and are already tracked per-migration in
+  `docs/operations/USER-TODO.md` (TODO-W5-1/W2-1/W8-1). No Supabase CLI, access token, or DB
+  password exists on this machine, so applying them to the hosted project isn't something I can
+  do even if asked — that step is yours (`supabase login` + `supabase db push`).
+- Sentry: now wired, not live. Installed `@sentry/react-native` + its Expo config plugin, and
+  `apps/mobile/src/sentry.ts` forwards the existing `setErrorSink` hook (observability.ts) to
+  `Sentry.captureException` whenever `EXPO_PUBLIC_SENTRY_DSN` is set. With no DSN this is a
+  verified no-op (2 new unit tests). `docs/operations/USER-TODO.md` TODO-003 has the steps —
+  create a free Sentry project, set the DSN, rebuild (native deps changed).
 - Full de-bulk token pass (spacing/type scale) and the 10-point rubric scoring per screen: out
   of scope for this pass given the size of a proper pass; next session if you want it.
 
