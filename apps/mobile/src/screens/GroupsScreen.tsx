@@ -450,7 +450,7 @@ export function GroupsScreen({
                 {selectedGroup.name}
               </Text>
               <Text style={[styles.subtle, { color: colors.textMuted }]} numberOfLines={1}>
-                {members.length} members • {modeSubtitle(selectedGroup)}
+                {members.length} member{members.length === 1 ? '' : 's'} • {modeSubtitle(selectedGroup)}
               </Text>
             </View>
             <Pressable
@@ -1043,7 +1043,7 @@ export function GroupsScreen({
                       {g.name}
                     </Text>
                     <Text style={[styles.subtle, { color: colors.textMuted }]} numberOfLines={1}>
-                      {count} members • {modeSubtitle(g)}
+                      {count} member{count === 1 ? '' : 's'} • {modeSubtitle(g)}
                     </Text>
                   </View>
                   <View style={styles.rowAmount}>
