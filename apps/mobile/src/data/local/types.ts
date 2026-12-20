@@ -1,3 +1,5 @@
+import type { SpaceKind } from '@divitap/core';
+
 
 
 export interface LocalBalanceLink {
@@ -49,6 +51,8 @@ export interface LocalPersonalSpace {
   readonly name: string;
   readonly currency: string;
   readonly createdAtMs: number;
+  /** Missing means standard. */
+  readonly kind?: SpaceKind;
 }
 
 export interface PersonalEntryRecord {
