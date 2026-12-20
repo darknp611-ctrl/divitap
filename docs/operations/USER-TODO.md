@@ -13,3 +13,11 @@
 - **Why queued:** the run never merges. PR #16 (plus button, splash logo, bottom band) is cherry-picked into `feat/autonomous-run`; `docs/adaptive-levels` is the base.
 - **Exact steps for user:** merge PR #16 and review `docs/adaptive-levels` when convenient.
 - **Expected time:** 5 min
+
+### TODO-W2-1 — Review and apply draft migration `personal_space_kind`
+- **Workstream:** W2
+- **Why queued:** the run never applies anything to hosted Supabase.
+- **Exact steps for user:** review `supabase/migrations/20261220000014_personal_space_kind.sql` (rollback note inside), then run `supabase db push`.
+- **Expected time:** 5 min
+- **What the run did in the meantime:** profiles and debt accounts work fully on-device; nothing syncs `kind` yet.
+- **What happens after user completes:** a later sync slice can upload `kind`.
