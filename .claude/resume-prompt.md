@@ -1,0 +1,1 @@
+Adaptive mode: read only current level + 1-line parent summary from docs/operations/LEVELS.json; log deltas to PLAYBOOK-DELTA.md, update STATE.json level_state on promotion, and never weaken §7/§8 invariants.
