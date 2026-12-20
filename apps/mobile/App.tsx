@@ -52,6 +52,9 @@ import {
   createLocalGroup,
   createLocalPersonalSpace,
   listRoutedCaptureIds,
+  listPendingPayments,
+  addPendingPayment,
+  routePendingPayment,
   routeLocalCapture,
   createLocalRecurringRule,
   deleteAndAnonymizeLocalData,
@@ -173,6 +176,7 @@ const INITIAL_SNAPSHOT: AppDataSnapshot = {
   balanceLinks: [],
   digestSettings: { enabled: false, hour: 20 },
   routedCaptureIds: [],
+  pendingPayments: [],
 };
 
 function parseCaptureIdFromUrl(url: string | null | undefined): string | undefined {
@@ -239,6 +243,7 @@ function DiviTapAppShell() {
         digestSettings,
         firstLaunchGuideDone,
         routedCaptureIds,
+        pendingPayments,
       ] = await Promise.all([
         listLocalGroups(),
         listLocalGroupMembers(),
@@ -258,6 +263,7 @@ function DiviTapAppShell() {
         getLocalDigestSettings(),
         getFirstLaunchGuideDone(),
         listRoutedCaptureIds(),
+        listPendingPayments(),
       ]);
 
       const lastSync = await getAppSetting<LastSync>('last_sync');
@@ -339,6 +345,7 @@ function DiviTapAppShell() {
         balanceLinks,
         digestSettings,
         routedCaptureIds,
+        pendingPayments,
       });
 
       if (!initialLaunchResolvedRef.current) {
@@ -1023,6 +1030,14 @@ function DiviTapAppShell() {
             }}
             onRouteCapture={async (captureId, spaceId, entry) => {
               await routeLocalCapture(captureId, spaceId, entry);
+              await refreshAll();
+            }}
+            onCapturePayment={async (payment) => {
+              await addPendingPayment(payment);
+              await refreshAll();
+            }}
+            onRoutePending={async (pendingId, spaceId, entry) => {
+              await routePendingPayment(pendingId, spaceId, entry);
               await refreshAll();
             }}
             onUpdateReimbursement={async (entryId, status) => {
