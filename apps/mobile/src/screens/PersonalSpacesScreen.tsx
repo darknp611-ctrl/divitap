@@ -6,8 +6,14 @@ import {
   buildMonthCloseSummary,
   computeBudgetProgress,
   computeMonthCashflow,
+  debtBalance,
+  routeCapture,
+  suggestCategory,
   suggestForMerchant,
   type BudgetRule,
+  type CaptureRecord,
+  type DebtPaymentInput,
+  type SpaceKind,
 } from '@divitap/core';
 import {
   Amount,
@@ -29,6 +35,8 @@ import { withAlpha } from '../utils/color';
 import { categoryShares } from '../utils/categoryShares';
 import { BudgetBar } from '../components/personal/BudgetBar';
 import { CashflowCard } from '../components/personal/CashflowCard';
+import { DebtAccountCard } from '../components/personal/DebtAccountCard';
+import { CaptureRoutingCard } from '../components/personal/CaptureRoutingCard';
 import { categoryTone, dayHeading, groupByDay, trailingMonthKeys } from '../utils/personalView';
 import type { AppDataSnapshot } from '../types/navigation';
 import {
@@ -41,7 +49,8 @@ import {
 export interface PersonalSpacesScreenProps {
   data: AppDataSnapshot;
   onAddPersonalEntry: (entry: PersonalEntryRecord) => Promise<void>;
-  onCreateSpace: (name: string, currency: string) => Promise<void>;
+  onCreateSpace: (name: string, currency: string, kind: SpaceKind) => Promise<void>;
+  onRouteCapture: (captureId: string, spaceId: string, entry: PersonalEntryRecord) => Promise<void>;
   onUpdateReimbursement: (
     entryId: string,
     status: PersonalEntryRecord['reimbursementStatus']
@@ -80,6 +89,7 @@ export function PersonalSpacesScreen({
   data,
   onAddPersonalEntry,
   onCreateSpace,
+  onRouteCapture,
   onUpdateReimbursement,
   onSaveBudget,
   onLearnMerchantRule,
@@ -111,6 +121,8 @@ export function PersonalSpacesScreen({
   const [budgetCategory, setBudgetCategory] = useState<string>('ALL');
   const [budgetLimitText, setBudgetLimitText] = useState('');
   const [newSpaceName, setNewSpaceName] = useState('');
+  const [newSpaceCurrency, setNewSpaceCurrency] = useState(data.homeCurrency);
+  const [newSpaceKind, setNewSpaceKind] = useState<SpaceKind>('standard');
   const [tab, setTab] = useState<PersonalTab>('entries');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -161,6 +173,45 @@ export function PersonalSpacesScreen({
       ),
     [activeSpace, data.personalEntries, monthKey, spaceCurrency]
   );
+  const isDebt = activeSpace?.kind === 'debt';
+  const debt = useMemo(
+    () => (isDebt && activeSpace ? debtBalance(data.personalEntries.filter((e) => e.spaceId === activeSpace.id), monthKey, spaceCurrency) : null),
+    [activeSpace, data.personalEntries, isDebt, monthKey, spaceCurrency]
+  );
+  const routable = useMemo(() => {
+    const done = new Set(data.routedCaptureIds);
+    return data.captures.filter((c) => c.decision === 'PERSONAL' && !done.has(c.id));
+  }, [data.captures, data.routedCaptureIds]);
+  const recent = useMemo(
+    () =>
+      data.personalEntries
+        .filter((e) => activeSpace && e.spaceId === activeSpace.id && !e.isMonthClosing)
+        .sort((a, b) => b.createdAtMs - a.createdAtMs)
+        .slice(0, 5),
+    [activeSpace, data.personalEntries]
+  );
+  const handlePay = async (payment: DebtPaymentInput) => {
+    if (!activeSpace) return;
+    await onAddPersonalEntry({
+      id: createUuidV4(),
+      idempotencyKey: createUuidV4(),
+      spaceId: activeSpace.id,
+      amountMinor: payment.amountMinor,
+      currency: payment.currency,
+      category: payment.category,
+      merchant: 'Payment',
+      monthKey,
+      isReimbursable: false,
+      reimbursementStatus: 'none',
+      isMonthClosing: false,
+      createdAtMs: Date.now(),
+      kind: payment.kind,
+    });
+  };
+  const handleRoute = async (capture: CaptureRecord, spaceId: string) => {
+    const entry = routeCapture({ ...capture, profileId: null }, spaceId);
+    await onRouteCapture(capture.id, spaceId, entry);
+  };
   const [showAll, setShowAll] = useState(false);
   const ENTRY_LIMIT = 12;
   const realEntries = useMemo(() => spaceEntries.filter((e) => !e.isMonthClosing), [spaceEntries]);
@@ -307,8 +358,9 @@ export function PersonalSpacesScreen({
     if (!newSpaceName.trim()) return;
     setBusy(true);
     try {
-      await onCreateSpace(newSpaceName.trim(), data.homeCurrency);
+      await onCreateSpace(newSpaceName.trim(), newSpaceCurrency.trim().toUpperCase() || data.homeCurrency, newSpaceKind);
       setNewSpaceName('');
+      setNewSpaceKind('standard');
     } finally {
       setBusy(false);
     }
@@ -372,6 +424,8 @@ export function PersonalSpacesScreen({
         </Pressable>
       </View>
 
+      {debt ? <DebtAccountCard balance={debt} locale={data.locale} onPay={handlePay} /> : null}
+      <CaptureRoutingCard captures={routable} spaces={data.personalSpaces} onConfirm={handleRoute} />
       <CashflowCard month={cashflow} trend={trend} currency={spaceCurrency} />
 
       <View
@@ -505,6 +559,18 @@ export function PersonalSpacesScreen({
           placeholder={entryKind === 'income' ? 'Employer, client, refund...' : 'Coffee, transit, groceries...'}
           testID="personal-merchant-input"
         />
+        {entryKind === 'expense' ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Auto-detect category"
+            onPress={() => setCategory(suggestCategory(merchant))}
+            style={[styles.autoBtn, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}
+            testID="personal-auto-category-btn"
+          >
+            <Icon name="auto-awesome" size={18} color={colors.primary} />
+            <Text style={[type.labelSm, { color: colors.text }]}>{`Auto: ${suggestCategory(merchant)}`}</Text>
+          </Pressable>
+        ) : null}
         {merchantSuggestion && entryKind === 'expense' ? (
           <View style={styles.chipRow}>
             <Chip
@@ -547,6 +613,30 @@ export function PersonalSpacesScreen({
           testID="personal-add-btn"
           onPress={() => void handleAddEntry()}
         />
+      </Card>
+
+      <Card testID="personal-recent-card">
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>Recent activities</Text>
+        {recent.length === 0 ? (
+          <Text style={[type.bodyMd, { color: colors.textMuted }]}>Nothing yet in this profile.</Text>
+        ) : (
+          recent.map((item, idx) => (
+            <ListItem
+              key={item.id}
+              title={item.merchant}
+              subtitle={`${item.category} • ${item.monthKey}`}
+              testID={`personal-recent-item-${idx}`}
+              right={
+                <Amount
+                  amountMinor={item.amountMinor}
+                  currency={item.currency}
+                  direction={item.kind === 'income' ? 'owed' : 'neutral'}
+                  label=""
+                />
+              }
+            />
+          ))
+        )}
       </Card>
 
       <Card testID="personal-entries-card">
@@ -735,6 +825,25 @@ export function PersonalSpacesScreen({
           placeholder="e.g. Side Business"
           testID="personal-new-space-input"
         />
+        <Input
+          label="Currency"
+          value={newSpaceCurrency}
+          onChangeText={setNewSpaceCurrency}
+          placeholder="CAD"
+          autoCapitalize="characters"
+          testID="personal-new-space-currency-input"
+        />
+        <View style={styles.chipRow}>
+          {(['standard', 'debt'] as const).map((k) => (
+            <Chip
+              key={k}
+              label={k === 'standard' ? 'Standard' : 'Debt Account'}
+              selected={newSpaceKind === k}
+              testID={`personal-new-space-kind-${k}`}
+              onPress={() => setNewSpaceKind(k)}
+            />
+          ))}
+        </View>
         <Button
           label="Create Space"
           variant="secondary"
@@ -749,6 +858,16 @@ export function PersonalSpacesScreen({
 }
 
 const styles = StyleSheet.create({
+  autoBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: tokens.spacing.xs,
+    paddingHorizontal: tokens.spacing.sm,
+    paddingVertical: tokens.spacing.xs,
+    borderRadius: tokens.radius.pill,
+    borderWidth: 1,
+  },
   headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm },
   monthPill: {
     flexDirection: 'row',

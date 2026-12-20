@@ -14,6 +14,7 @@
 - **Why:** all six roles were already installed in the session.
 - **Reverse:** none.
 
+<<<<<<< HEAD
 ### DEC-004 — Sub-PRs are not merged, so the final draft PR to main stays small
 - **Why:** the master prompt forbids merging any PR, and workstream PRs target `feat/autonomous-run`. Until you merge them, the integration branch has only the run docs and PR #16's commit.
 - **Alternatives:** merging sub-branches locally (rejected: it defeats per-PR review).
@@ -39,3 +40,22 @@
 ### DEC-009 — Sentry SDK not wired
 - **Why:** needs a Sentry account and DSN (free signup) plus a native rebuild. The vendor-neutral `setErrorSink` hook is ready; the Report a bug flow already works without it.
 - **Reverse:** see TODO-003.
+=======
+### DEC-W2-1 — Debt payments are income-kind personal entries
+- **Why:** reuses the append-only entries table, sync path, export and delete; no new ledger. A payment is a NEW entry (category "Debt payment"), never an edit.
+- **Alternatives:** a separate settlements table (more migrations, export and delete code).
+- **Reverse:** add a table and migrate entries with category "Debt payment".
+
+### DEC-W2-2 — Capture routing tracked in `local_capture_routes`, not on the capture
+- **Why:** native captures come from the Kotlin inbox, which this workstream may not change. Waiting list = captures with decision PERSONAL and no route row; Confirm appends the entry (idempotency key from the capture id, so it cannot double-count). Unreviewed captures never appear.
+- **Alternatives:** a `profile_id` column on `local_capture_inbox` (misses native captures).
+- **Reverse:** drop the table.
+
+### DEC-W2-3 — Settle sheet is inline, category picker stays visible
+- **Why:** no Modal dependency in the existing screen and Maestro flows use `personal-category-*` chips, which must stay visible. The auto button sets the category instead of opening a hidden picker.
+- **Reverse:** wrap in a Modal / collapse the chips.
+
+### DEC-W2-4 — `suggestCategory` is separate from `detectCategory`
+- **Why:** the task asked for a pure core helper returning the Personal screen's category labels; the mobile `detectCategory` uses a different category set (Add Expense).
+- **Reverse:** merge both keyword tables later.
+>>>>>>> origin/w2/personal

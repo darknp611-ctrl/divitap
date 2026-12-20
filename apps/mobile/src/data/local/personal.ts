@@ -1,4 +1,4 @@
-import { detectDeviceDefaultCurrency } from '@divitap/core';
+import { detectDeviceDefaultCurrency, type SpaceKind } from '@divitap/core';
 import { createUuidV4 } from '../../utils/formatting';
 import { placeholderOwnedBy } from './outbox';
 import { getLocalDb } from './schema';
@@ -31,6 +31,7 @@ async function findOrCreateDefaultSpace(
     name: string;
     currency: string;
     created_at_ms: number;
+    kind: string;
   }>(
     `SELECT * FROM local_personal_spaces WHERE owner_user_id IN (?, ?) ORDER BY created_at_ms ASC, id ASC`,
     [ownerUserId, await placeholderOwnedBy(ownerUserId)]
@@ -51,6 +52,7 @@ async function findOrCreateDefaultSpace(
       name: r.name,
       currency: r.currency,
       createdAtMs: r.created_at_ms,
+      kind: r.kind === 'debt' ? 'debt' : 'standard',
     };
   }
 
@@ -76,6 +78,7 @@ export async function listLocalPersonalSpaces(): Promise<LocalPersonalSpace[]> {
     name: string;
     currency: string;
     created_at_ms: number;
+    kind: string;
   }>(`SELECT * FROM local_personal_spaces ORDER BY created_at_ms ASC`);
   return rows.map((r) => ({
     id: r.id,
@@ -83,13 +86,15 @@ export async function listLocalPersonalSpaces(): Promise<LocalPersonalSpace[]> {
     name: r.name,
     currency: r.currency,
     createdAtMs: r.created_at_ms,
+    kind: r.kind === 'debt' ? 'debt' : 'standard',
   }));
 }
 
 export async function createLocalPersonalSpace(
   ownerUserId: string,
   name: string,
-  currency: string
+  currency: string,
+  kind: SpaceKind = 'standard'
 ): Promise<LocalPersonalSpace> {
   const db = await getLocalDb();
   const space: LocalPersonalSpace = {
@@ -98,10 +103,11 @@ export async function createLocalPersonalSpace(
     name: name.trim(),
     currency: currency.toUpperCase(),
     createdAtMs: Date.now(),
+    kind,
   };
   await db.runAsync(
-    `INSERT INTO local_personal_spaces (id, owner_user_id, name, currency, created_at_ms) VALUES (?, ?, ?, ?, ?)`,
-    [space.id, space.ownerUserId, space.name, space.currency, space.createdAtMs]
+    `INSERT INTO local_personal_spaces (id, owner_user_id, name, currency, created_at_ms, kind) VALUES (?, ?, ?, ?, ?, ?)`,
+    [space.id, space.ownerUserId, space.name, space.currency, space.createdAtMs, space.kind ?? 'standard']
   );
   return space;
 }
@@ -193,4 +199,24 @@ export async function updatePersonalReimbursementStatus(
     status,
     entryId,
   ]);
+}
+
+/** Files a confirmed capture into a profile: appends the personal entry (idempotent) and remembers the route. */
+export async function routeLocalCapture(
+  captureId: string,
+  spaceId: string,
+  entry: PersonalEntryRecord
+): Promise<void> {
+  const db = await getLocalDb();
+  await appendLocalPersonalEntry(entry);
+  await db.runAsync(
+    `INSERT OR REPLACE INTO local_capture_routes (capture_id, space_id, routed_at_ms) VALUES (?, ?, ?)`,
+    [captureId, spaceId, Date.now()]
+  );
+}
+
+export async function listRoutedCaptureIds(): Promise<string[]> {
+  const db = await getLocalDb();
+  const rows = await db.getAllAsync<{ capture_id: string }>(`SELECT capture_id FROM local_capture_routes`);
+  return rows.map((r) => r.capture_id);
 }

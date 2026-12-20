@@ -18,3 +18,17 @@ Change after review: `+ Alert` button and its simulation removed from Home (user
 Motion and patterns added: Home trash button is grey when empty and red when it holds items, with a bounce when a payment is ignored; Add Expense has a round category button (icon and colour follow the detected category, e.g. Walmart gives Groceries, until you pick one by hand) and the cards slide in one after another; all skipped under reduced motion. Not yet checked on a device.
 
 Premium pass (glass bottom bar with sliding pill, ambient backdrop, raised tilting hero cards, count-up balances, see-through cards) checked on the tablet (SM-X400, debug arm64). Evidence: docs/design/redesign-evidence/home (home, quick-add, groups, friends), personal, add-expense (round category button, 'Walmart' picks Groceries). Maestro: group1_onboarding_auth, phase2_import_i18n, capture_prepare, group2_home_redesign, phase1_navigation_smoke pass. phase1_splits_and_ledger step fixed, not rerun. capture_smoke and sync1_identity_link fail for environment reasons (no notification access / no local Supabase). A light system navigation strip appeared at the bottom on this device; not caused by the app code.
+
+## W2 Personal extensions (no visual reference)
+
+Designed from docs/design/design-system.md and the existing Personal components. Not yet checked on a device.
+
+| ID | Feature | Status | Notes |
+|----|---------|--------|-------|
+| PER-001 | Profile pills strip with `+` pill | Done, no visual reference | Existing pills kept (`personal-space-chip-*`); `+` opens the New Space tab, which now takes name, currency and type. |
+| PER-002 | Debt Account profile type (Standard or Debt) | Done, no visual reference | `personal-new-space-kind-standard`, `personal-new-space-kind-debt`. |
+| PER-003 | Debt balance header: Brought forward, Charges, Payments, Owed | Done, no visual reference | `personal-debt-card`, `personal-debt-*`. Brought forward carries across months. |
+| PER-004 | Settle balance sheet: Full and Partial, validation | Done, no visual reference | `personal-debt-settle-btn`, `personal-debt-mode-*`, `personal-debt-amount-input`, `personal-debt-error`, `personal-debt-confirm-btn`. Appends a new payment record. |
+| PER-005 | Auto-category button next to merchant | Done, no visual reference | `personal-auto-category-btn`; sets the category chip row (the existing picker stays visible, not hidden behind the button). |
+| PER-006 | "Where each payment goes" routing list | Done, no visual reference | `personal-routing-card`, `personal-route-select-*`, `personal-route-option-*-*`, `personal-route-confirm-*`. Only captures the user already marked Personal. |
+| PER-007 | Recent activities per profile | Done, no visual reference | `personal-recent-card`, `personal-recent-item-*`; latest 5 across months. |
