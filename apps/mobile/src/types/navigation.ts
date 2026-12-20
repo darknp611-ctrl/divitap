@@ -96,4 +96,6 @@ export interface AppDataSnapshot {
   readonly merchantRules: readonly MerchantRule[];
   readonly balanceLinks: readonly LocalBalanceLink[];
   readonly digestSettings: DigestSettings;
+  /** Capture ids already filed into a profile (Personal "Where each payment goes"). */
+  readonly routedCaptureIds: readonly string[];
 }
