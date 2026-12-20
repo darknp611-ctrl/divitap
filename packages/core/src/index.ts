@@ -19,3 +19,5 @@ export * from './syncBackoff';
 export * from './authLinks';
 export * from './pairwise';
 export * from './bugReport';
+export * from './entitlements';
+export * from './billing';

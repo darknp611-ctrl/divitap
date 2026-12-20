@@ -263,6 +263,24 @@ export function SettingsScreen({
         </Card>
       ) : null}
 
+      <Card testID="settings-premium-card">
+        <ListItem
+          title="DiviTap Premium"
+          subtitle="Compare Free and Premium"
+          testID="settings-premium-row"
+          onPress={() => onNavigate({ name: 'paywall' })}
+          right={
+            <Button
+              label="View"
+              variant="secondary"
+              testID="settings-premium-btn"
+              accessibilityLabel="Open DiviTap Premium"
+              onPress={() => onNavigate({ name: 'paywall' })}
+            />
+          }
+        />
+      </Card>
+
       <SettingsSection
         testID="settings-capture-card"
         title="Payment Capture"
