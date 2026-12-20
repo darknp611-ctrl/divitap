@@ -5,7 +5,7 @@ Status at 08:00 UTC. Nothing here is merged. Every workstream is an open PR into
 ## Pull requests
 | PR | Workstream | State |
 |---|---|---|
-| #16 | Plus button, splash crop, first-run bottom band (into main) | CI lint fix pushed; CI re-run not confirmed |
+| #16 | Plus button, splash crop, first-run bottom band (into main) | CI green after the lint fix (CodeQL, analyze, checks, debug APK) |
 | #17 | W7 draft legal documents | docs only, all marked DRAFT |
 | #18 | W6 bug-fix service (runbook, Report a bug sheet, error ids) | tests pass; Sentry not wired |
 | #19 | W4 iOS Shortcuts guide logic, simulator profile, Apple checklist | logic and tests only |
@@ -20,6 +20,8 @@ Status at 08:00 UTC. Nothing here is merged. Every workstream is an open PR into
 - Tablet (Galaxy Tab S10 Lite): Home, Groups, Personal, Settings, Paywall entry, trash permanent delete, live rate button all checked with screenshots in `docs/design/redesign-evidence/`.
 - Maestro, 11 flows pass on the combined build. Not run: `sync1`, `sync2` (need local Supabase), `smoke_settings`, `phase3_ios`. `capture_smoke` passed on the previous build.
 - Phone-size check at 360x640 dp on the tablet display: no crash on any tab, group detail opens and closes twice without a crash. Layout fixes for the Personal month selector and bottom-bar labels are on #21.
+
+Note: GitHub CI does not run on PRs #17 to #24 because their base is `feat/autonomous-run`, not `main`. Their checks are the local runs described above.
 
 ## Not done
 - No pixel comparison against the HTML mockups.
