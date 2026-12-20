@@ -34,3 +34,26 @@ Merge #24, #17, #18, #20, #19, #22, #21, #23 into `feat/autonomous-run`, one at 
 - **Why queued:** drafts in `docs/legal/` are templates, not legal advice. Existing `privacy-policy.md` and `terms.md` were kept; new fuller drafts are `privacy-policy-draft.md` and `terms-of-service.md`.
 - **Exact steps for user:** fill the placeholders (company, contact, governing law), then work through `docs/legal/lawyer-checklist.md` with counsel.
 - **Expected time:** 1 hour to fill, plus lawyer time
+### TODO-W5-1 — Review then run supabase db push (migration 14)
+- **Workstream:** W5
+- **Why queued:** `supabase/migrations/20261220000014_secdef_search_path_pg_temp.sql` adds `pg_temp` to the search_path of all SECURITY DEFINER functions. Tested on a scratch database only; the run never touches the hosted project.
+- **Exact steps for user:** read the file, then run `npx supabase db push` (after your own `supabase link`). Rollback note is in the file header and `docs/operations/rollbacks.md`.
+- **Expected time:** 10 min
+- **What the run did in the meantime:** nothing else depends on it.
+- **What happens after user completes:** `secdef_search_path_test.sql` passes against hosted-equivalent schema.
+
+### TODO-W5-2 — Free uptime monitor and health function
+- **Workstream:** W5
+- **Why queued:** needs a free UptimeRobot or Better Stack account (user-owned) and `supabase functions deploy`, which needs a login/link.
+- **Exact steps for user:** follow `docs/operations/keep-alive-setup.md` (create account, add the two monitors, deploy `health`).
+- **Expected time:** 20 min
+- **What the run did in the meantime:** drafted `supabase/functions/health/` with a test; nothing deployed.
+- **What happens after user completes:** the free Supabase project no longer pauses from inactivity.
+
+### TODO-W5-3 — Confirm hosted auth settings, 2FA and first backup
+- **Workstream:** W5
+- **Why queued:** dashboard-only settings and a database password the run must not hold.
+- **Exact steps for user:** tick the checklist in `docs/operations/auth-hardening.md` (2FA on Supabase, GitHub, Expo, Play; email confirmation on; password length 8+); then run `scripts/db-backup.ps1` once and do the restore drill in `docs/operations/backup-restore.md`.
+- **Expected time:** 60 min
+- **What the run did in the meantime:** wrote the script (syntax-checked only) and runbooks.
+- **What happens after user completes:** RPO/RTO targets are proven rather than assumed.
