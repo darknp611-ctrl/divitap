@@ -5,6 +5,8 @@ import { isIncomeEntry } from './personal';
 export type SpaceKind = 'standard' | 'debt';
 
 export const DEBT_PAYMENT_CATEGORY = 'Debt payment';
+export const PAID_FROM_METHODS = ['Cash', 'Debit', 'Interac e-Transfer', 'Other'] as const;
+export type PaidFrom = (typeof PAID_FROM_METHODS)[number];
 
 export interface DebtBalance {
   readonly currency: string;
@@ -47,6 +49,7 @@ export interface DebtPaymentInput {
   readonly currency: string;
   readonly category: typeof DEBT_PAYMENT_CATEGORY;
   readonly kind: 'income';
+  readonly paidFrom: PaidFrom;
 }
 
 export type SettleResult =
@@ -57,10 +60,14 @@ export type SettleResult =
 export function settlePartial(
   balance: DebtBalance,
   amountMinor: number,
-  currency: string = balance.currency
+  currency: string = balance.currency,
+  paidFrom: PaidFrom = 'Other'
 ): SettleResult {
   if (currency.trim().toUpperCase() !== balance.currency) {
     return { ok: false, error: 'Currency does not match this profile.' };
+  }
+  if (!PAID_FROM_METHODS.includes(paidFrom)) {
+    return { ok: false, error: 'Choose how it was paid.' };
   }
   if (!Number.isInteger(amountMinor) || amountMinor <= 0) {
     return { ok: false, error: 'Enter a positive amount.' };
@@ -70,10 +77,10 @@ export function settlePartial(
   }
   return {
     ok: true,
-    payment: { amountMinor, currency: balance.currency, category: DEBT_PAYMENT_CATEGORY, kind: 'income' },
+    payment: { amountMinor, currency: balance.currency, category: DEBT_PAYMENT_CATEGORY, kind: 'income', paidFrom },
   };
 }
 
-export function settleFull(balance: DebtBalance): SettleResult {
-  return settlePartial(balance, balance.closingMinor);
+export function settleFull(balance: DebtBalance, paidFrom: PaidFrom = 'Other'): SettleResult {
+  return settlePartial(balance, balance.closingMinor, balance.currency, paidFrom);
 }

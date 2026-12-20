@@ -20,3 +20,4 @@ export * from './authLinks';
 export * from './pairwise';
 export * from './debt';
 export * from './routing';
+export * from './outflow';

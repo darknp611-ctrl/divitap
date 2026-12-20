@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   debtBalance,
+  monthlyOutflowMinor,
+  spendingReport,
   routeCapture,
   settleFull,
   settlePartial,
@@ -37,7 +39,7 @@ describe('debtBalance', () => {
 describe('settlement', () => {
   const bal = debtBalance([e('2026-01', 5000)], '2026-01', 'CAD');
   it('full settles the whole balance as a new income record', () => {
-    expect(settleFull(bal)).toEqual({ ok: true, payment: { amountMinor: 5000, currency: 'CAD', category: 'Debt payment', kind: 'income' } });
+    expect(settleFull(bal)).toEqual({ ok: true, payment: { amountMinor: 5000, currency: 'CAD', category: 'Debt payment', kind: 'income', paidFrom: 'Other' } });
   });
   it('partial validates', () => {
     expect(settlePartial(bal, 1200).ok).toBe(true);
@@ -49,6 +51,35 @@ describe('settlement', () => {
   });
   it('nothing owed cannot be settled', () => {
     expect(settleFull(debtBalance([], '2026-01', 'CAD')).ok).toBe(false);
+  });
+});
+
+describe('paid-from and reports', () => {
+  const bal = debtBalance([e('2026-01', 5000)], '2026-01', 'CAD');
+  it('records paid-from and rejects unknown methods', () => {
+    const r = settlePartial(bal, 1000, 'CAD', 'Debit');
+    expect(r.ok && r.payment.paidFrom).toBe('Debit');
+    expect(settleFull(bal, 'Cash').ok).toBe(true);
+    expect(settlePartial(bal, 1000, 'CAD', 'Bitcoin' as never).ok).toBe(false);
+  });
+  const ents = [
+    { ...e('2026-02', 1000), category: 'Groceries', merchant: 'A' },
+    { ...e('2026-02', 500), category: 'Groceries', merchant: 'A' },
+    { ...e('2026-02', 500), category: 'Dining', merchant: 'B' },
+    { ...e('2026-02', 9999, 'income'), category: 'Salary' },
+    { ...e('2026-01', 700), category: 'Dining' },
+  ];
+  it('outflow ignores income, other months and currencies', () => {
+    expect(monthlyOutflowMinor(ents, '2026-02', 'CAD')).toBe(2000);
+    expect(monthlyOutflowMinor(ents, '2026-02', 'USD')).toBe(0);
+  });
+  it('spending report groups and sums to 100', () => {
+    const r = spendingReport(ents, '2026-02', 'CAD');
+    expect(r.totalMinor).toBe(2000);
+    expect(r.categories.map((c) => [c.category, c.count, c.percent])).toEqual([['Groceries', 2, 75], ['Dining', 1, 25]]);
+    expect(r.largestCategory).toBe('Groceries');
+    expect(r.avgPerCategoryMinor).toBe(1000);
+    expect(r.topMerchants[0]).toEqual({ merchant: 'A', amountMinor: 1500 });
   });
 });
 
