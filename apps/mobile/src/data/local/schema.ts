@@ -160,6 +160,19 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
       routed_at_ms INTEGER NOT NULL
     );
 
+    -- Payments captured by hand (Personal > Capture Payment); they wait here until routed to a profile.
+    CREATE TABLE IF NOT EXISTS local_pending_payments (
+      id TEXT PRIMARY KEY NOT NULL,
+      amount_minor INTEGER NOT NULL,
+      currency TEXT NOT NULL,
+      merchant TEXT NOT NULL,
+      category TEXT NOT NULL,
+      month_key TEXT NOT NULL,
+      created_at_ms INTEGER NOT NULL,
+      routed_space_id TEXT,
+      routed_at_ms INTEGER
+    );
+
     CREATE TABLE IF NOT EXISTS sync_outbox (
       id TEXT PRIMARY KEY NOT NULL,
       idempotency_key TEXT NOT NULL UNIQUE,
@@ -196,6 +209,8 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
     // Personal entries can be income; older rows stay expenses.
     `ALTER TABLE local_personal_entries ADD COLUMN kind TEXT NOT NULL DEFAULT 'expense';`,
     // Profile type: 'standard' or 'debt' (debt payments are income-kind entries, so no extra table).
+    // How a debt payment was paid (Cash, Debit, ...).
+    `ALTER TABLE local_personal_entries ADD COLUMN paid_from TEXT;`,
     `ALTER TABLE local_personal_spaces ADD COLUMN kind TEXT NOT NULL DEFAULT 'standard';`,
   ];
   for (const sql of safeAlters) {

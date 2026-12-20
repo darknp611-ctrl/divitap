@@ -8,6 +8,8 @@ export interface RoutableCapture {
   readonly merchant: string;
   readonly createdAtMs: number;
   readonly profileId: string | null;
+  /** Category chosen at capture time; when missing it is guessed from the merchant. */
+  readonly category?: string;
 }
 
 const KEYWORDS: ReadonlyArray<readonly [string, readonly string[]]> = [
@@ -43,7 +45,7 @@ export function routeCapture(capture: RoutableCapture, spaceId: string): Persona
     spaceId,
     amountMinor: capture.amountMinor,
     currency: capture.currency.trim().toUpperCase(),
-    category: suggestCategory(capture.merchant),
+    category: capture.category ?? suggestCategory(capture.merchant),
     merchant: capture.merchant,
     monthKey: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`,
     isReimbursable: false,

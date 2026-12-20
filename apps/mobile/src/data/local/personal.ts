@@ -2,7 +2,7 @@ import { detectDeviceDefaultCurrency, type SpaceKind } from '@divitap/core';
 import { createUuidV4 } from '../../utils/formatting';
 import { placeholderOwnedBy } from './outbox';
 import { getLocalDb } from './schema';
-import { type LocalPersonalSpace, type PersonalEntryRecord } from './types';
+import { type LocalPersonalSpace, type PendingPaymentRecord, type PersonalEntryRecord } from './types';
 
 const DEFAULT_SPACE_NAME = 'Personal Budget';
 let defaultSpaceQueue: Promise<unknown> = Promise.resolve();
@@ -117,8 +117,8 @@ export async function appendLocalPersonalEntry(entry: PersonalEntryRecord): Prom
   await db.runAsync(
     `INSERT OR IGNORE INTO local_personal_entries (
       id, idempotency_key, space_id, amount_minor, currency, category,
-      merchant, month_key, is_reimbursable, reimbursement_status, is_month_closing, created_at_ms, kind
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      merchant, month_key, is_reimbursable, reimbursement_status, is_month_closing, created_at_ms, kind, paid_from
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       entry.id,
       entry.idempotencyKey,
@@ -133,6 +133,7 @@ export async function appendLocalPersonalEntry(entry: PersonalEntryRecord): Prom
       entry.isMonthClosing ? 1 : 0,
       entry.createdAtMs,
       entry.kind === 'income' ? 'income' : 'expense',
+      entry.paidFrom ?? null,
     ]
   );
 }
@@ -154,6 +155,7 @@ export async function listLocalPersonalEntries(spaceId?: string): Promise<Person
         is_month_closing: number;
         created_at_ms: number;
         kind: string;
+        paid_from: string | null;
       }>(`SELECT * FROM local_personal_entries WHERE space_id = ? ORDER BY created_at_ms DESC`, [
         spaceId,
       ])
@@ -171,6 +173,7 @@ export async function listLocalPersonalEntries(spaceId?: string): Promise<Person
         is_month_closing: number;
         created_at_ms: number;
         kind: string;
+        paid_from: string | null;
       }>(`SELECT * FROM local_personal_entries ORDER BY created_at_ms DESC`);
 
   return rows.map((r) => ({
@@ -187,6 +190,7 @@ export async function listLocalPersonalEntries(spaceId?: string): Promise<Person
     isMonthClosing: r.is_month_closing === 1,
     createdAtMs: r.created_at_ms,
     kind: r.kind === 'income' ? 'income' : 'expense',
+    ...(r.paid_from ? { paidFrom: r.paid_from } : {}),
   }));
 }
 
@@ -219,4 +223,31 @@ export async function listRoutedCaptureIds(): Promise<string[]> {
   const db = await getLocalDb();
   const rows = await db.getAllAsync<{ capture_id: string }>(`SELECT capture_id FROM local_capture_routes`);
   return rows.map((r) => r.capture_id);
+}
+
+export async function addPendingPayment(p: PendingPaymentRecord): Promise<void> {
+  const db = await getLocalDb();
+  await db.runAsync(
+    `INSERT OR IGNORE INTO local_pending_payments (id, amount_minor, currency, merchant, category, month_key, created_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [p.id, p.amountMinor, p.currency, p.merchant, p.category, p.monthKey, p.createdAtMs]
+  );
+}
+
+/** Payments still waiting for a profile. */
+export async function listPendingPayments(): Promise<PendingPaymentRecord[]> {
+  const db = await getLocalDb();
+  const rows = await db.getAllAsync<{
+    id: string; amount_minor: number; currency: string; merchant: string; category: string; month_key: string; created_at_ms: number;
+  }>(`SELECT * FROM local_pending_payments WHERE routed_space_id IS NULL ORDER BY created_at_ms DESC`);
+  return rows.map((r) => ({
+    id: r.id, amountMinor: r.amount_minor, currency: r.currency, merchant: r.merchant,
+    category: r.category, monthKey: r.month_key, createdAtMs: r.created_at_ms,
+  }));
+}
+
+/** Files a pending payment into a profile: appends the personal entry (idempotent), then marks the inbox row routed. */
+export async function routePendingPayment(id: string, spaceId: string, entry: PersonalEntryRecord): Promise<void> {
+  const db = await getLocalDb();
+  await appendLocalPersonalEntry(entry);
+  await db.runAsync(`UPDATE local_pending_payments SET routed_space_id = ?, routed_at_ms = ? WHERE id = ?`, [spaceId, Date.now(), id]);
 }

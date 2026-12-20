@@ -2,7 +2,7 @@ import { listLocalFriends, listLocalGroupMembers, listLocalGroups } from './grou
 import { listLocalLedgerEntries } from './ledger';
 import { listLocalBalanceLinks } from './links';
 import { listAllOutbox } from './outbox';
-import { listLocalPersonalEntries, listLocalPersonalSpaces, listRoutedCaptureIds } from './personal';
+import { listLocalPersonalEntries, listLocalPersonalSpaces, listPendingPayments, listRoutedCaptureIds } from './personal';
 import { listLocalBudgets, listLocalMerchantRules, listLocalRecurringRules } from './planning';
 import { getLocalDb } from './schema';
 import { listLocalConsents } from './settings';
@@ -22,6 +22,7 @@ export async function exportAllLocalData(): Promise<string> {
     merchantRules,
     balanceLinks,
     captureRoutes,
+    pendingPayments,
   ] = await Promise.all([
     listLocalGroups(),
     listLocalGroupMembers(),
@@ -36,6 +37,7 @@ export async function exportAllLocalData(): Promise<string> {
     listLocalMerchantRules(),
     listLocalBalanceLinks(),
     listRoutedCaptureIds(),
+    listPendingPayments(),
   ]);
   return JSON.stringify(
     {
@@ -51,6 +53,7 @@ export async function exportAllLocalData(): Promise<string> {
       merchantRules,
       balanceLinks,
       captureRoutes,
+      pendingPayments,
       consents,
       outbox,
     },
@@ -70,6 +73,7 @@ export async function deleteAndAnonymizeLocalData(): Promise<void> {
       DELETE FROM local_balance_links;
       DELETE FROM local_capture_inbox;
       DELETE FROM local_capture_routes;
+      DELETE FROM local_pending_payments;
       UPDATE local_recurring_rules SET active = 0;
       DELETE FROM local_consent_records;
       DELETE FROM local_friends;

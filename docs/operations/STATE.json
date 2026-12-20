@@ -14,11 +14,11 @@
     },
     "W2": {
       "status": "in_progress",
-      "next_step": "subagent building core debt/routing + local schema + UI on w2/personal; then device verification"
+      "next_step": "aligning to divitap_personal_v2.html (user supplied); PR 21"
     },
     "W3": {
-      "status": "queued",
-      "next_step": "Settings HTML missing from design/reference/; user must supply it (TODO-001)"
+      "status": "in_progress",
+      "next_step": "subagent on w3/settings from divitap_settings.html (user supplied it 2026-12-20)"
     },
     "W4": {
       "status": "in_progress",
@@ -26,8 +26,8 @@
       "next_step": "guide screen UI; EAS simulator build + physical iPhone queued"
     },
     "W5": {
-      "status": "in_progress",
-      "next_step": "subagent on w5/hardening"
+      "status": "done",
+      "next_step": "PR 20 open; hosted db push, uptime account queued"
     },
     "W6": {
       "status": "in_progress",
@@ -39,13 +39,16 @@
     },
     "W8": {
       "status": "in_progress",
-      "next_step": "core entitlements + mock billing done on w8/premium; paywall UI, limit enforcement, AdSlot remain"
+      "next_step": "PR 22 open; device verification pending"
     }
   },
   "current_branch": "feat/autonomous-run",
   "prs": {
     "W7": "https://github.com/darknp611-ctrl/divitap/pull/17",
-    "W6": "https://github.com/darknp611-ctrl/divitap/pull/18"
+    "W6": "https://github.com/darknp611-ctrl/divitap/pull/18",
+    "W5": "https://github.com/darknp611-ctrl/divitap/pull/20",
+    "W2": "https://github.com/darknp611-ctrl/divitap/pull/21",
+    "W8": "https://github.com/darknp611-ctrl/divitap/pull/22"
   },
   "last_checkpoint": "2026-12-20T06:12:28Z"
 }

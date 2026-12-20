@@ -1,6 +1,6 @@
 # Queue for the user
 
-### TODO-001 — Settings HTML reference is missing
+### TODO-001 — RESOLVED: Settings HTML reference was missing (user supplied it)
 - **Workstream:** W3
 - **Why queued:** `design/reference/` has no `settings*.html` (only the Home change-log .docx, 9 HTML pages and ~50 screenshots).
 - **Exact steps for user:** put the Settings mockup at `design/reference/divitap_settings.html` (any `settings*.html` name works) and resume with `.claude/resume-prompt.md`.
@@ -14,6 +14,13 @@
 - **Exact steps for user:** merge PR #16 and review `docs/adaptive-levels` when convenient.
 - **Expected time:** 5 min
 
+### TODO-W2-1 — Review and apply draft migration `personal_space_kind`
+- **Workstream:** W2
+- **Why queued:** the run never applies anything to hosted Supabase.
+- **Exact steps for user:** review `supabase/migrations/20261220000015_personal_space_kind.sql` (rollback note inside), then run `supabase db push`.
+- **Expected time:** 5 min
+- **What the run did in the meantime:** profiles and debt accounts work fully on-device; nothing syncs `kind` yet.
+- **What happens after user completes:** a later sync slice can upload `kind`.
 ### TODO-003 — Sentry free account for crash reports
 - **Workstream:** W6
 - **Why queued:** needs your signup and a DSN; the app must be rebuilt with the SDK.

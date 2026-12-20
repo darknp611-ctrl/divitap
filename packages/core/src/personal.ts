@@ -24,6 +24,8 @@ export interface PersonalEntryInput {
   readonly isMonthClosing: boolean;
   readonly createdAtMs: number;
   readonly kind?: PersonalEntryKind;
+  /** How a debt payment was paid (Cash, Debit, ...). Set only on debt payments. */
+  readonly paidFrom?: string;
 }
 
 export interface BudgetRule {

@@ -15,6 +15,7 @@ import type {
   LocalGroup,
   LocalGroupMember,
   LocalPersonalSpace,
+  PendingPaymentRecord,
   PersonalEntryRecord,
 } from '../data/localDb';
 import type { AppLocale } from '../i18n';
@@ -100,4 +101,6 @@ export interface AppDataSnapshot {
   readonly digestSettings: DigestSettings;
   /** Capture ids already filed into a profile (Personal "Where each payment goes"). */
   readonly routedCaptureIds: readonly string[];
+  /** Hand-captured payments waiting for a profile (Personal "Captured Payments"). */
+  readonly pendingPayments: readonly PendingPaymentRecord[];
 }

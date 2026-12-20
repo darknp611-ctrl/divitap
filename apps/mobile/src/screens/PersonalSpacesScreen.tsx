@@ -8,10 +8,10 @@ import {
   computeMonthCashflow,
   debtBalance,
   routeCapture,
+  spendingReport,
   suggestCategory,
   suggestForMerchant,
   type BudgetRule,
-  type CaptureRecord,
   type DebtPaymentInput,
   type SpaceKind,
 } from '@divitap/core';
@@ -28,15 +28,20 @@ import {
   type,
   useTheme,
 } from '@divitap/ui';
-import type { PersonalEntryRecord } from '../data/localDb';
+import type { PendingPaymentRecord, PersonalEntryRecord } from '../data/localDb';
 import { t } from '../i18n';
 import { Icon } from '../components/Icon';
 import { withAlpha } from '../utils/color';
 import { categoryShares } from '../utils/categoryShares';
 import { BudgetBar } from '../components/personal/BudgetBar';
 import { CashflowCard } from '../components/personal/CashflowCard';
-import { DebtAccountCard } from '../components/personal/DebtAccountCard';
-import { CaptureRoutingCard } from '../components/personal/CaptureRoutingCard';
+import { CaptureRoutingCard, type RoutableItem } from '../components/personal/CaptureRoutingCard';
+import { OutflowHero } from '../components/personal/OutflowHero';
+import { ProfilePills } from '../components/personal/ProfilePills';
+import { QuickCaptureCard } from '../components/personal/QuickCaptureCard';
+import { SettleSheet } from '../components/personal/SettleSheet';
+import { SpendingReportSheet } from '../components/personal/SpendingReportSheet';
+import { money } from '../components/personal/money';
 import { categoryTone, dayHeading, groupByDay, trailingMonthKeys } from '../utils/personalView';
 import type { AppDataSnapshot } from '../types/navigation';
 import {
@@ -51,6 +56,8 @@ export interface PersonalSpacesScreenProps {
   onAddPersonalEntry: (entry: PersonalEntryRecord) => Promise<void>;
   onCreateSpace: (name: string, currency: string, kind: SpaceKind) => Promise<void>;
   onRouteCapture: (captureId: string, spaceId: string, entry: PersonalEntryRecord) => Promise<void>;
+  onCapturePayment: (payment: PendingPaymentRecord) => Promise<void>;
+  onRoutePending: (pendingId: string, spaceId: string, entry: PersonalEntryRecord) => Promise<void>;
   onUpdateReimbursement: (
     entryId: string,
     status: PersonalEntryRecord['reimbursementStatus']
@@ -60,12 +67,11 @@ export interface PersonalSpacesScreenProps {
   onOpenInsights: () => void;
 }
 
-type PersonalTab = 'entries' | 'budgets' | 'carry' | 'space';
+type PersonalTab = 'entries' | 'budgets' | 'carry';
 const TABS: ReadonlyArray<{ id: PersonalTab; label: string }> = [
   { id: 'entries', label: 'Entries' },
   { id: 'budgets', label: 'Budgets' },
   { id: 'carry', label: 'Carry-Forward' },
-  { id: 'space', label: 'New Space' },
 ];
 
 const CATEGORIES = [
@@ -90,17 +96,21 @@ export function PersonalSpacesScreen({
   onAddPersonalEntry,
   onCreateSpace,
   onRouteCapture,
+  onCapturePayment,
+  onRoutePending,
   onUpdateReimbursement,
   onSaveBudget,
   onLearnMerchantRule,
   onOpenInsights,
 }: PersonalSpacesScreenProps) {
   const { colors, categories } = useTheme();
-  const [selectedSpaceId, setSelectedSpaceId] = useState<string | null>(
-    data.personalSpaces[0]?.id ?? null
-  );
-  const activeSpace =
-    data.personalSpaces.find((s) => s.id === selectedSpaceId) ?? data.personalSpaces[0] ?? null;
+  // null = All Profiles. Starts on the first profile so the add-entry form below is ready (Maestro flows rely on it).
+  const [selectedSpaceId, setSelectedSpaceId] = useState<string | null>(() => data.personalSpaces[0]?.id ?? null);
+  const activeSpace = data.personalSpaces.find((s) => s.id === selectedSpaceId) ?? null;
+  const [monthMenuOpen, setMonthMenuOpen] = useState(false);
+  const [settleOpen, setSettleOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [debtFeedback, setDebtFeedback] = useState<string | null>(null);
 
   const [monthKey, setMonthKey] = useState(currentMonthKey());
   const stepMonth = (delta: number) => {
@@ -120,22 +130,32 @@ export function PersonalSpacesScreen({
   const [isReimbursable, setIsReimbursable] = useState(false);
   const [budgetCategory, setBudgetCategory] = useState<string>('ALL');
   const [budgetLimitText, setBudgetLimitText] = useState('');
-  const [newSpaceName, setNewSpaceName] = useState('');
-  const [newSpaceCurrency, setNewSpaceCurrency] = useState(data.homeCurrency);
-  const [newSpaceKind, setNewSpaceKind] = useState<SpaceKind>('standard');
   const [tab, setTab] = useState<PersonalTab>('entries');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const spaceCurrency = activeSpace?.currency ?? data.homeCurrency;
-
-  const spaceEntries = useMemo(
+  // All Profiles adds up routed, non-debt profiles in the home currency (as the mockup does).
+  const scopeIds = useMemo(
     () =>
-      data.personalEntries.filter(
-        (e) => (!activeSpace || e.spaceId === activeSpace.id) && e.monthKey === monthKey
+      new Set(
+        (activeSpace ? [activeSpace] : data.personalSpaces.filter((sp) => sp.kind !== 'debt' && sp.currency === data.homeCurrency)).map(
+          (sp) => sp.id
+        )
       ),
-    [activeSpace, data.personalEntries, monthKey]
+    [activeSpace, data.homeCurrency, data.personalSpaces]
   );
+  const scopeEntries = useMemo(() => data.personalEntries.filter((e) => scopeIds.has(e.spaceId)), [data.personalEntries, scopeIds]);
+  const spaceEntries = useMemo(() => scopeEntries.filter((e) => e.monthKey === monthKey), [monthKey, scopeEntries]);
+  const report = useMemo(() => spendingReport(scopeEntries, monthKey, spaceCurrency), [monthKey, scopeEntries, spaceCurrency]);
+  const profileName = activeSpace?.name ?? 'All Profiles';
+  const monthOptions = useMemo(() => {
+    const [y, m] = currentMonthKey().split('-').map(Number);
+    return Array.from({ length: 12 }, (_, i) => {
+      const d = new Date(Date.UTC(y, m - 1 + 1 - i, 1));
+      return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    });
+  }, []);
 
   const sharedShareMinor = useMemo(
     () =>
@@ -178,20 +198,28 @@ export function PersonalSpacesScreen({
     () => (isDebt && activeSpace ? debtBalance(data.personalEntries.filter((e) => e.spaceId === activeSpace.id), monthKey, spaceCurrency) : null),
     [activeSpace, data.personalEntries, isDebt, monthKey, spaceCurrency]
   );
-  const routable = useMemo(() => {
+  const routableItems = useMemo<RoutableItem[]>(() => {
     const done = new Set(data.routedCaptureIds);
-    return data.captures.filter((c) => c.decision === 'PERSONAL' && !done.has(c.id));
-  }, [data.captures, data.routedCaptureIds]);
+    const key = (ms: number) => new Date(ms).toISOString().slice(0, 7);
+    const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+    return [
+      ...data.pendingPayments.map((p) => ({ id: p.id, source: 'manual' as const, merchant: p.merchant, amountMinor: p.amountMinor, currency: p.currency, category: p.category, dateLabel: day(p.createdAtMs), createdAtMs: p.createdAtMs, monthKey: p.monthKey })),
+      ...data.captures
+        .filter((c) => c.decision === 'PERSONAL' && !done.has(c.id))
+        .map((c) => ({ id: c.id, source: 'capture' as const, merchant: c.merchant, amountMinor: c.amountMinor, currency: c.currency, category: suggestCategory(c.merchant), dateLabel: day(c.createdAtMs), createdAtMs: c.createdAtMs, monthKey: key(c.createdAtMs) })),
+    ].filter((i) => i.monthKey === monthKey);
+  }, [data.captures, data.pendingPayments, data.routedCaptureIds, monthKey]);
+  const spaceName = (id: string) => data.personalSpaces.find((sp) => sp.id === id)?.name ?? 'Unassigned';
   const recent = useMemo(
     () =>
       data.personalEntries
-        .filter((e) => activeSpace && e.spaceId === activeSpace.id && !e.isMonthClosing)
-        .sort((a, b) => b.createdAtMs - a.createdAtMs)
-        .slice(0, 5),
-    [activeSpace, data.personalEntries]
+        .filter((e) => (activeSpace ? e.spaceId === activeSpace.id : true) && e.monthKey === monthKey && !e.isMonthClosing)
+        .sort((a, b) => b.createdAtMs - a.createdAtMs),
+    [activeSpace, data.personalEntries, monthKey]
   );
   const handlePay = async (payment: DebtPaymentInput) => {
-    if (!activeSpace) return;
+    if (!activeSpace || !debt) return;
+    const full = payment.amountMinor === debt.closingMinor;
     await onAddPersonalEntry({
       id: createUuidV4(),
       idempotencyKey: createUuidV4(),
@@ -199,18 +227,38 @@ export function PersonalSpacesScreen({
       amountMinor: payment.amountMinor,
       currency: payment.currency,
       category: payment.category,
-      merchant: 'Payment',
+      merchant: `Settlement — ${activeSpace.name}`,
       monthKey,
       isReimbursable: false,
       reimbursementStatus: 'none',
       isMonthClosing: false,
       createdAtMs: Date.now(),
       kind: payment.kind,
+      paidFrom: payment.paidFrom,
     });
+    setDebtFeedback(`${full ? 'Settled full balance' : 'Partial settlement'}: ${money(payment.amountMinor, payment.currency)} from ${payment.paidFrom}`);
   };
-  const handleRoute = async (capture: CaptureRecord, spaceId: string) => {
-    const entry = routeCapture({ ...capture, profileId: null }, spaceId);
-    await onRouteCapture(capture.id, spaceId, entry);
+  const handleRoute = async (item: RoutableItem, spaceId: string) => {
+    const entry = {
+      ...routeCapture(
+        { id: item.id, amountMinor: item.amountMinor, currency: item.currency, merchant: item.merchant, createdAtMs: item.createdAtMs, profileId: null, category: item.category },
+        spaceId
+      ),
+      monthKey: item.monthKey,
+    };
+    if (item.source === 'manual') await onRoutePending(item.id, spaceId, entry);
+    else await onRouteCapture(item.id, spaceId, entry);
+  };
+  const handleCapturePayment = async (p: { amountMinor: number; merchant: string; category: string }) => {
+    await onCapturePayment({
+      id: createUuidV4(),
+      amountMinor: p.amountMinor,
+      currency: data.homeCurrency,
+      merchant: p.merchant,
+      category: p.category,
+      monthKey,
+      createdAtMs: Date.now(),
+    });
   };
   const [showAll, setShowAll] = useState(false);
   const ENTRY_LIMIT = 12;
@@ -240,12 +288,23 @@ export function PersonalSpacesScreen({
     [data.merchantRules, merchant]
   );
 
+  const debtProgress = useMemo(() => {
+    if (!debt) return null;
+    const paid = debt.paymentsMinor;
+    const left = Math.max(0, debt.closingMinor);
+    const total = paid + left;
+    const paidPct = total > 0 ? Math.round((paid * 100) / total) : 0;
+    return [
+      ...(paid > 0 ? [{ category: 'Paid this month', amountMinor: paid, percent: paidPct }] : []),
+      ...(left > 0 ? [{ category: 'Outstanding balance', amountMinor: left, percent: 100 - paidPct }] : []),
+    ];
+  }, [debt]);
   const shares = useMemo(
-    () => categoryShares(spaceEntries.filter((e) => e.kind !== 'income')),
-    [spaceEntries]
+    () => debtProgress ?? categoryShares(spaceEntries.filter((e) => e.kind !== 'income')),
+    [debtProgress, spaceEntries]
   );
   const shareColor = (name: string): string =>
-    name.startsWith('Other (')
+    name === 'Paid this month' ? colors.owed : name === 'Outstanding balance' ? colors.owe : name.startsWith('Other (')
       ? colors.textMuted
       : categoryTone(name, categories, { mint: colors.mint, indigo: colors.chartSecondary, coral: colors.owe });
   const legendRows = useMemo(() => {
@@ -354,18 +413,6 @@ export function PersonalSpacesScreen({
     }
   };
 
-  const handleCreateSpace = async () => {
-    if (!newSpaceName.trim()) return;
-    setBusy(true);
-    try {
-      await onCreateSpace(newSpaceName.trim(), newSpaceCurrency.trim().toUpperCase() || data.homeCurrency, newSpaceKind);
-      setNewSpaceName('');
-      setNewSpaceKind('standard');
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const C = 2 * Math.PI * 78;
   let offset = 0;
   const arcs = shares.map((sh) => {
@@ -378,7 +425,10 @@ export function PersonalSpacesScreen({
   return (
     <ScrollView contentContainerStyle={styles.container} testID="personal-spaces-screen">
       <View style={styles.headRow}>
-        <Text style={[type.headlineLg, { color: colors.text }]}>{t(data.locale, 'navPersonal')}</Text>
+        <View>
+          <Text style={[type.headlineLg, { color: colors.text }]}>{t(data.locale, 'navPersonal')}</Text>
+          <Text style={[type.bodySm, { color: colors.textMuted }]}>Personal + Group Share Control Center</Text>
+        </View>
         <View
           style={[styles.monthPill, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}
           testID="personal-month-badge"
@@ -386,58 +436,93 @@ export function PersonalSpacesScreen({
           <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => stepMonth(-1)} testID="personal-month-prev-btn" hitSlop={8}>
             <Icon name="chevron-left" size={18} color={colors.primary} />
           </Pressable>
-          <Text style={[type.monoSm, { color: colors.text }]}>{monthKey}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Choose month"
+            accessibilityState={{ expanded: monthMenuOpen }}
+            onPress={() => setMonthMenuOpen((v) => !v)}
+            style={styles.monthLabel}
+            testID="personal-month-picker-btn"
+          >
+            <Text style={[type.monoSm, { color: colors.text }]}>{monthKey}</Text>
+            <Icon name="expand-more" size={16} color={colors.textMuted} />
+          </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => stepMonth(1)} testID="personal-month-next-btn" hitSlop={8}>
             <Icon name="chevron-right" size={18} color={colors.primary} />
           </Pressable>
         </View>
       </View>
-
-      <View style={styles.spaceRow}>
-        <View style={[styles.segment, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}>
-          {data.personalSpaces.map((sp, idx) => {
-            const on = activeSpace?.id === sp.id;
-            return (
-              <Pressable
-                key={sp.id}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
-                onPress={() => setSelectedSpaceId(sp.id)}
-                style={[styles.segmentItem, on && { backgroundColor: colors.primaryFill }]}
-                testID={`personal-space-chip-${idx}`}
-              >
-                <Text style={[type.labelSm, { color: on ? colors.onPrimary : colors.textMuted }]} numberOfLines={1}>
-                  {`${sp.name} (${sp.currency})`}
-                </Text>
-              </Pressable>
-            );
-          })}
+      {monthMenuOpen ? (
+        <View style={[styles.monthMenu, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]} testID="personal-month-menu">
+          {monthOptions.map((m) => (
+            <Pressable
+              key={m}
+              accessibilityRole="button"
+              accessibilityLabel={m}
+              onPress={() => {
+                setMonthKey(m);
+                setMonthMenuOpen(false);
+              }}
+              style={[styles.monthOption, m === monthKey && { backgroundColor: colors.primaryContainer }]}
+              testID={`personal-month-option-${m}`}
+            >
+              <Text style={[type.monoSm, { color: m === monthKey ? colors.primary : colors.text }]}>{m}</Text>
+            </Pressable>
+          ))}
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Add new private space"
-          onPress={() => setTab('space')}
-          style={[styles.plusBtn, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}
-          testID="personal-quick-new-space-btn"
-        >
-          <Icon name="add" size={20} color={colors.text} />
-        </Pressable>
-      </View>
+      ) : null}
 
-      {debt ? <DebtAccountCard balance={debt} locale={data.locale} onPay={handlePay} /> : null}
-      <CaptureRoutingCard captures={routable} spaces={data.personalSpaces} onConfirm={handleRoute} />
-      <CashflowCard month={cashflow} trend={trend} currency={spaceCurrency} />
+      <ProfilePills
+        spaces={data.personalSpaces}
+        selectedId={activeSpace?.id ?? null}
+        onSelect={(id) => {
+          setSelectedSpaceId(id);
+          setDebtFeedback(null);
+        }}
+        onCreate={(name, kind) => onCreateSpace(name, data.homeCurrency, kind)}
+      />
+
+      {debt ? (
+        <OutflowHero
+          subtitle={`Debt Account · Outstanding (${monthKey})`}
+          totalMinor={Math.max(0, debt.closingMinor)}
+          currency={spaceCurrency}
+          leftLabel="Paid this month"
+          leftMinor={debt.paymentsMinor}
+          rightLabel="New charges"
+          rightMinor={debt.chargesMinor}
+          broughtForwardMinor={Math.max(0, debt.broughtForwardMinor)}
+          barPercent={debt.broughtForwardMinor + debt.chargesMinor > 0 ? Math.max(0, Math.min(100, Math.round((debt.paymentsMinor * 100) / (debt.broughtForwardMinor + debt.chargesMinor)))) : 100}
+          settleMinor={debt.closingMinor}
+          onSettle={() => setSettleOpen(true)}
+          feedback={debtFeedback}
+        />
+      ) : (
+        <OutflowHero
+          subtitle={`True Monthly Outflow · ${profileName} · ${monthKey}`}
+          totalMinor={report.totalMinor}
+          currency={spaceCurrency}
+          leftLabel="Total Spent"
+          leftMinor={report.totalMinor}
+          rightLabel="To Route"
+          rightCount={routableItems.length}
+          barPercent={100}
+        />
+      )}
+
+      <QuickCaptureCard currency={data.homeCurrency} locale={data.locale} onCapture={handleCapturePayment} />
 
       <View
         style={[styles.hero, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}
         testID="personal-monthly-summary-card"
       >
         <View style={styles.headRow}>
-          <Text style={[type.labelLg, { color: colors.textMuted }]}>Where it went ({monthKey})</Text>
+          <Text style={[type.labelLg, { color: colors.textMuted }]} testID="personal-chart-title">{debt ? `Debt Progress (${monthKey})` : `Where it went (${monthKey})`}</Text>
           <View style={[styles.tagPill, { backgroundColor: colors.primaryContainer, borderColor: colors.primary }]}>
-            <Text style={[type.monoSm, { color: colors.primary }]}>BY CATEGORY</Text>
+            <Text style={[type.monoSm, { color: colors.primary }]}>{debt ? 'DEBT PROGRESS' : `${shares.length} CATEGORIES`}</Text>
           </View>
         </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Open detailed chart report" onPress={() => setReportOpen(true)} testID="personal-chart-open-btn">
         <View style={styles.donutWrap} testID="personal-donut">
           <Svg width={208} height={208} viewBox="0 0 200 200" accessibilityLabel={`Spending by category: ${shares.map((x) => `${x.category} ${x.percent}%`).join(', ') || 'none yet'}`}>
             <Circle cx={100} cy={100} r={78} fill="none" stroke={colors.surfaceHigh} strokeWidth={20} />
@@ -460,15 +545,16 @@ export function PersonalSpacesScreen({
           </Svg>
           <View style={styles.donutCenter} pointerEvents="none" testID="personal-combined-total-row">
             <Amount
-              amountMinor={combinedMonthTotalMinor}
+              amountMinor={debt ? Math.max(0, debt.closingMinor) : report.totalMinor}
               currency={spaceCurrency}
               size="subtitle"
               smallCurrency
               testID="personal-combined-total-amount"
             />
-            <Text style={[type.labelSm, styles.donutLabel, { color: colors.textMuted }]}>Combined Personal Total</Text>
+            <Text style={[type.labelSm, styles.donutLabel, { color: colors.textMuted }]}>{debt ? 'Outstanding' : 'Total'}</Text>
           </View>
         </View>
+        </Pressable>
         {legendRows.length > 0 ? (
           <View style={[styles.legend, { borderTopColor: colors.border }]}>
             {legendRows.map((sh, idx) => (
@@ -490,6 +576,15 @@ export function PersonalSpacesScreen({
         </Text>
         <Pressable
           accessibilityRole="button"
+          onPress={() => setReportOpen(true)}
+          style={[styles.reportsBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+          testID="personal-chart-report-btn"
+        >
+          <Icon name="open-in-full" size={18} color={colors.primary} />
+          <Text style={[type.labelLg, { color: colors.text }]}>Tap chart for detailed report</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
           onPress={onOpenInsights}
           style={[styles.reportsBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
           testID="personal-open-insights-btn"
@@ -498,6 +593,35 @@ export function PersonalSpacesScreen({
           <Text style={[type.labelLg, { color: colors.text }]}>{t(data.locale, 'openInsightsBtn')}</Text>
         </Pressable>
       </View>
+
+      <CaptureRoutingCard items={routableItems} spaces={data.personalSpaces} onConfirm={handleRoute} />
+
+      <Card testID="personal-recent-card">
+        <View style={styles.headRow}>
+          <View>
+            <Text style={[styles.sectionTitle, { color: colors.text }]} testID="personal-recent-title">{`Recent Activities · ${profileName}`}</Text>
+            <Text style={[type.bodySm, { color: colors.textMuted }]}>Latest entries for this profile</Text>
+          </View>
+          <Text style={[type.labelSm, { color: colors.primary }]} testID="personal-recent-count">{`${recent.length} entries`}</Text>
+        </View>
+        {recent.length === 0 ? (
+          <Text style={[type.bodyMd, { color: colors.textMuted }]}>No activity for this profile yet.</Text>
+        ) : (
+          recent.slice(0, 10).map((item, idx) => {
+            const isPayment = item.category === 'Debt payment';
+            const inDebt = data.personalSpaces.find((sp) => sp.id === item.spaceId)?.kind === 'debt';
+            return (
+              <ListItem
+                key={item.id}
+                title={item.merchant}
+                subtitle={`${new Date(item.createdAtMs).toISOString().slice(0, 10)} · ${item.category} · ${spaceName(item.spaceId)}${isPayment ? ` · Paid from ${item.paidFrom ?? 'Other'}` : inDebt ? ' · Debt charge' : ''}`}
+                testID={`personal-recent-item-${idx}`}
+                right={<Amount amountMinor={item.amountMinor} currency={item.currency} direction={item.kind === 'income' ? 'owed' : 'neutral'} label="" />}
+              />
+            );
+          })
+        )}
+      </Card>
 
       <View style={[styles.segment, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}>
         {TABS.map(({ id, label }) => {
@@ -521,6 +645,7 @@ export function PersonalSpacesScreen({
 
       {tab === 'entries' ? (
         <>
+      <CashflowCard month={cashflow} trend={trend} currency={spaceCurrency} />
       <Card testID="add-personal-entry-card">
         <Text style={[styles.sectionTitle, { color: colors.text }]}>
           {entryKind === 'income' ? 'Add Income' : 'Add Personal Expense'}
@@ -613,30 +738,6 @@ export function PersonalSpacesScreen({
           testID="personal-add-btn"
           onPress={() => void handleAddEntry()}
         />
-      </Card>
-
-      <Card testID="personal-recent-card">
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Recent activities</Text>
-        {recent.length === 0 ? (
-          <Text style={[type.bodyMd, { color: colors.textMuted }]}>Nothing yet in this profile.</Text>
-        ) : (
-          recent.map((item, idx) => (
-            <ListItem
-              key={item.id}
-              title={item.merchant}
-              subtitle={`${item.category} • ${item.monthKey}`}
-              testID={`personal-recent-item-${idx}`}
-              right={
-                <Amount
-                  amountMinor={item.amountMinor}
-                  currency={item.currency}
-                  direction={item.kind === 'income' ? 'owed' : 'neutral'}
-                  label=""
-                />
-              }
-            />
-          ))
-        )}
       </Card>
 
       <Card testID="personal-entries-card">
@@ -815,44 +916,19 @@ export function PersonalSpacesScreen({
         </>
       ) : null}
 
-      {tab === 'space' ? (
-      <Card>
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>New Private Space</Text>
-        <Input
-          label="Space Name"
-          value={newSpaceName}
-          onChangeText={setNewSpaceName}
-          placeholder="e.g. Side Business"
-          testID="personal-new-space-input"
-        />
-        <Input
-          label="Currency"
-          value={newSpaceCurrency}
-          onChangeText={setNewSpaceCurrency}
-          placeholder="CAD"
-          autoCapitalize="characters"
-          testID="personal-new-space-currency-input"
-        />
-        <View style={styles.chipRow}>
-          {(['standard', 'debt'] as const).map((k) => (
-            <Chip
-              key={k}
-              label={k === 'standard' ? 'Standard' : 'Debt Account'}
-              selected={newSpaceKind === k}
-              testID={`personal-new-space-kind-${k}`}
-              onPress={() => setNewSpaceKind(k)}
-            />
-          ))}
-        </View>
-        <Button
-          label="Create Space"
-          variant="secondary"
-          disabled={busy || !newSpaceName.trim()}
-          testID="personal-create-space-btn"
-          onPress={() => void handleCreateSpace()}
-        />
-      </Card>
+      {debt ? (
+        <SettleSheet visible={settleOpen} balance={debt} monthKey={monthKey} locale={data.locale} onClose={() => setSettleOpen(false)} onPay={handlePay} />
       ) : null}
+      <SpendingReportSheet
+        visible={reportOpen}
+        onClose={() => setReportOpen(false)}
+        monthKey={monthKey}
+        profileLabel={profileName}
+        currency={spaceCurrency}
+        report={report}
+        debt={debt}
+        colorFor={shareColor}
+      />
     </ScrollView>
   );
 }
@@ -878,6 +954,9 @@ const styles = StyleSheet.create({
     borderRadius: tokens.radius.pill,
     borderWidth: 1,
   },
+  monthLabel: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs },
+  monthMenu: { borderWidth: 1, borderRadius: tokens.radius.md, padding: tokens.spacing.xs, alignSelf: 'flex-end' },
+  monthOption: { paddingHorizontal: tokens.spacing.md, paddingVertical: tokens.spacing.sm, borderRadius: tokens.radius.sm },
   spaceRow: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs },
   segment: { flex: 1, flexDirection: 'row', padding: 4, gap: 4, borderRadius: tokens.radius.pill, borderWidth: 1 },
   kindSegment: { flex: 0, marginBottom: tokens.spacing.sm },
