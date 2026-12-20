@@ -58,3 +58,20 @@ No HTML or screenshot reference exists for these; they are built from `docs/desi
 | PER-011 | Recent Activities · profile | Done | `personal-recent-*`; month-scoped, newest first, first 10 shown, count chip, "Debt charge" and "Paid from" tags. |
 | PER-012 | Settle Debt Balance sheet (Amount, Paid from, Settle Full / Partial) | Done | `personal-debt-*`; paid-from (Cash, Debit, Interac e-Transfer, Other) is stored on the payment (`paid_from`). The amount field starts empty rather than prefilled. |
 | PER-013 | Bottom navigation | Not changed | Already the app's own bar. |
+
+## Settings screen (W3): rebuilt from `design/reference/divitap_settings.html`
+
+Most of the structure already existed (profile card, sections, theme previews). This pass adds the header Sign in shortcut, animated expand/collapse, and splits the screen into `components/settings/*`. Nothing was checked on a device.
+
+| ID | Mockup detail | Status |
+|---|---|---|
+| SET-001 | Header "Sign in" pill (first name once signed in) added as `settings-signin-btn`; opens the same auth screen as Sign In / Create | built |
+| SET-002 | Expand/collapse: sections animate with `LayoutAnimation` (skipped under reduced motion). The mockup's 0fr-to-1fr grid height transition and 180 degree chevron rotation are not reproduced; the chevron swaps up/down instead (no CSS grid in React Native) | partial |
+| SET-003 | Mockup is a light aqua glass look (blurred cards, gradient hero, fixed fonts in px). Cards, hero and pills use theme tokens (light and dark); backdrop blur and exact gradients and shadows are not reproduced | partial |
+| SET-004 | Plus Jakarta Sans font from Google Fonts: not loaded; app font tokens are used | not reproduced |
+| SET-005 | Channel list rows use the shared `Toggle` (system switch), not the mockup's custom 40x22 pill toggle | partial |
+| SET-006 | Status bar strip (clock, 5G, battery) and bottom dock in the mockup are device/app chrome; the real status bar and `BottomNav` are used | not applicable |
+| SET-007 | Mockup Sign-in and Create-account pages (mock localStorage login, terms, password eye) are not part of this task; the real Auth screen is unchanged | out of scope |
+| SET-008 | Hero "waiting to sync" chip is hidden at 0; the mockup always shows it. Online dot pulses only while capture is on | kept existing behaviour |
+| SET-009 | Account & Sync card is always open (as in the mockup); "DiviTap Premium" (W8) and "Report a bug" (W6) are additions not in the mockup and are kept | kept |
+| SET-010 | Mockup subtitles truncated with "..." are real ellipsis (`numberOfLines`), not fixed text | done |
