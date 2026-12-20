@@ -44,3 +44,22 @@ No HTML or screenshot reference exists for these; they are built from `docs/desi
 | PAY-003 | Home banner "captured payments limit reached" with Upgrade | none (no visual reference) | built; not checked on a device |
 | PAY-004 | Insights monthly-trend chart replaced by an Upgrade card on Free | none (no visual reference) | built; not checked on a device |
 | PAY-005 | AdSlot placeholder ("Ad space", dashed box) on the paywall for a Free manual-entry lockout | none (no visual reference) | built; no ad SDK |
+## W2 Personal (reference: design/reference/divitap_personal_v2.html)
+
+Rebuilt section by section from the v2 mockup. Nothing here has been run on a device or emulator; only lint, typecheck and unit tests ran. The existing app theme is used, so colours follow tokens rather than the mockup's hex values.
+
+| ID | Mockup element | Status | Notes |
+|----|----------------|--------|-------|
+| PER-001 | Header, month selector dropdown | Done | `personal-month-picker-btn` opens a 12-month menu (`personal-month-option-*`); prev/next arrows kept. Subtitle line added. |
+| PER-002 | Profile pills: All Profiles + profiles + add button | Done | `personal-space-chip-all`, `personal-space-chip-*`, `personal-quick-new-space-btn`. Default selection is the first profile, not All, so existing Maestro flows still find the add-entry form. |
+| PER-003 | Create Personal Profile card (name, purpose, Debt Account) | Done | Inline card as in the mockup, not a modal. Currency is the home currency (the mockup has no currency field). Replaces the New Space tab; `personal-new-space-input`, `personal-create-space-btn` kept. |
+| PER-004 | True Monthly Outflow hero (total, Total Spent, To Route / All Routed) | Done | `personal-outflow-*`. All Profiles adds routed, non-debt profiles in the home currency; unrouted items are excluded. The mockup's split bar shows full width for non-debt views, as here. |
+| PER-005 | Debt hero: Outstanding, Brought forward, Paid this month, New charges, Settle Balance (amount), feedback | Done | `personal-debt-*`. Brought forward carries across months. |
+| PER-006 | Capture Payment row: amount, auto-category button, merchant, "General (Auto)" / "Auto-detect ready", Capture Payment | Done | `personal-capture-*`. Saves to the routing inbox with no profile (`local_pending_payments`). Detection reuses the app's category list (`detectCategory`). The older detailed Add Personal Expense form stays under the Entries tab. |
+| PER-007 | Category picker sheet | Done | `personal-category-sheet`, `personal-category-pick-*`; reuses the Add Expense category list and orb. |
+| PER-008 | Where it went donut + legend + "Tap chart for detailed report" | Done | Existing donut card; tap opens the report. Debt view shows Paid vs Outstanding. Colours come from the theme's category tones, not the mockup's custom palette. |
+| PER-009 | Spending Report sheet (tiles, breakdown bars, top merchants; debt report) | Done | `personal-report-*`. The debt report shows the four tiles only; the mockup's charge and settlement lists are not reproduced. |
+| PER-010 | Captured Payments · Route to Profile inbox | Partly | Unrouted items with a profile picker and Confirm (`personal-route-*`); count chip. Only same-currency profiles are offered. Routed items are not listed or re-routable (history is append-only). The mockup picks a profile from a select that applies at once; here it needs Confirm. |
+| PER-011 | Recent Activities · profile | Done | `personal-recent-*`; month-scoped, newest first, first 10 shown, count chip, "Debt charge" and "Paid from" tags. |
+| PER-012 | Settle Debt Balance sheet (Amount, Paid from, Settle Full / Partial) | Done | `personal-debt-*`; paid-from (Cash, Debit, Interac e-Transfer, Other) is stored on the payment (`paid_from`). The amount field starts empty rather than prefilled. |
+| PER-013 | Bottom navigation | Not changed | Already the app's own bar. |

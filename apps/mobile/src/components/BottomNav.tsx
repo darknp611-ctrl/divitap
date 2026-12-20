@@ -88,7 +88,7 @@ export function BottomNav({ activeTab, locale, onSelectTab }: BottomNavProps) {
               style={styles.tab}
             >
               <Icon name={ICONS[tabItem.id]} size={21} color={fg} />
-              <Text style={[type.labelSm, { color: fg, opacity: selected ? 1 : 0.85 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+              <Text style={[type.labelSm, { color: fg, opacity: selected ? 1 : 0.85, width: '100%', textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                 {label}
               </Text>
             </Pressable>
@@ -103,7 +103,7 @@ const BAR_PAD = 6;
 const TAB_GAP = 4;
 
 const styles = StyleSheet.create({
-  dock: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 16 },
+  dock: { paddingHorizontal: 10, paddingTop: 4, paddingBottom: 16 },
   bar: {
     flexDirection: 'row',
     borderWidth: 1,

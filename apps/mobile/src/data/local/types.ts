@@ -1,3 +1,5 @@
+import type { SpaceKind } from '@divitap/core';
+
 
 
 export interface LocalBalanceLink {
@@ -49,6 +51,8 @@ export interface LocalPersonalSpace {
   readonly name: string;
   readonly currency: string;
   readonly createdAtMs: number;
+  /** Missing means standard. */
+  readonly kind?: SpaceKind;
 }
 
 export interface PersonalEntryRecord {
@@ -65,6 +69,18 @@ export interface PersonalEntryRecord {
   readonly isMonthClosing: boolean;
   readonly createdAtMs: number;
   readonly kind?: 'expense' | 'income';
+  readonly paidFrom?: string;
+}
+
+/** A payment captured by hand that has no profile yet. */
+export interface PendingPaymentRecord {
+  readonly id: string;
+  readonly amountMinor: number;
+  readonly currency: string;
+  readonly merchant: string;
+  readonly category: string;
+  readonly monthKey: string;
+  readonly createdAtMs: number;
 }
 
 export interface LocalConsentRecord {

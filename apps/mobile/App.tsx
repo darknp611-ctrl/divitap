@@ -51,6 +51,11 @@ import {
   createLocalFriend,
   createLocalGroup,
   createLocalPersonalSpace,
+  listRoutedCaptureIds,
+  listPendingPayments,
+  addPendingPayment,
+  routePendingPayment,
+  routeLocalCapture,
   createLocalRecurringRule,
   deleteAndAnonymizeLocalData,
   exportAllLocalData,
@@ -173,6 +178,8 @@ const INITIAL_SNAPSHOT: AppDataSnapshot = {
   merchantRules: [],
   balanceLinks: [],
   digestSettings: { enabled: false, hour: 20 },
+  routedCaptureIds: [],
+  pendingPayments: [],
 };
 
 function parseCaptureIdFromUrl(url: string | null | undefined): string | undefined {
@@ -239,6 +246,8 @@ function DiviTapAppShell() {
         supplementalCaptures,
         digestSettings,
         firstLaunchGuideDone,
+        routedCaptureIds,
+        pendingPayments,
       ] = await Promise.all([
         listLocalGroups(),
         listLocalGroupMembers(),
@@ -257,6 +266,8 @@ function DiviTapAppShell() {
         listLocalSupplementalCaptures(),
         getLocalDigestSettings(),
         getFirstLaunchGuideDone(),
+        listRoutedCaptureIds(),
+        listPendingPayments(),
       ]);
 
       const lastSync = await getAppSetting<LastSync>('last_sync');
@@ -337,6 +348,8 @@ function DiviTapAppShell() {
         merchantRules,
         balanceLinks,
         digestSettings,
+        routedCaptureIds,
+        pendingPayments,
       });
 
       if (!initialLaunchResolvedRef.current) {
@@ -1040,9 +1053,21 @@ function DiviTapAppShell() {
               await appendLocalPersonalEntry(entry);
               await refreshAll();
             }}
-            onCreateSpace={async (name, currency) => {
+            onCreateSpace={async (name, currency, kind) => {
               if (lockedOut('personalProfiles')) return;
-              await createLocalPersonalSpace(data.currentUserId, name, currency);
+              await createLocalPersonalSpace(data.currentUserId, name, currency, kind);
+              await refreshAll();
+            }}
+            onRouteCapture={async (captureId, spaceId, entry) => {
+              await routeLocalCapture(captureId, spaceId, entry);
+              await refreshAll();
+            }}
+            onCapturePayment={async (payment) => {
+              await addPendingPayment(payment);
+              await refreshAll();
+            }}
+            onRoutePending={async (pendingId, spaceId, entry) => {
+              await routePendingPayment(pendingId, spaceId, entry);
               await refreshAll();
             }}
             onUpdateReimbursement={async (entryId, status) => {

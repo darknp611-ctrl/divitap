@@ -1,0 +1,57 @@
+import type { PersonalEntryInput } from './personal';
+
+/** A captured payment waiting to be filed. `profileId` stays null until the user picks a profile. */
+export interface RoutableCapture {
+  readonly id: string;
+  readonly amountMinor: number;
+  readonly currency: string;
+  readonly merchant: string;
+  readonly createdAtMs: number;
+  readonly profileId: string | null;
+  /** Category chosen at capture time; when missing it is guessed from the merchant. */
+  readonly category?: string;
+}
+
+const KEYWORDS: ReadonlyArray<readonly [string, readonly string[]]> = [
+  ['Groceries', ['walmart', 'costco', 'kroger', 'aldi', 'safeway', 'loblaws', 'whole foods', 'trader joe', 'grocery', 'supermarket']],
+  ['Dining', ['mcdonald', 'starbucks', 'tim hortons', 'subway', 'pizza', 'cafe', 'coffee', 'restaurant', 'burger', 'kfc', 'chipotle']],
+  ['Transport', ['uber', 'lyft', 'shell', 'chevron', 'petro', 'gas station', 'transit', 'metro', 'parking', 'taxi']],
+  ['Utilities', ['hydro', 'electric', 'water bill', 'verizon', 'comcast', 'internet', 'telus', 'rogers', 'at&t']],
+  ['Rent', ['rent', 'landlord', 'mortgage']],
+  ['Subscriptions', ['netflix', 'spotify', 'disney', 'hulu', 'icloud', 'youtube', 'subscription']],
+  ['Health', ['pharmacy', 'cvs', 'walgreens', 'clinic', 'dental', 'shoppers drug']],
+  ['Shopping', ['amazon', 'target', 'ikea', 'best buy', 'h&m', 'zara', 'ebay']],
+  ['Entertainment', ['cinema', 'cineplex', 'steam', 'playstation', 'xbox', 'concert', 'ticketmaster']],
+];
+
+/** Picks one of the Personal screen's category labels from merchant text; General when nothing matches. */
+export function suggestCategory(merchantText: string): string {
+  const text = merchantText.toLowerCase();
+  for (const [category, words] of KEYWORDS) {
+    if (words.some((w) => text.includes(w))) return category;
+  }
+  return 'General';
+}
+
+/**
+ * Builds the personal entry for a confirmed route. Ids derive from the capture id, so confirming twice
+ * yields the same idempotency key and cannot double-count.
+ */
+export function routeCapture(capture: RoutableCapture, spaceId: string): PersonalEntryInput {
+  const d = new Date(capture.createdAtMs);
+  return {
+    id: `capture-${capture.id}`,
+    idempotencyKey: `capture-route-${capture.id}`,
+    spaceId,
+    amountMinor: capture.amountMinor,
+    currency: capture.currency.trim().toUpperCase(),
+    category: capture.category ?? suggestCategory(capture.merchant),
+    merchant: capture.merchant,
+    monthKey: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`,
+    isReimbursable: false,
+    reimbursementStatus: 'none',
+    isMonthClosing: false,
+    createdAtMs: capture.createdAtMs,
+    kind: 'expense',
+  };
+}

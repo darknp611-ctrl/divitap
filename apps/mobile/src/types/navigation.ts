@@ -15,6 +15,7 @@ import type {
   LocalGroup,
   LocalGroupMember,
   LocalPersonalSpace,
+  PendingPaymentRecord,
   PersonalEntryRecord,
 } from '../data/localDb';
 import type { AppLocale } from '../i18n';
@@ -98,4 +99,8 @@ export interface AppDataSnapshot {
   readonly merchantRules: readonly MerchantRule[];
   readonly balanceLinks: readonly LocalBalanceLink[];
   readonly digestSettings: DigestSettings;
+  /** Capture ids already filed into a profile (Personal "Where each payment goes"). */
+  readonly routedCaptureIds: readonly string[];
+  /** Hand-captured payments waiting for a profile (Personal "Captured Payments"). */
+  readonly pendingPayments: readonly PendingPaymentRecord[];
 }
