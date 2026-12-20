@@ -103,7 +103,7 @@ const BAR_PAD = 6;
 const TAB_GAP = 4;
 
 const styles = StyleSheet.create({
-  dock: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 16 },
+  dock: { paddingHorizontal: 10, paddingTop: 4, paddingBottom: 16 },
   bar: {
     flexDirection: 'row',
     borderWidth: 1,
