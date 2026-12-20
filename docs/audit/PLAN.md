@@ -15,14 +15,20 @@ merge/build a release APK — those are one-way/user-facing and wait for your go
   logcat. **Not yet visually confirmed on-device** — the phone locked with a PIN mid-pass, so
   the grouped layout hasn't actually been looked at on screen yet.
 
+## Fixed this pass (continued)
+- FIX-005: Personal subtitle truncated to literal ".." (Android/RN webfont + numberOfLines
+  quirk). Fixed by shortening the static copy so it never truncates, instead of patching the
+  glyph rendering. No testID/Maestro reference to the old string.
+
 ## Deferred (backlog, not done this pass — reason given)
-- FIX-003: Home FAB sits very close to Item-box content on a short screen. Deferred: same
-  reasoning as the earlier session's note — the FAB position was deliberately placed by the
-  user; revisiting it needs the user's input on where it should sit.
-- FIX-004: Add Expense form's 3 stacked cards (card-in-card). Deferred: cosmetic-only change to
-  a screen with 6 split modes and heavy Maestro coverage; same reasoning as FIX-002.
-- FIX-005: Personal subtitle ellipsis renders as ".." not "…". Deferred: likely a custom-font
-  glyph issue, needs a closer look at the font files before touching it.
+- FIX-003: Home FAB sits very close to Item-box content on a short screen. Still deferred: the
+  FAB position was deliberately placed by the user in an earlier session; I'm asking rather
+  than guessing where it should move.
+- FIX-004: Add Expense form's 3 stacked cards (card-in-card). Looked at this pass and still
+  deferred: unlike Settings' 4 near-identical rows, these 3 cards (Total Amount / Share With /
+  Split Mode) are each dense and functionally distinct, span 5 Maestro flows, and the audit's
+  "card-in-card" note reads more like a background-framing issue than a "too many cards" one —
+  merging them risks making the screen harder to scan without a clearer design direction first.
 - Supabase live: reviewed the 3 unapplied draft migrations (14 search_path hardening, 15
   personal_space kind, 16 entitlements table + RLS) — all small, additive, non-destructive,
   already have rollback notes, and are already tracked per-migration in
