@@ -29,3 +29,8 @@
 ### TODO-005 — Merge order for the workstream PRs
 
 Merge #24, #17, #18, #20, #19, #22, #21, #23 into `feat/autonomous-run`, one at a time. They conflict on shared docs, `packages/core/src/index.ts` and `App.tsx`; keep both sides (this was already done on the local `w-test` branch). Then merge `feat/autonomous-run` into `main` and decide on PR #16.
+### TODO-W7 — Legal drafts need lawyer review
+- **Workstream:** W7
+- **Why queued:** drafts in `docs/legal/` are templates, not legal advice. Existing `privacy-policy.md` and `terms.md` were kept; new fuller drafts are `privacy-policy-draft.md` and `terms-of-service.md`.
+- **Exact steps for user:** fill the placeholders (company, contact, governing law), then work through `docs/legal/lawyer-checklist.md` with counsel.
+- **Expected time:** 1 hour to fill, plus lawyer time
