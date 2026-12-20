@@ -33,3 +33,14 @@ Tablet: Galaxy Tab S10 Lite (SM-X400), debug build of the combined branch, anima
 
 - Personal and Settings render from the new mockups (w2w3/01, w2w3/02). Maestro: 11 flows pass (auth_link_expired, friends_remove, group1, group2, phase1 x3, phase2 x2, phase4, theme_smoke). Not run: capture_smoke on this build, sync1, sync2, smoke_settings, phase3_ios.
 - Two flows were changed for intended behaviour, not weakened: phase2_budgets_recurring scrolls DOWN to the tabs (the richer Personal page moved them below the fold); phase4_insights_modes_digest now asserts the locked trend card and its upgrade button, because the trend chart is a Premium feature (W8).
+## Premium and paywall (W8): no visual reference
+
+No HTML or screenshot reference exists for these; they are built from `docs/design/design-system.md` tokens and existing components (Card, Banner, Button, ListItem).
+
+| ID | Screen / element | Source | Status |
+|---|---|---|---|
+| PAY-001 | Paywall screen: Free vs Premium table built from `LIMITS`, feature rows, Upgrade, Restore purchases, Close | none (no visual reference) | built; not checked on a device |
+| PAY-002 | Settings "DiviTap Premium" card with View button | none (no visual reference) | built; not checked on a device |
+| PAY-003 | Home banner "captured payments limit reached" with Upgrade | none (no visual reference) | built; not checked on a device |
+| PAY-004 | Insights monthly-trend chart replaced by an Upgrade card on Free | none (no visual reference) | built; not checked on a device |
+| PAY-005 | AdSlot placeholder ("Ad space", dashed box) on the paywall for a Free manual-entry lockout | none (no visual reference) | built; no ad SDK |

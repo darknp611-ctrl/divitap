@@ -20,3 +20,5 @@ export * from './authLinks';
 export * from './pairwise';
 export * from './bugReport';
 export * from './shortcutGuide';
+export * from './entitlements';
+export * from './billing';
