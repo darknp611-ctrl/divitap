@@ -20,10 +20,12 @@ merge/build a release APK — those are one-way/user-facing and wait for your go
   quirk). Fixed by shortening the static copy so it never truncates, instead of patching the
   glyph rendering. No testID/Maestro reference to the old string.
 
+## Fixed this pass (continued)
+- FIX-003: Home FAB sat right against the Item-box empty-state text (`bottom: 10`). Asked the
+  user how far to move it; raised to `bottom: 26`, same horizontal spot. Not yet confirmed
+  on-device (phone locked).
+
 ## Deferred (backlog, not done this pass — reason given)
-- FIX-003: Home FAB sits very close to Item-box content on a short screen. Still deferred: the
-  FAB position was deliberately placed by the user in an earlier session; I'm asking rather
-  than guessing where it should move.
 - FIX-004: Add Expense form's 3 stacked cards (card-in-card). Looked at this pass and still
   deferred: unlike Settings' 4 near-identical rows, these 3 cards (Total Amount / Share With /
   Split Mode) are each dense and functionally distinct, span 5 Maestro flows, and the audit's
