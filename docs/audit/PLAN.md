@@ -47,7 +47,12 @@ merge/build a release APK — those are one-way/user-facing and wait for your go
 
 ## This pass's checklist
 - [x] Phase 0 audit screenshots + crash hunt (`docs/audit/UI-AUDIT.md`)
-- [x] FIX-001 grammar fix
-- [ ] lint, typecheck, unit tests
-- [ ] debug APK built, installed, launched, verified on this device
-- [ ] report back with the full list above, ask before Supabase/Sentry go-live and before merge
+- [x] FIX-001 through FIX-003 and FIX-005 fixed; FIX-004 deferred (reason above)
+- [x] lint, typecheck, 215 unit tests, docs:check, CodeQL — all pass on PR #27
+- [x] debug APK built locally, installed, launched, no crash in logcat
+- [ ] visual on-device confirmation of FIX-002/003/005 — not done. The phone locked with a
+  PIN partway through, and the tablet's screen timeout is too short to swipe past its (non-PIN)
+  lock screen before it re-sleeps. Every "after" screenshot attempt came back solid black.
+- [x] report back with the full list above, ask before Supabase/Sentry go-live and before merge
+
+PR #27 is green (4/4 checks) and `MERGEABLE`/`CLEAN`. Not merged — waiting on your go-ahead.
