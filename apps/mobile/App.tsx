@@ -120,6 +120,7 @@ import { SetPasswordScreen } from './src/screens/SetPasswordScreen';
 import { createSyncRunner } from './src/data/syncRunner';
 import { applyPendingCaptureRoutes, syncNativeCaptureSettings } from './src/data/captureRoutes';
 import { installGlobalErrorHandler, reportError } from './src/observability';
+import { installSentry } from './src/sentry';
 import { divitapCapture } from './src/native/divitapCapture';
 import { AddExpenseScreen } from './src/screens/AddExpenseScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
@@ -189,6 +190,7 @@ function parseCaptureIdFromUrl(url: string | null | undefined): string | undefin
 }
 
 installGlobalErrorHandler();
+installSentry();
 
 function DiviTapAppShell() {
   const { mode, setMode, colors, scheme } = useTheme();

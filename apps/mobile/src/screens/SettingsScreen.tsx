@@ -142,91 +142,103 @@ export function SettingsScreen({
         onNavigate={onNavigate}
       />
 
-      <SettingsSection
-        testID="settings-digest-card"
-        title={t(data.locale, 'digestModeTitle')}
-        subtitle="Quiet captures & watch quick actions"
-        icon={Watch}
-        tone="amber"
-        badge={data.digestSettings.enabled ? 'Digest' : 'Instant'}
-        {...sectionProps('digest')}
-      >
-        <Toggle
-          label={t(data.locale, 'digestModeToggle')}
-          description={t(data.locale, 'wearTagHint')}
-          value={data.digestSettings.enabled}
-          testID="settings-digest-toggle"
-          onValueChange={(next) => void onToggleDigestMode(next)}
-        />
-        <Text style={[styles.body, { color: colors.textMuted }]} testID="settings-digest-status">
-          {data.digestSettings.enabled
-            ? `Daily Digest ON (${String(data.digestSettings.hour).padStart(2, '0')}:00 local batch)`
-            : 'Immediate capture prompts + Wear OS quick actions active'}
-        </Text>
-      </SettingsSection>
+      <Card testID="settings-grouped-card">
+        <SettingsSection
+          bare
+          testID="settings-digest-card"
+          title={t(data.locale, 'digestModeTitle')}
+          subtitle="Quiet captures & watch quick actions"
+          icon={Watch}
+          tone="amber"
+          badge={data.digestSettings.enabled ? 'Digest' : 'Instant'}
+          {...sectionProps('digest')}
+        >
+          <Toggle
+            label={t(data.locale, 'digestModeToggle')}
+            description={t(data.locale, 'wearTagHint')}
+            value={data.digestSettings.enabled}
+            testID="settings-digest-toggle"
+            onValueChange={(next) => void onToggleDigestMode(next)}
+          />
+          <Text style={[styles.body, { color: colors.textMuted }]} testID="settings-digest-status">
+            {data.digestSettings.enabled
+              ? `Daily Digest ON (${String(data.digestSettings.hour).padStart(2, '0')}:00 local batch)`
+              : 'Immediate capture prompts + Wear OS quick actions active'}
+          </Text>
+        </SettingsSection>
 
-      <SettingsSection
-        testID="settings-theme-card"
-        title="Appearance"
-        subtitle="Theme mode & UI playground"
-        icon={Palette}
-        badge={mode}
-        {...sectionProps('theme')}
-      >
-        <ThemePicker mode={mode} onChange={setMode} />
-        {canOpenPlayground ? (
-          <View style={styles.btnStack}>
-            <Button
-              label="Open Design Playground"
-              variant="secondary"
-              testID="settings-playground-btn"
-              onPress={() => onNavigate({ name: 'playground' })}
-            />
+        <View style={[styles.divider, { borderColor: colors.border }]} />
+
+        <SettingsSection
+          bare
+          testID="settings-theme-card"
+          title="Appearance"
+          subtitle="Theme mode & UI playground"
+          icon={Palette}
+          badge={mode}
+          {...sectionProps('theme')}
+        >
+          <ThemePicker mode={mode} onChange={setMode} />
+          {canOpenPlayground ? (
+            <View style={styles.btnStack}>
+              <Button
+                label="Open Design Playground"
+                variant="secondary"
+                testID="settings-playground-btn"
+                onPress={() => onNavigate({ name: 'playground' })}
+              />
+            </View>
+          ) : null}
+        </SettingsSection>
+
+        <View style={[styles.divider, { borderColor: colors.border }]} />
+
+        <SettingsSection
+          bare
+          testID="settings-currency-card"
+          title={t(data.locale, 'homeCurrencyTitle')}
+          subtitle={t(data.locale, 'homeCurrencyHint')}
+          icon={CircleDollarSign}
+          badge={data.homeCurrency}
+          {...sectionProps('currency')}
+        >
+          <View style={styles.chipRow}>
+            {SUPPORTED_CURRENCIES.map((cur) => (
+              <Chip
+                key={cur}
+                label={cur}
+                selected={data.homeCurrency === cur}
+                testID={`settings-currency-${cur}`}
+                onPress={() => void onChangeHomeCurrency(cur)}
+              />
+            ))}
           </View>
-        ) : null}
-      </SettingsSection>
+        </SettingsSection>
 
-      <SettingsSection
-        testID="settings-currency-card"
-        title={t(data.locale, 'homeCurrencyTitle')}
-        subtitle={t(data.locale, 'homeCurrencyHint')}
-        icon={CircleDollarSign}
-        badge={data.homeCurrency}
-        {...sectionProps('currency')}
-      >
-        <View style={styles.chipRow}>
-          {SUPPORTED_CURRENCIES.map((cur) => (
-            <Chip
-              key={cur}
-              label={cur}
-              selected={data.homeCurrency === cur}
-              testID={`settings-currency-${cur}`}
-              onPress={() => void onChangeHomeCurrency(cur)}
-            />
-          ))}
-        </View>
-      </SettingsSection>
+        <View style={[styles.divider, { borderColor: colors.border }]} />
 
-      <SettingsSection
-        testID="settings-language-card"
-        title={t(data.locale, 'languageTitle')}
-        subtitle="Interface display language"
-        icon={Globe}
-        badge={LOCALES.find((l) => l.code === data.locale)?.label}
-        {...sectionProps('language')}
-      >
-        <View style={styles.chipRow}>
-          {LOCALES.map((l) => (
-            <Chip
-              key={l.code}
-              label={l.label}
-              selected={data.locale === l.code}
-              testID={`settings-lang-${l.code}`}
-              onPress={() => void onChangeLocale(l.code)}
-            />
-          ))}
-        </View>
-      </SettingsSection>
+        <SettingsSection
+          bare
+          testID="settings-language-card"
+          title={t(data.locale, 'languageTitle')}
+          subtitle="Interface display language"
+          icon={Globe}
+          badge={LOCALES.find((l) => l.code === data.locale)?.label}
+          {...sectionProps('language')}
+        >
+          <View style={styles.chipRow}>
+            {LOCALES.map((l) => (
+              <Chip
+                key={l.code}
+                label={l.label}
+                selected={data.locale === l.code}
+                testID={`settings-lang-${l.code}`}
+                onPress={() => void onChangeLocale(l.code)}
+              />
+            ))}
+          </View>
+        </SettingsSection>
+      </Card>
 
       <PrivacySection
         data={data}
@@ -258,5 +270,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: tokens.spacing.sm,
+  },
+  divider: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginVertical: tokens.spacing.xs,
   },
 });

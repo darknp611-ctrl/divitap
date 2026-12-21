@@ -14,6 +14,12 @@ export interface SettingsSectionProps {
   onToggle?: () => void;
   testID: string;
   children: React.ReactNode;
+  /**
+   * Render as a plain row instead of its own translucent card — used to group several
+   * low-stakes sections inside one shared `Card` with dividers, instead of stacking a
+   * separate card per row (de-bulk pass, docs/audit/PLAN.md FIX-002).
+   */
+  bare?: boolean;
 }
 
 /** One settings group: coloured icon tile, title, summary and a chevron that opens its content. */
@@ -27,6 +33,7 @@ export function SettingsSection({
   onToggle,
   testID,
   children,
+  bare = false,
 }: SettingsSectionProps) {
   const { colors } = useTheme();
   const tile =
@@ -61,23 +68,35 @@ export function SettingsSection({
     </View>
   );
 
+  const pressableHeader = onToggle ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      accessibilityLabel={title}
+      onPress={onToggle}
+      testID={`${testID}-header`}
+      style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
+    >
+      {header}
+    </Pressable>
+  ) : (
+    header
+  );
+  const body = open ? <View style={styles.body}>{children}</View> : null;
+
+  if (bare) {
+    return (
+      <View testID={testID} style={styles.bareRow}>
+        {pressableHeader}
+        {body}
+      </View>
+    );
+  }
+
   return (
     <Card testID={testID} style={styles.card}>
-      {onToggle ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded: open }}
-          accessibilityLabel={title}
-          onPress={onToggle}
-          testID={`${testID}-header`}
-          style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
-        >
-          {header}
-        </Pressable>
-      ) : (
-        header
-      )}
-      {open ? <View style={styles.body}>{children}</View> : null}
+      {pressableHeader}
+      {body}
     </Card>
   );
 }
@@ -125,5 +144,8 @@ const styles = StyleSheet.create({
   body: {
     marginTop: tokens.spacing.md - 2,
     gap: tokens.spacing.sm,
+  },
+  bareRow: {
+    paddingVertical: tokens.spacing.sm,
   },
 });
