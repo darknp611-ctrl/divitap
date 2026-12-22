@@ -1,6 +1,7 @@
 /** Pure helpers for the in-app "Report a bug" packet. No financial data may leave through it. */
 
-const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
+// Bounded so a long run of '+' or '.' cannot make the match quadratic (CodeQL js/polynomial-redos).
+const EMAIL = /[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}/g;
 const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
 const MONEY = /[$€£¥₹]\s?\d[\d.,]*|\d[\d.,]*\s?(?:USD|EUR|GBP|CAD|INR|JPY)\b/gi;
 const NUMBER = /\d[\d.,\s]*\d|\d/g;

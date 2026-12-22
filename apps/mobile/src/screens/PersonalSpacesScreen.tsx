@@ -427,7 +427,7 @@ export function PersonalSpacesScreen({
       <View style={styles.headRow}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[type.headlineLg, { color: colors.text }]}>{t(data.locale, 'navPersonal')}</Text>
-          <Text style={[type.bodySm, { color: colors.textMuted }]} numberOfLines={1}>Personal + Group Share Control Center</Text>
+          <Text style={[type.bodySm, { color: colors.textMuted }]} numberOfLines={1}>Spending & shared costs</Text>
         </View>
         <View
           style={[styles.monthPill, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}
