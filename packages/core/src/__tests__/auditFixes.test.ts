@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatRateMicros,
+  parseExpenseCsv,
+  parseRateToMicros,
   classifySyncError,
   computeConvertedNetBalances,
   computeNetBalances,
@@ -186,5 +189,20 @@ describe('small rules', () => {
   it('sharing keeps the learned category (L-09)', () => {
     const [learned] = upsertMerchantRule([], { id: '1', merchant: 'Cafe', category: 'Food', defaultDecision: 'PERSONAL', nowMs: 1 });
     expect(upsertMerchantRule([learned], { id: '2', merchant: 'Cafe', defaultDecision: 'SHARED', nowMs: 2 })[0].category).toBe('Food');
+  });
+});
+
+describe('CSV dates and typed rates', () => {
+  it('skips a row with an unreadable date instead of dating it today', () => {
+    const res = parseExpenseCsv('Date,Description,Cost,Currency,A,B\n25/13/2026,Lunch,10.00,USD,5.00,-5.00\n2026-12-01,Tea,4.00,USD,2.00,-2.00');
+    expect(res.expenses.map((e) => e.description)).toEqual(['Tea']);
+    expect(res.warnings[0]).toContain('unreadable date');
+  });
+
+  it('reads a typed rate exactly and writes it back the same', () => {
+    expect(['1.1', '1,085', '0.0067', '150'].map(parseRateToMicros)).toEqual([1_100_000, 1_085_000, 6_700, 150_000_000]);
+    expect(['', '0', '1.2.3', '-1', '1.1234567', 'abc'].map(parseRateToMicros)).toEqual([null, null, null, null, null, null]);
+    expect(formatRateMicros(1_085_000)).toBe('1.085');
+    expect(formatRateMicros(150_000_000)).toBe('150');
   });
 });

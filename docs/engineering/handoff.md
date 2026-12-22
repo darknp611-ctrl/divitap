@@ -16,7 +16,7 @@
 - Next: Step 4 (Play Store, languages), then Step 3 (screens) after the colour decision.
 - Step 4 (release) partly done: CI no longer publishes debug APKs; release signing fixed (the signingConfig line produced unsigned builds); release builds without an upload key now fail unless `-PallowDebugSignedRelease=true`; R8 keep rules for the capture module and ML Kit (receipt scan broke only in release builds). Release APK smoke-tested on the phone and emulator (launch, images, icons). Release plan draft `.dev/docs/release-plan.md` reviewed; its findings are not yet folded in.
 - Paused: Home redesign on branch `phase/3-home-redesign-wip` (commit 8129111), not merged.
-- Local testing setup: `apps/mobile/.env` (gitignored) points to local Supabase `http://127.0.0.1:54321`; on the phone run `adb reverse tcp:54321 tcp:54321`. Debug builds embed the JS bundle, so no Metro is needed. Build one ABI for the phone with `-PreactNativeArchitectures=arm64-v8a` (four ABIs ran out of memory with the emulator open).
+- Local testing setup: `apps/mobile/.env` (gitignored) points to the **hosted** project (checked 2026-12-22), so a debug build writes test data there; put the local address `http://127.0.0.1:54321` in `apps/mobile/.env.local`, which wins over `.env`; on the phone run `adb reverse tcp:54321 tcp:54321`. Debug builds embed the JS bundle, so no Metro is needed. Build one ABI for the phone with `-PreactNativeArchitectures=arm64-v8a` (four ABIs ran out of memory with the emulator open).
 - Small polish noted for Step 3: signed in, group debts say "Sam pays <account name>" while the member list says "You".
 
 ## Earlier state (2026-12-11)

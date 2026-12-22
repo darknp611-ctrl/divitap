@@ -9,7 +9,15 @@ const dsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
 
 export function installSentry(): void {
   if (!dsn) return;
-  Sentry.init({ dsn, sendDefaultPii: false, enableAutoSessionTracking: false });
+  Sentry.init({
+    dsn,
+    sendDefaultPii: false,
+    enableAutoSessionTracking: false,
+    // The defaults add their own crash handlers and breadcrumbs, which would send unredacted text.
+    enableNative: false,
+    defaultIntegrations: false,
+    beforeBreadcrumb: () => null,
+  });
   setErrorSink((report) => {
     const err = new Error(report.message);
     err.name = report.name;

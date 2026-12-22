@@ -112,12 +112,12 @@ export function FriendsScreen({
     const ledger = ledgerFor(friend);
     const net = ledger.netMinor;
     // Settle Up records a direct payment; group debts are settled inside their group.
-    const direct = ledger.items.filter((i) => i.groupId === null).reduce((acc, i) => acc + i.deltaMinor, 0);
+    const direct = ledger.items.filter((i) => i.groupId === null).reduce((acc, i) => acc + (i.deltaMinor ?? 0), 0);
     const inGroups = net - direct;
     const sharedGroups = new Set(ledger.items.map((i) => i.groupId).filter((g): g is string => g !== null));
 
     const handleRemove = () => {
-      if (net !== 0) {
+      if (net !== 0 || ledger.unconverted.length > 0) {
         Alert.alert('Settle up first', `You and ${friend.displayName} still have a balance. Settle it before removing them.`);
         return;
       }
@@ -248,17 +248,25 @@ export function FriendsScreen({
               <Text style={[styles.subtle, { color: colors.textMuted }]}>
                 Direct bills, shared groups and settlements in {data.homeCurrency}
               </Text>
+              {ledger.unconverted.length > 0 ? (
+                <Text style={[styles.subtle, { color: colors.warning }]} testID="friend-not-converted">
+                  {t(data.locale, 'balanceNotConverted').replace('{currencies}', ledger.unconverted.join(', '))}
+                </Text>
+              ) : null}
               {ledger.items.length === 0 ? (
                 <Text style={[styles.empty, { color: colors.textMuted }]}>No expenses with {friend.displayName} yet.</Text>
               ) : (
                 ledger.items.map((item, idx) => {
                   const date = new Date(item.createdAtMs).toLocaleDateString(data.locale, { month: 'short', day: 'numeric' });
+                  const delta = item.deltaMinor ?? 0;
                   const who =
-                    item.deltaMinor > 0
-                      ? `${friend.displayName} owes you ${formatMinorPlain(item.deltaMinor, data.homeCurrency)}`
-                      : item.deltaMinor < 0
-                        ? `You owe ${formatMinorPlain(-item.deltaMinor, data.homeCurrency)}`
-                        : 'Even';
+                    item.deltaMinor === null
+                      ? t(data.locale, 'balanceNotConverted').replace('{currencies}', item.currency)
+                      : delta > 0
+                        ? `${friend.displayName} owes you ${formatMinorPlain(delta, data.homeCurrency)}`
+                        : delta < 0
+                          ? `You owe ${formatMinorPlain(-delta, data.homeCurrency)}`
+                          : 'Even';
                   const shares =
                     item.kind === 'SETTLEMENT'
                       ? 'Settlement'
@@ -273,7 +281,7 @@ export function FriendsScreen({
                         <Amount
                           amountMinor={item.amountMinor}
                           currency={item.currency}
-                          direction={item.deltaMinor > 0 ? 'owed' : item.deltaMinor < 0 ? 'owe' : 'neutral'}
+                          direction={delta > 0 ? 'owed' : delta < 0 ? 'owe' : 'neutral'}
                         />
                       }
                       onPress={item.kind === 'EXPENSE' ? () => onNavigate({ name: 'expenseDetail', rootEntryId: item.rootId }) : undefined}

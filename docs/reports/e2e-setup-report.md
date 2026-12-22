@@ -5,12 +5,12 @@
 
 ## Installed / Verified Versions
 - **Java (`JAVA_HOME`):** Eclipse Temurin JDK `17.0.21.1+2` (`C:\Program Files\Eclipse Adoptium\jdk-17.0.21.10002-hotspot`)
-- **Android SDK (`ANDROID_HOME`):** `C:\Users\dppar\AppData\Local\Android\Sdk`
+- **Android SDK (`ANDROID_HOME`):** `C:\Users\[redacted]\AppData\Local\Android\Sdk`
   - `adb`: `1.0.41` (`37.0.3-16887417`)
   - `emulator`: `37.3.10.0` (`build_id 16970787`)
   - `cmdline-tools;latest`: `24.0.0`
-- **Maestro CLI:** `2.13.0` (`C:\Users\dppar\AppData\Local\Programs\maestro-cli\maestro\bin\maestro.bat`, native Windows — no WSL)
-- **Maestro Studio:** Already installed at `C:\Users\dppar\AppData\Local\Programs\Maestro Studio\Maestro Studio.exe`
+- **Maestro CLI:** `2.13.0` (`C:\Users\[redacted]\AppData\Local\Programs\maestro-cli\maestro\bin\maestro.bat`, native Windows — no WSL)
+- **Maestro Studio:** Already installed at `C:\Users\[redacted]\AppData\Local\Programs\Maestro Studio\Maestro Studio.exe`
 
 ## Android API Level & AVD Configuration
 - **Chosen API Level:** **Android 14 (API 34)** — `system-images;android-34;google_apis;x86_64`
@@ -30,5 +30,5 @@
 - **Notification Injection (`adb -e shell "cmd notification post -t 'Test' divitap_test 'Hello from adb'"`):** **Works** — verified active in `adb -e shell cmd notification list` (`0|com.android.shell|2020|divitap_test|2000`), `dumpsys notification --noredact`, and visually via `screencap`.
 
 ## What You Still Need to Do
-- Nothing required for E2E setup. To open the emulator window visibly on your desktop whenever you want to watch tests run or use **Maestro Studio**, run `.\scripts\start-emulator.ps1` from a normal PowerShell terminal in `C:\Users\dppar\Downloads\Project DiviTap`.
+- Nothing required for E2E setup. To open the emulator window visibly on your desktop whenever you want to watch tests run or use **Maestro Studio**, run `.\scripts\start-emulator.ps1` from a normal PowerShell terminal in `C:\Users\[redacted]\Downloads\Project DiviTap`.
 - When you are ready to save RAM between test runs, close the emulator window or run `adb -e emu kill`, and run `npx supabase stop` if local Supabase is not needed.

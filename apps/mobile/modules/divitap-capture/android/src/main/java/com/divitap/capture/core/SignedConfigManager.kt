@@ -43,7 +43,7 @@ object SignedConfigManager {
     val sig = Ed25519Verifier.hexToBytes(signatureHex) ?: return "invalid_signature_encoding"
     if (sig.size != 64) return "invalid_signature_encoding"
 
-    if (version < currentVersion) return "rollback_version"
+    if (version <= currentVersion) return "rollback_version"
     if (expiresAtMs <= nowMs) return "expired"
 
     val ok = Ed25519Verifier.verify(pubKey, canonicalJson.toByteArray(Charsets.UTF_8), sig)

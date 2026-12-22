@@ -8,12 +8,53 @@ import com.divitap.capture.core.NotificationParser
 import com.divitap.capture.core.ParseResult
 import com.divitap.capture.core.RoutingTarget
 import com.divitap.capture.core.SignedConfigManager
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class NotificationParserTest {
+
+  /** The same samples the TypeScript parser is tested with, so the two cannot drift apart. */
+  @Test
+  fun matchesEverySharedNotificationSample() {
+    val path = "tests/fixtures/notifications/corpus.json"
+    val file = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, path) }.first { it.exists() }
+    val fixtures = JSONObject(file.readText()).getJSONArray("fixtures")
+    val problems = mutableListOf<String>()
+    for (i in 0 until fixtures.length()) {
+      val f = fixtures.getJSONObject(i)
+      val want = f.getJSONObject("expected")
+      val res = NotificationParser.parse(
+        packageName = f.getString("packageName"),
+        title = f.getString("title"),
+        text = f.getString("text"),
+        timestampMs = f.getLong("timestampMs"),
+        allowlist = NotificationParser.DEFAULT_WALLET_ALLOWLIST + NotificationParser.TEST_SHELL_PACKAGE
+      )
+      val got = when (res) {
+        is ParseResult.Ignored -> if (want.getBoolean("shouldCapture")) "ignored: ${res.reason}" else res.reason
+        is ParseResult.Captured -> with(res.capture) { "$amountMinor $currency $merchant $cardLast4 $status" }
+      }
+      val expected = if (want.getBoolean("shouldCapture")) {
+        listOf(want.getLong("amountMinor"), want.getString("currency"), want.getString("merchant"), if (want.isNull("cardLast4")) null else want.getString("cardLast4"), want.getString("status")).joinToString(" ")
+      } else {
+        want.getString("reason")
+      }
+      if (got != expected) problems.add("${f.getString("id")}: expected [$expected], got [$got]")
+    }
+    assertTrue(fixtures.length() >= 24)
+    assertEquals("", problems.joinToString("\n"))
+  }
+
+  @Test
+  fun receiptWithPlainDollarSignUsesTheHomeCurrency() {
+    val res = NotificationParser.parseReceiptTotalOnly("CORNER SHOP\nTOTAL $1,234.50", 1_000L, fallbackCurrency = "CAD")
+    val c = (res as ParseResult.Captured).capture
+    assertEquals("CAD 123450", "${c.currency} ${c.amountMinor}")
+  }
 
   @Test
   fun parsesThousandsSeparatorInsteadOfTruncating() {

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   Briefcase,
@@ -18,6 +18,8 @@ import {
   computeNextDueMs,
   convertAmountMinor,
   DEFAULT_EXCHANGE_RATE_MICROS,
+  formatRateMicros,
+  parseRateToMicros,
   splitAdjustment,
   splitEqual,
   splitExact,
@@ -108,9 +110,15 @@ export function AddExpenseScreen({
   const [currency, setCurrency] = useState(
     editTarget?.currency ?? prefillCurrency ?? data.homeCurrency
   );
-  const [exchangeRateMicrosText, setExchangeRateMicrosText] = useState(
-    String(editTarget?.exchangeRateMicros ?? DEFAULT_EXCHANGE_RATE_MICROS)
+  // Empty until a rate is typed or fetched: a silent 1:1 would record the wrong debt.
+  const [rateText, setRateText] = useState(
+    editTarget && editTarget.exchangeRateMicros !== DEFAULT_EXCHANGE_RATE_MICROS
+      ? formatRateMicros(editTarget.exchangeRateMicros)
+      : ''
   );
+  // An edit keeps the currency its rate was recorded against, which may be another member's home currency.
+  const rateTarget =
+    editTarget?.baseCurrency && currency === editTarget.currency ? editTarget.baseCurrency : data.homeCurrency;
   const [recurrence, setRecurrence] = useState<'one_time' | RecurrenceFrequency>('one_time');
   const [description, setDescription] = useState(
     editTarget?.description ?? prefillDescription ?? ''
@@ -127,8 +135,9 @@ export function AddExpenseScreen({
     if (initialShareScope === 'friend') return data.friends[0]?.id ?? null;
     return null;
   });
+  // The original percents or items are not stored, so an uneven split opens as exact amounts.
   const [splitType, setSplitType] = useState<SplitType>(
-    editTarget?.splitType ?? 'equal'
+    !editTarget?.splitType || editTarget.splitType === 'equal' ? 'equal' : 'exact'
   );
   const [quickFriendName, setQuickFriendName] = useState('');
   const [showCurrencies, setShowCurrencies] = useState(false);
@@ -162,12 +171,23 @@ export function AddExpenseScreen({
         }
       }
     }
+    // Someone who left since then still has a share of the expense being edited.
+    for (const p of [...(editTarget?.splits ?? []), ...(editTarget?.payers ?? [])]) {
+      const pid = p.participantId;
+      if (editTarget?.groupId !== selectedGroupId || list.some((x) => x.id === pid)) continue;
+      const former = data.formerMembers.find((m) => (m.userId ?? m.id) === pid || m.id === pid);
+      list.push({ id: pid, label: former?.displayName ?? t(data.locale, 'unknownMember') });
+    }
     return list;
   }, [
+    data.authEmail,
     data.currentUserId,
     data.currentUserName,
+    data.formerMembers,
     data.friends,
     data.groupMembers,
+    data.locale,
+    editTarget,
     selectedFriendId,
     selectedGroupId,
   ]);
@@ -191,7 +211,11 @@ export function AddExpenseScreen({
   );
 
   // Per-participant split inputs
-  const [exactTexts, setExactTexts] = useState<Record<string, string>>({});
+  const [exactTexts, setExactTexts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      (editTarget?.splits ?? []).map((s) => [s.participantId, formatMinorPlain(s.shareMinor, editTarget?.currency ?? currency)])
+    )
+  );
   const [percentTexts, setPercentTexts] = useState<Record<string, string>>({});
   const [shareTexts, setShareTexts] = useState<Record<string, string>>({});
   const [adjustTexts, setAdjustTexts] = useState<Record<string, string>>({});
@@ -228,12 +252,25 @@ export function AddExpenseScreen({
       }
     }
     setSelectedParticipantIds(nextIds);
+    if (!nextIds.includes(payerId)) setPayerId(data.currentUserId);
+  };
+
+  // The rate and item amounts were entered for the old currency.
+  const handleSelectCurrency = (next: string) => {
+    setShowCurrencies(false);
+    if (next === currency) return;
+    currencyRef.current = next;
+    setCurrency(next);
+    setRateText('');
+    setRateNote(null);
+    setItemLines([]);
   };
 
   const handleSelectFriend = (fid: string | null) => {
     setSelectedFriendId(fid);
     if (fid) setSelectedGroupId(null);
     setSelectedParticipantIds(fid ? [data.currentUserId, fid] : [data.currentUserId]);
+    if (payerId !== fid) setPayerId(data.currentUserId);
   };
 
   const handleAddItemLine = () => {
@@ -320,6 +357,8 @@ export function AddExpenseScreen({
   }, [
     adjustTexts,
     amountText,
+    currency,
+    data.locale,
     effectiveSelectedIds,
     exactTexts,
     extraTaxText,
@@ -345,38 +384,36 @@ export function AddExpenseScreen({
 
   const [rateBusy, setRateBusy] = useState(false);
   const [rateNote, setRateNote] = useState<string | null>(null);
+  const currencyRef = useRef(currency);
   const handleFetchRate = async () => {
     setRateBusy(true);
     setRateNote(null);
-    const micros = await fetchRateMicros(currency, data.homeCurrency);
+    const micros = await fetchRateMicros(currency, rateTarget);
     setRateBusy(false);
+    if (currencyRef.current !== currency) return; // the answer is for a currency no longer selected
     if (micros === null) {
       setRateNote('Could not get a rate. Check your connection or type one in.');
       return;
     }
-    setExchangeRateMicrosText(String(micros));
-    setRateNote(`Today's reference rate: 1 ${currency} = ${(micros / 1_000_000).toFixed(4)} ${data.homeCurrency}`);
+    setRateText(formatRateMicros(micros));
+    setRateNote(`Today's reference rate: 1 ${currency} = ${formatRateMicros(micros)} ${rateTarget}`);
   };
 
-  const parsedRateMicros = useMemo(() => {
-    if (currency === data.homeCurrency) return DEFAULT_EXCHANGE_RATE_MICROS;
-    const cleaned = exchangeRateMicrosText.trim();
-    if (!/^\d+$/.test(cleaned)) return null;
-    const val = Number.parseInt(cleaned, 10);
-    return Number.isSafeInteger(val) && val > 0 ? val : null;
-  }, [currency, data.homeCurrency, exchangeRateMicrosText]);
+  const parsedRateMicros = currency === rateTarget ? DEFAULT_EXCHANGE_RATE_MICROS : parseRateToMicros(rateText);
 
   const convertedHomePreviewMinor = useMemo(() => {
     const parsedTotal = parseMajorToMinor(amountText, currency, data.locale);
     if (parsedTotal === null || parsedTotal <= 0 || parsedRateMicros === null) return null;
-    return convertAmountMinor(parsedTotal, parsedRateMicros);
-  }, [amountText, parsedRateMicros]);
+    return convertAmountMinor(parsedTotal, parsedRateMicros, currency, rateTarget);
+  }, [amountText, currency, data.locale, parsedRateMicros, rateTarget]);
 
   const merchantSuggestion = useMemo(
     () => suggestForMerchant(description, data.merchantRules),
     [data.merchantRules, description]
   );
 
+  // Set once the expense is stored, so trying again after a later step failed cannot add it twice.
+  const savedRef = useRef(false);
   const handleSave = async () => {
     const totalMinor = parseMajorToMinor(amountText, currency, data.locale);
     if (totalMinor === null || totalMinor <= 0) {
@@ -388,12 +425,23 @@ export function AddExpenseScreen({
       return;
     }
     if (parsedRateMicros === null) {
-      setErrorMsg('Enter a positive integer exchange rate in micros (e.g. 1100000).');
+      setErrorMsg(`Enter the exchange rate: how much 1 ${currency} is in ${rateTarget} (e.g. 1.10).`);
       return;
     }
     if (splitComputation.error || splitComputation.shares.length === 0) {
       setErrorMsg(splitComputation.error ?? 'Check split allocations.');
       return;
+    }
+    // The server only accepts people who are still in the group, so say it here instead of failing the upload later.
+    if (selectedGroupId) {
+      const active = new Set(data.groupMembers.filter((m) => m.groupId === selectedGroupId).flatMap((m) => [m.id, m.userId]));
+      active.add(data.currentUserId);
+      const left = [payerId, ...splitComputation.shares.map((s) => s.participantId)].find((pid) => !active.has(pid));
+      if (left) {
+        const name = availableParticipants.find((p) => p.id === left)?.label ?? t(data.locale, 'unknownMember');
+        setErrorMsg(`${name} has left this group. Take them out of this expense first, or leave it as it is.`);
+        return;
+      }
     }
 
     setErrorMsg(null);
@@ -411,16 +459,22 @@ export function AddExpenseScreen({
         amountMinor: totalMinor,
         currency,
         exchangeRateMicros: parsedRateMicros,
-        baseCurrency: data.homeCurrency,
+        baseCurrency: rateTarget,
+        recurringRuleId: editTarget?.recurringRuleId ?? null,
         splitType,
-        payers: [{ participantId: payerId, paidMinor: totalMinor }],
+        // This screen picks one payer; several payers are kept while the total and payer are unchanged.
+        payers:
+          editTarget && editTarget.payers.length > 1 && totalMinor === editTarget.amountMinor && payerId === editTarget.payers[0].participantId
+            ? editTarget.payers
+            : [{ participantId: payerId, paidMinor: totalMinor }],
         splits: splitComputation.shares,
         description: description.trim(),
         category,
         version: editTarget ? editTarget.version + 1 : 1,
         createdAtMs: nowMs,
       };
-      await onSaveExpense(entry, captureId);
+      if (!savedRef.current) await onSaveExpense(entry, captureId);
+      savedRef.current = true;
       if (!editTarget && recurrence !== 'one_time') {
         await onCreateRecurringRule({
           groupId: selectedGroupId,
@@ -433,12 +487,18 @@ export function AddExpenseScreen({
           participantIds: effectiveSelectedIds,
           frequency: recurrence,
           nextDueMs: computeNextDueMs(nowMs, recurrence),
+          anchorDay: new Date(nowMs).getUTCDate(),
+          shares: splitType === 'equal' ? null : splitComputation.shares,
+          exchangeRateMicros: parsedRateMicros,
+          baseCurrency: rateTarget,
           active: true,
           createdBy: data.currentUserId,
           lastGeneratedMs: nowMs,
         });
       }
       onBack();
+    } catch {
+      setErrorMsg(savedRef.current ? 'The expense is saved, but repeating it is not set up. Try again.' : t(data.locale, 'saveFailedBody'));
     } finally {
       setBusy(false);
     }
@@ -514,10 +574,7 @@ export function AddExpenseScreen({
                   label={c}
                   selected={currency === c}
                   testID={`expense-currency-${c}`}
-                  onPress={() => {
-                    setCurrency(c);
-                    setShowCurrencies(false);
-                  }}
+                  onPress={() => handleSelectCurrency(c)}
                 />
               ))}
             </View>
@@ -535,18 +592,18 @@ export function AddExpenseScreen({
               testID="expense-amount-input"
             />
           </View>
-          {currency !== data.homeCurrency ? (
+          {currency !== rateTarget ? (
             <View style={styles.splitInputs} testID="multi-currency-section">
               <Text style={[styles.label, { color: colors.textMuted }]}>
                 {t(data.locale, 'multiCurrencyTitle')}
               </Text>
               <Input
-                label={t(data.locale, 'exchangeRateLabel')}
-                value={exchangeRateMicrosText}
-                onChangeText={setExchangeRateMicrosText}
-                placeholder="1100000"
-                keyboardType="number-pad"
-                testID="expense-rate-micros-input"
+                label={t(data.locale, 'exchangeRateLabel').replace('{from}', currency).replace('{to}', rateTarget)}
+                value={rateText}
+                onChangeText={setRateText}
+                placeholder="1.10"
+                keyboardType="decimal-pad"
+                testID="expense-rate-input"
               />
               <Button
                 label={rateBusy ? 'Getting rate...' : "Get today's rate"}
@@ -560,9 +617,9 @@ export function AddExpenseScreen({
               </Text>
               {convertedHomePreviewMinor !== null ? (
                 <ListItem
-                  title={`Converted (${data.homeCurrency})`}
+                  title={`Converted (${rateTarget})`}
                   testID="converted-amount-preview"
-                  right={<Amount amountMinor={convertedHomePreviewMinor} currency={data.homeCurrency} />}
+                  right={<Amount amountMinor={convertedHomePreviewMinor} currency={rateTarget} />}
                 />
               ) : null}
             </View>

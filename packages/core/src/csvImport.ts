@@ -137,6 +137,10 @@ export function parseExpenseCsv(
       continue;
     }
     const dateIso = (dateIdx >= 0 ? cols[dateIdx] : '') || new Date().toISOString().slice(0, 10);
+    if (Number.isNaN(Date.parse(dateIso))) {
+      warnings.push(`Row ${r + 1}: unreadable date "${dateIso}", skipped. Use YYYY-MM-DD.`);
+      continue;
+    }
     const category = (catIdx >= 0 ? cols[catIdx] : '') || 'General';
 
     const netByParticipant: Array<{ name: string; netMinor: number }> = [];

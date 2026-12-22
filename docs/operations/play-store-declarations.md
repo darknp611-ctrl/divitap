@@ -5,7 +5,7 @@ This document records the exact declarations required for Google Play Console su
 ## 1. App Access & Core Purpose
 - **Category:** Finance (Personal & Shared Expense Tracking)
 - **Real-Money Movement:** **None.** DiviTap records expenses and settlements for informational tracking only; it does not initiate bank transfers, card charges, or peer-to-peer payments.
-- **Pricing:** Free, no ads, no paid tiers or paywalls.
+- **Pricing:** Free, no ads. The app has a Plus screen and monthly free limits, but billing is not connected, so nothing can be bought. Update this before billing is switched on.
 
 ## 2. Notification access (no Play form; prominent disclosure)
 Play has no declaration form for `BIND_NOTIFICATION_LISTENER_SERVICE`. It falls under the
@@ -47,7 +47,7 @@ person signs in, except ML Kit diagnostics.
 | Financial info: other | Yes | With the group or friend the expense is shared with | App functionality | Only expenses the person confirms and shares; not personal spending, not unconfirmed captures, never raw notification text |
 | Phone number | Not yet | | | Add when phone invitations ship (needs an SMS provider) |
 | App info and performance: diagnostics | Yes | No | Analytics (by Google ML Kit) | Per Google's ML Kit data disclosure; **check Google's current ML Kit page before submitting** |
-| Crash logs | No | | | No crash SDK; Play Console Android vitals only |
+| Crash logs | No | | | Sentry library present but off without a DSN. Declare crash logs before setting one |
 | Ads, location, contacts, messages | No | | | |
 
 ### Security practices

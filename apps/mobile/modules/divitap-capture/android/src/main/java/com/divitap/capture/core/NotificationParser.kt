@@ -271,7 +271,8 @@ object NotificationParser {
   fun parseReceiptTotalOnly(
     rawText: String,
     timestampMs: Long,
-    sourcePackage: String = "com.divitap.android.receipt"
+    sourcePackage: String = "com.divitap.android.receipt",
+    fallbackCurrency: String = "USD"
   ): ParseResult {
     val lines = rawText.lines().map { it.trim() }.filter { it.isNotEmpty() }
     if (lines.isEmpty()) return ParseResult.Ignored("non-payment")
@@ -283,7 +284,7 @@ object NotificationParser {
     var bestMatch: Pair<Long, String>? = null
     for (line in lines.asReversed()) {
       if (totalLineRegex.containsMatchIn(line)) {
-        val parsed = extractAmountAndCurrency(line)
+        val parsed = extractAmountAndCurrency(line, fallbackCurrency)
         if (parsed != null && parsed.first > 0L) {
           bestMatch = parsed
           break
@@ -292,12 +293,12 @@ object NotificationParser {
     }
     if (bestMatch == null) {
       var largestMinor = 0L
-      var largestCurr = "USD"
+      var largestCurr = fallbackCurrency
       for (line in lines) {
         if (Regex("""sub\s*-?total|change\s+due""", RegexOption.IGNORE_CASE).containsMatchIn(line)) {
           continue
         }
-        val parsed = extractAmountAndCurrency(line)
+        val parsed = extractAmountAndCurrency(line, fallbackCurrency)
         if (parsed != null && parsed.first > largestMinor) {
           largestMinor = parsed.first
           largestCurr = parsed.second

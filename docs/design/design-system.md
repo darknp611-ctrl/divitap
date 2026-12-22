@@ -1,5 +1,7 @@
 # DiviTap Design System
 
+> **Partly out of date (2026-12-22):** the app now uses the aqua palette and the "D" mark. `design/tokens.json` is the source for colours; the ink-blue and "J" passages below are the earlier design. Spacing, type and touch-target rules still apply.
+
 ## Principles
 - **Tone:** Calm, trustworthy, friendly money app — clean light and dark surfaces, tabular amounts, minimal borders and subtle elevation, 16px rounded corners.
 - **Capture-first Home:** Item box sits on top so unconfirmed payment captures are one tap away (`Personal`, `Split`, `Ignore`), followed by a balance summary and a prominent Add Expense action.

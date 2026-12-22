@@ -33,6 +33,28 @@ const corpus = corpusData as {
 };
 
 describe('notification parser fixture corpus', () => {
+  it.each(corpus.fixtures.map((f) => [f.id, f] as const))('%s', (_id, f) => {
+    const res = parseNotification(f, new Set<string>([...DEFAULT_WALLET_ALLOWLIST, 'com.android.shell']));
+    if (!f.expected.shouldCapture) {
+      expect(res).toEqual({ shouldCapture: false, reason: f.expected.reason });
+    } else {
+      const { amountMinor, currency, merchant, cardLast4 = null, status } = f.expected;
+      expect(res).toMatchObject({ shouldCapture: true, capture: { amountMinor, currency, merchant, cardLast4, status } });
+    }
+  });
+
+  it('merges a repeat that falls just after a 15-minute boundary', () => {
+    const at = (timestampMs: number) => {
+      const res = parseNotification({ packageName: 'com.android.shell', title: 'Google Wallet', text: 'Paid $5.00 at Cafe', timestampMs }, new Set(['com.android.shell']));
+      if (!res.shouldCapture) throw new Error('not captured');
+      return res.capture;
+    };
+    const boundary = 15 * 60_000 * 100;
+    const once = ingestCapture([], at(boundary - 1_000), 'a');
+    expect(ingestCapture(once, at(boundary + 1_000), 'b')).toHaveLength(1);
+    expect(ingestCapture(once, at(boundary + 15 * 60_000), 'c')).toHaveLength(2);
+  });
+
   it('achieves >= 95% accuracy and zero false positives on negative samples', () => {
     const allowlist = new Set<string>([...DEFAULT_WALLET_ALLOWLIST, 'com.android.shell']);
     let passed = 0;

@@ -373,6 +373,7 @@ export function PersonalSpacesScreen({
       const existing = data.budgets.find(
         (b) =>
           b.spaceId === activeSpace.id &&
+          b.monthKey === monthKey &&
           b.category.toUpperCase() === budgetCategory.toUpperCase()
       );
       await onSaveBudget({
@@ -395,7 +396,8 @@ export function PersonalSpacesScreen({
     try {
       const closingEntry: PersonalEntryRecord = {
         id: createUuidV4(),
-        idempotencyKey: createUuidV4(),
+        // Fixed per month, so pressing Close twice records it once.
+        idempotencyKey: `month-closing-${activeSpace.id}-${monthKey}`,
         spaceId: activeSpace.id,
         amountMinor: combinedMonthTotalMinor,
         currency: spaceCurrency,

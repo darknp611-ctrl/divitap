@@ -9,6 +9,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import type { AppDataSnapshot, Route } from '../types/navigation';
 import { createUuidV4, formatMinorPlain } from '../utils/formatting';
 import { withAlpha } from '../utils/color';
+import { confirmDestructive } from '../utils/confirm';
 
 export interface ExpenseDetailScreenProps {
   data: AppDataSnapshot;
@@ -38,6 +39,8 @@ export function ExpenseDetailScreen({
     if (participantId === data.currentUserId) return 'You';
     const member = data.groupMembers.find((m) => (m.userId ?? m.id) === participantId || m.id === participantId);
     if (member) return member.displayName;
+    const former = data.formerMembers.find((m) => (m.userId ?? m.id) === participantId || m.id === participantId);
+    if (former) return former.displayName;
     const friend = data.friends.find((f) => f.id === participantId || f.friendUserId === participantId);
     return friend?.displayName ?? t(data.locale, 'unknownMember');
   };
@@ -240,6 +243,7 @@ export function ExpenseDetailScreen({
               disabled={busy || !commentText.trim()}
               onPress={() => void appendAction('COMMENT', commentText.trim())}
               style={[styles.sendBtn, { backgroundColor: commentText.trim() ? colors.primary : colors.border }]}
+              hitSlop={8}
               testID="expense-comment-btn"
             >
               <SendHorizontal color={colors.onPrimary} size={16} strokeWidth={2} />
@@ -252,7 +256,11 @@ export function ExpenseDetailScreen({
             <Pressable
               accessibilityRole="button"
               disabled={busy}
-              onPress={() => void appendAction('DELETE', `Deleted: ${effective.description}`)}
+              onPress={() =>
+                confirmDestructive(data.locale, 'Delete this expense?', 'It stops counting for everyone it is shared with. The history keeps a record.', 'Delete', () =>
+                  void appendAction('DELETE', `Deleted: ${effective.description}`)
+                )
+              }
               style={[styles.deleteBtn, { borderColor: colors.negative }]}
               testID="expense-delete-btn"
             >

@@ -13,7 +13,7 @@ public enum DiviTapReceiptParser {
     options: [.caseInsensitive]
   )
   private static let amountRegex = try! NSRegularExpression(
-    pattern: "(?:(CA\\$|CAD|US\\$|USD|\\$|£|GBP|€|EUR)\\s*([0-9]+(?:[.,][0-9]{2}))|([0-9]+(?:[.,][0-9]{2}))\\s*(€|EUR|£|GBP|\\$\\s*CAD|CAD|\\$|USD))",
+    pattern: "(?:(CA\\$|CAD|US\\$|USD|\\$|£|GBP|€|EUR)\\s*([0-9]{1,3}(?:[.,\\s][0-9]{3})+(?:[.,][0-9]{2})?|[0-9]+(?:[.,][0-9]{2}))|([0-9]{1,3}(?:[.,\\s][0-9]{3})+(?:[.,][0-9]{2})?|[0-9]+(?:[.,][0-9]{2}))\\s*(€|EUR|£|GBP|\\$\\s*CAD|CAD|\\$|USD))",
     options: [.caseInsensitive]
   )
   private static let last4Regex = try! NSRegularExpression(
@@ -116,7 +116,11 @@ public enum DiviTapReceiptParser {
 
     DispatchQueue.global(qos: .userInitiated).async {
       let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
-      try? handler.perform([request])
+      do {
+        try handler.perform([request])
+      } catch {
+        completion(nil)
+      }
     }
   }
 
@@ -145,15 +149,9 @@ public enum DiviTapReceiptParser {
       return nil
     }
 
-    let normalized = rawAmount.replacingOccurrences(of: ",", with: ".")
-    let parts = normalized.split(separator: ".")
-    guard let whole = Int64(parts.first ?? "") else { return nil }
-    let fracStr = parts.count > 1 ? String(parts[1]).padding(toLength: 2, withPad: "0", startingAt: 0) : "00"
-    guard let frac = Int64(fracStr.prefix(2)) else { return nil }
-    let minor = whole * 100 + frac
-    guard minor > 0 else { return nil }
-
-    return (minor, resolveCurrency(rawCurr, fullText: fullText, fallback: fallback))
+    let currency = resolveCurrency(rawCurr, fullText: fullText, fallback: fallback)
+    guard let minor = DiviTapMinorUnits.parse(rawAmount, currency: currency), minor > 0 else { return nil }
+    return (minor, currency)
   }
 
   private static func resolveCurrency(_ token: String, fullText: String, fallback: String) -> String {

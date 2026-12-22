@@ -1,6 +1,6 @@
 import * as SQLite from 'expo-sqlite';
 import { type LedgerEntry, shouldTakeRemote } from '@divitap/core';
-import { getLocalDb } from './schema';
+import { getLocalDb, inTransaction } from './schema';
 
 const PULLED_COLUMNS = {
   local_groups: ['name', 'created_by', 'group_mode', 'trip_currency', 'archived_at', 'created_at_ms'],
@@ -25,7 +25,7 @@ export async function applyPulledRows(
   const db = await getLocalDb();
   const cols = PULLED_COLUMNS[table];
   let applied = 0;
-  await db.withTransactionAsync(async () => {
+  await inTransaction(db, async () => {
     for (const row of rows) {
       const local = await db.getFirstAsync<{ version: number }>(`SELECT version FROM ${table} WHERE id = ?`, [row.id]);
       if (!shouldTakeRemote(local?.version ?? null, row.version)) continue;
@@ -49,7 +49,7 @@ export async function applyPulledRows(
 export async function applyPulledLedgerEntries(entries: readonly LedgerEntry[]): Promise<number> {
   const db = await getLocalDb();
   let applied = 0;
-  await db.withTransactionAsync(async () => {
+  await inTransaction(db, async () => {
     for (const e of entries) {
       const res = await db.runAsync(
         `INSERT OR IGNORE INTO local_ledger_entries (
@@ -88,6 +88,7 @@ export async function applyPulledLedgerEntries(entries: readonly LedgerEntry[]):
 /**
  * Archives local groups the server no longer returns (left or removed). A group whose upload is still
  * queued or failed is kept: the server simply has not seen it yet. History stays on the device.
+ * Version 0 lets the server's row win again if you rejoin, even though it did not change meanwhile.
  */
 export async function archiveGroupsMissingFromServer(serverGroupIds: ReadonlySet<string>): Promise<void> {
   const db = await getLocalDb();
@@ -98,6 +99,6 @@ export async function archiveGroupsMissingFromServer(serverGroupIds: ReadonlySet
   );
   const now = Date.now();
   for (const { id } of rows) {
-    if (!serverGroupIds.has(id)) await db.runAsync(`UPDATE local_groups SET archived_at = ? WHERE id = ?`, [now, id]);
+    if (!serverGroupIds.has(id)) await db.runAsync(`UPDATE local_groups SET archived_at = ?, version = 0 WHERE id = ?`, [now, id]);
   }
 }

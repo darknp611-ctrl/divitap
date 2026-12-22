@@ -90,7 +90,7 @@ export function verifySignedParserConfig(
   if (!sig || sig.length !== nacl.sign.signatureLength) {
     return { valid: false, reason: 'invalid_signature_encoding' };
   }
-  if (envelope.payload.version < currentVersion) {
+  if (envelope.payload.version <= currentVersion) {
     return { valid: false, reason: 'rollback_version' };
   }
   if (envelope.payload.expiresAtMs <= nowMs) {

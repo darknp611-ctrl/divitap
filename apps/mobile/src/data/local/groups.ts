@@ -1,6 +1,6 @@
 import { createUuidV4 } from '../../utils/formatting';
 import { queueOutbox, updateWithOutbox } from './outbox';
-import { getLocalDb } from './schema';
+import { getLocalDb, inTransaction } from './schema';
 import { type GroupMode, type LocalFriend, type LocalGroup, type LocalGroupMember } from './types';
 
 export async function createLocalGroup(params: {
@@ -23,7 +23,7 @@ export async function createLocalGroup(params: {
     createdAtMs: now,
   };
 
-  await db.withTransactionAsync(async () => {
+  await inTransaction(db, async () => {
     await db.runAsync(
       `INSERT INTO local_groups (id, name, created_by, group_mode, trip_currency, archived_at, created_at_ms)
        VALUES (?, ?, ?, ?, ?, NULL, ?)`,
@@ -142,6 +142,29 @@ export async function listLocalGroupMembers(groupId?: string): Promise<LocalGrou
   }));
 }
 
+/** People who left or were removed. Past expenses still name them and still count for their account. */
+export async function listFormerLocalGroupMembers(): Promise<LocalGroupMember[]> {
+  const db = await getLocalDb();
+  const rows = await db.getAllAsync<{
+    id: string;
+    group_id: string;
+    user_id: string | null;
+    display_name: string;
+    role: 'owner' | 'member';
+    left_at_ms: number | null;
+    joined_at_ms: number;
+  }>(`SELECT * FROM local_group_members WHERE left_at_ms IS NOT NULL ORDER BY joined_at_ms ASC`);
+  return rows.map((r) => ({
+    id: r.id,
+    groupId: r.group_id,
+    userId: r.user_id,
+    displayName: r.display_name,
+    role: r.role,
+    leftAtMs: r.left_at_ms,
+    joinedAtMs: r.joined_at_ms,
+  }));
+}
+
 export async function addLocalGroupMember(
   groupId: string,
   displayName: string,
@@ -157,7 +180,7 @@ export async function addLocalGroupMember(
     leftAtMs: null,
     joinedAtMs: Date.now(),
   };
-  await db.withTransactionAsync(async () => {
+  await inTransaction(db, async () => {
     await db.runAsync(
       `INSERT INTO local_group_members (id, group_id, user_id, display_name, role, left_at_ms, joined_at_ms)
        VALUES (?, ?, ?, ?, 'member', NULL, ?)`,
@@ -190,7 +213,7 @@ export async function createLocalFriend(params: {
     claimedAtMs: null,
     createdAtMs: Date.now(),
   };
-  await db.withTransactionAsync(async () => {
+  await inTransaction(db, async () => {
     await db.runAsync(
       `INSERT INTO local_friends (id, owner_user_id, friend_user_id, display_name, placeholder_email, claimed_at_ms, created_at_ms)
        VALUES (?, ?, NULL, ?, ?, NULL, ?)`,

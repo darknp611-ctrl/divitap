@@ -90,6 +90,7 @@ export function SettleUpScreen({
         amountMinor,
         currency,
         exchangeRateMicros: 1_000_000,
+        baseCurrency: currency,
         splitType: 'exact',
         payers: [{ participantId: fromId, paidMinor: amountMinor }],
         splits: [{ participantId: toId, shareMinor: amountMinor }],

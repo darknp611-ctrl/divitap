@@ -27,8 +27,8 @@ export function formatMinorPlain(amountMinor: number, currency = 'USD'): string 
 
 export function currentMonthKey(nowMs: number = Date.now()): string {
   const d = new Date(nowMs);
-  const year = d.getUTCFullYear();
-  const month = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
   return `${year}-${month}`;
 }
 
@@ -61,7 +61,7 @@ export function computeUserSharedShareForMonth(
 }
 
 export function createUuidV4(): string {
-  // Deterministic RFC 4122 v4 format compatible with Postgres UUID columns
+  // RFC 4122 v4 for row ids only. Not a secret: share tokens and keys come from secureRandomHex.
   const hex = '0123456789abcdef';
   let out = '';
   for (let i = 0; i < 36; i += 1) {

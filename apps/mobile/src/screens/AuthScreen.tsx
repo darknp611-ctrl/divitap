@@ -25,6 +25,7 @@ import {
   signUpWithEmail,
 } from '../data/repository';
 import { t, type AppLocale } from '../i18n';
+import { reportError } from '../observability';
 
 export type AuthMode = 'signin' | 'create' | 'forgot' | 'check-email';
 
@@ -108,6 +109,7 @@ export function AuthScreen({
       setSamplePreviewActive(false);
       return;
     }
+    if (!__DEV__) return; // stripped from release bundles together with the sample values
     setFullName('Maya Patel');
     setEmail('maya.patel@example.com');
     setPassword('DiviTap2026!');
@@ -337,7 +339,9 @@ export function AuthScreen({
               variant="destructive"
               testID="auth-signout-btn"
               onPress={() => {
-                void signOut().then(onAuthChanged);
+                void signOut()
+                  .catch((err: unknown) => reportError(err, 'sign-out'))
+                  .then(onAuthChanged);
               }}
             />
           </Card>

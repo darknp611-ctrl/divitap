@@ -13,6 +13,7 @@ import {
 import {
   buildDigestSummary,
   computeConvertedNetBalances,
+  listUnconvertedCurrencies,
   resolveEffectiveExpenses,
   splitEqual,
   suggestForMerchant,
@@ -36,6 +37,7 @@ import { HeroCard } from '../components/HeroCard';
 import { ProfileBadge } from '../components/ProfileBadge';
 import { useCountUp } from '../components/useCountUp';
 import { t } from '../i18n';
+import { confirmDestructive } from '../utils/confirm';
 import { Icon, type IconName } from '../components/Icon';
 import { categoryFromLabel, detectCategory, type CategoryMatch } from '../data/categories';
 import { withAlpha } from '../utils/color';
@@ -293,7 +295,7 @@ export function HomeScreen({
     let owe = 0;
     for (const bucket of scopeBuckets.values()) {
       const scopeNet =
-        computeConvertedNetBalances(bucket, data.homeCurrency)[data.currentUserId] ?? 0;
+        computeConvertedNetBalances(bucket, data.homeCurrency, activeLedger)[data.currentUserId] ?? 0;
       if (scopeNet > 0) owed += scopeNet;
       else if (scopeNet < 0) owe += Math.abs(scopeNet);
     }
@@ -301,6 +303,10 @@ export function HomeScreen({
       computeConvertedNetBalances(activeLedger, data.homeCurrency)[data.currentUserId] ?? 0;
     return { netHome: net, owedToYouMinor: owed, youOweMinor: owe };
   }, [activeLedger, data.homeCurrency, data.currentUserId]);
+  const unconverted = useMemo(
+    () => listUnconvertedCurrencies(activeLedger, data.homeCurrency),
+    [activeLedger, data.homeCurrency]
+  );
   const netShown = useCountUp(Math.abs(netHome));
   const owedShown = useCountUp(owedToYouMinor);
   const oweShown = useCountUp(youOweMinor);
@@ -491,6 +497,11 @@ export function HomeScreen({
                 <Icon name="trending-up" size={16} color={colors.onPrimary} />
                 <Text style={[type.labelLg, { color: colors.onPrimary }]}>{netStatus}</Text>
               </View>
+              {unconverted.length > 0 ? (
+                <Text style={[type.bodySm, { color: colors.onPrimary }]} testID="home-not-converted">
+                  {t(data.locale, 'balanceNotConverted').replace('{currencies}', unconverted.join(', '))}
+                </Text>
+              ) : null}
 
               <View style={styles.splitSummaryRow}>
                 <View style={[styles.tile, { backgroundColor: colors.owed }]}>
@@ -906,10 +917,13 @@ export function HomeScreen({
                 accessibilityRole="button"
                 onPress={() => {
                   const ids = trashed.map((c) => c.id);
-                  setHiddenTrashIds((prev) => [...prev, ...ids]);
-                  onCaptureDelete(ids);
-                  showToast('Trash emptied');
+                  confirmDestructive(data.locale, 'Empty the trash?', 'These payments are deleted from this phone for good.', 'Delete', () => {
+                    setHiddenTrashIds((prev) => [...prev, ...ids]);
+                    onCaptureDelete(ids);
+                    showToast('Trash emptied');
+                  });
                 }}
+                hitSlop={9}
                 testID="home-trash-clear-all"
                 style={[styles.clearAll, { borderColor: withAlpha(colors.owe, 0.4), backgroundColor: colors.oweContainer }]}
               >
@@ -1071,6 +1085,7 @@ export function HomeScreen({
                   accessibilityLabel="Close"
                   onPress={() => setSplitTargetCapture(null)}
                   style={[styles.closeBtn, { backgroundColor: withAlpha(colors.background, 0.6) }]}
+                  hitSlop={8}
                   testID="home-split-close-btn"
                 >
                   <Icon name="close" size={18} color={colors.text} />

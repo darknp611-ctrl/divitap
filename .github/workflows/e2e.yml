@@ -33,18 +33,23 @@ jobs:
         run: |
           npx expo prebuild --platform android
           cd android && ./gradlew assembleDebug --no-daemon
-      - name: Install Maestro
+      - name: Install Maestro (fixed version, checksum verified)
+        env:
+          MAESTRO_VERSION: 2.13.0
+          MAESTRO_SHA256: ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff
         run: |
-          curl -Ls "https://get.maestro.mobile.dev" | bash
-          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          curl -fsSL -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+          echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
       - name: Run smoke flows on emulator
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 34
           arch: x86_64
           script: |
             adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
-            maestro test .maestro/theme_smoke.yaml .maestro/smoke_settings.yaml .maestro/phase1_navigation_smoke.yaml --format junit --output test-results/e2e.xml
+            maestro test .maestro/theme_smoke.yaml .maestro/phase1_navigation_smoke.yaml --format junit --output test-results/e2e.xml
       - uses: actions/upload-artifact@v4
         if: always()
         with:

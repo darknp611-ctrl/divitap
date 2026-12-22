@@ -23,6 +23,8 @@ dependencies {
   implementation 'androidx.core:core-ktx:1.15.0'
   implementation 'com.google.mlkit:text-recognition:16.0.1'
   testImplementation 'junit:junit:4.13.2'
+  // The org.json inside android.jar only throws in unit tests.
+  testImplementation 'org.json:json:20240303'
   androidTestImplementation 'androidx.test.ext:junit:1.2.1'
   androidTestImplementation 'androidx.test:runner:1.6.2'
   androidTestImplementation 'androidx.test.uiautomator:uiautomator:2.3.0'

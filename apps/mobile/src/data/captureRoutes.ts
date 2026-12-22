@@ -61,7 +61,8 @@ export async function applyPendingCaptureRoutes(
             amountMinor: cmd.amountMinor,
             currency: cmd.currency,
             exchangeRateMicros: DEFAULT_EXCHANGE_RATE_MICROS,
-            baseCurrency: homeCurrency,
+            // No rate is known here. Without a base, a foreign amount shows as "not converted" instead of 1:1.
+            baseCurrency: cmd.currency.toUpperCase() === homeCurrency.toUpperCase() ? homeCurrency : null,
             splitType: 'equal',
             payers: [{ participantId: userId, paidMinor: cmd.amountMinor }],
             splits: splitEqual(cmd.amountMinor, uniqueParticipants),
@@ -71,10 +72,12 @@ export async function applyPendingCaptureRoutes(
           });
           await learnLocalMerchantRule({
             merchant: cmd.merchant,
-            category: 'Shared',
             defaultDecision: 'SHARED',
             targetGroupId: cmd.targetType === 'group' ? cmd.targetId : null,
           });
+        } else {
+          // Nobody to split with: nothing was recorded, so the payment goes back to the Item box.
+          divitapCapture.applyDecision(cmd.captureId, 'UNREVIEWED');
         }
       }
       divitapCapture.ackRouteCommand(cmd.id);

@@ -203,14 +203,25 @@ export async function pushServerWrite(write: ServerWrite, item: OutboxMutation):
  * Uploads the outbox parent-first (Design 2): groups, members, friends, their updates, then ledger rows.
  * A child waits while its parent is still queued; if the parent was refused, the child says why.
  */
-export async function flushOutboxToSupabase(): Promise<{
+export function flushOutboxToSupabase(): Promise<FlushResult> {
+  const run = flushTail.then(flushOnce);
+  flushTail = run.catch(() => undefined);
+  return run;
+}
+
+interface FlushResult {
   attempted: number;
   synced: number;
   conflicts: number;
   pending: number;
   /** Pushes that failed for a reason that may pass; skipped items are not counted (Design 5). */
   transient: number;
-}> {
+}
+
+// One upload at a time: two at once would send the same edit twice and report a conflict with yourself.
+let flushTail: Promise<unknown> = Promise.resolve();
+
+async function flushOnce(): Promise<FlushResult> {
   let queue = await listAllOutbox();
   const pendingItems = sortForUpload(queue.filter((q) => q.status === 'PENDING'));
 
@@ -311,6 +322,16 @@ export async function publishRemoteBalanceLink(params: {
   return !error;
 }
 
+/** Turns a shared balance link off on the server. Throws when that failed, so the app never claims it is off. */
+export async function revokeRemoteBalanceLink(id: string): Promise<void> {
+  const { error } = await requireClient()
+    .schema('divitap')
+    .from('balance_share_links')
+    .update({ revoked_at: new Date().toISOString() })
+    .eq('id', id);
+  if (error) throw error;
+}
+
 export interface GroupInvitation {
   readonly inviteId: string;
   readonly groupName: string;
@@ -363,6 +384,8 @@ export async function acceptGroupInvite(by: { code: string } | { inviteId: strin
       ? await sb.rpc('accept_group_invite', { p_token: by.code })
       : await sb.rpc('accept_group_invite_by_id', { p_invite_id: by.inviteId });
   if (error) throw error;
+  // The group's older rows became readable just now, and saved cursors would skip them.
+  await setAppSetting('pull_reset', true);
   return data as string;
 }
 
@@ -433,6 +456,14 @@ export async function pullFromSupabase(): Promise<number> {
   if (!sb || !session) return 0;
   // Data on this phone that belongs to another account must not be mixed with this account's rows.
   if (resolveCurrentIdentity(session.user.id, await getLocalIdentity()).state !== 'linked') return 0;
+
+  // Applying a row twice is harmless, so after joining a group everything shared is read again from the start.
+  if (await getAppSetting<boolean>('pull_reset')) {
+    await setAppSetting('pull_reset', false);
+    for (const key of ['pull_cursor_groups', 'pull_cursor_group_members', 'pull_cursor_ledger_entries_v2']) {
+      await setAppSetting(key, null);
+    }
+  }
 
   await pullTable(sb, 'groups', 'updated_at', async (rows) => {
     await applyPulledRows(

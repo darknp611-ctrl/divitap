@@ -40,8 +40,7 @@ interface DiviTapCaptureNative {
   generateRandomHexKey(): string;
   getParserConfigVersion(): number;
   applySignedParserConfig(
-    envelopeJson: string,
-    publicKeyHex?: string
+    envelopeJson: string
   ): { valid: boolean; version?: number; templateCount?: number; reason?: string };
   setShortcutsConfigured?(configured: boolean): boolean;
   ingestStructuredPayment?(
@@ -159,13 +158,12 @@ export const divitapCapture = {
     return nativeModule ? nativeModule.getParserConfigVersion() : 0;
   },
   applySignedParserConfig(
-    envelopeJson: string,
-    publicKeyHex?: string
+    envelopeJson: string
   ): { valid: boolean; version?: number; templateCount?: number; reason?: string } {
     if (!nativeModule) {
       return { valid: false, reason: 'native_module_unavailable' };
     }
-    return nativeModule.applySignedParserConfig(envelopeJson, publicKeyHex);
+    return nativeModule.applySignedParserConfig(envelopeJson);
   },
   setShortcutsConfigured(configured: boolean): boolean {
     if (!nativeModule?.setShortcutsConfigured) return false;

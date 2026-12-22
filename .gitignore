@@ -27,3 +27,6 @@ _attic/
 
 # DB backups (contain user data)
 backups/
+
+# Other checkouts made by local tools
+.claude/worktrees/

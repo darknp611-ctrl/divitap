@@ -138,12 +138,12 @@ tags:
     id: "expense-currency-EUR"
 - scrollUntilVisible:
     element:
-      id: "expense-rate-micros-input"
+      id: "expense-rate-input"
     direction: DOWN
 - tapOn:
-    id: "expense-rate-micros-input"
+    id: "expense-rate-input"
 - eraseText: 10
-- inputText: "1100000"
+- inputText: "1.10"
 - hideKeyboard
 - scrollUntilVisible:
     element:
@@ -189,6 +189,7 @@ tags:
     id: "balance-link-item-0"
 - tapOn:
     id: "balance-link-revoke-0"
+- tapOn: "Revoke.*"
 - assertVisible: "Revoked"
 - scrollUntilVisible:
     element:

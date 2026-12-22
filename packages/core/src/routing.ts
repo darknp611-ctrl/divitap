@@ -59,7 +59,7 @@ export function routeCapture(capture: RoutableCapture, spaceId: string): Persona
     currency: capture.currency.trim().toUpperCase(),
     category: capture.category ?? suggestCategory(capture.merchant),
     merchant: capture.merchant,
-    monthKey: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`,
+    monthKey: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
     isReimbursable: false,
     reimbursementStatus: 'none',
     isMonthClosing: false,

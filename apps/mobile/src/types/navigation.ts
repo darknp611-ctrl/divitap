@@ -71,6 +71,8 @@ export interface AppDataSnapshot {
   readonly authEmail: string | null;
   readonly groups: readonly LocalGroup[];
   readonly groupMembers: readonly LocalGroupMember[];
+  /** People who left a group: only for naming them in past expenses, never offered in pickers. */
+  readonly formerMembers: readonly LocalGroupMember[];
   readonly friends: readonly LocalFriend[];
   readonly ledgerEntries: readonly LedgerEntry[];
   readonly personalSpaces: readonly LocalPersonalSpace[];

@@ -194,7 +194,7 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
   `);
 
   // Safe migrations for existing devices
-  const safeAlters = [
+  const addedColumns = [
     `ALTER TABLE local_friends ADD COLUMN claimed_at_ms INTEGER;`,
     `ALTER TABLE local_ledger_entries ADD COLUMN base_currency TEXT;`,
     `ALTER TABLE local_ledger_entries ADD COLUMN recurring_rule_id TEXT;`,
@@ -212,14 +212,30 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
     // How a debt payment was paid (Cash, Debit, ...).
     `ALTER TABLE local_personal_entries ADD COLUMN paid_from TEXT;`,
     `ALTER TABLE local_personal_spaces ADD COLUMN kind TEXT NOT NULL DEFAULT 'standard';`,
+    // Recurring rules keep an uneven split, their start day and the first expense's rate.
+    `ALTER TABLE local_recurring_rules ADD COLUMN shares_json TEXT;`,
+    `ALTER TABLE local_recurring_rules ADD COLUMN anchor_day INTEGER;`,
+    `ALTER TABLE local_recurring_rules ADD COLUMN exchange_rate_micros INTEGER;`,
+    `ALTER TABLE local_recurring_rules ADD COLUMN base_currency TEXT;`,
+    // How often the server refused an upload (network failures are not counted).
+    `ALTER TABLE sync_outbox ADD COLUMN rejections INTEGER NOT NULL DEFAULT 0;`,
   ];
-  for (const sql of safeAlters) {
+  for (const sql of addedColumns) {
     try {
       await db.execAsync(sql);
-    } catch {
-      // Column already exists
+    } catch (err) {
+      // Only "already there" is expected; a full disk or a locked file must not be hidden.
+      if (!/duplicate column/i.test(String(err))) throw err;
     }
   }
+
+  await db.execAsync(`
+    CREATE INDEX IF NOT EXISTS idx_local_ledger_group ON local_ledger_entries (group_id);
+    CREATE INDEX IF NOT EXISTS idx_local_ledger_friend ON local_ledger_entries (friend_link_id);
+    CREATE INDEX IF NOT EXISTS idx_local_members_group ON local_group_members (group_id);
+    CREATE INDEX IF NOT EXISTS idx_local_personal_space_month ON local_personal_entries (space_id, month_key);
+    CREATE INDEX IF NOT EXISTS idx_sync_outbox_status ON sync_outbox (status);
+  `);
 }
 
 export async function getLocalDb(): Promise<SQLite.SQLiteDatabase> {
@@ -231,6 +247,23 @@ export async function getLocalDb(): Promise<SQLite.SQLiteDatabase> {
       await initSchema(db);
       return db;
     })();
+    // A failed open must not be remembered, or every later call fails until the app restarts.
+    dbPromise.catch(() => {
+      dbPromise = null;
+    });
   }
   return dbPromise;
+}
+
+let txTail: Promise<unknown> = Promise.resolve();
+
+/**
+ * Runs `task` in a transaction once every earlier one has finished. All callers share one connection, and
+ * two transactions on it at once roll each other back. Never nest: the inner call would wait forever.
+ * Not withExclusiveTransactionAsync: that opens a second connection without the encryption key.
+ */
+export function inTransaction(db: Pick<SQLite.SQLiteDatabase, 'withTransactionAsync'>, task: () => Promise<void>): Promise<void> {
+  const run = txTail.then(() => db.withTransactionAsync(task));
+  txTail = run.catch(() => undefined);
+  return run;
 }
