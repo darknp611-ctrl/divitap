@@ -34,8 +34,14 @@ const queue = () => [
 
 describe('parent-first upload order', () => {
   it('puts every parent before its children, whatever the queue order', () => {
+    // A fixed seed: a failing order can be repeated.
+    let seed = 42;
+    const next = () => (seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648);
     for (let round = 0; round < 20; round += 1) {
-      const shuffled = queue().sort(() => Math.random() - 0.5);
+      const shuffled = queue()
+        .map((item) => ({ item, at: next() }))
+        .sort((a, b) => a.at - b.at)
+        .map(({ item }) => item);
       const sorted = sortForUpload(shuffled);
       const position = new Map(sorted.map((q, i) => [outboxEntityKey(q), i]));
       for (const [i, q] of sorted.entries()) {

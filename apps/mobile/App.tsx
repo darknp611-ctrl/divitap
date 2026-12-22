@@ -390,6 +390,11 @@ function DiviTapAppShell() {
       if (!initialLaunchResolvedRef.current) {
         initialLaunchResolvedRef.current = true;
         setRouteStack([{ name: 'onboardingGuide' }]);
+        // Never start over silently: the data may still be there with a key this phone can no longer read.
+        Alert.alert(
+          'Your saved data could not be opened',
+          'Nothing was deleted. Close DiviTap and open it again. If this keeps happening, do not clear the app data; use Settings > Report a bug first.'
+        );
       }
     } finally {
       setBootReady(true);

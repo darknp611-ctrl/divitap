@@ -179,6 +179,31 @@ export type Database = {
         }
         Relationships: []
       }
+      entitlements: {
+        Row: {
+          expires_at: string | null
+          source: string
+          tier: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at?: string | null
+          source?: string
+          tier?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          expires_at?: string | null
+          source?: string
+          tier?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       friends: {
         Row: {
           claimed_at: string | null
@@ -532,6 +557,7 @@ export type Database = {
           merchant: string
           month_key: string
           owner_user_id: string
+          paid_from: string | null
           reimbursement_status: string
           space_id: string
         }
@@ -548,6 +574,7 @@ export type Database = {
           merchant?: string
           month_key: string
           owner_user_id: string
+          paid_from?: string | null
           reimbursement_status?: string
           space_id: string
         }
@@ -563,6 +590,7 @@ export type Database = {
           merchant?: string
           month_key?: string
           owner_user_id?: string
+          paid_from?: string | null
           reimbursement_status?: string
           space_id?: string
         }
@@ -581,6 +609,7 @@ export type Database = {
           created_at: string
           currency: string
           id: string
+          kind: string
           name: string
           owner_user_id: string
         }
@@ -589,6 +618,7 @@ export type Database = {
           created_at?: string
           currency?: string
           id: string
+          kind?: string
           name: string
           owner_user_id: string
         }
@@ -596,6 +626,7 @@ export type Database = {
           created_at?: string
           currency?: string
           id?: string
+          kind?: string
           name?: string
           owner_user_id?: string
         }
@@ -827,6 +858,7 @@ export type Database = {
       }
       remove_my_phone: { Args: Record<PropertyKey, never>; Returns: undefined }
       safe_label: { Args: { max_len?: number; p: string }; Returns: string }
+      share_token_hash: { Args: { p_token: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never

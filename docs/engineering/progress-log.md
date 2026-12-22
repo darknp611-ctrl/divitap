@@ -164,3 +164,5 @@
 - 2026-12-18 fix: GroupsScreen crashed ("Rendered fewer hooks than expected") when a group was opened, because useWindowDimensions sat after the group-detail early return. Moved to the top of the component. No hooks lint rule exists in this repo; scanned all screens/components for the same pattern, none found.
 
 - 2026-12-19 fix: Home plus button moved down to sit above the bottom bar; Android splash logo shrunk (splash-logo*.png) so it fits the circular mask and is no longer cropped; Welcome, Auth, SetPassword and Onboarding no longer paint a solid root background, which left a mismatched strip above the bottom edge. Checked on the tablet (screenshots in docs/design/redesign-evidence/final). Not checked on a phone-size screen.
+
+- 2026-12-22 full audit and fixes (branch `fix/audit-2026-12-22`): see section 0 of `docs/reports/code-audit-2026-12-22.md`. Migrations 14-17 applied to the hosted project after a backup; all 12 DB tests pass there in rolled-back transactions. 281 unit tests (new: local database on `node:sqlite`), 11 Kotlin tests including the 24 shared samples, lint, types and docs check pass. Swift was edited but never compiled.

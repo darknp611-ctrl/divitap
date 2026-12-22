@@ -64,7 +64,7 @@ export function AuthScreen({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
-  const [policyModalOpen, setPolicyModalOpen] = useState(false);
+  const [policyModalOpen, setPolicyModalOpen] = useState<'privacy' | 'terms' | null>(null);
 
   const [nameError, setNameError] = useState<string | undefined>();
   const [emailError, setEmailError] = useState<string | undefined>();
@@ -526,13 +526,13 @@ export function AuthScreen({
                     label={t(locale, 'authPrivacyLink')}
                     variant="text"
                     testID="auth-privacy-link-btn"
-                    onPress={() => setPolicyModalOpen(true)}
+                    onPress={() => setPolicyModalOpen('privacy')}
                   />
                   <Button
                     label={t(locale, 'authTermsLink')}
                     variant="text"
                     testID="auth-terms-link-btn"
-                    onPress={() => setPolicyModalOpen(true)}
+                    onPress={() => setPolicyModalOpen('terms')}
                   />
                 </View>
               </View>
@@ -633,16 +633,13 @@ export function AuthScreen({
       </ScrollView>
 
       <BottomSheet
-        visible={policyModalOpen}
-        title={t(locale, 'authPrivacyLink')}
-        onClose={() => setPolicyModalOpen(false)}
+        visible={policyModalOpen !== null}
+        title={t(locale, policyModalOpen === 'terms' ? 'authTermsLink' : 'authPrivacyLink')}
+        onClose={() => setPolicyModalOpen(null)}
         testID="auth-policy-sheet"
       >
         <Text style={[styles.sheetBody, { color: colors.text }]}>
-          {t(locale, 'privacyPolicySummary')}
-        </Text>
-        <Text style={[styles.sheetBody, { color: colors.textMuted, marginTop: tokens.spacing.sm }]}>
-          {t(locale, 'authTermsSummary')}
+          {t(locale, policyModalOpen === 'terms' ? 'authTermsSummary' : 'privacyPolicySummary')}
         </Text>
       </BottomSheet>
     </View>

@@ -1,3 +1,9 @@
+# Handoff (2026-12-22, branch `fix/audit-2026-12-22`)
+- **Done:** the audit findings are fixed; what is still open is listed in section 0 of `docs/reports/code-audit-2026-12-22.md`. The hosted database is on migration 17.
+- **Rules to keep:** open every local transaction with `inTransaction` (never nested); a foreign amount without a known rate has `baseCurrency: null` and is shown as "not converted", never 1:1; use `CaptureStore.get(context)`, never the constructor.
+- **Owner:** GitHub branch protection, secret scanning and private reporting; Supabase password settings; old commits still hold the redacted personal data; support email.
+- **Next:** build iOS on a Mac, test the network half of sync (`supabaseClient.ts`), translate the remaining labels.
+
 # Handoff (2026-12-18, PR #13 `feat/ui-redesign-complete`)
 - Done and verified on the Galaxy Tab: redesign (dark + real light theme, remembered across restarts), live backdrop, Personal income/cashflow/budgets/sample data, Settings profile card + theme picker. 12 Maestro flows pass (animations must be off, see `testing.md`). 153 unit tests pass.
 - Done since: phone-size fixes, Expense detail sheet, Home arc, local permanent capture delete, "Get today's rate" button. Open: re-run Maestro and check Trash delete + rate button on a device; no pixel-exact comparison with the HTML (mockups need an internet-loaded stylesheet; compared against the owner's phone screenshots by eye).
