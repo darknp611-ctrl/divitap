@@ -3,7 +3,8 @@ import { getLocalDb, inTransaction } from './schema';
 
 export async function appendLocalLedgerEntry(entry: LedgerEntry): Promise<void> {
   const db = await getLocalDb();
-  if (entry.kind !== 'DELETE') {
+  // Comments, disputes and deletes carry no money.
+  if (entry.kind === 'EXPENSE' || entry.kind === 'EDIT' || entry.kind === 'SETTLEMENT') {
     // The server refuses an entry that does not add up, and a refused row can never be repaired here.
     const paid = entry.payers.reduce((acc, p) => acc + p.paidMinor, 0);
     const owed = entry.splits.reduce((acc, x) => acc + x.shareMinor, 0);

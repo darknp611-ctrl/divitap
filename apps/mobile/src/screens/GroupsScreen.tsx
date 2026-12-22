@@ -930,9 +930,11 @@ export function GroupsScreen({
                       try {
                         const res = await onImportCsv(selectedGroup.id, csvText);
                         setImportStatus(
-                          `Imported ${res.imported} expense(s)${
-                            res.warnings.length > 0 ? ` (${res.warnings.length} warning)` : ''
-                          }.`
+                          [
+                            `Imported ${res.imported} expense(s).`,
+                            ...res.warnings.slice(0, 5),
+                            ...(res.warnings.length > 5 ? [`${res.warnings.length - 5} more warning(s).`] : []),
+                          ].join('\n')
                         );
                         if (res.imported > 0) setCsvText('');
                       } finally {

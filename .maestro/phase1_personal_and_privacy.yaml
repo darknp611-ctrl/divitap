@@ -65,6 +65,7 @@ tags:
     element:
       id: "settings-export-btn"
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "settings-export-btn"
 - scrollUntilVisible:

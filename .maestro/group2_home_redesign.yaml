@@ -69,6 +69,11 @@ tags:
     centerElement: true
 - tapOn:
     id: "home-debug-sample-toggle"
+- scrollUntilVisible:
+    element:
+      id: "home-debug-offline-toggle"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "home-debug-offline-toggle"
 - scrollUntilVisible:

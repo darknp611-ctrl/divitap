@@ -27,6 +27,10 @@ tags:
 - tapOn:
     id: "settings-expand-all-btn"
     optional: true
+- scrollUntilVisible:
+    element:
+      id: "settings-onboarding-btn"
+    direction: DOWN
 - tapOn:
     id: "settings-onboarding-btn"
 - assertVisible:

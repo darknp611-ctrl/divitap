@@ -78,6 +78,13 @@ describe('ledger entries', () => {
     expect(await db.listAllOutbox()).toEqual([]);
   });
 
+  it.each(['COMMENT', 'DISPUTE_OPEN', 'DISPUTE_RESOLVE', 'DELETE'] as const)('saves a %s, which has no amount or shares', async (kind) => {
+    const db = await load();
+    await db.appendLocalLedgerEntry(createEntry({}));
+    await db.appendLocalLedgerEntry(createEntry({ id: 'n', idempotencyKey: 'n', kind, targetEntryId: 'e1', amountMinor: 0, payers: [], splits: [] }));
+    expect(await db.listLocalLedgerEntries()).toHaveLength(2);
+  });
+
   it('saving the same entry twice queues it once', async () => {
     const db = await load();
     await db.appendLocalLedgerEntry(createEntry({}));

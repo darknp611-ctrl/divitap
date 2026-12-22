@@ -35,6 +35,20 @@ Every critical-path finding (all 13 high) is fixed in code. Migrations 14 to 17 
 | L-06, L-25, L-28, L-35, L-36, L-40, dead code | **Open.** L-25 (untranslated labels) and L-40 (fixed sizes) are large sweeps; L-28 matters before billing is connected; L-06 before remote parser settings are used |
 | L-30 | Most rows fixed. **Open:** package READMEs, `docs/architecture/sync/*` line references, repeated decision IDs, the support email |
 
+### Checks after the fixes
+
+| Check | Result |
+|---|---|
+| Lint, types, docs check | Pass |
+| Unit tests | Pass: 285. The 427 counted earlier included copies in `.claude/worktrees` |
+| Kotlin tests | Pass: 11, including the 24 shared notification samples |
+| Database tests, local | Pass: 12 files, with the migrations applied once and twice |
+| Database tests, hosted project | Pass: 12 files, rolled back; row counts unchanged |
+| Maestro on the owner's Android phone | Pass: 14 flows, including a fake wallet payment through the real notification listener. Not every flow passed first time: the phone found one bug in these fixes (comments could not be saved), now fixed and tested; four flows needed a scroll or more time; one was covered by a notification |
+| Export to a file | Pass on the phone: complete, valid JSON |
+| `sync1_identity_link`, `sync2_invitations` | **Not run:** they create accounts, and the hosted project requires a confirmed email |
+| iOS build, a real wallet payment, the changed GitHub workflows | **Not run** |
+
 Choices made without asking, all reversible:
 - The hosted database was backed up and migrated forward, not wiped. Its rows were test data, but nothing required deleting them.
 - Existing balance links keep working. Only a hash of each token is stored now, so the old tokens cannot be read back from the database.

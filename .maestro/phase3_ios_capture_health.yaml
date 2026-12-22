@@ -22,6 +22,10 @@ tags:
 - tapOn:
     id: "settings-expand-all-btn"
     optional: true
+- scrollUntilVisible:
+    element:
+      id: "settings-capture-health-btn"
+    direction: DOWN
 - tapOn:
     id: "settings-capture-health-btn"
 - assertVisible:
