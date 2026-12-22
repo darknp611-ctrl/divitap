@@ -150,6 +150,9 @@ export function splitPercent(
   allocations: readonly PercentAllocation[]
 ): SplitShare[] {
   assertNonNegativeSafeInt(totalMinor, 'totalMinor');
+  if (new Set(allocations.map((a) => a.participantId)).size !== allocations.length) {
+    throw new Error('Each participant can appear only once');
+  }
   let bpsSum = 0;
   const weights: WeightAllocation[] = [];
   for (const a of allocations) {

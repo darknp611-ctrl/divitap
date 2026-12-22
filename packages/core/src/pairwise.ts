@@ -1,5 +1,5 @@
-import { convertAmountMinor, DEFAULT_EXCHANGE_RATE_MICROS } from './money';
-import { resolveEffectiveExpenses, type LedgerEntry } from './ledger';
+import { convertAmountMinor } from './money';
+import { activeSettlements, latestRates, resolveEffectiveExpenses, type LedgerEntry } from './ledger';
 
 /** One expense or settlement that involves both you and one other person. */
 export interface PairwiseItem {
@@ -14,14 +14,16 @@ export interface PairwiseItem {
   readonly myShareMinor: number;
   /** Their share of the expense, in its own currency. */
   readonly theirShareMinor: number;
-  /** What this entry adds to "they owe you", in the target currency; negative means you owe them. */
-  readonly deltaMinor: number;
+  /** What this entry adds to "they owe you", in the target currency; negative means you owe them. Null: no rate known. */
+  readonly deltaMinor: number | null;
 }
 
 export interface PairwiseLedger {
   readonly items: readonly PairwiseItem[];
   /** Positive: they owe you. Negative: you owe them. In the target currency. */
   readonly netMinor: number;
+  /** Currencies still owed between you that are not in `netMinor`, because no rate is known. */
+  readonly unconverted: readonly string[];
 }
 
 const paidBy = (e: LedgerEntry, ids: ReadonlySet<string>) =>
@@ -42,7 +44,9 @@ export function computePairwiseLedger(
   targetCurrency: string
 ): PairwiseLedger {
   const target = targetCurrency.trim().toUpperCase();
+  const rates = latestRates(entries, target);
   const items: PairwiseItem[] = [];
+  const rawByCurrency = new Map<string, number>();
 
   const consider = (e: LedgerEntry, rootId: string, kind: PairwiseItem['kind']) => {
     const myPaid = paidBy(e, myIds);
@@ -58,13 +62,8 @@ export function computePairwiseLedger(
     const raw = Math.round((theirShare * myPaid - myShare * theirPaid) / totalPaid);
 
     const currency = e.currency.trim().toUpperCase();
-    const rate =
-      currency === target
-        ? DEFAULT_EXCHANGE_RATE_MICROS
-        : !e.baseCurrency || e.baseCurrency.trim().toUpperCase() === target
-          ? e.exchangeRateMicros
-          : null;
-    if (rate === null || rate <= 0) return;
+    rawByCurrency.set(currency, (rawByCurrency.get(currency) ?? 0) + raw);
+    const rate = rates.get(currency);
 
     items.push({
       rootId,
@@ -76,17 +75,23 @@ export function computePairwiseLedger(
       currency: e.currency,
       myShareMinor: myShare,
       theirShareMinor: theirShare,
-      deltaMinor: convertAmountMinor(raw, rate),
+      deltaMinor: rate === undefined ? null : convertAmountMinor(raw, rate, currency, target),
     });
   };
 
   for (const r of resolveEffectiveExpenses(entries)) {
     if (!r.isDeleted) consider(r.effectiveEntry, r.rootId, 'EXPENSE');
   }
-  for (const e of entries) {
-    if (e.kind === 'SETTLEMENT') consider(e, e.id, 'SETTLEMENT');
-  }
+  for (const e of activeSettlements(entries)) consider(e, e.id, 'SETTLEMENT');
 
   items.sort((a, b) => b.createdAtMs - a.createdAtMs);
-  return { items, netMinor: items.reduce((acc, i) => acc + i.deltaMinor, 0) };
+  // Net each currency first, so a debt settled in its own currency is exactly zero.
+  let netMinor = 0;
+  const unconverted: string[] = [];
+  for (const [currency, raw] of rawByCurrency) {
+    const rate = rates.get(currency);
+    if (rate !== undefined) netMinor += convertAmountMinor(raw, rate, currency, target);
+    else if (raw !== 0) unconverted.push(currency);
+  }
+  return { items, netMinor, unconverted };
 }

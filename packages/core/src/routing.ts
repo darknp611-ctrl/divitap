@@ -24,11 +24,23 @@ const KEYWORDS: ReadonlyArray<readonly [string, readonly string[]]> = [
   ['Entertainment', ['cinema', 'cineplex', 'steam', 'playstation', 'xbox', 'concert', 'ticketmaster']],
 ];
 
+/** Common inside other words ("current", "rental"), so these must stand alone. */
+const WHOLE_WORDS = new Set(['rent']);
+
+/** Matches at the start of a word only: "shell" finds "Shell 123", "metro" does not find "biometrox". */
+function mentions(text: string, word: string): boolean {
+  for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + 1)) {
+    const startsWord = !/[a-z0-9]/.test(text.charAt(at - 1));
+    if (startsWord && !(WHOLE_WORDS.has(word) && /[a-z0-9]/.test(text.charAt(at + word.length)))) return true;
+  }
+  return false;
+}
+
 /** Picks one of the Personal screen's category labels from merchant text; General when nothing matches. */
 export function suggestCategory(merchantText: string): string {
   const text = merchantText.toLowerCase();
   for (const [category, words] of KEYWORDS) {
-    if (words.some((w) => text.includes(w))) return category;
+    if (words.some((w) => mentions(text, w))) return category;
   }
   return 'General';
 }

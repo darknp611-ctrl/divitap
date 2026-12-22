@@ -196,6 +196,9 @@ export function parseExpenseCsv(
         }
       }
       const multiTotal = multiPayers.reduce((acc, p) => acc + p.paidMinor, 0);
+      if (multiTotal !== amountMinor) {
+        warnings.push(`Row ${r + 1}: several people paid, so only what is still owed was imported, not the full cost.`);
+      }
       expenses.push({
         rowNumber: r + 1,
         dateIso,

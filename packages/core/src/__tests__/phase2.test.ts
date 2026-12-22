@@ -36,8 +36,8 @@ describe('multi-currency conversion and converted balances', () => {
     expect(parseMajorToMinorStrict('-4.25')).toBe(-425);
     expect(parseMajorToMinorStrict('invalid')).toBeNull();
     // 1000 EUR cents ($10.00 EUR) at 1.085000 USD/EUR => 1085 USD cents
-    expect(convertAmountMinor(1000, 1_085_000)).toBe(1085);
-    expect(convertAmountMinor(-1000, 1_085_000)).toBe(-1085);
+    expect(convertAmountMinor(1000, 1_085_000, 'EUR', 'USD')).toBe(1085);
+    expect(convertAmountMinor(-1000, 1_085_000, 'EUR', 'USD')).toBe(-1085);
   });
 
   it('preserves strict zero-sum net balances across multi-currency ledger entries', () => {
