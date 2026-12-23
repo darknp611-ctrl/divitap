@@ -31,8 +31,8 @@ export const tokens = {
       "accentSoft": "#DDF6FA",
       "disabledBg": "#E4ECEE",
       "disabledText": "#5A6B70",
-      "heroStart": "#136F82",
-      "heroMid": "#249EB3",
+      "heroStart": "#2590A6",
+      "heroMid": "#3BB3C8",
       "heroEnd": "#56CFE1",
       "onHero": "#020617",
       "owedStart": "#10B981",
@@ -63,22 +63,30 @@ export const tokens = {
       "glass": "rgba(255,255,255,0.72)",
       "glassBorder": "rgba(255,255,255,0.90)",
       "mint": "#059669",
-      "chartSecondary": "#6366F1"
+      "chartSecondary": "#6366F1",
+      "outline": "#6B8890",
+      "glassFallback": "#F7FCFD",
+      "glassTint": "#FFFFFF",
+      "glassEdge": "#FFFFFF",
+      "backdropStart": "#DDF3F8",
+      "backdropEnd": "#E6E9FB",
+      "glowA": "#8FDFEC",
+      "glowB": "#C3C8F7"
     },
     "dark": {
-      "background": "#090B0E",
-      "surface": "#111113",
-      "surfaceMuted": "#18181B",
-      "text": "#FAFAFA",
-      "textMuted": "#A1A1AA",
-      "border": "#27272A",
+      "background": "#080D14",
+      "surface": "#121A24",
+      "surfaceMuted": "#1A2430",
+      "text": "#F2F7FA",
+      "textMuted": "#A9B9C6",
+      "border": "#2C3B4A",
       "primary": "#56CFE1",
       "primaryFill": "#56CFE1",
       "onPrimary": "#020617",
-      "primarySoft": "#0F2A2F",
+      "primarySoft": "#0F2C36",
       "secondary": "#56CFE1",
       "secondaryFill": "#56CFE1",
-      "secondarySoft": "#12343A",
+      "secondarySoft": "#12333D",
       "positive": "#34D399",
       "positiveFill": "#34D399",
       "positiveSoft": "#0B2A20",
@@ -90,11 +98,11 @@ export const tokens = {
       "warningSoft": "#2A2008",
       "accent": "#56CFE1",
       "accentFill": "#56CFE1",
-      "accentSoft": "#0F2A2F",
-      "disabledBg": "#1F1F23",
-      "disabledText": "#8A8A93",
-      "heroStart": "#136F82",
-      "heroMid": "#249EB3",
+      "accentSoft": "#0F2C36",
+      "disabledBg": "#1C2632",
+      "disabledText": "#8C9BA8",
+      "heroStart": "#2590A6",
+      "heroMid": "#3BB3C8",
       "heroEnd": "#56CFE1",
       "onHero": "#020617",
       "owedStart": "#10B981",
@@ -103,11 +111,11 @@ export const tokens = {
       "oweEnd": "#E11D48",
       "onTile": "#FFFFFF",
       "badge": "#FBBF24",
-      "surfaceLow": "#111113",
-      "surfaceHigh": "#27272A",
-      "outlineMuted": "#727879",
-      "primaryContainer": "#004F58",
-      "onPrimaryContainer": "#98F0FF",
+      "surfaceLow": "#121A24",
+      "surfaceHigh": "#263342",
+      "outlineMuted": "#75899A",
+      "primaryContainer": "#0C3A44",
+      "onPrimaryContainer": "#A5EEFA",
       "owed": "#10B981",
       "onOwed": "#002113",
       "owedContainer": "#003824",
@@ -122,10 +130,18 @@ export const tokens = {
       "onPendingContainer": "#FFDDB8",
       "error": "#FF5449",
       "onError": "#410002",
-      "glass": "rgba(255,255,255,0.14)",
-      "glassBorder": "rgba(255,255,255,0.20)",
+      "glass": "rgba(18,26,36,0.62)",
+      "glassBorder": "rgba(214,236,246,0.18)",
       "mint": "#34D399",
-      "chartSecondary": "#818CF8"
+      "chartSecondary": "#818CF8",
+      "outline": "#75899A",
+      "glassFallback": "#18222E",
+      "glassTint": "#121A24",
+      "glassEdge": "#D6ECF6",
+      "backdropStart": "#0A1C28",
+      "backdropEnd": "#12142A",
+      "glowA": "#1F8BA1",
+      "glowB": "#5B63D6"
     }
   },
   "typography": {
@@ -261,6 +277,26 @@ export const tokens = {
       "container": "#E2E8F0",
       "onContainer": "#334155"
     }
+  },
+  "effects": {
+    "glowOpacity": {
+      "light": 0.4,
+      "dark": 0.24
+    },
+    "glassTintOpacity": {
+      "light": 0.58,
+      "dark": 0.62
+    },
+    "blurIntensity": {
+      "light": 45,
+      "dark": 40
+    }
+  },
+  "motion": {
+    "fast": 140,
+    "base": 220,
+    "slow": 360,
+    "backdropFps": 15
   }
 } as const;
 
