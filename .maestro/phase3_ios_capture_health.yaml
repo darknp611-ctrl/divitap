@@ -71,6 +71,10 @@ tags:
       text: "BLUE BOTTLE COFFEE"
     direction: DOWN
 - assertVisible: "BLUE BOTTLE COFFEE"
+# Lift it clear of the floating bottom bar, which would take the tap.
+- swipe:
+    start: 50%, 65%
+    end: 50%, 40%
 - tapOn:
     id: "action-personal-0"
 # Handled captures leave the Item box.
