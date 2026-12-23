@@ -177,4 +177,4 @@
 - Design freeze, `v1.0-baseline` against this branch in both themes: Groups, Friends, Personal, the top of Settings and Add Expense are pixel-identical; Home, Privacy & Data and Sign in differ only where asked. The balance card is about 22% shorter.
 - Recorded: Ignore, Personal and saved-split flights. A CSV with a bad date is blocked with its line number; a good one imports with matching totals.
 - A real Google sign-in worked on the phone and on the hosted project.
-- Still by hand: a gallery photo, email and password change.
+- The owner confirmed on the phone that the gallery photo and Manage Account work. Not separately confirmed: an email or password change completed end to end.

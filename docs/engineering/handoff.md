@@ -1,7 +1,7 @@
 # Handoff (2026-12-23, branch `feat/google-profile-import`, draft PR #29)
 - **Done in code:** green/red overall balance and a shorter balance card; Item Box cards fly to a bin, Personal, or Groups (a split only once it is saved); Home activity shows the last 24 hours; Google sign-in; name and picture editing with a choice of who sees the picture; email and password changes; CSV import with a preview (all or nothing); Need Help placeholder; sample data removed. Plan: `docs/superpowers/plans/2026-12-23-google-profile-import.md`. Hosted database is on migration 19.
 - **Rules to keep:** a file import is one `import_batch` outbox item, never single rows; pictures only through `data/account.ts`, always JPEG, at most ten names per person; ignore auth links while `isGoogleSignInOpen()`; never sign out before exchanging an email-change link (it deletes the key the link needs).
-- **Phone:** all DiviTap flows pass on a Galaxy S24 Ultra, the design freeze comparison is clean, and the card flights, CSV import and a real Google sign-in work. **Not tried yet:** a gallery photo, email and password change.
+- **Phone:** all DiviTap flows pass on a Galaxy S24 Ultra, the design freeze comparison is clean, and the card flights, CSV import and a real Google sign-in work. The owner confirmed the gallery photo and Manage Account. **Not separately confirmed:** an email or password change completed end to end.
 - **Known limit:** friend links to real accounts do not exist on the server yet, so a shared picture reaches people who share a group.
 
 # Handoff (2026-12-22, `feat/luxe-theme-personal-earnings`, merged as PR #28, tag `v1.0-baseline`)
