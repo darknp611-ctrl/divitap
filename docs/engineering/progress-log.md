@@ -169,7 +169,7 @@
 
 - 2026-12-23 luxe theme, Itemized split and personal earnings (branch `feat/luxe-theme-personal-earnings`, PR #28): see the top of `handoff.md`. Verified: 315 unit tests, 11 Kotlin tests, lint, types, docs check, all DB tests (migration 18 on the hosted project). Phone (Android, animations off): all 15 Maestro flows pass on the final build on a Galaxy S24 Ultra (Android 17). `phase2_import_i18n` and `phase3_ios_capture_health` first failed because the floating bottom bar took their tap; they now swipe first. Idle Home on a debug build: 97% of one core before, 18% after; scrolling 0.5% slow frames. Screenshots: `docs/design/redesign-evidence/luxe/`.
 
-## 2026-12-23: Google sign-in, profile, account and CSV import (PR #29, not merged)
+## 2026-12-23: Google sign-in, profile, account and CSV import (PR #29, merged as `454c0ac`)
 - Core (test first): balance tone, 24-hour filter, import reader and planner, account rules, email-change links. Phone: one-transaction import with one upload, account and picture storage. Server: migration 19 (private `avatars` bucket, sharing rules, `save_my_profile`, `import_batch`) with access-rule tests, applied to the hosted project.
 - Screens: Home, Sign In, Settings, a new Import screen; new texts in 8 languages; privacy policy updated. `demoData.ts` and its button and test removed as requested.
 - Checks: 357 unit tests, lint and types pass; SQL tests pass on CI. Phone results below.
@@ -178,3 +178,6 @@
 - Recorded: Ignore, Personal and saved-split flights. A CSV with a bad date is blocked with its line number; a good one imports with matching totals.
 - A real Google sign-in worked on the phone and on the hosted project.
 - The owner confirmed on the phone that the gallery photo and Manage Account work. Not separately confirmed: an email or password change completed end to end.
+
+## 2026-12-23: Groups, Friends, Settle Up and Android back (in progress)
+- Phase 1: plan written after a read-only review. No app code changed.
