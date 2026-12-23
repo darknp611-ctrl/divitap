@@ -1,6 +1,8 @@
 /** A password-reset or email-confirmation link opened in the app (Design 4). */
 export type AuthLink =
   | { readonly kind: 'code'; readonly flow: 'reset' | 'confirm'; readonly code: string }
+  /** The first of the two confirmations of an email change. */
+  | { readonly kind: 'halfway' }
   | { readonly kind: 'error'; readonly reason: string };
 
 const FLOWS: Record<string, 'reset' | 'confirm'> = {
@@ -20,6 +22,7 @@ export function parseAuthUrl(url: string | null | undefined): AuthLink | null {
   const error = params.get('error_code') ?? params.get('error');
   if (error) return { kind: 'error', reason: error };
   const code = params.get('code');
+  if (!code && params.get('message')) return { kind: 'halfway' };
   return code ? { kind: 'code', flow, code } : { kind: 'error', reason: 'missing_code' };
 }
 
@@ -29,6 +32,9 @@ export type AuthErrorKey =
   | 'authErrorRateLimit'
   | 'authErrorWeakPassword'
   | 'authErrorLinkExpired'
+  | 'authErrorEmailTaken'
+  | 'authErrorSamePassword'
+  | 'authValidationEmail'
   | 'authErrorGeneric';
 
 /** Maps a Supabase auth error to a translated message key; raw messages are never shown. */
@@ -38,6 +44,9 @@ export function authErrorKey(err: unknown): AuthErrorKey {
   const message = typeof e.message === 'string' ? e.message : '';
   if (code === 'invalid_credentials') return 'authErrorInvalidCredentials';
   if (code === 'over_email_send_rate_limit' || code === 'over_request_rate_limit') return 'authErrorRateLimit';
+  if (code === 'email_exists' || code === 'user_already_exists') return 'authErrorEmailTaken';
+  if (code === 'same_password') return 'authErrorSamePassword';
+  if (code === 'email_address_invalid') return 'authValidationEmail';
   if (code === 'weak_password') return 'authErrorWeakPassword';
   if (code === 'otp_expired' || code === 'flow_state_expired' || code === 'flow_state_not_found') return 'authErrorLinkExpired';
   // supabase-js also reports server 5xx replies (e.g. the email sender refused) as AuthRetryableFetchError.

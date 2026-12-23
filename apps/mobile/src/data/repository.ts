@@ -15,4 +15,6 @@ export {
   signUpWithEmail,
   updatePassword,
 } from './supabaseClient';
+export { changeEmail, changePassword, refreshAccount, saveProfile, signInWithGoogle } from './account';
+export type { MyProfile, ProfileChange } from './account';
 export type { GroupInvitation } from './supabaseClient';

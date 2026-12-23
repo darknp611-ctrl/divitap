@@ -120,7 +120,7 @@ CREATE TRIGGER trg_profiles_deleted_avatar BEFORE UPDATE ON divitap.profiles
 FOR EACH ROW WHEN (NEW.deleted_at IS NOT NULL) EXECUTE FUNCTION divitap.clear_avatar_of_deleted();
 
 -- 4. Saves the caller's own name, picture and who may see it. Runs as the caller, so row-level security still applies.
-CREATE OR REPLACE FUNCTION divitap.save_my_profile(p_name TEXT, p_avatar TEXT, p_visibility TEXT DEFAULT 'private', p_viewers UUID[] DEFAULT '{}')
+CREATE OR REPLACE FUNCTION divitap.save_my_profile(p_name TEXT, p_avatar TEXT DEFAULT NULL, p_visibility TEXT DEFAULT 'private', p_viewers UUID[] DEFAULT '{}')
 RETURNS VOID
 LANGUAGE plpgsql
 SECURITY INVOKER

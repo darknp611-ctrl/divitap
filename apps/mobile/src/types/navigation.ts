@@ -18,6 +18,7 @@ import type {
   PendingPaymentRecord,
   PersonalEntryRecord,
 } from '../data/localDb';
+import type { MyProfile } from '../data/repository';
 import type { AppLocale } from '../i18n';
 import type { GateKey } from '../entitlements/usage';
 
@@ -27,7 +28,7 @@ export type Route =
   | { name: 'onboardingGuide' }
   | { name: 'welcome' }
   | { name: 'tabs'; tab: MainTab; focusedCaptureId?: string }
-  | { name: 'auth'; initialMode?: 'signin' | 'create' | 'forgot'; linkExpired?: boolean }
+  | { name: 'auth'; initialMode?: 'signin' | 'create' | 'forgot'; linkExpired?: boolean; notice?: 'emailHalfway' | 'emailChanged' }
   | { name: 'setPassword' }
   | { name: 'captureOnboarding' }
   | { name: 'captureHealth' }
@@ -69,6 +70,13 @@ export interface AppDataSnapshot {
   readonly identityState: IdentityState;
   readonly currentUserName: string;
   readonly authEmail: string | null;
+  /** False when the account signs in only through a provider such as Google. */
+  readonly hasPassword: boolean;
+  /** The new address while an email change waits for its confirmation. */
+  readonly pendingEmail: string | null;
+  readonly profile: MyProfile;
+  /** Pictures other people share with this account, by user id. */
+  readonly pictures: Readonly<Record<string, string>>;
   readonly groups: readonly LocalGroup[];
   readonly groupMembers: readonly LocalGroupMember[];
   /** People who left a group: only for naming them in past expenses, never offered in pickers. */

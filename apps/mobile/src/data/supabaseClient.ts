@@ -7,6 +7,7 @@ import {
   blockingParent,
   classifySyncError,
   cursorFilter,
+  nameFromAccount,
   PULL_PAGE_SIZE,
   pullStart,
   resolveCurrentIdentity,
@@ -86,12 +87,9 @@ export async function getCurrentSession(): Promise<Session | null> {
   return data.session;
 }
 
-/** The name other members see: the name typed at sign-up, else the part of the email before @. */
+/** The name other members see: the name typed in the app or at sign-up, else the part of the email before @. */
 export function accountDisplayName(session: Session | null): string | null {
-  if (!session) return null;
-  const name = (session.user.user_metadata as { full_name?: unknown } | undefined)?.full_name;
-  if (typeof name === 'string' && name.trim()) return name.trim();
-  return session.user.email ? session.user.email.split('@')[0] : null;
+  return session ? nameFromAccount(session.user.user_metadata, session.user.email) : null;
 }
 
 export async function signInWithEmail(email: string, password: string): Promise<Session | null> {
