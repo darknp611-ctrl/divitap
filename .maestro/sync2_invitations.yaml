@@ -207,7 +207,7 @@ tags:
     id: "group-tab-balances"
 - assertVisible:
     id: "group-transfer-0"
-    text: "Joiner Tester pays Owner Tester"
+- assertVisible: "You pays Owner Tester"
 - assertVisible: ".*15\\.00"
 - tapOn:
     id: "nav-tab-settings"

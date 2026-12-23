@@ -1,6 +1,6 @@
 # DiviTap Development Environment Setup Log
 
-- **Workspace:** `C:\Users\dppar\Downloads\Project DiviTap`
+- **Workspace:** `C:\Users\[redacted]\Downloads\Project DiviTap`
 - **OS / Architecture:** Windows (`10.0.26300.0`) / `AMD64` (64-bit)
 - **Package Manager:** `winget` (`v1.29.380`)
 - **iOS / Xcode:** Skipped (Windows machine, not macOS)
@@ -16,7 +16,7 @@
 
 ### Step 1: Git (Done)
 - Verified `git --version` -> `git version 2.51.0.windows.1`
-- Confirmed `user.name = darknp611-ctrl`, `user.email = darknp611@gmail.com`
+- Confirmed `user.name = darknp611-ctrl`, `user.email = [redacted]`
 - Set `init.defaultBranch = main` and `core.longpaths = true`
 
 ### Step 2: GitHub CLI (Done)
@@ -32,13 +32,13 @@
 - Verified `java -version` -> `openjdk version "17.0.21.1" 2026-11-17`.
 
 ### Step 5: Android Studio & SDK (Done)
-- Installed Android Studio (`2026.2.3.6`) via official interactive installer (`C:\Users\dppar\Downloads\android-studio-rabbit3-windows.exe`) and completed Standard Setup Wizard.
-- Set User `ANDROID_HOME` to `C:\Users\dppar\AppData\Local\Android\Sdk` and added `platform-tools`, `emulator`, and `cmdline-tools\latest\bin` to User `Path`.
+- Installed Android Studio (`2026.2.3.6`) via official interactive installer (`C:\Users\[redacted]\Downloads\android-studio-rabbit3-windows.exe`) and completed Standard Setup Wizard.
+- Set User `ANDROID_HOME` to `C:\Users\[redacted]\AppData\Local\Android\Sdk` and added `platform-tools`, `emulator`, and `cmdline-tools\latest\bin` to User `Path`.
 - Installed/verified via `sdkmanager`: `platform-tools` (`37.0.3`), `cmdline-tools;latest` (`24.0.0`), `platforms;android-35` (`2.0.0`), `platforms;android-37.0` (`2.0.0`), `build-tools;36.0.0`, `emulator` (`37.3.10`).
 - Verified `adb version` (`1.0.41` / `37.0.3-16887417`) and `sdkmanager --list_installed`.
 
 ### Step 6: Docker Desktop (Done)
-- Installed Docker Desktop `4.102.0` (`247973`) via official installer (`C:\Users\dppar\Downloads\Docker Desktop Installer.exe`) using WSL2 backend.
+- Installed Docker Desktop `4.102.0` (`247973`) via official installer (`C:\Users\[redacted]\Downloads\Docker Desktop Installer.exe`) using WSL2 backend.
 - User accepted terms and started Docker Desktop.
 - Verified `docker version` (Client/Engine `29.10.1`) and `docker run --rm hello-world` ("Hello from Docker!").
 
@@ -61,8 +61,8 @@
 - Verified `HypervisorPresent = True`, `WHPX(10.0.26300) is installed and usable`, `TotalRAM = 7.9 GB`.
 
 ### E2E Step 3: Maestro CLI (Done)
-- Downloaded `maestro.zip` (`2.13.0`) from official `mobile-dev-inc/Maestro` GitHub releases and extracted to `C:\Users\dppar\AppData\Local\Programs\maestro-cli\maestro`.
-- Added `C:\Users\dppar\AppData\Local\Programs\maestro-cli\maestro\bin` to User `Path`.
+- Downloaded `maestro.zip` (`2.13.0`) from official `mobile-dev-inc/Maestro` GitHub releases and extracted to `C:\Users\[redacted]\AppData\Local\Programs\maestro-cli\maestro`.
+- Added `C:\Users\[redacted]\AppData\Local\Programs\maestro-cli\maestro\bin` to User `Path`.
 - Verified `maestro --version` (`2.13.0`) and `maestro --help` in a new PowerShell process.
 
 ### E2E Steps 4–5: Android API 34 System Image & `divitap_test` AVD (Done)
@@ -77,11 +77,11 @@
 - Ran `adb -e shell cmd notification post -t "Test" divitap_test "Hello from adb"`, confirmed `NotificationRecord(... tag=divitap_test ...)` in `dumpsys notification`, and verified the notification visually on the emulator via `screencap`.
 
 ### E2E Step 9: Maestro Studio (Done - Skipped Install)
-- Already installed at `C:\Users\dppar\AppData\Local\Programs\Maestro Studio\Maestro Studio.exe` (`Start Menu\Programs\Maestro Studio.lnk`); skipped reinstall.
+- Already installed at `C:\Users\[redacted]\AppData\Local\Programs\Maestro Studio\Maestro Studio.exe` (`Start Menu\Programs\Maestro Studio.lnk`); skipped reinstall.
 
 ### E2E Step 10: E2E Runner & Verification Scripts (Done)
 - Created `.gitignore`, `scripts/e2e.ps1`, `scripts/verify-e2e-setup.ps1`, and `scripts/verify-setup.ps1`.
-- Pinned `e2e.ps1` and `verify-e2e-setup.ps1` to `emulator-*` (`--device emulator-5554`) so an attached physical phone (`R3CXB03JJ0F`) does not interfere.
+- Pinned `e2e.ps1` and `verify-e2e-setup.ps1` to `emulator-*` (`--device emulator-5554`) so an attached physical phone (`[redacted]`) does not interfere.
 - Verified `scripts/e2e.ps1` (1/1 flow passed in 18s), `scripts/verify-e2e-setup.ps1` (8/8 PASS, exit 0), and `scripts/verify-setup.ps1` (11/11 PASS, exit 0).
 
 ### Part 1 Step 12: Unified Verification (Done)

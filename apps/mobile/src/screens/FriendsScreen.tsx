@@ -10,6 +10,7 @@ import {
   EmptyState,
   Input,
   ListItem,
+  PillAction,
   tokens,
   useTheme,
 } from '@divitap/ui';
@@ -112,12 +113,12 @@ export function FriendsScreen({
     const ledger = ledgerFor(friend);
     const net = ledger.netMinor;
     // Settle Up records a direct payment; group debts are settled inside their group.
-    const direct = ledger.items.filter((i) => i.groupId === null).reduce((acc, i) => acc + i.deltaMinor, 0);
+    const direct = ledger.items.filter((i) => i.groupId === null).reduce((acc, i) => acc + (i.deltaMinor ?? 0), 0);
     const inGroups = net - direct;
     const sharedGroups = new Set(ledger.items.map((i) => i.groupId).filter((g): g is string => g !== null));
 
     const handleRemove = () => {
-      if (net !== 0) {
+      if (net !== 0 || ledger.unconverted.length > 0) {
         Alert.alert('Settle up first', `You and ${friend.displayName} still have a balance. Settle it before removing them.`);
         return;
       }
@@ -248,17 +249,25 @@ export function FriendsScreen({
               <Text style={[styles.subtle, { color: colors.textMuted }]}>
                 Direct bills, shared groups and settlements in {data.homeCurrency}
               </Text>
+              {ledger.unconverted.length > 0 ? (
+                <Text style={[styles.subtle, { color: colors.warning }]} testID="friend-not-converted">
+                  {t(data.locale, 'balanceNotConverted').replace('{currencies}', ledger.unconverted.join(', '))}
+                </Text>
+              ) : null}
               {ledger.items.length === 0 ? (
                 <Text style={[styles.empty, { color: colors.textMuted }]}>No expenses with {friend.displayName} yet.</Text>
               ) : (
                 ledger.items.map((item, idx) => {
                   const date = new Date(item.createdAtMs).toLocaleDateString(data.locale, { month: 'short', day: 'numeric' });
+                  const delta = item.deltaMinor ?? 0;
                   const who =
-                    item.deltaMinor > 0
-                      ? `${friend.displayName} owes you ${formatMinorPlain(item.deltaMinor, data.homeCurrency)}`
-                      : item.deltaMinor < 0
-                        ? `You owe ${formatMinorPlain(-item.deltaMinor, data.homeCurrency)}`
-                        : 'Even';
+                    item.deltaMinor === null
+                      ? t(data.locale, 'balanceNotConverted').replace('{currencies}', item.currency)
+                      : delta > 0
+                        ? `${friend.displayName} owes you ${formatMinorPlain(delta, data.homeCurrency)}`
+                        : delta < 0
+                          ? `You owe ${formatMinorPlain(-delta, data.homeCurrency)}`
+                          : 'Even';
                   const shares =
                     item.kind === 'SETTLEMENT'
                       ? 'Settlement'
@@ -273,7 +282,7 @@ export function FriendsScreen({
                         <Amount
                           amountMinor={item.amountMinor}
                           currency={item.currency}
-                          direction={item.deltaMinor > 0 ? 'owed' : item.deltaMinor < 0 ? 'owe' : 'neutral'}
+                          direction={delta > 0 ? 'owed' : delta < 0 ? 'owe' : 'neutral'}
                         />
                       }
                       onPress={item.kind === 'EXPENSE' ? () => onNavigate({ name: 'expenseDetail', rootEntryId: item.rootId }) : undefined}
@@ -335,15 +344,7 @@ export function FriendsScreen({
           badge={data.friends.length > 0 ? `${data.friends.length} ${data.friends.length === 1 ? 'friend' : 'friends'}` : undefined}
           testID="friends-count-badge"
           right={
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setAddOpen(true)}
-              style={[styles.addBtn, { backgroundColor: colors.primaryFill, shadowColor: colors.primaryFill }]}
-              testID="friends-add-open-btn"
-            >
-              <Plus color={colors.onPrimary} size={18} />
-              <Text style={[styles.addBtnText, { color: colors.onPrimary }]}>Add Friend</Text>
-            </Pressable>
+            <PillAction label="Add Friend" icon={(c) => <Plus color={c} size={18} />} onPress={() => setAddOpen(true)} testID="friends-add-open-btn" />
           }
         />
 
@@ -453,8 +454,10 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
   container: {
-    padding: tokens.spacing.lg,
-    gap: tokens.spacing.md,
+    paddingHorizontal: tokens.spacing.md,
+    paddingTop: tokens.spacing.md,
+    paddingBottom: tokens.layout.bottomBarSpace,
+    gap: tokens.spacing.sm + tokens.spacing.xs,
   },
   sectionTitle: {
     fontSize: tokens.typography.sizes.title,
@@ -466,21 +469,6 @@ const styles = StyleSheet.create({
   empty: {
     fontSize: tokens.typography.sizes.body,
     marginTop: tokens.spacing.sm,
-  },
-  addBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.xs,
-    paddingHorizontal: tokens.spacing.md,
-    minHeight: 44,
-    borderRadius: tokens.radius.pill,
-    shadowOpacity: 0.5,
-    shadowRadius: 12,
-    elevation: 6,
-  },
-  addBtnText: {
-    fontSize: tokens.typography.sizes.body,
-    fontWeight: tokens.typography.weights.bold,
   },
   search: {
     flexDirection: 'row',

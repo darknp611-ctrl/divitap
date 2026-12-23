@@ -10,25 +10,28 @@
   - Respects OS font scaling and reduced-motion preferences (`AccessibilityInfo.isReduceMotionEnabled`).
 - **Token-only Styling:** `design/tokens.json` is the single source of truth. Run `npm run design:build` to generate `packages/ui/src/theme/tokens.ts`. Hardcoded hex colors and magic numeric `fontSize` values in `apps/mobile` screens are blocked by automated tests.
 
-## Direction (replaces the earlier six-color palette and Palette A/B wireframes)
+## Direction
 - **Product:** a free expense-sharing app that catches a payment the moment it happens and helps you split it.
-- **Character:** calm, exact, a little warm.
-- **World:** a ledger. Paper-toned neutrals, pen-ink blue, figures set like a statement.
-- **Moment:** the balance on Home. One large figure on a quiet card; everything else stays neutral.
-- **Signature:** the capture dot, a small filled dot beside the "J" mark that stands for a payment caught. It is also the Capture status dot.
+- **Character:** calm, exact, polished. One aqua light source over deep water in the dark theme, over morning haze in the light theme.
+- **Moment:** the balance on Home. It is the only fully saturated surface on the screen; everything else stays quiet.
 
-## Palette & Color Roles
-One brand color; everything else is a tinted neutral or a muted meaning color.
-- **Ink blue** (`primary` `#243FB0` text, `primaryFill` `#2A47C7` fills, `#9DB1FF` on dark): the only brand color. Primary buttons, selection, links, the logo. `accent*` reuses the same values on purpose.
-- **Paper neutrals** (`background` `#F6F6F3`, `surface` `#FFFFFF`, `border` `#E2E2DB`; dark `#0E0F12` / `#16181C` / `#2A2E35`): all surfaces and hairlines.
-- **Slate** (`secondary*`): neutral outline buttons and unselected chips. Not a second brand color.
-- **Green** (`positive*`): money owed to you, settled, success.
-- **Red** (`negative*`): money you owe, errors, destructive actions.
-- **Amber** (`warning*`): needs attention (pending captures, "needs details").
-- Fills are dark enough to carry white text (`onPrimary` is white in light mode, near-black ink on the light fills in dark mode).
-- Weights: 400, 500, 600 only (`bold` maps to 600). Hierarchy comes from size and color, not weight.
-- Radii: controls and cards `12`, sheets `16`, pills full.
-- The typeface is still the system font. A custom family (for example a humanist sans with tabular figures) needs the font files bundled and checked on a device first.
+## Palette and roles
+`design/tokens.json` holds the values. Both themes use the same names.
+- **Aqua** (`primary` for text and icons, `primaryFill` for solid fills with `onPrimary` text): the only brand colour. Never put `onPrimary` text on `primary`; it is unreadable in the light theme.
+- **Surfaces, dark:** `background`, `surface`, `surfaceMuted`, `surfaceHigh` are one blue-tinted ramp, each step lighter, so cards sit above the backdrop instead of cutting holes in it.
+- **Outlines:** `border` is a decorative hairline. `outline` is for controls whose edge must be seen (at least 3:1).
+- **Green / red / amber:** owed to you or earned / owed by you or an error / needs attention. Always with a sign or words, never colour alone.
+- **Backdrop:** `backdropStart` to `backdropEnd` with two glows, `glowA` and `glowB`, at `effects.glowOpacity`. Tests cover the worst overlap.
+
+## Components
+- **Bottom bar:** floating pill over the content, which scrolls beneath it. `GlassSurface` with a sliding `primaryFill` pill behind the active tab.
+- **Glass:** blurred content, a `glassTint` layer at `effects.glassTintOpacity` and a `glassEdge` hairline. **Fallback:** `glassFallback`, fully opaque, with an `outline` edge. The fallback is used on Android before 12, in battery saver, and when the system asks for less transparency.
+- **Live background:** two glows drifting slowly at `motion.backdropFps`. It stands still with reduced motion, in battery saver and in the background.
+- **Buttons:** pill, at least 48 high. Primary is solid aqua with one lit top edge; secondary is tinted; ghost is outlined. Pressing scales to 0.97.
+- **Header action (`PillAction`):** the one style for `+ New` and `+ Add Friend`.
+- **Chips:** selected is `primaryFill` with `onPrimary`; unselected is a quiet surface with an `outline` edge.
+- **Motion:** `motion.fast` for presses, `base` for changes in place, `slow` for entrances. Reduced motion removes movement, never content.
+- **Radii:** controls and cards 16, sheets 24, hero 28, pills full.
 
 ## Screen List (Page-by-Page Redesign Order)
 1. **Group 1 — Onboarding Guide, Welcome & Auth**: First-launch 4-slide guide (auto-capture, 1-tap split, connected loop, private by design), Welcome (`Create account`, `Sign in`, `Continue without an account`), Create account (name, email, password show/hide & rules, consent checkbox with privacy/terms modal), Sign in, Forgot password, optional post-sign-in automatic capture prompt.

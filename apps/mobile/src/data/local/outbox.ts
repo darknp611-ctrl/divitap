@@ -2,8 +2,9 @@ import * as SQLite from 'expo-sqlite';
 import { LOCAL_PLACEHOLDER_USER_ID, reconcileOutboxItem, type OutboxMutation, type SyncTransportResult } from '@divitap/core';
 import { listLocalFriends, listLocalGroups } from './groups';
 import { getLocalIdentity } from './identity';
-import { getLocalDb } from './schema';
-import { type LocalGroupMember } from './types';
+import { getLocalDb, inTransaction } from './schema';
+import { getAppSetting } from './settings';
+import { DEMO_PREFIX, type LocalGroupMember } from './types';
 
 export async function listAllOutbox(): Promise<OutboxMutation[]> {
   const db = await getLocalDb();
@@ -16,6 +17,7 @@ export async function listAllOutbox(): Promise<OutboxMutation[]> {
     payload_json: string;
     status: OutboxMutation['status'];
     attempts: number;
+    rejections: number;
     last_error: string | null;
     created_at_ms: number;
     updated_at_ms: number;
@@ -30,6 +32,7 @@ export async function listAllOutbox(): Promise<OutboxMutation[]> {
     payload: JSON.parse(r.payload_json) as unknown,
     status: r.status,
     attempts: r.attempts,
+    rejections: r.rejections,
     lastError: r.last_error,
     createdAtMs: r.created_at_ms,
     updatedAtMs: r.updated_at_ms,
@@ -44,8 +47,8 @@ export async function saveOutboxReconciliation(
   const updated = reconcileOutboxItem(item, result, nowMs);
   const db = await getLocalDb();
   await db.runAsync(
-    `UPDATE sync_outbox SET status = ?, attempts = ?, last_error = ?, updated_at_ms = ? WHERE id = ?`,
-    [updated.status, updated.attempts, updated.lastError ?? null, updated.updatedAtMs, updated.id]
+    `UPDATE sync_outbox SET status = ?, attempts = ?, rejections = ?, last_error = ?, updated_at_ms = ? WHERE id = ?`,
+    [updated.status, updated.attempts, updated.rejections ?? 0, updated.lastError ?? null, updated.updatedAtMs, updated.id]
   );
   return updated;
 }
@@ -60,8 +63,6 @@ export async function placeholderOwnedBy(userId: string): Promise<string> {
 type OutboxWriter = Pick<SQLite.SQLiteDatabase, 'runAsync'>;
 
 /**
- * Callers use withTransactionAsync, never withExclusiveTransactionAsync: the exclusive one opens a
- * second connection without PRAGMA key, and every write then fails on the encrypted file.
  * Queues an upload in the caller's transaction, so the local write and its outbox row commit together.
  * Ids are deterministic: a repeat (or the backfill) never queues the same change twice.
  */
@@ -83,6 +84,29 @@ export async function queueOutbox(
   );
 }
 
+/** Personal data is uploaded only while the owner of this phone's data has turned personal sync on. */
+export async function isPersonalSyncOn(): Promise<boolean> {
+  const userId = await getAppSetting<string>('personal_sync_user');
+  return userId !== null && (await getLocalIdentity())?.userId === userId;
+}
+
+/** Queues a personal profile or entry when personal sync is on. Sample rows always stay on the phone. */
+export async function queuePersonal(db: OutboxWriter, entityType: 'personal_space' | 'personal_entry', row: { readonly id: string }): Promise<void> {
+  if (row.id.startsWith(DEMO_PREFIX) || !(await isPersonalSyncOn())) return;
+  await queueOutbox(db, entityType, row.id, row);
+}
+
+/** Forgets that personal sync was on: nothing personal stays queued, and a later start downloads from the beginning. */
+export async function clearPersonalSync(): Promise<void> {
+  const db = await getLocalDb();
+  await inTransaction(db, async () => {
+    await db.runAsync(`DELETE FROM sync_outbox WHERE entity_type IN ('personal_space', 'personal_entry')`);
+    await db.runAsync(
+      `DELETE FROM local_app_settings WHERE key IN ('personal_sync_user', 'pull_cursor_personal_spaces_v2', 'pull_cursor_personal_entries_v2')`
+    );
+  });
+}
+
 /** Updates one local row, bumps its version, and queues the change against the version it had. */
 export async function updateWithOutbox(
   table: 'local_groups' | 'local_group_members' | 'local_friends',
@@ -93,7 +117,7 @@ export async function updateWithOutbox(
   payload: Record<string, unknown>
 ): Promise<void> {
   const db = await getLocalDb();
-  await db.withTransactionAsync(async () => {
+  await inTransaction(db, async () => {
     const row = await db.getFirstAsync<{ version: number }>(`SELECT version FROM ${table} WHERE id = ?`, [id]);
     if (!row) return;
     await db.runAsync(`UPDATE ${table} SET ${setSql}, version = version + 1 WHERE id = ?`, [...params, id]);
@@ -123,7 +147,7 @@ export async function backfillOutboxForAccount(userId: string): Promise<void> {
     }>(`SELECT * FROM local_group_members`),
     listLocalFriends(),
   ]);
-  await db.withTransactionAsync(async () => {
+  await inTransaction(db, async () => {
     for (const g of groups) await queueOutbox(db, 'group', g.id, g);
     for (const m of members) {
       const member: LocalGroupMember = {
@@ -157,10 +181,10 @@ export async function requeueOutboxItem(id: string, expectedVersion: number): Pr
   );
 }
 
-/** "Try again" on a failed upload: back to PENDING, attempts kept. */
+/** "Try again" on a failed upload: back to PENDING with a fresh set of tries. */
 export async function retryOutboxItem(id: string): Promise<void> {
   const db = await getLocalDb();
-  await db.runAsync(`UPDATE sync_outbox SET status = 'PENDING', updated_at_ms = ? WHERE id = ? AND status = 'FAILED'`, [
+  await db.runAsync(`UPDATE sync_outbox SET status = 'PENDING', rejections = 0, updated_at_ms = ? WHERE id = ? AND status = 'FAILED'`, [
     Date.now(),
     id,
   ]);
@@ -170,4 +194,10 @@ export async function retryOutboxItem(id: string): Promise<void> {
 export async function dropOutboxItem(id: string): Promise<void> {
   const db = await getLocalDb();
   await db.runAsync(`DELETE FROM sync_outbox WHERE id = ? AND status = 'CONFLICT' AND entity_type LIKE '%_update'`, [id]);
+}
+
+/** Uploaded rows are only needed to recognise a repeat; after 30 days they just slow the queue down. */
+export async function pruneSyncedOutbox(nowMs = Date.now()): Promise<void> {
+  const db = await getLocalDb();
+  await db.runAsync(`DELETE FROM sync_outbox WHERE status = 'SYNCED' AND updated_at_ms < ?`, [nowMs - 30 * 86_400_000]);
 }

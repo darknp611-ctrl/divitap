@@ -18,6 +18,10 @@ Supabase migrations only go forward. A "rollback" is a **new** migration that un
 | 12 integrity_and_equal_rights | constraints (NOT VALID), policies, triggers, RPC rewrites, indexes, `blocked_inviters`, `logo` | no (large) | Restore from backup, or revert policy by policy; constraints can be dropped by name |
 | 13 validate_limits | `VALIDATE CONSTRAINT` | n/a | Nothing to undo; validation only checks existing rows |
 | 14 secdef_search_path_pg_temp (draft) | search_path on DEFINER functions | yes | Loop in the file header sets `divitap, public` again |
+| 15 (see the file) | Adds the `entitlements` table | yes while billing is off | Drop the table; the app reads no server plan yet |
+| 16 (see the file) | Adds `kind` to personal spaces | yes | Drop the column; personal spaces stay on the phone, so no user data is lost |
+| 17 audit_hardening | Hashes link tokens, closes the rejoin hole, tighter grants, indexes, `search_path` | no for the hashes | Old tokens cannot be read back: revoke the links and make new ones. Functions: re-create the bodies from migrations 7 and 12. Indexes: drop by name |
+| 18 personal_sync | `kind` and `received_at` on personal tables, index, `delete_my_personal_data()` | yes | Turn the app switch off first (release), then drop the function, index and columns. Phones keep their own entries |
 
 ## Procedure
 1. Take a backup (`scripts/db-backup.ps1`) and note the time.

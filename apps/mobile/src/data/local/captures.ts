@@ -1,6 +1,6 @@
 import { type CaptureRecord, type ParsedCapture, type UserDecision } from '@divitap/core';
 import { createUuidV4 } from '../../utils/formatting';
-import { getLocalDb } from './schema';
+import { getLocalDb, inTransaction } from './schema';
 
 export async function listLocalSupplementalCaptures(): Promise<CaptureRecord[]> {
   const db = await getLocalDb();
@@ -89,7 +89,7 @@ export async function deleteLocalSupplementalIgnored(ids: string[]): Promise<num
   if (ids.length === 0) return 0;
   const db = await getLocalDb();
   let removed = 0;
-  await db.withTransactionAsync(async () => {
+  await inTransaction(db, async () => {
     for (const id of ids) {
       const res = await db.runAsync(`DELETE FROM local_capture_inbox WHERE id = ? AND decision = 'IGNORED'`, [id]);
       removed += res.changes;

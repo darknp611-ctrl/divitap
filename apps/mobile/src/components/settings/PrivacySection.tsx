@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Platform, Share, StyleSheet, Text, View } from 'react-native';
+import { Directory } from 'expo-file-system';
 import { Shield } from 'lucide-react-native';
 import { buildReportPacket } from '@divitap/core';
 import { BottomSheet, Button, tokens, useTheme } from '@divitap/ui';
 import appConfig from '../../../app.json';
-import { getLastErrorId, getRecentLogs } from '../../observability';
+import { getLastErrorId, getRecentLogs, reportError } from '../../observability';
 import { t } from '../../i18n';
 import type { AppDataSnapshot } from '../../types/navigation';
 import { SettingsSection } from '../SettingsSection';
@@ -34,21 +35,52 @@ function reportPacket(): string {
 /** Privacy & Data: policy, export, bug report, sample data (debug) and delete, plus their sheets. */
 export function PrivacySection({ data, open, onToggle, onExportData, onDeleteAccount, onLoadDemoData }: PrivacySectionProps) {
   const { colors } = useTheme();
-  const [exportPreview, setExportPreview] = useState<string | null>(null);
+  const [exportJson, setExportJson] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [policyVisible, setPolicyVisible] = useState(false);
   const [reportVisible, setReportVisible] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const handleExport = async () => {
-    const json = await onExportData();
-    setExportPreview(json.slice(0, 500));
+    setStatusMsg(null);
+    try {
+      setExportJson(await onExportData());
+    } catch (err) {
+      reportError(err, 'export-data');
+      setStatusMsg('Could not read your data. Please try again.');
+    }
+  };
+
+  // A file, not shared text: Android cuts off or refuses shared text of about 1 MB.
+  const handleSaveExport = async () => {
+    if (!exportJson) return;
+    setStatusMsg(null);
+    let folder: Directory;
+    try {
+      folder = await Directory.pickDirectoryAsync();
+    } catch {
+      return; // the folder picker was closed
+    }
+    try {
+      const file = folder.createFile(`divitap-export-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
+      await file.write(exportJson);
+      setStatusMsg('All your data is saved in the folder you chose. The file is not encrypted.');
+    } catch (err) {
+      reportError(err, 'save-export');
+      setStatusMsg('Could not save the file there. Choose another folder.');
+    }
   };
 
   const handleDelete = async () => {
-    await onDeleteAccount();
-    setConfirmDelete(false);
-    setStatusMsg('Private personal spaces deleted and local profile anonymized.');
+    try {
+      await onDeleteAccount();
+      setConfirmDelete(false);
+      setExportJson(null);
+      setStatusMsg('Private personal spaces deleted and local profile anonymized.');
+    } catch (err) {
+      reportError(err, 'delete-account');
+      setStatusMsg('Nothing was deleted on this phone, because your account could not be deleted. Check your connection and try again.');
+    }
   };
 
   return (
@@ -87,10 +119,13 @@ export function PrivacySection({ data, open, onToggle, onExportData, onDeleteAcc
             <Button label="Confirm Delete Private Data" testID="settings-confirm-delete-btn" onPress={() => void handleDelete()} />
           )}
         </View>
-        {exportPreview ? (
-          <Text style={[styles.mono, { color: colors.textMuted }]} testID="settings-export-preview">
-            {exportPreview}
-          </Text>
+        {exportJson ? (
+          <>
+            <Button label="Save full export to a file" testID="settings-export-save-btn" onPress={() => void handleSaveExport()} />
+            <Text style={[styles.mono, { color: colors.textMuted }]} testID="settings-export-preview">
+              {`${exportJson.slice(0, 500)}\n... (first 500 of ${exportJson.length} characters)`}
+            </Text>
+          </>
         ) : null}
         {statusMsg ? (
           <Text style={[styles.body, { color: colors.positive }]} testID="settings-status-text">

@@ -1,16 +1,17 @@
-import { listLocalFriends, listLocalGroupMembers, listLocalGroups } from './groups';
+import { listFormerLocalGroupMembers, listLocalFriends, listLocalGroupMembers, listLocalGroups } from './groups';
 import { listLocalLedgerEntries } from './ledger';
 import { listLocalBalanceLinks } from './links';
 import { listAllOutbox } from './outbox';
 import { listLocalPersonalEntries, listLocalPersonalSpaces, listPendingPayments, listRoutedCaptureIds } from './personal';
 import { listLocalBudgets, listLocalMerchantRules, listLocalRecurringRules } from './planning';
-import { getLocalDb } from './schema';
+import { getLocalDb, inTransaction } from './schema';
 import { listLocalConsents } from './settings';
 
 export async function exportAllLocalData(): Promise<string> {
   const [
     groups,
     members,
+    formerMembers,
     friends,
     ledger,
     spaces,
@@ -26,6 +27,7 @@ export async function exportAllLocalData(): Promise<string> {
   ] = await Promise.all([
     listLocalGroups(),
     listLocalGroupMembers(),
+    listFormerLocalGroupMembers(),
     listLocalFriends(),
     listLocalLedgerEntries(),
     listLocalPersonalSpaces(),
@@ -44,6 +46,7 @@ export async function exportAllLocalData(): Promise<string> {
       exportedAt: new Date().toISOString(),
       groups,
       members,
+      formerMembers,
       friends,
       ledger,
       personalSpaces: spaces,
@@ -64,7 +67,7 @@ export async function exportAllLocalData(): Promise<string> {
 
 export async function deleteAndAnonymizeLocalData(): Promise<void> {
   const db = await getLocalDb();
-  await db.withTransactionAsync(async () => {
+  await inTransaction(db, async () => {
     await db.execAsync(`
       DELETE FROM local_personal_entries;
       DELETE FROM local_personal_spaces;

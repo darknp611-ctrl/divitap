@@ -19,6 +19,9 @@ permissions:
 jobs:
   bundle:
     runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    # Create this environment with a required reviewer in the repository settings; until then it approves nothing.
+    environment: production
     steps:
       - uses: actions/checkout@v4
 
@@ -35,6 +38,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Checks
+        run: npm run lint && npm run typecheck && npm test
+
       - name: Prebuild Android native project
         working-directory: apps/mobile
         env:
@@ -43,7 +49,11 @@ jobs:
 
       - name: Set versionCode
         working-directory: apps/mobile/android/app
-        run: sed -i "s/versionCode [0-9]*/versionCode ${{ inputs.version_code }}/" build.gradle
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          [[ "$VERSION_CODE" =~ ^[0-9]+$ ]] || { echo "version_code must be a whole number"; exit 1; }
+          sed -i "s/versionCode [0-9]*/versionCode $VERSION_CODE/" build.gradle
 
       - name: Restore upload keystore
         env:

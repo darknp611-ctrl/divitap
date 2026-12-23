@@ -1,32 +1,20 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import {
-  Briefcase,
-  Car,
-  ChevronDown,
-  Clapperboard,
-  HeartPulse,
-  House,
-  Plane,
-  ShoppingCart,
-  Sparkles,
-  Utensils,
-  Zap,
-  type LucideIcon,
-} from 'lucide-react-native';
+import { ChevronDown } from 'lucide-react-native';
 import {
   computeNextDueMs,
   convertAmountMinor,
   DEFAULT_EXCHANGE_RATE_MICROS,
+  formatRateMicros,
+  parseRateToMicros,
   splitAdjustment,
   splitEqual,
   splitExact,
-  splitManualItemized,
+  splitItemized,
   splitPercent,
   splitShares,
   suggestForMerchant,
   SUPPORTED_CURRENCIES,
-  type ItemizedLine,
   type LedgerEntry,
   type RecurrenceFrequency,
   type RecurringRule,
@@ -108,9 +96,15 @@ export function AddExpenseScreen({
   const [currency, setCurrency] = useState(
     editTarget?.currency ?? prefillCurrency ?? data.homeCurrency
   );
-  const [exchangeRateMicrosText, setExchangeRateMicrosText] = useState(
-    String(editTarget?.exchangeRateMicros ?? DEFAULT_EXCHANGE_RATE_MICROS)
+  // Empty until a rate is typed or fetched: a silent 1:1 would record the wrong debt.
+  const [rateText, setRateText] = useState(
+    editTarget && editTarget.exchangeRateMicros !== DEFAULT_EXCHANGE_RATE_MICROS
+      ? formatRateMicros(editTarget.exchangeRateMicros)
+      : ''
   );
+  // An edit keeps the currency its rate was recorded against, which may be another member's home currency.
+  const rateTarget =
+    editTarget?.baseCurrency && currency === editTarget.currency ? editTarget.baseCurrency : data.homeCurrency;
   const [recurrence, setRecurrence] = useState<'one_time' | RecurrenceFrequency>('one_time');
   const [description, setDescription] = useState(
     editTarget?.description ?? prefillDescription ?? ''
@@ -127,8 +121,9 @@ export function AddExpenseScreen({
     if (initialShareScope === 'friend') return data.friends[0]?.id ?? null;
     return null;
   });
+  // The original percents or items are not stored, so an uneven split opens as exact amounts.
   const [splitType, setSplitType] = useState<SplitType>(
-    editTarget?.splitType ?? 'equal'
+    !editTarget?.splitType || editTarget.splitType === 'equal' ? 'equal' : 'exact'
   );
   const [quickFriendName, setQuickFriendName] = useState('');
   const [showCurrencies, setShowCurrencies] = useState(false);
@@ -162,12 +157,23 @@ export function AddExpenseScreen({
         }
       }
     }
+    // Someone who left since then still has a share of the expense being edited.
+    for (const p of [...(editTarget?.splits ?? []), ...(editTarget?.payers ?? [])]) {
+      const pid = p.participantId;
+      if (editTarget?.groupId !== selectedGroupId || list.some((x) => x.id === pid)) continue;
+      const former = data.formerMembers.find((m) => (m.userId ?? m.id) === pid || m.id === pid);
+      list.push({ id: pid, label: former?.displayName ?? t(data.locale, 'unknownMember') });
+    }
     return list;
   }, [
+    data.authEmail,
     data.currentUserId,
     data.currentUserName,
+    data.formerMembers,
     data.friends,
     data.groupMembers,
+    data.locale,
+    editTarget,
     selectedFriendId,
     selectedGroupId,
   ]);
@@ -191,18 +197,17 @@ export function AddExpenseScreen({
   );
 
   // Per-participant split inputs
-  const [exactTexts, setExactTexts] = useState<Record<string, string>>({});
+  const [exactTexts, setExactTexts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      (editTarget?.splits ?? []).map((s) => [s.participantId, formatMinorPlain(s.shareMinor, editTarget?.currency ?? currency)])
+    )
+  );
   const [percentTexts, setPercentTexts] = useState<Record<string, string>>({});
   const [shareTexts, setShareTexts] = useState<Record<string, string>>({});
   const [adjustTexts, setAdjustTexts] = useState<Record<string, string>>({});
 
-  // Manual itemized lines
-  const [itemLines, setItemLines] = useState<ItemizedLine[]>([]);
-  const [draftItemAmount, setDraftItemAmount] = useState('');
-  const [draftItemParticipants, setDraftItemParticipants] = useState<string[]>([
-    data.currentUserId,
-  ]);
-  const [extraTaxText, setExtraTaxText] = useState('0.00');
+  // Itemized: what each person had themselves, tax included
+  const [itemTexts, setItemTexts] = useState<Record<string, string>>({});
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -228,30 +233,28 @@ export function AddExpenseScreen({
       }
     }
     setSelectedParticipantIds(nextIds);
+    if (!nextIds.includes(payerId)) setPayerId(data.currentUserId);
+  };
+
+  // The rate and item amounts were entered for the old currency.
+  const handleSelectCurrency = (next: string) => {
+    setShowCurrencies(false);
+    if (next === currency) return;
+    currencyRef.current = next;
+    setCurrency(next);
+    setRateText('');
+    setRateNote(null);
+    setItemTexts({});
   };
 
   const handleSelectFriend = (fid: string | null) => {
     setSelectedFriendId(fid);
     if (fid) setSelectedGroupId(null);
     setSelectedParticipantIds(fid ? [data.currentUserId, fid] : [data.currentUserId]);
+    if (payerId !== fid) setPayerId(data.currentUserId);
   };
 
-  const handleAddItemLine = () => {
-    const minor = parseMajorToMinor(draftItemAmount, currency, data.locale);
-    if (minor === null || minor <= 0) {
-      setErrorMsg('Enter a positive item amount.');
-      return;
-    }
-    const validParticipants = draftItemParticipants.filter((id) =>
-      effectiveSelectedIds.includes(id)
-    );
-    const targetIds = validParticipants.length > 0 ? validParticipants : effectiveSelectedIds;
-    setItemLines((prev) => [...prev, { amountMinor: minor, participantIds: targetIds }]);
-    setDraftItemAmount('');
-    setErrorMsg(null);
-  };
-
-  const splitComputation = useMemo((): { shares: SplitShare[]; error: string | null } => {
+  const splitComputation = useMemo((): { shares: SplitShare[]; error: string | null; restMinor?: number } => {
     const parsedTotal = parseMajorToMinor(amountText, currency, data.locale);
     if (parsedTotal === null || parsedTotal <= 0) {
       return { shares: [], error: 'Enter a valid positive total amount.' };
@@ -299,16 +302,24 @@ export function AddExpenseScreen({
           return { shares: splitAdjustment(parsedTotal, allocs), error: null };
         }
         case 'manual_itemized': {
-          const extraMinor = parseMajorToMinor(extraTaxText, currency, data.locale) ?? 0;
-          const shares = splitManualItemized(itemLines, extraMinor, effectiveSelectedIds);
-          const sum = shares.reduce((acc, s) => acc + s.shareMinor, 0);
-          if (sum !== parsedTotal) {
+          const items: Record<string, number> = {};
+          for (const pid of effectiveSelectedIds) {
+            const text = (itemTexts[pid] ?? '').trim();
+            const minor = text === '' ? 0 : parseMajorToMinor(text, currency, data.locale);
+            if (minor === null || minor < 0) {
+              const name = availableParticipants.find((p) => p.id === pid)?.label ?? '';
+              return { shares: [], error: `Check the amount for ${name}.` };
+            }
+            items[pid] = minor;
+          }
+          const itemsMinor = Object.values(items).reduce((sum, minor) => sum + minor, 0);
+          if (itemsMinor > parsedTotal) {
             return {
-              shares,
-              error: `Itemized total (${formatMinorPlain(sum, currency)}) must equal ${formatMinorPlain(parsedTotal, currency)}.`,
+              shares: [],
+              error: `Items add up to ${formatMinorPlain(itemsMinor, currency)} ${currency}, which is ${formatMinorPlain(itemsMinor - parsedTotal, currency)} more than the total.`,
             };
           }
-          return { shares, error: null };
+          return { shares: splitItemized(parsedTotal, effectiveSelectedIds, items), error: null, restMinor: parsedTotal - itemsMinor };
         }
       }
     } catch (err) {
@@ -320,10 +331,12 @@ export function AddExpenseScreen({
   }, [
     adjustTexts,
     amountText,
+    availableParticipants,
+    currency,
+    data.locale,
     effectiveSelectedIds,
     exactTexts,
-    extraTaxText,
-    itemLines,
+    itemTexts,
     percentTexts,
     shareTexts,
     splitType,
@@ -345,38 +358,36 @@ export function AddExpenseScreen({
 
   const [rateBusy, setRateBusy] = useState(false);
   const [rateNote, setRateNote] = useState<string | null>(null);
+  const currencyRef = useRef(currency);
   const handleFetchRate = async () => {
     setRateBusy(true);
     setRateNote(null);
-    const micros = await fetchRateMicros(currency, data.homeCurrency);
+    const micros = await fetchRateMicros(currency, rateTarget);
     setRateBusy(false);
+    if (currencyRef.current !== currency) return; // the answer is for a currency no longer selected
     if (micros === null) {
       setRateNote('Could not get a rate. Check your connection or type one in.');
       return;
     }
-    setExchangeRateMicrosText(String(micros));
-    setRateNote(`Today's reference rate: 1 ${currency} = ${(micros / 1_000_000).toFixed(4)} ${data.homeCurrency}`);
+    setRateText(formatRateMicros(micros));
+    setRateNote(`Today's reference rate: 1 ${currency} = ${formatRateMicros(micros)} ${rateTarget}`);
   };
 
-  const parsedRateMicros = useMemo(() => {
-    if (currency === data.homeCurrency) return DEFAULT_EXCHANGE_RATE_MICROS;
-    const cleaned = exchangeRateMicrosText.trim();
-    if (!/^\d+$/.test(cleaned)) return null;
-    const val = Number.parseInt(cleaned, 10);
-    return Number.isSafeInteger(val) && val > 0 ? val : null;
-  }, [currency, data.homeCurrency, exchangeRateMicrosText]);
+  const parsedRateMicros = currency === rateTarget ? DEFAULT_EXCHANGE_RATE_MICROS : parseRateToMicros(rateText);
 
   const convertedHomePreviewMinor = useMemo(() => {
     const parsedTotal = parseMajorToMinor(amountText, currency, data.locale);
     if (parsedTotal === null || parsedTotal <= 0 || parsedRateMicros === null) return null;
-    return convertAmountMinor(parsedTotal, parsedRateMicros);
-  }, [amountText, parsedRateMicros]);
+    return convertAmountMinor(parsedTotal, parsedRateMicros, currency, rateTarget);
+  }, [amountText, currency, data.locale, parsedRateMicros, rateTarget]);
 
   const merchantSuggestion = useMemo(
     () => suggestForMerchant(description, data.merchantRules),
     [data.merchantRules, description]
   );
 
+  // Set once the expense is stored, so trying again after a later step failed cannot add it twice.
+  const savedRef = useRef(false);
   const handleSave = async () => {
     const totalMinor = parseMajorToMinor(amountText, currency, data.locale);
     if (totalMinor === null || totalMinor <= 0) {
@@ -388,12 +399,23 @@ export function AddExpenseScreen({
       return;
     }
     if (parsedRateMicros === null) {
-      setErrorMsg('Enter a positive integer exchange rate in micros (e.g. 1100000).');
+      setErrorMsg(`Enter the exchange rate: how much 1 ${currency} is in ${rateTarget} (e.g. 1.10).`);
       return;
     }
     if (splitComputation.error || splitComputation.shares.length === 0) {
       setErrorMsg(splitComputation.error ?? 'Check split allocations.');
       return;
+    }
+    // The server only accepts people who are still in the group, so say it here instead of failing the upload later.
+    if (selectedGroupId) {
+      const active = new Set(data.groupMembers.filter((m) => m.groupId === selectedGroupId).flatMap((m) => [m.id, m.userId]));
+      active.add(data.currentUserId);
+      const left = [payerId, ...splitComputation.shares.map((s) => s.participantId)].find((pid) => !active.has(pid));
+      if (left) {
+        const name = availableParticipants.find((p) => p.id === left)?.label ?? t(data.locale, 'unknownMember');
+        setErrorMsg(`${name} has left this group. Take them out of this expense first, or leave it as it is.`);
+        return;
+      }
     }
 
     setErrorMsg(null);
@@ -411,16 +433,22 @@ export function AddExpenseScreen({
         amountMinor: totalMinor,
         currency,
         exchangeRateMicros: parsedRateMicros,
-        baseCurrency: data.homeCurrency,
+        baseCurrency: rateTarget,
+        recurringRuleId: editTarget?.recurringRuleId ?? null,
         splitType,
-        payers: [{ participantId: payerId, paidMinor: totalMinor }],
+        // This screen picks one payer; several payers are kept while the total and payer are unchanged.
+        payers:
+          editTarget && editTarget.payers.length > 1 && totalMinor === editTarget.amountMinor && payerId === editTarget.payers[0].participantId
+            ? editTarget.payers
+            : [{ participantId: payerId, paidMinor: totalMinor }],
         splits: splitComputation.shares,
         description: description.trim(),
         category,
         version: editTarget ? editTarget.version + 1 : 1,
         createdAtMs: nowMs,
       };
-      await onSaveExpense(entry, captureId);
+      if (!savedRef.current) await onSaveExpense(entry, captureId);
+      savedRef.current = true;
       if (!editTarget && recurrence !== 'one_time') {
         await onCreateRecurringRule({
           groupId: selectedGroupId,
@@ -433,12 +461,18 @@ export function AddExpenseScreen({
           participantIds: effectiveSelectedIds,
           frequency: recurrence,
           nextDueMs: computeNextDueMs(nowMs, recurrence),
+          anchorDay: new Date(nowMs).getUTCDate(),
+          shares: splitType === 'equal' ? null : splitComputation.shares,
+          exchangeRateMicros: parsedRateMicros,
+          baseCurrency: rateTarget,
           active: true,
           createdBy: data.currentUserId,
           lastGeneratedMs: nowMs,
         });
       }
       onBack();
+    } catch {
+      setErrorMsg(savedRef.current ? 'The expense is saved, but repeating it is not set up. Try again.' : t(data.locale, 'saveFailedBody'));
     } finally {
       setBusy(false);
     }
@@ -514,10 +548,7 @@ export function AddExpenseScreen({
                   label={c}
                   selected={currency === c}
                   testID={`expense-currency-${c}`}
-                  onPress={() => {
-                    setCurrency(c);
-                    setShowCurrencies(false);
-                  }}
+                  onPress={() => handleSelectCurrency(c)}
                 />
               ))}
             </View>
@@ -535,18 +566,18 @@ export function AddExpenseScreen({
               testID="expense-amount-input"
             />
           </View>
-          {currency !== data.homeCurrency ? (
+          {currency !== rateTarget ? (
             <View style={styles.splitInputs} testID="multi-currency-section">
               <Text style={[styles.label, { color: colors.textMuted }]}>
                 {t(data.locale, 'multiCurrencyTitle')}
               </Text>
               <Input
-                label={t(data.locale, 'exchangeRateLabel')}
-                value={exchangeRateMicrosText}
-                onChangeText={setExchangeRateMicrosText}
-                placeholder="1100000"
-                keyboardType="number-pad"
-                testID="expense-rate-micros-input"
+                label={t(data.locale, 'exchangeRateLabel').replace('{from}', currency).replace('{to}', rateTarget)}
+                value={rateText}
+                onChangeText={setRateText}
+                placeholder="1.10"
+                keyboardType="decimal-pad"
+                testID="expense-rate-input"
               />
               <Button
                 label={rateBusy ? 'Getting rate...' : "Get today's rate"}
@@ -560,9 +591,9 @@ export function AddExpenseScreen({
               </Text>
               {convertedHomePreviewMinor !== null ? (
                 <ListItem
-                  title={`Converted (${data.homeCurrency})`}
+                  title={`Converted (${rateTarget})`}
                   testID="converted-amount-preview"
-                  right={<Amount amountMinor={convertedHomePreviewMinor} currency={data.homeCurrency} />}
+                  right={<Amount amountMinor={convertedHomePreviewMinor} currency={rateTarget} />}
                 />
               ) : null}
             </View>
@@ -603,31 +634,6 @@ export function AddExpenseScreen({
               />
             </View>
           ) : null}
-          <View style={[styles.sectionHead, styles.categoryHead]}>
-            <Text style={[styles.rowLabel, { color: colors.textMuted }]}>Category</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setPickerOpen(true)}
-              testID="expense-category-more-btn"
-            >
-              <Text style={[styles.sectionNote, { color: colors.primary }]}>{category} · All</Text>
-            </Pressable>
-          </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-            {EXPENSE_CATEGORIES.map(({ name, Icon }) => (
-              <Pill
-                key={name}
-                label={name}
-                Icon={Icon}
-                selected={category === name}
-                testID={`expense-category-${name}`}
-                onPress={() => {
-                  setCatAuto(false);
-                  setCategory(name);
-                }}
-              />
-            ))}
-          </ScrollView>
         </Card>
         </SlideIn>
 
@@ -764,7 +770,7 @@ export function AddExpenseScreen({
                   accessibilityRole="radio"
                   accessibilityState={{ selected: on }}
                   onPress={() => setSplitType(st.id)}
-                  style={[styles.gridCell, { backgroundColor: on ? colors.primary : colors.surfaceMuted }]}
+                  style={[styles.gridCell, { backgroundColor: on ? colors.primaryFill : colors.surfaceMuted }]}
                   testID={`split-type-${st.id}`}
                 >
                   <Text style={[styles.gridText, { color: on ? colors.onPrimary : colors.text }]}>{st.label}</Text>
@@ -838,47 +844,32 @@ export function AddExpenseScreen({
 
           {splitType === 'manual_itemized' ? (
             <View style={styles.splitInputs}>
-              <Input
-                label={`Item Amount (${currency})`}
-                value={draftItemAmount}
-                onChangeText={setDraftItemAmount}
-                placeholder="10.00"
-                keyboardType="decimal-pad"
-                testID="itemized-amount-input"
-              />
-              <Text style={[styles.label, { color: colors.textMuted }]}>Item Shared By</Text>
-              <View style={styles.chipRow}>
-                {effectiveSelectedIds.map((pid, idx) => {
-                  const chosen = draftItemParticipants.includes(pid);
-                  return (
-                    <Pill
-                      key={pid}
-                      label={nameById.get(pid) ?? pid}
-                      selected={chosen}
-                      testID={`itemized-participant-${idx}`}
-                      onPress={() =>
-                        setDraftItemParticipants((prev) =>
-                          prev.includes(pid) ? prev.filter((x) => x !== pid) : [...prev, pid]
-                        )
-                      }
-                    />
-                  );
-                })}
-              </View>
-              <Button
-                label={`Add Line Item (${itemLines.length} added)`}
-                variant="secondary"
-                testID="itemized-add-line-btn"
-                onPress={handleAddItemLine}
-              />
-              <Input
-                label={`Tax / Tip Extra (${currency})`}
-                value={extraTaxText}
-                onChangeText={setExtraTaxText}
-                placeholder="0.00"
-                keyboardType="decimal-pad"
-                testID="itemized-extra-input"
-              />
+              <Text style={[styles.label, { color: colors.textMuted }]}>
+                Enter what each person had, tax included. Everyone shares the rest equally.
+              </Text>
+              {effectiveSelectedIds.map((pid, idx) => (
+                <Input
+                  key={pid}
+                  label={`${nameById.get(pid) ?? pid} had (${currency})`}
+                  value={itemTexts[pid] ?? ''}
+                  onChangeText={(val) => setItemTexts((prev) => ({ ...prev, [pid]: val }))}
+                  placeholder="0.00"
+                  keyboardType="decimal-pad"
+                  testID={`split-itemized-input-${idx}`}
+                />
+              ))}
+              {splitComputation.restMinor !== undefined ? (
+                <ListItem
+                  title="Left to share equally"
+                  subtitle={`Between ${effectiveSelectedIds.length} ${effectiveSelectedIds.length === 1 ? 'person' : 'people'}`}
+                  testID="itemized-remainder"
+                  right={<Amount amountMinor={splitComputation.restMinor} currency={currency} />}
+                />
+              ) : splitComputation.error ? (
+                <Text style={[styles.error, { color: colors.warning }]} testID="itemized-error" accessibilityLiveRegion="polite">
+                  {splitComputation.error}
+                </Text>
+              ) : null}
             </View>
           ) : null}
         </Card>
@@ -972,18 +963,6 @@ export function AddExpenseScreen({
   );
 }
 
-const EXPENSE_CATEGORIES: ReadonlyArray<{ name: string; Icon: LucideIcon }> = [
-  { name: 'General', Icon: Sparkles },
-  { name: 'Food', Icon: Utensils },
-  { name: 'Groceries', Icon: ShoppingCart },
-  { name: 'Transport', Icon: Car },
-  { name: 'Utilities', Icon: Zap },
-  { name: 'Rent', Icon: House },
-  { name: 'Fun', Icon: Clapperboard },
-  { name: 'Travel', Icon: Plane },
-  { name: 'Health', Icon: HeartPulse },
-  { name: 'Work', Icon: Briefcase },
-];
 
 /** Compact selectable pill used across this screen (the shared Chip is 48 tall). */
 function Pill({
@@ -991,13 +970,11 @@ function Pill({
   selected,
   onPress,
   testID,
-  Icon,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   testID?: string;
-  Icon?: LucideIcon;
 }) {
   const { colors } = useTheme();
   const fg = selected ? colors.onPrimary : colors.text;
@@ -1015,7 +992,6 @@ function Pill({
           : { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
       ]}
     >
-      {Icon ? <Icon color={fg} size={14} strokeWidth={2} /> : null}
       <Text style={[styles.pillLabel, { color: fg }]}>{label}</Text>
     </Pressable>
   );
@@ -1027,7 +1003,7 @@ const SPLIT_NOTES: Record<SplitType, string> = {
   percent: 'By percentage',
   shares: 'By shares',
   adjustment: 'Equal plus adjustments',
-  manual_itemized: 'By item',
+  manual_itemized: 'Own items, rest shared equally',
 };
 
 const styles = StyleSheet.create({
@@ -1042,9 +1018,6 @@ const styles = StyleSheet.create({
   },
   card: {
     padding: tokens.spacing.md,
-  },
-  categoryHead: {
-    marginTop: tokens.spacing.md,
   },
   pill: {
     flexDirection: 'row',

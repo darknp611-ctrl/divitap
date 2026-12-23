@@ -69,7 +69,7 @@ function SheetLayer({ title, subtitle, onClose, children, hideDone, testID }: Om
   }, [onClose]);
 
   return (
-    <View ref={layerRef} style={styles.backdrop}>
+    <View ref={layerRef} style={styles.backdrop} accessibilityViewIsModal>
       <Pressable accessibilityRole="button" accessibilityLabel="Close sheet" style={styles.scrim} onPress={onClose} />
       <View
         testID={testID}
@@ -91,6 +91,7 @@ function SheetLayer({ title, subtitle, onClose, children, hideDone, testID }: Om
               accessibilityRole="button"
               accessibilityLabel="Close"
               testID="sheet-close-btn"
+              hitSlop={8}
               onPress={onClose}
               style={[styles.closeBtn, { backgroundColor: colors.surfaceHigh }]}
             >

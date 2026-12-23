@@ -1,10 +1,9 @@
 import type { BudgetRule } from '@divitap/core';
 import { appendLocalPersonalEntry } from './personal';
 import { upsertLocalBudget } from './planning';
-import type { PersonalEntryRecord } from './types';
+import { DEMO_PREFIX, type PersonalEntryRecord } from './types';
 
 /** Idempotency-key prefix, so demo rows are recognisable and loading twice adds nothing. */
-export const DEMO_PREFIX = 'demo-';
 
 interface Row {
   readonly day: number;

@@ -56,11 +56,22 @@
 ### DEC-009 — Sentry SDK not wired
 - **Why:** needs a Sentry account and DSN (free signup) plus a native rebuild. The vendor-neutral `setErrorSink` hook is ready; the Report a bug flow already works without it.
 - **Reverse:** see TODO-003.
+### DEC-W2-1 — Debt payments are income-kind personal entries
+- **Why:** reuses the append-only entries table, sync path, export and delete; no new ledger. A payment is a NEW entry (category "Debt payment"), never an edit.
+- **Alternatives:** a separate settlements table (more migrations, export and delete code).
+- **Reverse:** add a table and migrate entries with category "Debt payment".
 
 ### DEC-W2-5 — Personal rebuilt from divitap_personal_v2.html; default profile stays the first one
 - **Why:** the v2 mockup supersedes the earlier one. Default selection is the first profile (mockup starts on All) so `.maestro` flows that type into `personal-amount-input` keep working; All Profiles is one tap away. Quick capture IDs are `personal-capture-*` to avoid clashing with the older add-entry form.
 - **Reverse:** default `selectedSpaceId` to null and update the flows.
 
+### DEC-W2-3 — Settle sheet is inline, category picker stays visible
+- **Why:** no Modal dependency in the existing screen and Maestro flows use `personal-category-*` chips, which must stay visible. The auto button sets the category instead of opening a hidden picker.
+- **Reverse:** wrap in a Modal / collapse the chips.
+
+### DEC-W2-4 — `suggestCategory` is separate from `detectCategory`
+- **Why:** the task asked for a pure core helper returning the Personal screen's category labels; the mobile `detectCategory` uses a different category set (Add Expense).
+- **Reverse:** merge both keyword tables later.
 ### DEC-W2-6 — Hand-captured payments live in `local_pending_payments`; paid-from is a column
 - **Why:** these are not notification captures, so they stay out of the capture inbox and Home. Routing appends a personal entry, then marks the pending row routed. `paid_from` on entries records how a debt payment was paid.
 - **Reverse:** drop the table and column (draft server migration notes the rollback).

@@ -2,7 +2,9 @@ param(
     [string]$AvdName = "divitap_test",
     [string]$FlowsPath = ".maestro",
     # adb serial of a real phone to test on instead of the emulator (wipes the app's data on it).
-    [string]$Device = ""
+    [string]$Device = "",
+    # Skips the "erase the app's data" question for a real phone.
+    [switch]$Force
 )
 
 $ErrorActionPreference = 'Stop'
@@ -22,6 +24,10 @@ Refresh-Env
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $repoRoot
 try {
+    if ($Device -and -not $Force) {
+        $answer = Read-Host "This erases all DiviTap data on the phone. Type ERASE to go on"
+        if ($answer -cne 'ERASE') { throw 'Stopped: nothing was changed on the phone.' }
+    }
     if (-not $Device) {
         & "$PSScriptRoot\start-emulator.ps1" -AvdName $AvdName
         if ($LASTEXITCODE -ne 0) { throw "Failed to start emulator '$AvdName'." }

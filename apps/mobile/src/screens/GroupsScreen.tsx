@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions
 import { ArrowLeft, Check, ChevronRight, LogIn, Plus, Search, Share2 } from 'lucide-react-native';
 import {
   computeConvertedNetBalances,
+  listUnconvertedCurrencies,
   resolveEffectiveExpenses,
   simplifyDebts,
   splitEqual,
@@ -16,6 +17,7 @@ import {
   Card,
   EmptyState,
   Input,
+  PillAction,
   Toggle,
   tokens,
   useTheme,
@@ -25,6 +27,7 @@ import { InviteCard, JoinCard } from '../components/GroupInvites';
 import { createUuidV4, formatMinorPlain, parseMajorToMinor } from '../utils/formatting';
 import type { GroupMode } from '../data/localDb';
 import { t, type AppLocale } from '../i18n';
+import { confirmDestructive } from '../utils/confirm';
 import { PageTitle } from '../components/PageTitle';
 import { LetterAvatar } from '../components/LetterAvatar';
 import type { AppDataSnapshot, Route } from '../types/navigation';
@@ -266,7 +269,8 @@ export function GroupsScreen({
         amountMinor: total,
         currency: cur,
         exchangeRateMicros: 1_000_000,
-        baseCurrency: data.homeCurrency,
+        // The rate is not asked here; without a base a foreign amount shows as "not converted", never as 1:1.
+        baseCurrency: cur === data.homeCurrency ? cur : null,
         splitType: 'equal',
         payers: [{ participantId: data.currentUserId, paidMinor: total }],
         splits: splitEqual(total, ids),
@@ -401,17 +405,16 @@ export function GroupsScreen({
   if (selectedGroup) {
     const members = data.groupMembers.filter((m) => m.groupId === selectedGroup.id);
     const nameMap = new Map<string, string>();
-    for (const m of members) {
-      const key = m.userId ?? m.id;
-      nameMap.set(key, m.displayName);
-    }
+    const former = data.formerMembers.filter((m) => m.groupId === selectedGroup.id);
+    for (const m of [...former, ...members]) nameMap.set(m.userId ?? m.id, m.displayName);
     nameMap.set(data.currentUserId, data.currentUserName);
     const nameOf = (id: string) =>
       id === data.currentUserId ? 'You' : nameMap.get(id) ?? t(data.locale, 'unknownMember');
 
     const groupEntries = data.ledgerEntries.filter((e) => e.groupId === selectedGroup.id);
     const displayCurrency = groupCurrency(selectedGroup);
-    const balances = computeConvertedNetBalances(groupEntries, displayCurrency);
+    const balances = computeConvertedNetBalances(groupEntries, displayCurrency, data.ledgerEntries);
+    const unconverted = listUnconvertedCurrencies(groupEntries, displayCurrency, data.ledgerEntries);
     const myBalance = balances[data.currentUserId] ?? 0;
     const groupLinks = data.balanceLinks.filter((l) => l.groupId === selectedGroup.id);
     const groupRecurring = data.recurringRules.filter((r) => r.groupId === selectedGroup.id);
@@ -424,7 +427,10 @@ export function GroupsScreen({
     const resolvedExpenses = resolveEffectiveExpenses(groupEntries)
       .filter((r) => !r.isDeleted)
       .reverse();
-    const totalGroupSpendMinor = resolvedExpenses.reduce((acc, r) => acc + r.effectiveEntry.amountMinor, 0);
+    // Expenses in other currencies are shown in the list, not added up as if they were this one.
+    const totalGroupSpendMinor = resolvedExpenses
+      .filter((r) => r.effectiveEntry.currency === displayCurrency)
+      .reduce((acc, r) => acc + r.effectiveEntry.amountMinor, 0);
     const activeRecurring = groupRecurring.filter((r) => r.active).length;
     const sectionCard = [styles.panel, { backgroundColor: colors.surfaceLow, borderColor: colors.border }];
 
@@ -484,9 +490,14 @@ export function GroupsScreen({
                       ? 'You are owed in this group'
                       : 'You owe in this group'}
                 </Text>
+                {unconverted.length > 0 ? (
+                  <Text style={[styles.heroStatus, { color: colors.onHero }]} testID="group-not-converted">
+                    {t(data.locale, 'balanceNotConverted').replace('{currencies}', unconverted.join(', '))}
+                  </Text>
+                ) : null}
               </View>
               <View style={[styles.spendChip, { backgroundColor: colors.background }]}>
-                <Text style={[styles.spendLabel, { color: colors.textMuted }]}>Total Group Spend</Text>
+                <Text style={[styles.spendLabel, { color: colors.textMuted }]}>Total Group Spend ({displayCurrency})</Text>
                 <Text style={[styles.spendValue, { color: colors.text }]}>
                   {displayCurrency} {formatMinorPlain(totalGroupSpendMinor, displayCurrency)}
                 </Text>
@@ -689,7 +700,16 @@ export function GroupsScreen({
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel={`Remove ${m.displayName}`}
-                        onPress={() => void onRemoveMember(m.id)}
+                        onPress={() =>
+                          confirmDestructive(
+                            data.locale,
+                            `Remove ${m.displayName}?`,
+                            'They leave this group and stop seeing it. Past expenses stay.',
+                            'Remove',
+                            () => void onRemoveMember(m.id)
+                          )
+                        }
+                        hitSlop={9}
                         style={[styles.removeBtn, { borderColor: colors.negative }]}
                         testID={`group-remove-member-${idx}`}
                       >
@@ -830,7 +850,16 @@ export function GroupsScreen({
                     {!lnk.revokedAtMs ? (
                       <Pressable
                         accessibilityRole="button"
-                        onPress={() => void onRevokeBalanceLink(lnk.id)}
+                        onPress={() =>
+                          confirmDestructive(
+                            data.locale,
+                            'Turn off this link?',
+                            'Anyone who has it can no longer open the balance.',
+                            t(data.locale, 'readonlyLinkRevokeBtn'),
+                            () => void onRevokeBalanceLink(lnk.id)
+                          )
+                        }
+                        hitSlop={9}
                         style={[styles.removeBtn, { borderColor: colors.negative }]}
                         testID={`balance-link-revoke-${idx}`}
                       >
@@ -902,9 +931,11 @@ export function GroupsScreen({
                       try {
                         const res = await onImportCsv(selectedGroup.id, csvText);
                         setImportStatus(
-                          `Imported ${res.imported} expense(s)${
-                            res.warnings.length > 0 ? ` (${res.warnings.length} warning)` : ''
-                          }.`
+                          [
+                            `Imported ${res.imported} expense(s).`,
+                            ...res.warnings.slice(0, 5),
+                            ...(res.warnings.length > 5 ? [`${res.warnings.length - 5} more warning(s).`] : []),
+                          ].join('\n')
                         );
                         if (res.imported > 0) setCsvText('');
                       } finally {
@@ -923,10 +954,18 @@ export function GroupsScreen({
               {!selectedGroup.archivedAt ? (
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => {
-                    void onArchiveGroup(selectedGroup.id);
-                    onSelectGroup(null);
-                  }}
+                  onPress={() =>
+                    confirmDestructive(
+                      data.locale,
+                      `Archive ${selectedGroup.name}?`,
+                      'It is archived for everyone in the group. Expenses and balances are kept.',
+                      'Archive',
+                      () => {
+                        void onArchiveGroup(selectedGroup.id);
+                        onSelectGroup(null);
+                      }
+                    )
+                  }
                   style={[styles.archiveBtn, { borderColor: colors.negative }]}
                   testID="archive-group-btn"
                 >
@@ -978,18 +1017,15 @@ export function GroupsScreen({
                 accessibilityLabel="Join a group"
                 testID="groups-join-open-btn"
               >
-                <LogIn color={colors.primaryFill} size={16} />
-                {compact ? null : <Text style={[styles.outlinePillText, { color: colors.primaryFill }]}>Join</Text>}
+                <LogIn color={colors.primary} size={16} />
+                {compact ? null : <Text style={[styles.outlinePillText, { color: colors.primary }]}>Join</Text>}
               </Pressable>
-              <Pressable
-                accessibilityRole="button"
+              <PillAction
+                label={compact ? 'New' : 'New Group'}
+                icon={(c) => <Plus color={c} size={18} />}
                 onPress={() => setCreateOpen(true)}
-                style={[styles.newBtn, { backgroundColor: colors.primaryFill, shadowColor: colors.primaryFill }]}
                 testID="groups-new-open-btn"
-              >
-                <Plus color={colors.onPrimary} size={18} />
-                <Text style={[styles.newBtnText, { color: colors.onPrimary }]}>{compact ? 'New' : 'New Group'}</Text>
-              </Pressable>
+              />
             </View>
           }
         />
@@ -1027,7 +1063,8 @@ export function GroupsScreen({
               const myBal =
                 computeConvertedNetBalances(
                   data.ledgerEntries.filter((e) => e.groupId === g.id),
-                  cur
+                  cur,
+                  data.ledgerEntries
                 )[data.currentUserId] ?? 0;
               return (
                 <Pressable
@@ -1097,7 +1134,7 @@ const styles = StyleSheet.create({
   container: {
     paddingHorizontal: tokens.spacing.md,
     paddingTop: tokens.spacing.md,
-    paddingBottom: tokens.spacing.xxl * 2,
+    paddingBottom: tokens.layout.bottomBarSpace,
     gap: tokens.spacing.sm + tokens.spacing.xs,
   },
   subtle: { fontSize: tokens.typography.sizes.caption },
@@ -1114,18 +1151,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   outlinePillText: { fontSize: tokens.typography.sizes.body - 1, fontWeight: tokens.typography.weights.bold },
-  newBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.xs,
-    minHeight: 38,
-    paddingHorizontal: tokens.spacing.sm + tokens.spacing.xs,
-    borderRadius: tokens.radius.pill,
-    shadowOpacity: 0.5,
-    shadowRadius: 12,
-    elevation: 6,
-  },
-  newBtnText: { fontSize: tokens.typography.sizes.body - 1, fontWeight: tokens.typography.weights.bold },
   search: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -31,7 +31,7 @@ export function setErrorSink(next: ErrorSink | null): void {
 export function redact(text: string): string {
   return text
     .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[email]')
-    .replace(/\d[\d.,\s]{3,}\d/g, '[number]')
+    .replace(/\d[\d.,\s]*\d/g, '[number]')
     .slice(0, 300);
 }
 
@@ -39,7 +39,9 @@ export function reportError(err: unknown, context: string): void {
   const e = err instanceof Error ? err : new Error(String(err));
   lastErrorId = makeErrorId(new Date());
   recordLog(`${context}: ${e.name} ${lastErrorId}`);
-  const report = { name: e.name, message: redact(e.message), stack: e.stack, context };
+  // Keep the frames only: the first lines of a stack repeat the raw message.
+  const stack = e.stack?.split('\n').filter((l) => /^\s*at /.test(l)).join('\n');
+  const report = { name: e.name, message: redact(e.message), stack, context };
   if (__DEV__) console.error(`[DiviTap] ${context}:`, e);
   try {
     sink?.(report);

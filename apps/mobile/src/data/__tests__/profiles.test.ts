@@ -8,8 +8,8 @@ const fakeDb = {
     return { changes: 1 };
   },
 };
-vi.mock('../local/schema', () => ({ getLocalDb: async () => fakeDb }));
-vi.mock('../local/outbox', () => ({ placeholderOwnedBy: async (id: string) => id }));
+vi.mock('../local/schema', () => ({ getLocalDb: async () => fakeDb, inTransaction: async (_db: unknown, task: () => Promise<void>) => task() }));
+vi.mock('../local/outbox', () => ({ placeholderOwnedBy: async (id: string) => id, queuePersonal: async () => {} }));
 
 import { addPendingPayment, createLocalPersonalSpace, routeLocalCapture, routePendingPayment } from '../local/personal';
 

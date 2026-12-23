@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { User } from 'lucide-react-native';
 import type { OutboxMutation } from '@divitap/core';
-import { Button, Card, ListItem, tokens, useTheme } from '@divitap/ui';
+import { Button, Card, ListItem, Toggle, tokens, useTheme } from '@divitap/ui';
 import { t } from '../../i18n';
+import { reportError } from '../../observability';
+import { confirmDestructive } from '../../utils/confirm';
 import type { AppDataSnapshot, Route } from '../../types/navigation';
 import { SettingsSection } from '../SettingsSection';
 
@@ -20,14 +22,48 @@ function conflictLabel(data: AppDataSnapshot, item: OutboxMutation): string {
 export interface AccountSyncSectionProps {
   data: AppDataSnapshot;
   onSyncNow: () => Promise<void>;
+  onTogglePersonalSync: (on: boolean) => Promise<void>;
   onResolveConflict: (item: OutboxMutation, choice: 'mine' | 'theirs') => Promise<void>;
   onRetryFailed: (id: string) => Promise<void>;
   onNavigate: (route: Route) => void;
 }
 
 /** Account & Sync card (always open) plus the conflicts card when there are conflicts. */
-export function AccountSyncSection({ data, onSyncNow, onResolveConflict, onRetryFailed, onNavigate }: AccountSyncSectionProps) {
+export function AccountSyncSection({ data, onSyncNow, onTogglePersonalSync, onResolveConflict, onRetryFailed, onNavigate }: AccountSyncSectionProps) {
   const { colors } = useTheme();
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+
+  const applyPersonalSync = async (on: boolean) => {
+    setSyncBusy(true);
+    setSyncError(null);
+    try {
+      await onTogglePersonalSync(on);
+    } catch (err) {
+      reportError(err, 'personal-sync');
+      setSyncError(
+        on
+          ? 'Personal sync is still off. Check your connection and try again.'
+          : 'The copy was not deleted, so personal sync is still on. Check your connection and try again.'
+      );
+    } finally {
+      setSyncBusy(false);
+    }
+  };
+  const handlePersonalSync = (on: boolean) => {
+    if (syncBusy) return;
+    if (on) {
+      void applyPersonalSync(true);
+      return;
+    }
+    confirmDestructive(
+      data.locale,
+      'Turn off personal sync?',
+      'This deletes the copy in your account for all your devices. Everything on this phone stays.',
+      'Turn off and delete',
+      () => void applyPersonalSync(false)
+    );
+  };
   return (
     <>
       <SettingsSection
@@ -67,6 +103,28 @@ export function AccountSyncSection({ data, onSyncNow, onResolveConflict, onRetry
             }
           />
         ))}
+        {data.authEmail ? (
+          <Toggle
+            label="Sync personal entries"
+            description={
+              syncBusy
+                ? 'Working...'
+                : 'Keeps a private copy of your profiles, expenses and earnings in your account, for your other devices. Friends and groups never see it.'
+            }
+            value={data.personalSyncOn}
+            onValueChange={handlePersonalSync}
+            testID="settings-personal-sync-toggle"
+          />
+        ) : (
+          <Text style={[styles.body, { color: colors.textMuted }]} testID="settings-personal-sync-hint">
+            Personal entries stay on this phone. Sign in if you want a private copy for your other devices.
+          </Text>
+        )}
+        {syncError ? (
+          <Text style={[styles.body, { color: colors.negative }]} testID="settings-personal-sync-error" accessibilityLiveRegion="polite">
+            {syncError}
+          </Text>
+        ) : null}
         <View style={styles.btnRow}>
           <View style={styles.rowBtn}>
             <Button

@@ -71,7 +71,7 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
       null
     }
 
-    val store = CaptureStore(applicationContext)
+    val store = CaptureStore.get(applicationContext)
     val allowlist = store.getEffectiveAllowlist()
     val result = NotificationParser.parse(
       packageName = pkg,
@@ -183,7 +183,7 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
     fun postQuickActionPrompt(
       context: Context,
       record: CaptureRecord,
-      store: CaptureStore = CaptureStore(context),
+      store: CaptureStore = CaptureStore.get(context),
       customChoices: Array<CharSequence>? = null,
       customPromptText: String? = null,
       /** false: sound but no pop-down, used while DiviTap's own banner is on screen. */

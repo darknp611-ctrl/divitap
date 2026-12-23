@@ -11,8 +11,8 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import {
-  buildDigestSummary,
   computeConvertedNetBalances,
+  listUnconvertedCurrencies,
   resolveEffectiveExpenses,
   splitEqual,
   suggestForMerchant,
@@ -36,6 +36,7 @@ import { HeroCard } from '../components/HeroCard';
 import { ProfileBadge } from '../components/ProfileBadge';
 import { useCountUp } from '../components/useCountUp';
 import { t } from '../i18n';
+import { confirmDestructive } from '../utils/confirm';
 import { Icon, type IconName } from '../components/Icon';
 import { categoryFromLabel, detectCategory, type CategoryMatch } from '../data/categories';
 import { withAlpha } from '../utils/color';
@@ -48,7 +49,6 @@ export interface HomeScreenProps {
   focusedCaptureId?: string;
   onRefresh: () => void;
   onToggleTestPkg: (enabled: boolean) => void;
-  onDisableDigestMode: () => Promise<void>;
   onCapturePersonal: (capture: CaptureRecord) => void;
   onCapturePerson: (capture: CaptureRecord) => void;
   onCaptureShare: (capture: CaptureRecord) => void;
@@ -194,7 +194,6 @@ export function HomeScreen({
   focusedCaptureId,
   onRefresh,
   onToggleTestPkg,
-  onDisableDigestMode,
   onCapturePersonal,
   onCaptureShare,
   onCaptureIgnore,
@@ -293,7 +292,7 @@ export function HomeScreen({
     let owe = 0;
     for (const bucket of scopeBuckets.values()) {
       const scopeNet =
-        computeConvertedNetBalances(bucket, data.homeCurrency)[data.currentUserId] ?? 0;
+        computeConvertedNetBalances(bucket, data.homeCurrency, activeLedger)[data.currentUserId] ?? 0;
       if (scopeNet > 0) owed += scopeNet;
       else if (scopeNet < 0) owe += Math.abs(scopeNet);
     }
@@ -301,6 +300,10 @@ export function HomeScreen({
       computeConvertedNetBalances(activeLedger, data.homeCurrency)[data.currentUserId] ?? 0;
     return { netHome: net, owedToYouMinor: owed, youOweMinor: owe };
   }, [activeLedger, data.homeCurrency, data.currentUserId]);
+  const unconverted = useMemo(
+    () => listUnconvertedCurrencies(activeLedger, data.homeCurrency),
+    [activeLedger, data.homeCurrency]
+  );
   const netShown = useCountUp(Math.abs(netHome));
   const owedShown = useCountUp(owedToYouMinor);
   const oweShown = useCountUp(youOweMinor);
@@ -322,7 +325,6 @@ export function HomeScreen({
     [activeLedger]
   );
 
-  const digest = useMemo(() => buildDigestSummary(activeCaptures, Date.now(), 24), [activeCaptures]);
 
   const handlePullRefresh = () => {
     setRefreshing(true);
@@ -491,6 +493,11 @@ export function HomeScreen({
                 <Icon name="trending-up" size={16} color={colors.onPrimary} />
                 <Text style={[type.labelLg, { color: colors.onPrimary }]}>{netStatus}</Text>
               </View>
+              {unconverted.length > 0 ? (
+                <Text style={[type.bodySm, { color: colors.onPrimary }]} testID="home-not-converted">
+                  {t(data.locale, 'balanceNotConverted').replace('{currencies}', unconverted.join(', '))}
+                </Text>
+              ) : null}
 
               <View style={styles.splitSummaryRow}>
                 <View style={[styles.tile, { backgroundColor: colors.owed }]}>
@@ -517,7 +524,7 @@ export function HomeScreen({
                 <View style={styles.syncRow}>
                   <Button
                     label={`${t(data.locale, 'homeSyncPendingBtn')} (${data.pendingOutboxCount})`}
-                    variant="ghost"
+                    variant="secondary"
                     testID="home-sync-now-btn"
                     onPress={onSyncNow}
                   />
@@ -568,25 +575,6 @@ export function HomeScreen({
             <Text style={[type.bodyMd, styles.caption, { color: colors.textMuted }]}>
               {t(data.locale, 'confirmBeforeShareNote')}
             </Text>
-
-            {data.digestSettings.enabled ? (
-              <Card testID="home-digest-card" style={styles.marginX}>
-                <Text style={[type.titleMd, { color: colors.text }]}>{t(data.locale, 'digestModeTitle')}</Text>
-                <Text style={[type.bodySm, { color: colors.textMuted }]} testID="home-digest-summary-text">
-                  {`${digest.captureCount} quiet capture(s) in last 24h${
-                    digest.merchants.length > 0 ? ` • ${digest.merchants.slice(0, 3).join(', ')}` : ''
-                  }`}
-                </Text>
-                <View style={styles.syncRow}>
-                  <Button
-                    label={t(data.locale, 'instantModeWarningBtn')}
-                    variant="secondary"
-                    testID="home-switch-instant-btn"
-                    onPress={() => void onDisableDigestMode()}
-                  />
-                </View>
-              </Card>
-            ) : null}
 
             <View testID="pending-inbox-list">
               {activeCaptures.length === 0 ? (
@@ -906,10 +894,13 @@ export function HomeScreen({
                 accessibilityRole="button"
                 onPress={() => {
                   const ids = trashed.map((c) => c.id);
-                  setHiddenTrashIds((prev) => [...prev, ...ids]);
-                  onCaptureDelete(ids);
-                  showToast('Trash emptied');
+                  confirmDestructive(data.locale, 'Empty the trash?', 'These payments are deleted from this phone for good.', 'Delete', () => {
+                    setHiddenTrashIds((prev) => [...prev, ...ids]);
+                    onCaptureDelete(ids);
+                    showToast('Trash emptied');
+                  });
                 }}
+                hitSlop={9}
                 testID="home-trash-clear-all"
                 style={[styles.clearAll, { borderColor: withAlpha(colors.owe, 0.4), backgroundColor: colors.oweContainer }]}
               >
@@ -1071,6 +1062,7 @@ export function HomeScreen({
                   accessibilityLabel="Close"
                   onPress={() => setSplitTargetCapture(null)}
                   style={[styles.closeBtn, { backgroundColor: withAlpha(colors.background, 0.6) }]}
+                  hitSlop={8}
                   testID="home-split-close-btn"
                 >
                   <Icon name="close" size={18} color={colors.text} />
@@ -1186,7 +1178,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   marginX: { marginHorizontal: 20 },
   caption: { paddingHorizontal: 20 },
-  container: { paddingBottom: 160, gap: tokens.spacing.lg },
+  container: { paddingBottom: tokens.layout.bottomBarSpace + tokens.spacing.xxl * 2, gap: tokens.spacing.lg },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1228,9 +1220,9 @@ const styles = StyleSheet.create({
   debugBody: { gap: 12 },
   ctaRow: { flexDirection: 'row' },
   trashInner: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  fabWrap: { position: 'absolute', right: 42, bottom: 26 },
+  fabWrap: { position: 'absolute', right: tokens.spacing.lg, bottom: tokens.layout.bottomBarSpace + tokens.spacing.xs },
   fab: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', elevation: 12, shadowOpacity: 0.55, shadowRadius: 16, shadowOffset: { width: 0, height: 8 } },
-  toast: { position: 'absolute', bottom: 180, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, borderWidth: 1 },
+  toast: { position: 'absolute', bottom: tokens.layout.bottomBarSpace + tokens.spacing.xxl * 2, alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, borderWidth: 1 },
   currencyGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   currencyTile: { width: '48.5%', flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 16, borderWidth: 1 },
   trashBody: { gap: 12 },

@@ -13,18 +13,20 @@ DiviTap is a free, privacy-first personal and shared expense app built on a loca
 
 ## 2. Data Storage & Encryption
 - **On-Device Database:** Your local database is encrypted using SQLCipher with a random 256-bit key stored in the Android Keystore (Keystore-backed SecureStore).
-- **Personal spending stays on your phone:** personal spaces, their entries and budgets are never uploaded.
+- **Captured payments:** on Android, payments read from notifications wait in a separate database in DiviTap's private storage: amount, merchant, last four card digits and source app, never the message text. Other apps cannot open it and Android's own storage encryption protects it, but it does not have the extra SQLCipher layer.
+- **Personal spending stays on your phone unless you choose otherwise:** personal spaces and their entries (expenses and earnings) are uploaded only if you sign in and turn on **Settings -> Account & Sync -> Sync personal entries**, which is off by default. The copy is sent over TLS, only your account can read it, and it is never part of a group, a friend's balance or a debt. Turning the setting off deletes the copy for all your devices; what is on your phone stays. Budgets are never uploaded.
 - **Cloud Sync (Optional):** If you sign in, the groups, members, friends and shared expenses you create are sent over TLS to Supabase Postgres, protected by Row-Level Security (RLS). Shared ledger tables are append-only, so edit and delete history stays auditable.
 - **Read-Only Balance Links:** If you generate a read-only balance share link for a group, only the group title, currency, and simplified settlement summary (`from`, `to`, `amount`) are included — never raw notifications or personal spending.
 
 ## 3. What other people see
-- **Group members** see the group's name, its members' names, and its expenses and settlements. Your name in a group is the name you entered when you created your account.
+- **Group members** see the group's name, its members' names, and its expenses and settlements. Your name in a group is the name you entered when you created your account, or the start of your email address if you did not enter one.
 - **Invitations:** when you invite someone by email, their email address is stored on our server only to show them the invitation. It is deleted when they accept or decline, when you delete your account, or within a day after the invitation expires (14 days). A record that an invitation was sent, used only for daily sending limits, is deleted after 2 days. DiviTap never tells you whether an address has an account, and never reads your contacts.
 - **Phone number (optional, not yet available):** a verified phone number would let people invite you by number. It is never shown to other members.
 
 ## 4. Services on your phone
 - **Receipt scan** uses Google ML Kit text recognition, which runs on your phone; the receipt image is not uploaded. Per Google's ML Kit data disclosure, ML Kit may send Google anonymous device and performance information about its own use.
-- **Crash reports:** DiviTap includes no crash-reporting SDK. If you allow it in Android, Google Play shares anonymous crash and performance data (Android vitals) with us.
+- **Exchange rates:** when you ask for today's rate, your phone asks `api.frankfurter.dev`. It receives the two currency codes and, like any website, your IP address. No amounts or names are sent.
+- **Crash reports:** DiviTap includes the Sentry library, which stays off unless a release is built with a reporting address. If it is on, only the error type, a message with emails, numbers and links removed, and the place in the code are sent, never amounts, names or merchants. If you allow it in Android, Google Play shares anonymous crash and performance data (Android vitals) with us.
 
 ## 5. No Ads, No Tracking SDKs
 - DiviTap contains **no third-party advertising SDKs, behavioral analytics SDKs, or cross-app trackers**.

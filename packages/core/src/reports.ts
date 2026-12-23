@@ -6,7 +6,9 @@ function formatMinorDecimal(amountMinor: number, currency: string): string {
   return formatMinorUnits(amountMinor, currencyExponent(currency));
 }
 
-function escapeCsvCell(value: string): string {
+/** Quotes a cell when needed. A leading = + - @ would run as a formula in a spreadsheet, so it is made text. */
+function escapeCsvCell(raw: string): string {
+  const value = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   if (/[",\r\n]/.test(value)) {
     return `"${value.replaceAll('"', '""')}"`;
   }
@@ -99,14 +101,19 @@ export function generateReimbursementPdf(
   if (items.length === 0) {
     reportLines.push('No reimbursable items recorded for this month.');
   } else {
-    for (const item of items.slice(0, 35)) {
+    for (const item of items) {
       const cur = item.currency.toUpperCase();
       totals[cur] = (totals[cur] ?? 0) + item.amountMinor;
+    }
+    // shortcut: one page holds 35 rows; add pages when people report more in a month.
+    for (const item of items.slice(0, 35)) {
+      const cur = item.currency.toUpperCase();
       const dateStr = new Date(item.createdAtMs).toISOString().slice(0, 10);
       reportLines.push(
         `${dateStr} | ${item.merchant.slice(0, 22).padEnd(22)} | ${item.reimbursementStatus.padEnd(16)} | ${formatMinorDecimal(item.amountMinor, cur)} ${cur}`
       );
     }
+    if (items.length > 35) reportLines.push(`${items.length - 35} more items not shown; the totals include them.`);
     reportLines.push('------------------------------------------------------------');
     for (const [cur, total] of Object.entries(totals).sort((a, b) => a[0].localeCompare(b[0]))) {
       reportLines.push(`TOTAL (${cur}): ${formatMinorDecimal(total, cur)} ${cur}`);

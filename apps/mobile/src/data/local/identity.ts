@@ -1,6 +1,6 @@
 import { LOCAL_PLACEHOLDER_USER_ID, outboxIdsToRetryAfterLinking, type IdentityAlias } from '@divitap/core';
 import { listAllOutbox } from './outbox';
-import { getLocalDb } from './schema';
+import { getLocalDb, inTransaction } from './schema';
 
 /** Which account the placeholder user id on this phone belongs to, or null before the first sign-in. */
 export async function getLocalIdentity(): Promise<IdentityAlias | null> {
@@ -18,7 +18,7 @@ export async function getLocalIdentity(): Promise<IdentityAlias | null> {
  */
 export async function linkLocalIdentity(userId: string): Promise<IdentityAlias> {
   const db = await getLocalDb();
-  await db.withTransactionAsync(async () => {
+  await inTransaction(db, async () => {
     const result = await db.runAsync(
       `INSERT OR IGNORE INTO local_identity (local_id, user_id) VALUES (?, ?)`,
       [LOCAL_PLACEHOLDER_USER_ID, userId]

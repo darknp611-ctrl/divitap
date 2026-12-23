@@ -16,7 +16,7 @@ class DiviTapQuickActionReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent?) {
     val captureId = intent?.getStringExtra(EXTRA_CAPTURE_ID) ?: return
     val appCtx = context.applicationContext
-    val store = CaptureStore(appCtx)
+    val store = CaptureStore.get(appCtx)
     val notifId = intent.getIntExtra(EXTRA_NOTIF_ID, 0)
     val manager = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 

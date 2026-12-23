@@ -20,14 +20,14 @@ export function Card({ children, testID, style }: CardProps) {
         styles.card,
         {
           // Slightly see-through so the ambient backdrop glows through; brighter top edge reads as raised.
-          backgroundColor: `${colors.surfaceLow.slice(0, 7)}d1`,
+          backgroundColor: `${colors.surfaceLow.slice(0, 7)}e6`,
           borderColor: colors.border,
-          borderTopColor: scheme === 'dark' ? `${colors.text.slice(0, 7)}29` : colors.surface,
+          borderTopColor: scheme === 'dark' ? `${colors.text.slice(0, 7)}29` : colors.border,
         },
         style,
       ]}
     >
-      <Sheen radius={tokens.radius.sheet} highlight={0.07} shade={0.1} />
+      <Sheen radius={tokens.radius.sheet} highlight={0.05} shade={0} />
       {children}
     </View>
   );

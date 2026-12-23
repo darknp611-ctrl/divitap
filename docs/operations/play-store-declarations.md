@@ -5,7 +5,7 @@ This document records the exact declarations required for Google Play Console su
 ## 1. App Access & Core Purpose
 - **Category:** Finance (Personal & Shared Expense Tracking)
 - **Real-Money Movement:** **None.** DiviTap records expenses and settlements for informational tracking only; it does not initiate bank transfers, card charges, or peer-to-peer payments.
-- **Pricing:** Free, no ads, no paid tiers or paywalls.
+- **Pricing:** Free, no ads. The app has a Plus screen and monthly free limits, but billing is not connected, so nothing can be bought. Update this before billing is switched on.
 
 ## 2. Notification access (no Play form; prominent disclosure)
 Play has no declaration form for `BIND_NOTIFICATION_LISTENER_SERVICE`. It falls under the
@@ -37,17 +37,17 @@ Checked with `aapt2 dump permissions` on the release APK (2026-12-12):
 | Not requested | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | The app opens the battery settings list instead, because Play restricts this permission |
 
 ## 3. Data Safety form
-Personal spending stays on the device and is not collected. Data below is collected only when the
+Personal spending stays on the device unless the person turns on personal sync (optional, off by default). Data below is collected only when the
 person signs in, except ML Kit diagnostics.
 | Data type | Collected | Shared | Purpose | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | Email address | Yes | No | Account management, app functionality | Sign-in; also addresses a person enters to invite someone (deleted on answer or within a day of expiry) |
 | Name | Yes | With members of the person's groups | App functionality | The name entered at sign-up, shown to group members |
 | User IDs | Yes | With group members | App functionality | Anonymized to "Deleted user" on deletion |
-| Financial info: other | Yes | With the group or friend the expense is shared with | App functionality | Only expenses the person confirms and shares; not personal spending, not unconfirmed captures, never raw notification text |
+| Financial info: other | Yes | With the group or friend the expense is shared with | App functionality | Expenses the person confirms and shares. Personal expenses and earnings only while personal sync is on (declare as optional; never shared). Not unconfirmed captures, never raw notification text |
 | Phone number | Not yet | | | Add when phone invitations ship (needs an SMS provider) |
 | App info and performance: diagnostics | Yes | No | Analytics (by Google ML Kit) | Per Google's ML Kit data disclosure; **check Google's current ML Kit page before submitting** |
-| Crash logs | No | | | No crash SDK; Play Console Android vitals only |
+| Crash logs | No | | | Sentry library present but off without a DSN. Declare crash logs before setting one |
 | Ads, location, contacts, messages | No | | | |
 
 ### Security practices

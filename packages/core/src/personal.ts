@@ -89,7 +89,7 @@ export function computeSharedShareMinorForMonth(
     const e = resolved.effectiveEntry;
     if (e.currency.trim().toUpperCase() !== normalizedCurrency) continue;
     const d = new Date(e.createdAtMs);
-    const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     if (key !== monthKey) continue;
     const userSplit = e.splits.find((s) => s.participantId === userId);
     if (userSplit) {

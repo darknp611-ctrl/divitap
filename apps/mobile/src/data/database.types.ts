@@ -179,6 +179,31 @@ export type Database = {
         }
         Relationships: []
       }
+      entitlements: {
+        Row: {
+          expires_at: string | null
+          source: string
+          tier: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at?: string | null
+          source?: string
+          tier?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          expires_at?: string | null
+          source?: string
+          tier?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       friends: {
         Row: {
           claimed_at: string | null
@@ -529,9 +554,12 @@ export type Database = {
           idempotency_key: string
           is_month_closing: boolean
           is_reimbursable: boolean
+          kind: string
           merchant: string
           month_key: string
           owner_user_id: string
+          paid_from: string | null
+          received_at: string
           reimbursement_status: string
           space_id: string
         }
@@ -541,13 +569,16 @@ export type Database = {
           category?: string
           created_at?: string
           currency: string
-          id: string
+          id?: string
           idempotency_key: string
           is_month_closing?: boolean
           is_reimbursable?: boolean
+          kind?: string
           merchant?: string
           month_key: string
           owner_user_id: string
+          paid_from?: string | null
+          received_at?: string
           reimbursement_status?: string
           space_id: string
         }
@@ -560,9 +591,12 @@ export type Database = {
           idempotency_key?: string
           is_month_closing?: boolean
           is_reimbursable?: boolean
+          kind?: string
           merchant?: string
           month_key?: string
           owner_user_id?: string
+          paid_from?: string | null
+          received_at?: string
           reimbursement_status?: string
           space_id?: string
         }
@@ -581,23 +615,29 @@ export type Database = {
           created_at: string
           currency: string
           id: string
+          kind: string
           name: string
           owner_user_id: string
+          received_at: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           currency?: string
           id: string
+          kind?: string
           name: string
           owner_user_id: string
+          received_at?: string
         }
         Update: {
           created_at?: string
           currency?: string
           id?: string
+          kind?: string
           name?: string
           owner_user_id?: string
+          received_at?: string
         }
         Relationships: []
       }
@@ -770,6 +810,7 @@ export type Database = {
         Args: { target_uid: string }
         Returns: undefined
       }
+      delete_my_personal_data: { Args: never; Returns: undefined }
       delete_invites_for_account: {
         Args: { target_uid: string }
         Returns: undefined
@@ -827,6 +868,7 @@ export type Database = {
       }
       remove_my_phone: { Args: Record<PropertyKey, never>; Returns: undefined }
       safe_label: { Args: { max_len?: number; p: string }; Returns: string }
+      share_token_hash: { Args: { p_token: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never

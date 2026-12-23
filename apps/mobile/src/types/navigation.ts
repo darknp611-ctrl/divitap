@@ -71,6 +71,8 @@ export interface AppDataSnapshot {
   readonly authEmail: string | null;
   readonly groups: readonly LocalGroup[];
   readonly groupMembers: readonly LocalGroupMember[];
+  /** People who left a group: only for naming them in past expenses, never offered in pickers. */
+  readonly formerMembers: readonly LocalGroupMember[];
   readonly friends: readonly LocalFriend[];
   readonly ledgerEntries: readonly LedgerEntry[];
   readonly personalSpaces: readonly LocalPersonalSpace[];
@@ -99,6 +101,8 @@ export interface AppDataSnapshot {
   readonly merchantRules: readonly MerchantRule[];
   readonly balanceLinks: readonly LocalBalanceLink[];
   readonly digestSettings: DigestSettings;
+  /** The private server copy of personal profiles and entries; off unless the person turned it on. */
+  readonly personalSyncOn: boolean;
   /** Capture ids already filed into a profile (Personal "Where each payment goes"). */
   readonly routedCaptureIds: readonly string[];
   /** Hand-captured payments waiting for a profile (Personal "Captured Payments"). */

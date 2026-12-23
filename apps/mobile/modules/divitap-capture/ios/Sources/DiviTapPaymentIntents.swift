@@ -24,13 +24,12 @@ public struct RecordDiviTapPaymentIntent: AppIntent {
   public init() {}
 
   public func perform() async throws -> some IntentResult & ProvidesDialog {
-    let amountMinor = Int64((amount * 100.0).rounded())
-    guard amountMinor > 0 else {
+    let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+    let typedCurrency = currency.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+    let normalizedCurrency = typedCurrency.isEmpty ? "USD" : typedCurrency
+    guard let amountMinor = DiviTapMinorUnits.fromMajor(amount, currency: normalizedCurrency) else {
       return .result(dialog: "Amount must be greater than zero.")
     }
-
-    let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
-    let normalizedCurrency = currency.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
     let cleanMerchant = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
     let store = DiviTapCaptureStore()
     store.setShortcutsConfigured(true)
@@ -38,7 +37,7 @@ public struct RecordDiviTapPaymentIntent: AppIntent {
     let parsed = ParsedCapture(
       sourcePackage: "ios_shortcuts_wallet",
       amountMinor: amountMinor,
-      currency: normalizedCurrency.isEmpty ? "USD" : normalizedCurrency,
+      currency: normalizedCurrency,
       merchant: cleanMerchant.isEmpty ? "Wallet Payment" : cleanMerchant,
       cardLast4: cardLast4,
       status: .POSTED,
@@ -54,7 +53,7 @@ public struct RecordDiviTapPaymentIntent: AppIntent {
     )
     let record = store.upsert(parsed)
     return .result(
-      dialog: "Queued \(record.currency) \(String(format: "%.2f", Double(record.amountMinor) / 100.0)) at \(record.merchant) to your DiviTap Pending Inbox."
+      dialog: "Queued \(DiviTapMinorUnits.format(record.amountMinor, currency: record.currency)) at \(record.merchant) to your DiviTap Pending Inbox."
     )
   }
 }

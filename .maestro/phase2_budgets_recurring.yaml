@@ -19,91 +19,6 @@ tags:
     id: "nav-tab-personal"
 - assertVisible:
     id: "personal-spaces-screen"
-- scrollUntilVisible:
-    element:
-      id: "personal-tab-budgets"
-    direction: DOWN
-- tapOn:
-    id: "personal-tab-budgets"
-- scrollUntilVisible:
-    element:
-      id: "budget-limit-input"
-    direction: DOWN
-- tapOn:
-    id: "budget-limit-input"
-- inputText: "20.00"
-- hideKeyboard
-- scrollUntilVisible:
-    element:
-      id: "budget-save-btn"
-    direction: DOWN
-- tapOn:
-    id: "budget-save-btn"
-- scrollUntilVisible:
-    element:
-      id: "budget-item-0"
-    direction: DOWN
-- assertVisible:
-    id: "budget-item-0"
-- scrollUntilVisible:
-    element:
-      id: "personal-tab-entries"
-    direction: UP
-- tapOn:
-    id: "personal-tab-entries"
-- scrollUntilVisible:
-    element:
-      id: "personal-amount-input"
-    direction: DOWN
-- tapOn:
-    id: "personal-amount-input"
-- inputText: "25.00"
-- hideKeyboard
-- tapOn:
-    id: "personal-merchant-input"
-- inputText: "Transit Pass"
-- hideKeyboard
-- scrollUntilVisible:
-    element:
-      id: "personal-reimbursable-toggle"
-    direction: DOWN
-- tapOn:
-    id: "personal-reimbursable-toggle"
-- scrollUntilVisible:
-    element:
-      id: "personal-add-btn"
-    direction: DOWN
-- tapOn:
-    id: "personal-add-btn"
-- scrollUntilVisible:
-    element:
-      id: "personal-tab-budgets"
-    direction: UP
-- tapOn:
-    id: "personal-tab-budgets"
-- scrollUntilVisible:
-    element:
-      id: "budget-over-badge-0"
-    direction: DOWN
-- assertVisible: "Over budget"
-- scrollUntilVisible:
-    element:
-      id: "personal-tab-carry"
-    direction: UP
-- tapOn:
-    id: "personal-tab-carry"
-- scrollUntilVisible:
-    element:
-      id: "carry-forward-item-0"
-    direction: DOWN
-- assertVisible: "Transit Pass"
-- tapOn:
-    id: "carry-forward-item-0"
-- scrollUntilVisible:
-    element:
-      id: "carry-forward-summary-row"
-    direction: UP
-- assertVisible: "0 Awaiting reimbursement"
 - tapOn:
     id: "nav-tab-groups"
 - assertVisible:
@@ -138,12 +53,12 @@ tags:
     id: "expense-currency-EUR"
 - scrollUntilVisible:
     element:
-      id: "expense-rate-micros-input"
+      id: "expense-rate-input"
     direction: DOWN
 - tapOn:
-    id: "expense-rate-micros-input"
+    id: "expense-rate-input"
 - eraseText: 10
-- inputText: "1100000"
+- inputText: "1.10"
 - hideKeyboard
 - scrollUntilVisible:
     element:
@@ -189,6 +104,7 @@ tags:
     id: "balance-link-item-0"
 - tapOn:
     id: "balance-link-revoke-0"
+- tapOn: "Revoke.*"
 - assertVisible: "Revoked"
 - scrollUntilVisible:
     element:

@@ -18,18 +18,25 @@ import {
 } from '@divitap/core';
 import {
   applyPulledLedgerEntries,
+  applyPulledPersonalEntries,
+  applyPulledPersonalSpaces,
   applyPulledRows,
   archiveGroupsMissingFromServer,
   backfillOutboxForAccount,
+  clearPersonalSync,
   getAppSetting,
   getLocalIdentity,
+  getOrCreateDefaultPersonalSpace,
+  isPersonalSyncOn,
   listAllOutbox,
   listLocalFriends,
   listLocalGroups,
+  queueAllPersonal,
   requeueOutboxItem,
   saveOutboxReconciliation,
   setAppSetting,
   setOutboxNote,
+  type PersonalEntryRecord,
 } from './localDb';
 import { toServerWrite, type ServerRowContext, type ServerWrite } from './serverRows';
 
@@ -203,14 +210,25 @@ export async function pushServerWrite(write: ServerWrite, item: OutboxMutation):
  * Uploads the outbox parent-first (Design 2): groups, members, friends, their updates, then ledger rows.
  * A child waits while its parent is still queued; if the parent was refused, the child says why.
  */
-export async function flushOutboxToSupabase(): Promise<{
+export function flushOutboxToSupabase(): Promise<FlushResult> {
+  const run = flushTail.then(flushOnce);
+  flushTail = run.catch(() => undefined);
+  return run;
+}
+
+interface FlushResult {
   attempted: number;
   synced: number;
   conflicts: number;
   pending: number;
   /** Pushes that failed for a reason that may pass; skipped items are not counted (Design 5). */
   transient: number;
-}> {
+}
+
+// One upload at a time: two at once would send the same edit twice and report a conflict with yourself.
+let flushTail: Promise<unknown> = Promise.resolve();
+
+async function flushOnce(): Promise<FlushResult> {
   let queue = await listAllOutbox();
   const pendingItems = sortForUpload(queue.filter((q) => q.status === 'PENDING'));
 
@@ -222,7 +240,8 @@ export async function flushOutboxToSupabase(): Promise<{
 
   const sessionUserId = session.user.id;
   const alias = await getLocalIdentity();
-  if (resolveCurrentIdentity(sessionUserId, alias).state === 'linked') {
+  const linked = resolveCurrentIdentity(sessionUserId, alias).state === 'linked';
+  if (linked) {
     await backfillOutboxForAccount(sessionUserId);
     queue = await listAllOutbox();
   }
@@ -232,6 +251,7 @@ export async function flushOutboxToSupabase(): Promise<{
     sessionUserName: accountDisplayName(session) ?? 'Member',
     alias,
     friendUserIdById: new Map(friends.map((f) => [f.id, f.friendUserId])),
+    personalSync: linked && (await isPersonalSyncOn()),
   };
   const parentName = new Map<string, string>([
     ...groups.map((g) => [`group:${g.id}`, g.name] as const),
@@ -311,6 +331,16 @@ export async function publishRemoteBalanceLink(params: {
   return !error;
 }
 
+/** Turns a shared balance link off on the server. Throws when that failed, so the app never claims it is off. */
+export async function revokeRemoteBalanceLink(id: string): Promise<void> {
+  const { error } = await requireClient()
+    .schema('divitap')
+    .from('balance_share_links')
+    .update({ revoked_at: new Date().toISOString() })
+    .eq('id', id);
+  if (error) throw error;
+}
+
 export interface GroupInvitation {
   readonly inviteId: string;
   readonly groupName: string;
@@ -363,6 +393,8 @@ export async function acceptGroupInvite(by: { code: string } | { inviteId: strin
       ? await sb.rpc('accept_group_invite', { p_token: by.code })
       : await sb.rpc('accept_group_invite_by_id', { p_invite_id: by.inviteId });
   if (error) throw error;
+  // The group's older rows became readable just now, and saved cursors would skip them.
+  await setAppSetting('pull_reset', true);
   return data as string;
 }
 
@@ -395,7 +427,7 @@ export async function keepMineForConflict(item: OutboxMutation): Promise<void> {
 
 const ms = (iso: string | null | undefined): number | null => (iso ? Date.parse(iso) : null);
 
-type PulledTable = 'groups' | 'group_members' | 'friends' | 'ledger_entries';
+type PulledTable = 'groups' | 'group_members' | 'friends' | 'ledger_entries' | 'personal_spaces' | 'personal_entries';
 
 /** Reads every row of one table after its saved cursor, page by page; applies each page before the next. */
 async function pullTable(
@@ -424,7 +456,7 @@ async function pullTable(
 
 /**
  * Downloads what other members (and your other devices) wrote (Design 3): groups, members, your friends,
- * then ledger rows. Row-level security decides what is readable. Personal data is never downloaded.
+ * then ledger rows, then your personal entries if you turned personal sync on. Row-level security decides what is readable.
  * Returns how many ledger rows were new.
  */
 export async function pullFromSupabase(): Promise<number> {
@@ -433,6 +465,14 @@ export async function pullFromSupabase(): Promise<number> {
   if (!sb || !session) return 0;
   // Data on this phone that belongs to another account must not be mixed with this account's rows.
   if (resolveCurrentIdentity(session.user.id, await getLocalIdentity()).state !== 'linked') return 0;
+
+  // Applying a row twice is harmless, so after joining a group everything shared is read again from the start.
+  if (await getAppSetting<boolean>('pull_reset')) {
+    await setAppSetting('pull_reset', false);
+    for (const key of ['pull_cursor_groups', 'pull_cursor_group_members', 'pull_cursor_ledger_entries_v2']) {
+      await setAppSetting(key, null);
+    }
+  }
 
   await pullTable(sb, 'groups', 'updated_at', async (rows) => {
     await applyPulledRows(
@@ -515,5 +555,78 @@ export async function pullFromSupabase(): Promise<number> {
   const { data: ids, error } = await sb.schema('divitap').from('groups').select('id');
   if (error) throw error;
   await archiveGroupsMissingFromServer(new Set((ids ?? []).map((g: { id: string }) => g.id)));
+  if (await isPersonalSyncOn()) {
+    const outbox = await listAllOutbox();
+    const { data: spaces, error: spacesError } = await sb.schema('divitap').from('personal_spaces').select('id').limit(1);
+    if (spacesError) throw spacesError;
+    // Nothing on the server and nothing waiting: another device turned sync off, so do not bring the copy back.
+    if (spaces.length === 0 && !outbox.some((o) => o.entityType === 'personal_space' && o.status !== 'SYNCED')) await clearPersonalSync();
+    else await pullPersonal(sb, session.user.id);
+  }
   return newEntries;
+}
+
+async function pullPersonal(sb: SupabaseClient, userId: string): Promise<void> {
+  await pullTable(sb, 'personal_spaces', 'received_at', (rows) =>
+    applyPulledPersonalSpaces(
+      rows.map((r) => ({
+        id: String(r.id),
+        ownerUserId: userId,
+        name: String(r.name),
+        currency: String(r.currency),
+        createdAtMs: ms(r.created_at as string) ?? Date.now(),
+        kind: r.kind === 'debt' ? 'debt' : 'standard',
+      }))
+    )
+  );
+  // Two phones each start with a default profile; this folds them into the older one.
+  const defaultSpace = await getOrCreateDefaultPersonalSpace(userId);
+  await pullTable(sb, 'personal_entries', 'received_at', (rows) =>
+    applyPulledPersonalEntries(
+      rows.map((r) => ({
+        id: String(r.id),
+        idempotencyKey: String(r.idempotency_key),
+        spaceId: String(r.space_id),
+        amountMinor: Number(r.amount_minor),
+        currency: String(r.currency),
+        category: String(r.category),
+        merchant: String(r.merchant),
+        monthKey: String(r.month_key),
+        isReimbursable: Boolean(r.is_reimbursable),
+        reimbursementStatus: r.reimbursement_status as PersonalEntryRecord['reimbursementStatus'],
+        isMonthClosing: Boolean(r.is_month_closing),
+        createdAtMs: ms(r.created_at as string) ?? Date.now(),
+        kind: r.kind === 'income' ? 'income' : 'expense',
+        ...(r.paid_from ? { paidFrom: String(r.paid_from) } : {}),
+      })),
+      defaultSpace.id
+    )
+  );
+}
+
+/**
+ * Turns the private server copy of personal profiles and entries on or off. Off removes the copy for every
+ * device and keeps what is on this phone; if the removal fails, sync stays on and this throws.
+ */
+export function setPersonalSync(on: boolean): Promise<void> {
+  // In line with uploads, so none can land after the copy was removed.
+  const run = flushTail.then(async () => {
+    const sb = requireClient();
+    const session = await getCurrentSession();
+    if (!session || resolveCurrentIdentity(session.user.id, await getLocalIdentity()).state !== 'linked') {
+      throw new Error('Sign in first');
+    }
+    if (on) {
+      await clearPersonalSync();
+      await pullPersonal(sb, session.user.id);
+      await setAppSetting('personal_sync_user', session.user.id);
+      await queueAllPersonal();
+      return;
+    }
+    const { error } = await sb.schema('divitap').rpc('delete_my_personal_data');
+    if (error) throw error;
+    await clearPersonalSync();
+  });
+  flushTail = run.catch(() => undefined);
+  return run;
 }

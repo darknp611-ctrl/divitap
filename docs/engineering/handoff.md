@@ -1,3 +1,16 @@
+# Handoff (2026-12-22, branch `feat/luxe-theme-personal-earnings`, draft PR #28)
+- **Done:** rebuilt light and dark theme values, glass bottom bar with a solid fallback, live background, new buttons and chips; Itemized takes amounts per person and shares the rest equally; Personal ends at Recent Activities; Capture Payment has Expense / Earning; optional private sync of personal entries (off by default). Includes the audit branch below. Plan: `docs/superpowers/plans/2026-12-22-luxe-theme-personal-earnings.md`. Hosted database is on migration 18.
+- **Rules to keep:** never use an endless `Animated.loop` (it redraws the phone at its full refresh rate; Home used 97% of a core); move the background only through native values at `motion.backdropFps`; personal rows are uploaded only through `queuePersonal`.
+- **Consequences to know:** no screen can mark an entry reimbursable any more, so the employer report only lists older entries. Budgets, month closing and cashflow data are kept but have no screen.
+- **Not tried:** personal sync with a real signed-in account on a phone; `sync1` / `sync2` flows; iOS; a real wallet payment.
+- **Known small issues:** Recent Activities shows dates in UTC, so late evening entries can show the next day.
+
+# Handoff (2026-12-22, branch `fix/audit-2026-12-22`)
+- **Done:** the audit findings are fixed; what is still open is listed in section 0 of `docs/reports/code-audit-2026-12-22.md`. The hosted database is on migration 17.
+- **Rules to keep:** open every local transaction with `inTransaction` (never nested); a foreign amount without a known rate has `baseCurrency: null` and is shown as "not converted", never 1:1; use `CaptureStore.get(context)`, never the constructor.
+- **Owner:** GitHub branch protection, secret scanning and private reporting; Supabase password settings; old commits still hold the redacted personal data; support email.
+- **Next:** build iOS on a Mac, test the network half of sync (`supabaseClient.ts`), translate the remaining labels.
+
 # Handoff (2026-12-18, PR #13 `feat/ui-redesign-complete`)
 - Done and verified on the Galaxy Tab: redesign (dark + real light theme, remembered across restarts), live backdrop, Personal income/cashflow/budgets/sample data, Settings profile card + theme picker. 12 Maestro flows pass (animations must be off, see `testing.md`). 153 unit tests pass.
 - Done since: phone-size fixes, Expense detail sheet, Home arc, local permanent capture delete, "Get today's rate" button. Open: re-run Maestro and check Trash delete + rate button on a device; no pixel-exact comparison with the HTML (mockups need an internet-loaded stylesheet; compared against the owner's phone screenshots by eye).
@@ -16,7 +29,7 @@
 - Next: Step 4 (Play Store, languages), then Step 3 (screens) after the colour decision.
 - Step 4 (release) partly done: CI no longer publishes debug APKs; release signing fixed (the signingConfig line produced unsigned builds); release builds without an upload key now fail unless `-PallowDebugSignedRelease=true`; R8 keep rules for the capture module and ML Kit (receipt scan broke only in release builds). Release APK smoke-tested on the phone and emulator (launch, images, icons). Release plan draft `.dev/docs/release-plan.md` reviewed; its findings are not yet folded in.
 - Paused: Home redesign on branch `phase/3-home-redesign-wip` (commit 8129111), not merged.
-- Local testing setup: `apps/mobile/.env` (gitignored) points to local Supabase `http://127.0.0.1:54321`; on the phone run `adb reverse tcp:54321 tcp:54321`. Debug builds embed the JS bundle, so no Metro is needed. Build one ABI for the phone with `-PreactNativeArchitectures=arm64-v8a` (four ABIs ran out of memory with the emulator open).
+- Local testing setup: `apps/mobile/.env` (gitignored) points to the **hosted** project (checked 2026-12-22), so a debug build writes test data there; put the local address `http://127.0.0.1:54321` in `apps/mobile/.env.local`, which wins over `.env`; on the phone run `adb reverse tcp:54321 tcp:54321`. Debug builds embed the JS bundle, so no Metro is needed. Build one ABI for the phone with `-PreactNativeArchitectures=arm64-v8a` (four ABIs ran out of memory with the emulator open).
 - Small polish noted for Step 3: signed in, group debts say "Sam pays <account name>" while the member list says "You".
 
 ## Earlier state (2026-12-11)

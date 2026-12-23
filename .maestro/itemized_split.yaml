@@ -1,0 +1,80 @@
+appId: com.divitap.app
+tags:
+  - full
+---
+# Itemized: 12.34 is yours, the other 87.66 is shared equally. More items than the total is refused.
+- runFlow: subflows/fresh_start_offline.yaml
+- extendedWaitUntil:
+    visible:
+      id: "divitap-home-screen"
+    timeout: 30000
+- tapOn:
+    id: "nav-tab-groups"
+- tapOn:
+    id: "groups-new-open-btn"
+- tapOn:
+    id: "group-name-input"
+- inputText: "Dinner Club"
+- hideKeyboard
+- tapOn:
+    id: "group-members-input"
+- inputText: "Sam"
+- hideKeyboard
+- tapOn:
+    id: "create-group-btn"
+- tapOn:
+    id: "group-item-0"
+- tapOn:
+    id: "group-add-expense-btn"
+- tapOn:
+    id: "expense-amount-input"
+- inputText: "100.00"
+- hideKeyboard
+- tapOn:
+    id: "expense-description-input"
+- inputText: "Dinner"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "split-type-manual_itemized"
+    direction: DOWN
+- tapOn:
+    id: "split-type-manual_itemized"
+- scrollUntilVisible:
+    element:
+      id: "split-itemized-input-0"
+    direction: DOWN
+- tapOn:
+    id: "split-itemized-input-0"
+- inputText: "200.00"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "itemized-error"
+    direction: DOWN
+- assertVisible: ".*more than the total.*"
+- tapOn:
+    id: "split-itemized-input-0"
+- eraseText: 10
+- inputText: "12.34"
+- hideKeyboard
+- scrollUntilVisible:
+    element: ".*87.66.*"
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      id: "split-preview-item-1"
+    direction: DOWN
+- assertVisible: ".*56.17.*"
+- assertVisible: ".*43.83.*"
+- scrollUntilVisible:
+    element:
+      id: "save-expense-btn"
+    direction: DOWN
+- tapOn:
+    id: "save-expense-btn"
+- assertVisible:
+    id: "group-detail-screen"
+- tapOn:
+    id: "group-tab-balances"
+- assertVisible: ".*43.83.*"

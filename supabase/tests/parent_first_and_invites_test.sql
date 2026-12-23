@@ -150,8 +150,11 @@ BEGIN
   SET LOCAL ROLE authenticated;
   PERFORM pg_temp.expect_fail('C accepts invite addressed to B',
     format('SELECT divitap.accept_group_invite_by_id(%L)', b_invite));
-  PERFORM pg_temp.expect_fail('C declines invite addressed to B',
-    format('SELECT divitap.decline_group_invite_by_id(%L) FROM (SELECT 1) x WHERE NOT EXISTS (SELECT 1)', b_invite));
+  PERFORM divitap.decline_group_invite_by_id(b_invite); -- not C's invite: quietly does nothing
+  RESET ROLE;
+  PERFORM pg_temp.expect_count('B''s invite survives C''s attempts',
+    format('SELECT 1 FROM divitap.group_invites WHERE id = %L', b_invite), 1);
+  SET LOCAL ROLE authenticated;
 END $$;
 
 -- 6. B accepts by id: claims the Ben placeholder, and the invite is gone.

@@ -49,7 +49,8 @@ tags:
     element:
       id: "csv-import-status"
     direction: DOWN
-- assertVisible: "Imported 2 expense(s)."
+# Phones whose home currency is not USD also get a line about the missing exchange rate.
+- assertVisible: "Imported 2 expense\\(s\\)\\.[\\s\\S]*"
 - scrollUntilVisible:
     element:
       id: "group-tab-expenses"
@@ -72,6 +73,11 @@ tags:
     element:
       id: "settings-lang-fr"
     direction: DOWN
+    timeout: 60000
+# Lift it clear of the floating bottom bar, which would take the tap.
+- swipe:
+    start: 50%, 65%
+    end: 50%, 40%
 - tapOn:
     id: "settings-lang-fr"
 - assertVisible: "Langue"
@@ -79,6 +85,7 @@ tags:
     element:
       id: "settings-privacy-policy-btn"
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "settings-privacy-policy-btn"
 - assertVisible:

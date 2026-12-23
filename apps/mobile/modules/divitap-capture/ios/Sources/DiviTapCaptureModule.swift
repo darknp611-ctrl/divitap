@@ -83,11 +83,8 @@ public final class DiviTapCaptureModule: Module {
       self.store.getParserConfigVersion()
     }
 
-    Function("applySignedParserConfig") { (envelopeJson: String, publicKeyHex: String?) -> [String: Any] in
-      let outcome = self.store.verifyAndApplySignedConfig(
-        envelopeJson: envelopeJson,
-        publicKeyHex: publicKeyHex ?? DiviTapCaptureStore.defaultPublicKeyHex
-      )
+    Function("applySignedParserConfig") { (envelopeJson: String) -> [String: Any] in
+      let outcome = self.store.verifyAndApplySignedConfig(envelopeJson: envelopeJson)
       if outcome.valid {
         return ["valid": true, "version": outcome.version]
       }

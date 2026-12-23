@@ -235,7 +235,6 @@ class CaptureStore(context: Context) : SQLiteOpenHelper(
     participantIds: List<String>
   ): CaptureRecord? {
     val capture = findCaptureById(captureId) ?: return null
-    updateDecision(captureId, decision)
     val db = writableDatabase
     val values = ContentValues().apply {
       put("id", "route-$captureId")
@@ -250,7 +249,15 @@ class CaptureStore(context: Context) : SQLiteOpenHelper(
       put("participant_ids_json", JSONArray(participantIds).toString())
       put("created_at_ms", System.currentTimeMillis())
     }
-    db.insertWithOnConflict(TABLE_ROUTE_QUEUE, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+    // Both or neither: a decision without its queued route would drop the payment.
+    db.beginTransaction()
+    try {
+      updateDecision(captureId, decision)
+      db.insertWithOnConflict(TABLE_ROUTE_QUEUE, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+      db.setTransactionSuccessful()
+    } finally {
+      db.endTransaction()
+    }
     bumpTargetUsage(targetId)
     return capture.copy(decision = decision)
   }
@@ -337,7 +344,14 @@ class CaptureStore(context: Context) : SQLiteOpenHelper(
       return record to false
     }
 
+    // The fingerprint holds a 15-minute block, so a repeat just after a boundary has the previous block's one.
+    val previousBlock = NotificationParser.computeFingerprint(
+      parsed.cardLast4, parsed.amountMinor, parsed.currency, parsed.merchant,
+      parsed.timestampMs - NotificationParser.DEDUP_WINDOW_MS
+    )
     val existing = findPendingOrMatchingByFingerprint(db, parsed.fingerprint)
+      ?: findPendingOrMatchingByFingerprint(db, previousBlock)
+        ?.takeIf { parsed.timestampMs - it.createdAtMs < NotificationParser.DEDUP_WINDOW_MS }
     if (existing != null) {
       val shouldUpgrade =
         (existing.status == CaptureStatus.PENDING && parsed.status == CaptureStatus.POSTED) ||
@@ -423,6 +437,9 @@ class CaptureStore(context: Context) : SQLiteOpenHelper(
   fun clearAll() {
     writableDatabase.delete(TABLE_CAPTURES, null, null)
     writableDatabase.delete(TABLE_ROUTE_QUEUE, null, null)
+    writableDatabase.delete(TABLE_DEBUG_LOGS, null, null)
+    // Group and friend names are kept here for the alert buttons.
+    prefs.edit().remove(KEY_ROUTING_TARGETS).remove(KEY_TARGET_USAGE).apply()
   }
 
   @Synchronized
@@ -540,6 +557,12 @@ class CaptureStore(context: Context) : SQLiteOpenHelper(
   }
 
   companion object {
+    @Volatile private var shared: CaptureStore? = null
+
+    /** One store for the whole app: separate copies do not share the @Synchronized lock and can lose a write. */
+    fun get(context: Context): CaptureStore =
+      shared ?: synchronized(this) { shared ?: CaptureStore(context).also { shared = it } }
+
     const val DB_NAME = "divitap_captures.db"
     const val DB_VERSION = 3
     const val TABLE_CAPTURES = "captures"

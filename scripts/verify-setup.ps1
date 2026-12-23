@@ -22,7 +22,7 @@ $gitVer = (& git --version 2>&1 | Out-String).Trim()
 $gitName = (& git config --global user.name 2>&1 | Out-String).Trim()
 $gitEmail = (& git config --global user.email 2>&1 | Out-String).Trim()
 $gitOk = ($gitVer -match "git version") -and ($gitName.Length -gt 0) -and ($gitEmail.Length -gt 0)
-Add-Check "git + user config" $gitOk "$gitVer ($gitName <$gitEmail>)"
+Add-Check "git + user config" $gitOk "$gitVer (name and email set)"
 
 # 2. gh auth
 $ghOut = (& gh auth status 2>&1 | Out-String)

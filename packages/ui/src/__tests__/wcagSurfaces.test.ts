@@ -46,3 +46,43 @@ describe('category tones', () => {
     }
   });
 });
+
+/** fg painted over bg at the given opacity. */
+function over(fg: string, bg: string, alpha: number): string {
+  const ch = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+  return `#${[1, 3, 5].map((i) => Math.round(ch(fg, i) * alpha + ch(bg, i) * (1 - alpha)).toString(16).padStart(2, '0')).join('')}`;
+}
+
+describe.each(['light', 'dark'] as const)('%s glass, backdrop and outlines', (scheme) => {
+  const c = tokens.colors[scheme];
+
+  it('text and muted text stay readable on the solid glass fallback and on every card surface', () => {
+    for (const bg of [c.glassFallback, c.surface, c.surfaceLow, c.surfaceMuted]) {
+      expect(ratio(c.text, bg), `text on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(c.textMuted, bg), `textMuted on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('headings and notes stay readable on the live backdrop, even where both glows overlap', () => {
+    const glow = tokens.effects.glowOpacity[scheme];
+    for (const stop of [c.backdropStart, c.backdropEnd]) {
+      const worst = [stop, over(c.glowA, stop, glow), over(c.glowB, stop, glow), over(c.glowB, over(c.glowA, stop, glow), glow)];
+      for (const bg of worst) {
+        expect(ratio(c.text, bg), `text on ${bg}`).toBeGreaterThanOrEqual(4.5);
+        expect(ratio(c.textMuted, bg), `textMuted on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it('control outlines are visible (3:1)', () => {
+    for (const bg of [c.surface, c.surfaceMuted, c.glassFallback]) {
+      expect(ratio(c.outline, bg), `outline on ${bg}`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('hero text is readable on every hero colour', () => {
+    for (const bg of [c.heroStart, c.heroMid, c.heroEnd]) {
+      expect(ratio(c.onHero, bg), `onHero on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});

@@ -20,12 +20,14 @@ export function EmptyState({ title, description, icon, action, testID }: EmptySt
 
   useEffect(() => {
     if (reduceMotion) return;
-    const orbit = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 9000, easing: Easing.linear, useNativeDriver: true }));
+    // Both stop after about 9 seconds: an endless loop redraws the screen at its full refresh rate.
+    const orbit = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 9000, easing: Easing.inOut(Easing.sin), useNativeDriver: true }), { iterations: 1 });
     const breath = Animated.loop(
       Animated.sequence([
         Animated.timing(breathe, { toValue: 1, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
         Animated.timing(breathe, { toValue: 0, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-      ])
+      ]),
+      { iterations: 2 }
     );
     orbit.start();
     breath.start();
