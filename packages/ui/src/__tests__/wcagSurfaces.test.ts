@@ -86,3 +86,13 @@ describe.each(['light', 'dark'] as const)('%s glass, backdrop and outlines', (sc
     }
   });
 });
+
+/** The number sits between the card's lit top left and its middle (HeroCard gradient stops 0 and 0.45). */
+describe.each(['light', 'dark'] as const)('%s balance card', (scheme) => {
+  const c = tokens.colors[scheme];
+  const lit = scheme === 'dark' ? over(c.text, c.primaryFill, 0.28) : over(c.surface, c.primaryFill, 0.4);
+
+  it.each(['balancePositive', 'balanceNegative'] as const)('%s is readable where the number sits', (name) => {
+    for (const bg of [lit, c.primaryFill]) expect(ratio(c[name], bg)).toBeGreaterThanOrEqual(4.5);
+  });
+});
