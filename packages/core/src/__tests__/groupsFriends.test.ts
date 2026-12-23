@@ -8,7 +8,7 @@ import {
   linkVisible,
   nextGroupPhotoPath,
   parseGroupLogo,
-  pairwiseOpenDebts,
+  openTotals, pairwiseOpenDebts,
   reusableLink,
   searchCurrencies,
   settlementEntries,
@@ -188,5 +188,13 @@ describe('backAction', () => {
     expect(backAction({ depth: 1, tab: 'groups', detailOpen: false })).toBe('home');
     expect(backAction({ depth: 1, tab: 'home', detailOpen: false })).toBe('exit');
     expect(backAction({ depth: 1, tab: null, detailOpen: false })).toBe('exit');
+  });
+});
+
+describe('openTotals', () => {
+  const debt = (groupId: string | null, currency: string, theyOweMinor: number) => ({ groupId, currency, theyOweMinor, myId: 'me', theirId: 'sam' });
+  it('nets places per currency and drops what cancels out', () => {
+    expect(openTotals([debt(null, 'CAD', 500), debt('g', 'CAD', -200), debt('g', 'USD', 300), debt(null, 'USD', -300)])).toEqual([{ currency: 'CAD', theyOweMinor: 300 }]);
+    expect(openTotals([])).toEqual([]);
   });
 });

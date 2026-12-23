@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ArrowLeft, Check, Plus, Search } from 'lucide-react-native';
-import { computePairwiseLedger, type PairwiseLedger } from '@divitap/core';
+import { computePairwiseLedger, openTotals, pairwiseOpenDebts, type LedgerEntry, type OpenDebt, type PairwiseLedger } from '@divitap/core';
 import {
   Amount,
   BottomSheet,
@@ -11,12 +11,16 @@ import {
   Input,
   ListItem,
   PillAction,
+  SlideToSettle,
   tokens,
   useTheme,
 } from '@divitap/ui';
 import { HeroCard } from '../components/HeroCard';
 import { PageTitle } from '../components/PageTitle';
+import { BADGE_SIZE } from '../components/GroupBadge';
 import { LetterAvatar } from '../components/LetterAvatar';
+import { SettleConfirm } from '../components/SettleConfirm';
+import { plainSymbol } from '../utils/money';
 import { t } from '../i18n';
 import type { AppDataSnapshot, Route } from '../types/navigation';
 import type { LocalFriend } from '../data/localDb';
@@ -29,6 +33,8 @@ export interface FriendsScreenProps {
   onAddFriend: (displayName: string, placeholderEmail: string | null) => Promise<void>;
   onClaimFriend: (friendId: string, email: string) => Promise<void>;
   onRemoveFriend: (friendId: string) => Promise<void>;
+  /** Saves all of them or none. */
+  onSettle: (entries: LedgerEntry[]) => Promise<void>;
   onNavigate: (route: Route) => void;
 }
 
@@ -48,6 +54,7 @@ export function FriendsScreen({
   onAddFriend,
   onClaimFriend,
   onRemoveFriend,
+  onSettle,
   onNavigate,
 }: FriendsScreenProps) {
   const { colors } = useTheme();
@@ -58,6 +65,12 @@ export function FriendsScreen({
   const [contactEmail, setContactEmail] = useState('');
   const [tab, setTab] = useState<'ledger' | 'profile'>('ledger');
   const [busy, setBusy] = useState(false);
+  const [settling, setSettling] = useState<LocalFriend | null>(null);
+
+  // Also reached with Android's back gesture, so the next friend never opens on the last one's tab.
+  useEffect(() => {
+    if (!selectedFriendId) setTab('ledger');
+  }, [selectedFriendId]);
 
   const myIds = useMemo(() => {
     const ids = new Set([data.currentUserId]);
@@ -68,8 +81,8 @@ export function FriendsScreen({
   // A friend is not linked to group members by account yet, so a member counts as the same person when the
   // account matches or the name matches exactly. The ledger names the group, so a wrong match is visible.
   const ledgerFor = useMemo(() => {
-    const cache = new Map<string, PairwiseLedger>();
-    return (f: LocalFriend): PairwiseLedger => {
+    const cache = new Map<string, PairwiseLedger & { readonly debts: OpenDebt[] }>();
+    return (f: LocalFriend) => {
       const hit = cache.get(f.id);
       if (hit) return hit;
       const theirIds = new Set([f.id]);
@@ -82,7 +95,10 @@ export function FriendsScreen({
           if (m.userId) theirIds.add(m.userId);
         }
       }
-      const result = computePairwiseLedger(data.ledgerEntries, myIds, theirIds, data.homeCurrency);
+      const result = {
+        ...computePairwiseLedger(data.ledgerEntries, myIds, theirIds, data.homeCurrency),
+        debts: pairwiseOpenDebts(data.ledgerEntries, myIds, theirIds),
+      };
       cache.set(f.id, result);
       return result;
     };
@@ -104,7 +120,7 @@ export function FriendsScreen({
     }
   };
 
-  const Initial = ({ label }: { label: string }) => <LetterAvatar name={label} size={52} />;
+  const Initial = ({ label }: { label: string }) => <LetterAvatar name={label} size={BADGE_SIZE} large />;
 
   const selectedFriend = data.friends.find((f) => f.id === selectedFriendId) ?? null;
 
@@ -139,10 +155,7 @@ export function FriendsScreen({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Back"
-              onPress={() => {
-                setTab('ledger');
-                onSelectFriend(null);
-              }}
+              onPress={() => onSelectFriend(null)}
               style={[styles.backBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
               testID="friend-detail-back-btn"
             >
@@ -165,7 +178,7 @@ export function FriendsScreen({
                 <Text style={[styles.heroLabel, { color: colors.onHero }]}>Balance with {friend.displayName}</Text>
                 <Amount
                   amountMinor={Math.abs(net)}
-                  currency={data.homeCurrency}
+                  currency={data.homeCurrency} symbol={plainSymbol(data.homeCurrency)}
                   size="display"
                   align="start"
                   color={colors.onHero}
@@ -174,7 +187,7 @@ export function FriendsScreen({
                 />
                 <Text style={[styles.heroStatus, { color: colors.onHero }]}>
                   {net === 0
-                    ? `All settled up in ${data.homeCurrency}`
+                    ? `All settled up in ${plainSymbol(data.homeCurrency)}`
                     : net > 0
                       ? `${friend.displayName} owes you`
                       : `You owe ${friend.displayName}`}
@@ -204,16 +217,19 @@ export function FriendsScreen({
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                onPress={() =>
+                onPress={() => {
+                  // The direct balance in its own currency, home currency first; group debts keep only their currency.
+                  const directDebts = ledger.debts.filter((d) => d.groupId === null);
+                  const d = directDebts.find((x) => x.currency === data.homeCurrency) ?? directDebts[0];
                   onNavigate({
                     name: 'settleUp',
                     friendId: friend.id,
-                    fromId: direct < 0 ? data.currentUserId : friend.id,
-                    toId: direct < 0 ? friend.id : data.currentUserId,
-                    suggestedAmountMinor: Math.abs(direct),
-                    currency: data.homeCurrency,
-                  })
-                }
+                    fromId: d && d.theyOweMinor > 0 ? friend.id : data.currentUserId,
+                    toId: d && d.theyOweMinor > 0 ? data.currentUserId : friend.id,
+                    suggestedAmountMinor: d ? Math.abs(d.theyOweMinor) : undefined,
+                    currency: d?.currency ?? openTotals(ledger.debts)[0]?.currency ?? data.homeCurrency,
+                  });
+                }}
                 style={[styles.heroBtn, { backgroundColor: colors.background }]}
                 testID="friend-detail-settle-btn"
               >
@@ -247,7 +263,7 @@ export function FriendsScreen({
             <Card testID="friend-shared-ledger">
               <Text style={[styles.sectionTitle, { color: colors.text }]}>Shared Ledger</Text>
               <Text style={[styles.subtle, { color: colors.textMuted }]}>
-                Direct bills, shared groups and settlements in {data.homeCurrency}
+                Direct bills, shared groups and settlements in {plainSymbol(data.homeCurrency)}
               </Text>
               {ledger.unconverted.length > 0 ? (
                 <Text style={[styles.subtle, { color: colors.warning }]} testID="friend-not-converted">
@@ -281,7 +297,7 @@ export function FriendsScreen({
                       right={
                         <Amount
                           amountMinor={item.amountMinor}
-                          currency={item.currency}
+                          currency={item.currency} symbol={plainSymbol(item.currency)}
                           direction={delta > 0 ? 'owed' : delta < 0 ? 'owe' : 'neutral'}
                         />
                       }
@@ -374,10 +390,18 @@ export function FriendsScreen({
         ) : (
           <View style={styles.list} testID="friends-list-card">
             {visible.map((f, idx) => {
-              const net = ledgerFor(f).netMinor;
+              const { netMinor: net, debts } = ledgerFor(f);
               return (
-                <Pressable
+                <SlideToSettle
                   key={f.id}
+                  label={t(data.locale, 'settleSlideLabel')}
+                  disabled={openTotals(debts).length === 0}
+                  onSlide={() => setSettling(f)}
+                  testID={`friend-slide-${idx}`}
+                >
+                {(a11y) => (
+                <Pressable
+                  {...a11y}
                   accessibilityRole="button"
                   onPress={() => onSelectFriend(f.id)}
                   style={[styles.row, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}
@@ -393,7 +417,7 @@ export function FriendsScreen({
                   <View style={styles.rowAmount}>
                     <Amount
                       amountMinor={Math.abs(net)}
-                      currency={data.homeCurrency}
+                      currency={data.homeCurrency} symbol={plainSymbol(data.homeCurrency)}
                       direction={net > 0 ? 'owed' : net < 0 ? 'owe' : 'neutral'}
                       size="body"
                       align="end"
@@ -412,6 +436,8 @@ export function FriendsScreen({
                     <Plus color={colors.primary} size={18} />
                   </Pressable>
                 </Pressable>
+                )}
+                </SlideToSettle>
               );
             })}
             {visible.length === 0 ? (
@@ -421,9 +447,34 @@ export function FriendsScreen({
         )}
       </ScrollView>
 
+      {settling ? (
+        <SettleConfirm
+          locale={data.locale}
+          name={settling.displayName}
+          debts={ledgerFor(settling).debts}
+          placeName={(id) => (id ? groupName(id) : t(data.locale, 'settleDirect'))}
+          createdBy={data.currentUserId}
+          onSettle={onSettle}
+          onOpenSettleUp={(d) => {
+            const friendId = settling.id;
+            setSettling(null);
+            onNavigate({
+              name: 'settleUp',
+              friendId,
+              groupId: d.groupId ?? undefined,
+              fromId: d.theyOweMinor > 0 ? d.theirId : d.myId,
+              toId: d.theyOweMinor > 0 ? d.myId : d.theirId,
+              suggestedAmountMinor: Math.abs(d.theyOweMinor),
+              currency: d.currency,
+            });
+          }}
+          onClose={() => setSettling(null)}
+        />
+      ) : null}
+
       <BottomSheet visible={addOpen} title="Add Friend" onClose={() => setAddOpen(false)} hideDone testID="add-friend-sheet">
         <Text style={[styles.subtle, { color: colors.textMuted }]}>
-          Track 1:1 expenses and direct settlements in {data.homeCurrency}
+          Track 1:1 expenses and direct settlements in {plainSymbol(data.homeCurrency)}
         </Text>
         <Input label="Name" value={name} onChangeText={setName} placeholder="e.g. Jordan" testID="friend-name-input" />
         <Input
@@ -487,12 +538,13 @@ const styles = StyleSheet.create({
   list: {
     gap: tokens.spacing.sm,
   },
+  // The same as a row in Groups.
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: tokens.spacing.md,
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: tokens.spacing.md,
+    gap: tokens.spacing.sm + tokens.spacing.xs,
+    paddingHorizontal: tokens.spacing.sm + tokens.spacing.xs,
+    paddingVertical: tokens.spacing.sm + tokens.spacing.xs,
     borderRadius: tokens.radius.lg,
     borderWidth: 1,
   },

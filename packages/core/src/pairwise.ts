@@ -167,3 +167,10 @@ export function settlementEntries(
     };
   });
 }
+
+/** What is left between two people in each currency, over every place. Empty: nothing to settle. */
+export function openTotals(debts: readonly OpenDebt[]): Array<{ readonly currency: string; readonly theyOweMinor: number }> {
+  const net = new Map<string, number>();
+  for (const d of debts) net.set(d.currency, (net.get(d.currency) ?? 0) + d.theyOweMinor);
+  return [...net].filter(([, minor]) => minor !== 0).map(([currency, theyOweMinor]) => ({ currency, theyOweMinor }));
+}

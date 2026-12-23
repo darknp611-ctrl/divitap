@@ -93,21 +93,28 @@ tags:
     id: "group-tab-balances"
 - scrollUntilVisible:
     element:
-      id: "group-transfer-0"
+      id: "group-balance-row-0"
     direction: UP
+# A tap must not settle or open anything; a slide asks first.
 - tapOn:
-    id: "group-transfer-0"
+    id: "group-balance-row-0"
+- assertNotVisible:
+    id: "settle-confirm-sheet"
+- swipe:
+    from:
+      id: "group-balance-row-0"
+    direction: RIGHT
 - assertVisible:
-    id: "settle-up-screen"
-- scrollUntilVisible:
-    element:
-      id: "save-settlement-btn"
-    direction: DOWN
+    id: "settle-confirm-sheet"
 - tapOn:
-    id: "save-settlement-btn"
-- assertVisible:
-    id: "group-detail-screen"
-- tapOn:
-    id: "group-tab-balances"
-# The default currency follows the device region (USD on the emulator, CAD on the tablet).
-- assertVisible: "All settled up in [A-Z]{3}\\."
+    id: "settle-confirm-btn"
+- assertNotVisible:
+    id: "settle-confirm-sheet"
+- assertVisible: ".*settled.*"
+# Nothing is owed any more, so the row no longer slides.
+- swipe:
+    from:
+      id: "group-balance-row-0"
+    direction: RIGHT
+- assertNotVisible:
+    id: "settle-confirm-sheet"

@@ -1,15 +1,19 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { LedgerEntry } from '@divitap/core';
-import { SUPPORTED_CURRENCIES } from '@divitap/core';
-import { Button, Card, Chip, Input, tokens, useTheme } from '@divitap/ui';
+import { searchCurrencies, SUPPORTED_CURRENCIES } from '@divitap/core';
+import { Button, Card, Chip, Input, pickOne, SearchPick, tokens, useTheme, type FromTo } from '@divitap/ui';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { t } from '../i18n';
 import type { AppDataSnapshot } from '../types/navigation';
 import { createUuidV4, formatMinorPlain, parseMajorToMinor } from '../utils/formatting';
+import { CURRENCY_OPTIONS } from '../utils/money';
 
 export interface SettleUpScreenProps {
   data: AppDataSnapshot;
+  /** Where the settlement is recorded; without it, directly between two people. */
   groupId?: string;
+  /** Set: only you and this friend, with a direction to choose. */
   friendId?: string;
   initialFromId?: string;
   initialToId?: string;
@@ -19,7 +23,7 @@ export interface SettleUpScreenProps {
   onBack: () => void;
 }
 
-const CURRENCIES = SUPPORTED_CURRENCIES;
+const CURRENCIES = SUPPORTED_CURRENCIES.map((code) => ({ code, label: CURRENCY_OPTIONS.find((c) => c.code === code)?.label ?? code }));
 
 export function SettleUpScreen({
   data,
@@ -33,6 +37,9 @@ export function SettleUpScreen({
   onBack,
 }: SettleUpScreenProps) {
   const { colors } = useTheme();
+  const me = data.currentUserId;
+  const friend = friendId ? data.friends.find((f) => f.id === friendId) : undefined;
+  const place = groupId ? data.groups.find((g) => g.id === groupId)?.name : undefined;
 
   const participants = useMemo(() => {
     const list: Array<{ id: string; label: string }> = [
@@ -46,18 +53,21 @@ export function SettleUpScreen({
         }
       }
     }
-    for (const f of data.friends) {
-      if (!list.some((x) => x.id === f.id)) {
-        list.push({ id: f.id, label: f.displayName });
-      }
+    if (!groupId) {
+      for (const f of data.friends) list.push({ id: f.id, label: f.displayName });
     }
     return list;
-  }, [data.currentUserId, data.currentUserName, data.friends, data.groupMembers, groupId]);
+  }, [data.authEmail, data.currentUserId, data.currentUserName, data.friends, data.groupMembers, groupId]);
 
-  const [fromId, setFromId] = useState(initialFromId ?? data.currentUserId);
-  const [toId, setToId] = useState(
-    initialToId ?? participants.find((p) => p.id !== (initialFromId ?? data.currentUserId))?.id ?? data.currentUserId
-  );
+  const [pair, setPair] = useState<FromTo>(() => {
+    const from = initialFromId ?? me;
+    const others = participants.filter((p) => p.id !== from);
+    return { from, to: initialToId ?? (others.length === 1 ? others[0].id : null) };
+  });
+  const theyPaid = pair.from !== me;
+  const setTheyPaid = (next: boolean) => {
+    if (next !== theyPaid) setPair({ from: pair.to, to: pair.from });
+  };
   const [amountText, setAmountText] = useState(
     suggestedAmountMinor && suggestedAmountMinor > 0 ? formatMinorPlain(suggestedAmountMinor, initialCurrency ?? data.homeCurrency) : ''
   );
@@ -72,7 +82,11 @@ export function SettleUpScreen({
       setErrorMsg('Enter a positive settlement amount (e.g. 12.50).');
       return;
     }
-    if (fromId === toId) {
+    if (!pair.from || !pair.to) {
+      setErrorMsg(t(data.locale, 'settlePickBoth'));
+      return;
+    }
+    if (pair.from === pair.to) {
       setErrorMsg('Payer and recipient must be different people.');
       return;
     }
@@ -85,21 +99,23 @@ export function SettleUpScreen({
         idempotencyKey: createUuidV4(),
         kind: 'SETTLEMENT',
         groupId: groupId ?? null,
-        friendLinkId: friendId ?? null,
+        friendLinkId: groupId ? null : friendId ?? null,
         createdBy: data.currentUserId,
         amountMinor,
         currency,
         exchangeRateMicros: 1_000_000,
         baseCurrency: currency,
         splitType: 'exact',
-        payers: [{ participantId: fromId, paidMinor: amountMinor }],
-        splits: [{ participantId: toId, shareMinor: amountMinor }],
+        payers: [{ participantId: pair.from, paidMinor: amountMinor }],
+        splits: [{ participantId: pair.to, shareMinor: amountMinor }],
         description: note.trim() || 'Settlement payment',
         version: 1,
         createdAtMs: Date.now(),
       };
       await onSaveSettlement(entry);
       onBack();
+    } catch {
+      // The app already said that saving failed; what was typed stays.
     } finally {
       setBusy(false);
     }
@@ -109,10 +125,10 @@ export function SettleUpScreen({
     <View style={styles.root} testID="settle-up-screen">
       <ScreenHeader
         title="Settle Up"
-        subtitle="Record-only partial or full settlement"
+        subtitle={place ? t(data.locale, 'settleInPlace').replace('{place}', () => place) : 'Record-only partial or full settlement'}
         onBack={onBack}
       />
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <Card>
           <Input
             label="Amount"
@@ -122,48 +138,48 @@ export function SettleUpScreen({
             keyboardType="decimal-pad"
             testID="settle-amount-input"
           />
-          <Text style={[styles.label, { color: colors.textMuted }]}>Currency</Text>
-          <View style={styles.chipRow}>
-            {CURRENCIES.map((c) => (
-              <Chip
-                key={c}
-                label={c}
-                selected={currency === c}
-                testID={`settle-currency-${c}`}
-                onPress={() => setCurrency(c)}
+          <SearchPick
+            label="Currency"
+            placeholder={t(data.locale, 'pickSearch')}
+            emptyText={t(data.locale, 'pickNoMatch')}
+            selected={{ id: currency, label: currency }}
+            search={(q) => searchCurrencies(CURRENCIES, q).map((c) => ({ id: c.code, label: c.code }))}
+            onPick={setCurrency}
+            testID="settle-currency"
+          />
+          {friend ? (
+            <>
+              <Text style={[styles.label, { color: colors.textMuted }]}>{t(data.locale, 'settleWhichWay')}</Text>
+              <View style={styles.chipRow}>
+                <Chip
+                  label={t(data.locale, 'settleIPaid').replace('{name}', () => friend.displayName)}
+                  selected={!theyPaid}
+                  testID="settle-i-paid"
+                  onPress={() => setTheyPaid(false)}
+                />
+                <Chip
+                  label={t(data.locale, 'settlePaidMe').replace('{name}', () => friend.displayName)}
+                  selected={theyPaid}
+                  testID="settle-they-paid"
+                  onPress={() => setTheyPaid(true)}
+                />
+              </View>
+            </>
+          ) : (
+            (['from', 'to'] as const).map((side) => (
+              <SearchPick
+                key={side}
+                label={side === 'from' ? 'Who Paid' : 'Who Received'}
+                placeholder={t(data.locale, 'pickSearch')}
+                emptyText={t(data.locale, 'pickNoMatch')}
+                selected={participants.find((p) => p.id === pair[side]) ?? null}
+                search={(q) => participants.filter((p) => p.label.toLowerCase().includes(q.trim().toLowerCase()))}
+                onPick={(id) => setPair((now) => pickOne(now, side, id))}
+                alwaysShow
+                testID={`settle-${side}`}
               />
-            ))}
-          </View>
-        </Card>
-
-        <Card>
-          <Text style={[styles.label, { color: colors.textMuted }]}>Who Paid</Text>
-          <View style={styles.chipRow}>
-            {participants.map((p, idx) => (
-              <Chip
-                key={p.id}
-                label={p.label}
-                selected={fromId === p.id}
-                testID={`settle-from-${idx}`}
-                onPress={() => setFromId(p.id)}
-              />
-            ))}
-          </View>
-
-          <Text style={[styles.label, { color: colors.textMuted, marginTop: tokens.spacing.md }]}>
-            Who Received
-          </Text>
-          <View style={styles.chipRow}>
-            {participants.map((p, idx) => (
-              <Chip
-                key={p.id}
-                label={p.label}
-                selected={toId === p.id}
-                testID={`settle-to-${idx}`}
-                onPress={() => setToId(p.id)}
-              />
-            ))}
-          </View>
+            ))
+          )}
         </Card>
 
         <Card>

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, Text, View, type ViewProps } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { Check } from 'lucide-react-native';
 import { tokens } from '../theme/tokens';
@@ -10,6 +10,8 @@ import { slideAccepted, slideOffset } from '../theme/slide';
 /** Touches that start this close to the row's left side are left to Android's back gesture. */
 const EDGE_INSET = 24;
 
+export type SlideA11y = Pick<ViewProps, 'accessibilityActions' | 'onAccessibilityAction'>;
+
 export interface SlideToSettleProps {
   /** Shown behind the row while it moves, and read out as the row's action. */
   label: string;
@@ -18,7 +20,8 @@ export interface SlideToSettleProps {
   /** The slide only asks: the caller shows a confirmation before anything is saved. */
   onSlide: () => void;
   radius?: number;
-  children: React.ReactNode;
+  /** Draws the row. Spread `a11y` on its focusable element: it offers the slide as an action to screen readers. */
+  children: (a11y: SlideA11y) => React.ReactNode;
   testID?: string;
 }
 
@@ -46,15 +49,17 @@ export function SlideToSettle({ label, disabled = false, onSlide, radius = token
     onFinalize: goHome,
   });
 
+  const a11y: SlideA11y = disabled
+    ? {}
+    : {
+        accessibilityActions: [{ name: 'settle', label }],
+        onAccessibilityAction: (e) => {
+          if (e.nativeEvent.actionName === 'settle') onSlide();
+        },
+      };
+
   return (
-    <View
-      testID={testID}
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      accessibilityActions={disabled ? undefined : [{ name: 'settle', label }]}
-      onAccessibilityAction={(e) => {
-        if (e.nativeEvent.actionName === 'settle') onSlide();
-      }}
-    >
+    <View testID={testID} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {disabled ? null : (
         <Animated.View
           style={[
@@ -78,7 +83,7 @@ export function SlideToSettle({ label, disabled = false, onSlide, radius = token
       )}
       <GestureDetector gesture={pan}>
         <Animated.View collapsable={false} style={{ transform: [{ translateX: x }] }}>
-          {children}
+          {children(a11y)}
         </Animated.View>
       </GestureDetector>
     </View>

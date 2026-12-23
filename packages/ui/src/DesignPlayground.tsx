@@ -161,14 +161,22 @@ export function DesignPlayground({ onClose }: DesignPlaygroundProps) {
         <Card style={styles.section} testID="playground-settle-card">
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Slide to settle, search bars, group icons</Text>
           <SlideToSettle label="Settle up" onSlide={() => setSlides((n) => n + 1)} testID="playground-slide">
-            <Card>
-              <Text style={[styles.body, { color: colors.text }]}>{`Slide me right (${slides})`}</Text>
-            </Card>
+            {(a11y) => (
+              <View accessible {...a11y}>
+                <Card>
+                  <Text style={[styles.body, { color: colors.text }]}>{`Slide me right (${slides})`}</Text>
+                </Card>
+              </View>
+            )}
           </SlideToSettle>
           <SlideToSettle label="Settle up" disabled onSlide={() => {}} testID="playground-slide-off">
-            <Card>
-              <Text style={[styles.body, { color: colors.textMuted }]}>Settled: does not move</Text>
-            </Card>
+            {(a11y) => (
+              <View accessible {...a11y}>
+                <Card>
+                  <Text style={[styles.body, { color: colors.textMuted }]}>Settled: does not move</Text>
+                </Card>
+              </View>
+            )}
           </SlideToSettle>
           <SearchPick
             label="Currency"

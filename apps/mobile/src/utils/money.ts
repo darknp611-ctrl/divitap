@@ -22,6 +22,15 @@ export function currencySymbol(code: string): string {
   return CURRENCY_OPTIONS.find((c) => c.code === code)?.symbol ?? code;
 }
 
+/** Groups and Friends draw every dollar currency as a plain "$". */
+export function plainSymbol(code: string): string {
+  const symbol = currencySymbol(code);
+  return symbol === 'A$' ? '$' : symbol;
+}
+
+/** Without a sign. */
+export const plainMoney = (minor: number, code: string): string => formatMoney(minor, code).replace(currencySymbol(code), () => plainSymbol(code));
+
 /** "$ 64.20" style (symbol, space, figure), as drawn in the mockups. `sign` adds + or -. */
 export function formatMoney(amountMinor: number, currency: string, sign: 'none' | 'auto' = 'none'): string {
   const figure = groupThousands(formatMinorUnits(Math.abs(amountMinor), currencyExponent(currency)));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currencySymbol, formatMoney } from '../money';
+import { currencySymbol, formatMoney, plainMoney, plainSymbol } from '../money';
 import { detectCategory } from '../../data/categories';
 
 describe('formatMoney', () => {
@@ -13,6 +13,13 @@ describe('formatMoney', () => {
   });
   it('falls back to the code for unknown currencies', () => {
     expect(currencySymbol('XYZ')).toBe('XYZ');
+  });
+});
+
+describe('Groups and Friends money', () => {
+  it('draws every dollar as $ and other currencies with their own symbol', () => {
+    expect(['CAD', 'USD', 'AUD', 'INR', 'XYZ'].map(plainSymbol)).toEqual(['$', '$', '$', '₹', 'XYZ']);
+    expect(plainMoney(-123_456, 'AUD')).toBe('$ 1,234.56');
   });
 });
 

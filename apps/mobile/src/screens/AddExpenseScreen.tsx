@@ -121,6 +121,8 @@ export function AddExpenseScreen({
     if (initialShareScope === 'friend') return data.friends[0]?.id ?? null;
     return null;
   });
+  // Opened from one friend: it stays between the two of you.
+  const friendOnly = defaultFriendId !== undefined && !editTarget;
   // The original percents or items are not stored, so an uneven split opens as exact amounts.
   const [splitType, setSplitType] = useState<SplitType>(
     !editTarget?.splitType || editTarget.splitType === 'equal' ? 'equal' : 'exact'
@@ -627,7 +629,7 @@ export function AddExpenseScreen({
                 selected={false}
                 testID="expense-merchant-suggestion"
                 onPress={() => {
-                  if (merchantSuggestion.suggestedGroupId) {
+                  if (merchantSuggestion.suggestedGroupId && !friendOnly) {
                     handleSelectGroup(merchantSuggestion.suggestedGroupId);
                   }
                 }}
@@ -641,7 +643,7 @@ export function AddExpenseScreen({
         <Card style={styles.card}>
           <View style={styles.sectionHead}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Share With</Text>
-            {activeGroups.length > 0 && data.friends.length > 0 ? (
+            {!friendOnly && activeGroups.length > 0 && data.friends.length > 0 ? (
               <View style={[styles.segment, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
                 {(['groups', 'friends'] as const).map((key) => {
                   const active = shareTab === key;
@@ -680,13 +682,15 @@ export function AddExpenseScreen({
 
           {(shareTab === 'friends' || activeGroups.length === 0) && data.friends.length > 0 ? (
             <View style={styles.chipRow}>
-              {data.friends.map((f, idx) => (
+              {(friendOnly ? data.friends.filter((f) => f.id === defaultFriendId) : data.friends).map((f, idx) => (
                 <Pill
                   key={f.id}
                   label={f.displayName}
                   selected={selectedFriendId === f.id}
                   testID={`expense-friend-chip-${idx}`}
-                  onPress={() => handleSelectFriend(selectedFriendId === f.id ? null : f.id)}
+                  onPress={() => {
+                    if (!friendOnly) handleSelectFriend(selectedFriendId === f.id ? null : f.id);
+                  }}
                 />
               ))}
             </View>
@@ -726,6 +730,8 @@ export function AddExpenseScreen({
               ))}
             </View>
           </View>
+          {friendOnly ? null : (
+          <>
           <Divider />
           <View style={styles.sectionHead}>
             <Text style={[styles.rowLabel, { color: colors.textMuted }]}>Participants</Text>
@@ -755,6 +761,8 @@ export function AddExpenseScreen({
               );
             })}
           </View>
+          </>
+          )}
         </Card>
         </SlideIn>
 

@@ -78,6 +78,8 @@ export interface AppDataSnapshot {
   readonly profile: MyProfile;
   /** Pictures other people share with this account, by user id. */
   readonly pictures: Readonly<Record<string, string>>;
+  /** Downloaded group photos, by group id. */
+  readonly groupPhotos: Readonly<Record<string, string>>;
   readonly groups: readonly LocalGroup[];
   readonly groupMembers: readonly LocalGroupMember[];
   /** People who left a group: only for naming them in past expenses, never offered in pickers. */

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Keyboard, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
@@ -30,7 +30,17 @@ export function SearchPick({ label, placeholder, emptyText, selected, search, on
   const { colors } = useTheme();
   // Null while not typing: the box then shows the choice.
   const [query, setQuery] = useState<string | null>(null);
-  const open = alwaysShow || query !== null;
+  const typing = query !== null;
+  // Back hides the keyboard first; the bar goes with it, so the next Back leaves the screen.
+  useEffect(() => {
+    if (!typing) return;
+    const hide = Keyboard.addListener('keyboardDidHide', () => {
+      setQuery(null);
+      Keyboard.dismiss();
+    });
+    return () => hide.remove();
+  }, [typing]);
+  const open = alwaysShow || typing;
   const options = open ? search(query ?? '') : [];
   return (
     <View>
