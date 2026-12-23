@@ -5,6 +5,7 @@ import { tokens } from './theme/tokens';
 import { useTheme } from './theme/ThemeProvider';
 import { Amount } from './components/Amount';
 import { Avatar } from './components/Avatar';
+import { AvatarPicker } from './components/AvatarPicker';
 import { BalanceChip } from './components/BalanceChip';
 import { Banner } from './components/Banner';
 import { BottomSheet } from './components/BottomSheet';
@@ -14,6 +15,8 @@ import { Card } from './components/Card';
 import { Chip } from './components/Chip';
 import { EmptyState } from './components/EmptyState';
 import { FloatingActionButton } from './components/FloatingActionButton';
+import { FlyOut } from './components/FlyOut';
+import { GoogleButton } from './components/GoogleButton';
 import { Input } from './components/Input';
 import { GlassSurface } from './components/GlassSurface';
 import { ListItem } from './components/ListItem';
@@ -34,6 +37,8 @@ export function DesignPlayground({ onClose }: DesignPlaygroundProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('home');
   const [snackVisible, setSnackVisible] = useState(true);
+  const [avatar, setAvatar] = useState<number | null>(0);
+  const [flying, setFlying] = useState(false);
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -111,6 +116,33 @@ export function DesignPlayground({ onClose }: DesignPlaygroundProps) {
             <PillAction label="New" icon={(c) => <Plus color={c} size={18} />} onPress={() => {}} />
             <PillAction label="Add Friend" icon={(c) => <Plus color={c} size={18} />} onPress={() => {}} />
             <Chip label="Not selected" onPress={() => {}} />
+          </View>
+        </Card>
+
+        <Card style={styles.section} testID="playground-profile-card">
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Balance colours, Google, pictures, fly-out</Text>
+          <View style={[styles.balanceSample, { backgroundColor: colors.primaryFill }]}>
+            <Text style={[styles.title, { color: colors.balancePositive }]}>+$128.40</Text>
+            <Text style={[styles.title, { color: colors.balanceNegative }]}>-$42.10</Text>
+            <Text style={[styles.title, { color: colors.onPrimary }]}>$0.00</Text>
+          </View>
+          <GoogleButton label="Continue with Google" onPress={() => {}} />
+          <AvatarPicker
+            selected={avatar}
+            onPreset={setAvatar}
+            onGallery={() => {}}
+            onRemove={avatar === null ? undefined : () => setAvatar(null)}
+            labels={{ gallery: 'Choose photo', remove: 'Remove', preset: 'Picture {n}' }}
+          />
+          <View style={styles.flyStage}>
+            <Button label="Fly to the bin" variant="ghost" testID="playground-fly-btn" onPress={() => setFlying(true)} />
+            {flying ? (
+              <FlyOut from={{ x: 0, y: 0, width: 160, height: 56 }} to={{ x: 220, y: 130 }} showBin onDone={() => setFlying(false)}>
+                <Card>
+                  <Text style={[styles.caption, { color: colors.text }]}>Captured payment</Text>
+                </Card>
+              </FlyOut>
+            ) : null}
           </View>
         </Card>
 
@@ -272,6 +304,8 @@ const styles = StyleSheet.create({
   swatchHex: {
     fontSize: tokens.typography.sizes.caption,
   },
+  balanceSample: { flexDirection: 'row', justifyContent: 'space-between', padding: tokens.spacing.md, borderRadius: tokens.radius.sm },
+  flyStage: { minHeight: 170 },
   glassSample: { padding: tokens.spacing.md, alignItems: 'center' },
   stack: {
     gap: tokens.spacing.sm,

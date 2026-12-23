@@ -65,7 +65,8 @@
         }
       ],
       "expo-font",
-      "@sentry/react-native/expo"
+      "@sentry/react-native/expo",
+      "expo-web-browser"
     ],
     "owner": "divitap",
     "extra": {
