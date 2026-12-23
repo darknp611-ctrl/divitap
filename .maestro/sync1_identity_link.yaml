@@ -49,7 +49,7 @@ tags:
     id: "group-tab-balances"
 - assertVisible:
     id: "group-balance-row-0"
-- assertVisible: ".*Sam.*owes you.*"
+- assertVisible: ".*Sam.*owed to you.*"
 
 # Sign up, which links this phone's data to the new account.
 - tapOn:

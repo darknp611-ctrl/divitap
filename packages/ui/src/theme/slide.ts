@@ -3,9 +3,9 @@ export function slideOffset(dx: number, width: number): number {
   return Math.max(0, Math.min(dx, width));
 }
 
-/** A short nudge is not a choice: the row has to travel 40% of its width. */
+/** A short nudge is not a choice: the row has to travel a third of its width, which is within reach from its middle. */
 export function slideAccepted(dx: number, width: number): boolean {
-  return width > 0 && dx >= width * 0.4;
+  return width > 0 && dx >= width / 3;
 }
 
 export interface FromTo {

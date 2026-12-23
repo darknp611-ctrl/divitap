@@ -170,9 +170,6 @@ export function SettleUpScreen({
               />
             ))
           )}
-        </Card>
-
-        <Card>
           <Input
             label="Note"
             value={note}

@@ -501,7 +501,7 @@ export function GroupsScreen({
             <GroupBadge group={selectedGroup} photo={data.groupPhotos[selectedGroup.id]} />
             <View style={styles.flex}>
               <View style={styles.nameRow}>
-                <Text style={[styles.detailName, styles.shrink, { color: colors.text }]} numberOfLines={1}>
+                <Text style={[styles.detailName, styles.shrink, { color: colors.text }]} numberOfLines={2}>
                   {selectedGroup.name}
                 </Text>
                 <Pressable
@@ -687,9 +687,7 @@ export function GroupsScreen({
                           <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>
                             {p.name}
                           </Text>
-                          <Text style={[styles.subtle, { color: colors.textMuted }]}>
-                            {totals.length === 0 ? 'settled' : totals.every((x) => x.theyOweMinor > 0) ? 'owes you' : totals.every((x) => x.theyOweMinor < 0) ? 'you owe' : 'open balances'}
-                          </Text>
+                          {totals.length === 0 ? <Text style={[styles.subtle, { color: colors.textMuted }]}>settled</Text> : null}
                         </View>
                         <View style={styles.rowAmount}>
                           {(totals.length > 0 ? totals : [{ currency: displayCurrency, theyOweMinor: 0 }]).map((x) => (

@@ -8,9 +8,9 @@ describe('slide to settle', () => {
     expect(slideOffset(90, 300)).toBe(90);
     expect(slideOffset(900, 300)).toBe(300);
   });
-  it('counts only a slide of at least 40% of the row', () => {
-    expect(slideAccepted(119, 300)).toBe(false);
-    expect(slideAccepted(120, 300)).toBe(true);
+  it('counts only a slide of at least a third of the row', () => {
+    expect(slideAccepted(99, 300)).toBe(false);
+    expect(slideAccepted(100, 300)).toBe(true);
     expect(slideAccepted(50, 0)).toBe(false);
   });
 });

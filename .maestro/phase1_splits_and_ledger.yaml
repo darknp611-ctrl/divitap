@@ -59,7 +59,7 @@ tags:
     id: "group-tab-balances"
 - assertVisible:
     id: "group-balance-row-0"
-- assertVisible: ".*Sam.*owes you.*"
+- assertVisible: ".*Sam.*owed to you.*"
 - tapOn:
     id: "group-tab-expenses"
 - scrollUntilVisible:

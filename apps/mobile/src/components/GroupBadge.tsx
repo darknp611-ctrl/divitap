@@ -11,7 +11,7 @@ export function GroupBadge({ group, photo }: { group: { readonly id: string; rea
   const logo = parseGroupLogo(group.id, group.logo);
   const letter = (
     <LetterAvatar name={group.name} size={BADGE_SIZE} large>
-      {logo?.kind === 'icon' ? (tone) => <GroupIcon index={logo.index} color={tone} size={26} /> : undefined}
+      {logo?.kind === 'icon' ? (tone) => <GroupIcon index={logo.index} color={tone} size={30} /> : undefined}
     </LetterAvatar>
   );
   return logo?.kind === 'photo' ? <AvatarImage picture={photo} size={BADGE_SIZE} fallback={letter} /> : letter;
