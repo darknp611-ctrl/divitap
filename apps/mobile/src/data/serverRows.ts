@@ -139,8 +139,10 @@ export function toServerWrite(item: OutboxMutation, ctx: ServerRowContext): Serv
       return { kind: 'rpc', fn: 'import_batch', args: { payload } };
     }
     case 'group_update': {
-      const p = item.payload as { groupMode?: string; tripCurrency?: string | null; archivedAt?: number };
+      const p = item.payload as { name?: string; logo?: string | null; groupMode?: string; tripCurrency?: string | null; archivedAt?: number };
       return update('groups', item.entityId, {
+        name: p.name,
+        logo: p.logo,
         group_mode: p.groupMode,
         trip_currency: p.tripCurrency,
         archived_at: p.archivedAt === undefined ? undefined : iso(p.archivedAt),

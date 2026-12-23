@@ -219,6 +219,8 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
     `ALTER TABLE local_recurring_rules ADD COLUMN anchor_day INTEGER;`,
     `ALTER TABLE local_recurring_rules ADD COLUMN exchange_rate_micros INTEGER;`,
     `ALTER TABLE local_recurring_rules ADD COLUMN base_currency TEXT;`,
+    // The group's picture: 'icon:<n>' or a photo path in the group's own storage folder.
+    `ALTER TABLE local_groups ADD COLUMN logo TEXT;`,
     // How often the server refused an upload (network failures are not counted).
     `ALTER TABLE sync_outbox ADD COLUMN rejections INTEGER NOT NULL DEFAULT 0;`,
   ];

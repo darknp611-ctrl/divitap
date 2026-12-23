@@ -333,6 +333,20 @@ export async function publishRemoteBalanceLink(params: {
   return !error;
 }
 
+/** Puts today's balances behind a link that is already shared. False when the server no longer has a working one. */
+export async function refreshRemoteBalanceLink(id: string, params: { title: string; currency: string; summary: readonly unknown[] }): Promise<boolean> {
+  const { data, error } = await requireClient()
+    .schema('divitap')
+    .from('balance_share_links')
+    .update({ title: params.title, currency: params.currency, summary_json: params.summary as Json[] })
+    .eq('id', id)
+    .is('revoked_at', null)
+    .gt('expires_at', new Date().toISOString())
+    .select('id');
+  if (error) throw error;
+  return data.length > 0;
+}
+
 /** Turns a shared balance link off on the server. Throws when that failed, so the app never claims it is off. */
 export async function revokeRemoteBalanceLink(id: string): Promise<void> {
   const { error } = await requireClient()
@@ -482,7 +496,7 @@ export async function pullFromSupabase(): Promise<number> {
       rows.map((r) => ({
         id: String(r.id),
         version: Number(r.version),
-        values: [r.name as string, r.created_by as string, (r.group_mode as string) ?? 'standard', (r.trip_currency as string) ?? null, ms(r.archived_at as string), ms(r.created_at as string) ?? Date.now()],
+        values: [r.name as string, r.created_by as string, (r.group_mode as string) ?? 'standard', (r.trip_currency as string) ?? null, ms(r.archived_at as string), ms(r.created_at as string) ?? Date.now(), (r.logo as string) ?? null],
       }))
     );
   });

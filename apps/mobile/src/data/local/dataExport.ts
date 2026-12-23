@@ -83,7 +83,7 @@ export async function deleteAndAnonymizeLocalData(): Promise<void> {
       UPDATE local_group_members SET display_name = 'Deleted user', user_id = NULL WHERE role = 'owner';
       DELETE FROM local_identity;
       DELETE FROM sync_outbox;
-      DELETE FROM local_app_settings WHERE key LIKE 'my_profile_%' OR key LIKE 'shared_pictures_%';
+      DELETE FROM local_app_settings WHERE key LIKE 'my_profile_%' OR key LIKE 'shared_pictures_%' OR key = 'group_photos';
     `);
   });
 }

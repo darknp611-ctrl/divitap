@@ -19,6 +19,7 @@ export async function createLocalGroup(params: {
     createdBy: params.createdBy,
     groupMode: params.groupMode ?? 'standard',
     tripCurrency: params.tripCurrency ? params.tripCurrency.trim().toUpperCase() : null,
+    logo: null,
     archivedAt: null,
     createdAtMs: now,
   };
@@ -74,6 +75,7 @@ export async function listLocalGroups(): Promise<LocalGroup[]> {
     created_by: string;
     group_mode: GroupMode | null;
     trip_currency: string | null;
+    logo: string | null;
     archived_at: number | null;
     created_at_ms: number;
   }>(`SELECT * FROM local_groups ORDER BY created_at_ms DESC`);
@@ -84,6 +86,7 @@ export async function listLocalGroups(): Promise<LocalGroup[]> {
     createdBy: r.created_by,
     groupMode: r.group_mode ?? 'standard',
     tripCurrency: r.trip_currency ?? null,
+    logo: r.logo ?? null,
     archivedAt: r.archived_at,
     createdAtMs: r.created_at_ms,
   }));
@@ -99,6 +102,10 @@ export async function updateLocalGroupMode(
     groupMode,
     tripCurrency: trip,
   });
+}
+
+export async function updateLocalGroupDetails(groupId: string, details: { readonly name: string; readonly logo: string | null }): Promise<void> {
+  await updateWithOutbox('local_groups', 'group_update', groupId, 'name = ?, logo = ?', [details.name, details.logo], { ...details });
 }
 
 export async function archiveLocalGroup(groupId: string): Promise<void> {

@@ -121,7 +121,7 @@ export async function getSharedPictures(userId: string): Promise<Record<string, 
   return Object.fromEntries(Object.entries(saved).map(([id, p]) => [id, p.picture]));
 }
 
-function readAsDataUri(blob: Blob): Promise<string> {
+export function readAsDataUri(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));

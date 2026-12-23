@@ -21,7 +21,7 @@ export async function importLocally(plan: ImportPlan, target: ImportTarget): Pro
   const now = Date.now();
   const inGroup = plan.entries[0].scope === 'group';
   const group: LocalGroup | null = plan.newGroup
-    ? { id: createUuidV4(), name: target.groupName, createdBy: target.selfId, groupMode: 'standard', tripCurrency: null, archivedAt: null, createdAtMs: now }
+    ? { id: createUuidV4(), name: target.groupName, createdBy: target.selfId, groupMode: 'standard', tripCurrency: null, logo: null, archivedAt: null, createdAtMs: now }
     : null;
   const groupId = inGroup ? group?.id ?? target.groupId : null;
   const ids = new Map<string, string>(Object.entries(plan.matched));
