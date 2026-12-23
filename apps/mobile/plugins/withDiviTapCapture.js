@@ -208,7 +208,7 @@ function withDiviTapCapture(config) {
     if (!contents.includes('buildStagingDirectory')) {
       contents = contents.replace(
         "namespace 'com.divitap.app'",
-        "namespace 'com.divitap.app'\n    externalNativeBuild { cmake { buildStagingDirectory file(System.getProperty('os.name').toLowerCase().contains('win') ? 'C:/jc' : new File(System.getProperty('java.io.tmpdir'), 'jcxx')) } }\n    defaultConfig { externalNativeBuild { cmake { arguments '-DCMAKE_OBJECT_PATH_MAX=160' } } }"
+        "namespace 'com.divitap.app'\n    externalNativeBuild { cmake { buildStagingDirectory file(System.getProperty('os.name').toLowerCase().contains('win') ? 'C:/jc' : new File(System.getProperty('java.io.tmpdir'), 'jcxx')) } }\n    defaultConfig { externalNativeBuild { cmake { arguments '-DCMAKE_OBJECT_PATH_MAX=240' } } }"
       );
     }
     if (!contents.includes('DIVITAP_UPLOAD_STORE_FILE')) {

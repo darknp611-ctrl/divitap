@@ -47,7 +47,9 @@ tags:
     id: "save-expense-btn"
 - tapOn:
     id: "group-tab-balances"
-- assertVisible: "Sam pays You"
+- assertVisible:
+    id: "group-balance-row-0"
+- assertVisible: ".*Sam.*owes you.*"
 
 # Sign up, which links this phone's data to the new account.
 - tapOn:
