@@ -643,6 +643,9 @@ export type Database = {
       }
       profiles: {
         Row: {
+          avatar: string | null
+          avatar_viewers: string[]
+          avatar_visibility: string
           created_at: string
           default_currency: string
           deleted_at: string | null
@@ -651,6 +654,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          avatar?: string | null
+          avatar_viewers?: string[]
+          avatar_visibility?: string
           created_at?: string
           default_currency?: string
           deleted_at?: string | null
@@ -658,6 +664,9 @@ export type Database = {
           id: string
         }
         Update: {
+          avatar?: string | null
+          avatar_viewers?: string[]
+          avatar_visibility?: string
           created_at?: string
           default_currency?: string
           deleted_at?: string | null
@@ -793,6 +802,8 @@ export type Database = {
         Returns: undefined
       }
       block_inviter: { Args: { p_invite_id: string }; Returns: undefined }
+      can_see_avatar: { Args: { p_owner: string }; Returns: boolean }
+      can_see_avatar_file: { Args: { p_name: string }; Returns: boolean }
       create_group_invite: {
         Args: {
           p_channel: string
@@ -826,6 +837,7 @@ export type Database = {
       }
       group_is_empty: { Args: { gid: string }; Returns: boolean }
       invite_token_hash: { Args: { p_token: string }; Returns: string }
+      import_batch: { Args: { payload: Json }; Returns: number }
       is_group_member: {
         Args: { target_group_id: string; target_user_id: string }
         Returns: boolean
@@ -869,6 +881,22 @@ export type Database = {
       remove_my_phone: { Args: Record<PropertyKey, never>; Returns: undefined }
       safe_label: { Args: { max_len?: number; p: string }; Returns: string }
       share_token_hash: { Args: { p_token: string }; Returns: string }
+      save_my_profile: {
+        Args: {
+          p_avatar?: string
+          p_name: string
+          p_viewers?: string[]
+          p_visibility?: string
+        }
+        Returns: undefined
+      }
+      shared_avatars: {
+        Args: never
+        Returns: {
+          avatar: string
+          user_id: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

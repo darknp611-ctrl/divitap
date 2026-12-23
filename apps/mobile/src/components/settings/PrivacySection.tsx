@@ -16,8 +16,7 @@ export interface PrivacySectionProps {
   onToggle: () => void;
   onExportData: () => Promise<string>;
   onDeleteAccount: () => Promise<void>;
-  /** Debug builds only: fill Personal with three months of sample income and spending. */
-  onLoadDemoData?: () => Promise<number>;
+  onOpenImport: () => void;
 }
 
 function reportPacket(): string {
@@ -32,8 +31,8 @@ function reportPacket(): string {
   });
 }
 
-/** Privacy & Data: policy, export, bug report, sample data (debug) and delete, plus their sheets. */
-export function PrivacySection({ data, open, onToggle, onExportData, onDeleteAccount, onLoadDemoData }: PrivacySectionProps) {
+/** Privacy & Data: policy, export, import, bug report, help and delete, plus their sheets. */
+export function PrivacySection({ data, open, onToggle, onExportData, onDeleteAccount, onOpenImport }: PrivacySectionProps) {
   const { colors } = useTheme();
   const [exportJson, setExportJson] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -103,16 +102,9 @@ export function PrivacySection({ data, open, onToggle, onExportData, onDeleteAcc
           />
           <Button label={t(data.locale, 'exportDataBtn')} variant="secondary" testID="settings-export-btn" onPress={() => void handleExport()} />
           <Button label="Report a bug" variant="secondary" testID="settings-report-bug-btn" onPress={() => setReportVisible(true)} />
-          {data.isDebugBuild && onLoadDemoData ? (
-            <Button
-              label="Load 3 months of sample data"
-              variant="secondary"
-              testID="settings-load-demo-btn"
-              onPress={() => {
-                void onLoadDemoData().then((count) => setStatusMsg(`Loaded ${count} sample entries`));
-              }}
-            />
-          ) : null}
+          <Button label={t(data.locale, 'importDataBtn')} variant="secondary" testID="settings-import-btn" onPress={onOpenImport} />
+          {/* Does nothing yet on purpose: it will open the help website once there is one. */}
+          <Button label={t(data.locale, 'needHelpBtn')} variant="secondary" testID="settings-help-btn" onPress={() => undefined} />
           {!confirmDelete ? (
             <Button label={t(data.locale, 'deleteAccountBtn')} variant="ghost" testID="settings-delete-btn" onPress={() => setConfirmDelete(true)} />
           ) : (
@@ -151,7 +143,7 @@ export function PrivacySection({ data, open, onToggle, onExportData, onDeleteAcc
         testID="privacy-policy-modal"
       >
         <Text style={[styles.body, { color: colors.text }]} testID="privacy-policy-body">
-          {t(data.locale, 'privacyPolicySummary')}
+          {`${t(data.locale, 'privacyPolicySummary')}\n\n${t(data.locale, 'privacyPolicyAccount')}`}
         </Text>
       </BottomSheet>
     </>

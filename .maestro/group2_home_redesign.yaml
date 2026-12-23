@@ -28,6 +28,9 @@ tags:
     element:
       id: "home-debug-toggle-header"
     direction: DOWN
+# To the end of the page, so the floating bar does not cover the header.
+- swipe:
+    direction: UP
 - tapOn:
     id: "home-debug-toggle-header"
 - scrollUntilVisible:
@@ -46,6 +49,12 @@ tags:
 - scrollUntilVisible:
     element:
       id: "home-activity-card"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Groceries & Dinner"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Cinema Tickets"
     direction: DOWN
 - assertVisible: "Groceries & Dinner"
 - assertVisible: "Cinema Tickets"

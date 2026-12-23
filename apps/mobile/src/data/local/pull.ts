@@ -95,7 +95,7 @@ export async function archiveGroupsMissingFromServer(serverGroupIds: ReadonlySet
   const rows = await db.getAllAsync<{ id: string }>(
     `SELECT g.id FROM local_groups g
      WHERE g.archived_at IS NULL
-       AND NOT EXISTS (SELECT 1 FROM sync_outbox o WHERE o.entity_type = 'group' AND o.entity_id = g.id AND o.status <> 'SYNCED')`
+       AND NOT EXISTS (SELECT 1 FROM sync_outbox o WHERE o.entity_type IN ('group', 'import_batch') AND o.entity_id = g.id AND o.status <> 'SYNCED')`
   );
   const now = Date.now();
   for (const { id } of rows) {

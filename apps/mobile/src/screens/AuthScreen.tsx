@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   Chip,
+  GoogleButton,
   Input,
   SkeletonLoader,
   Snackbar,
@@ -21,11 +22,13 @@ import {
   resendSignupEmail,
   resetPasswordForEmail,
   signInWithEmail,
+  signInWithGoogle,
   signOut,
   signUpWithEmail,
 } from '../data/repository';
 import { t, type AppLocale } from '../i18n';
 import { reportError } from '../observability';
+import { AccountEditor } from '../components/settings/AccountEditor';
 
 export type AuthMode = 'signin' | 'create' | 'forgot' | 'check-email';
 
@@ -35,6 +38,10 @@ export interface AuthScreenProps {
   initialMode?: AuthMode;
   /** Opened from a reset or confirmation link that expired or belongs to another phone (Design 4). */
   linkExpired?: boolean;
+  /** Shown after an email-change link was opened. */
+  notice?: 'emailHalfway' | 'emailChanged';
+  hasPassword: boolean;
+  pendingEmail: string | null;
   hasNotificationAccess: boolean;
   isDebugBuild: boolean;
   onAuthChanged: () => Promise<void>;
@@ -50,6 +57,9 @@ export function AuthScreen({
   authEmail,
   initialMode = 'signin',
   linkExpired = false,
+  notice,
+  hasPassword,
+  pendingEmail,
   hasNotificationAccess,
   isDebugBuild,
   onAuthChanged,
@@ -190,6 +200,24 @@ export function AuthScreen({
     }
   };
 
+  const handleGoogle = async () => {
+    clearErrors();
+    setStatusMessage(null);
+    if (!hasBackend) return;
+    setBusy(true);
+    try {
+      if (!(await signInWithGoogle())) return; // the person closed the browser
+      await onAuthChanged();
+      if (!hasNotificationAccess) setShowCapturePrompt(true);
+      else onBack();
+    } catch (e) {
+      reportError(e, 'google-sign-in');
+      showError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleForgotSubmit = async () => {
     clearErrors();
     setStatusMessage(null);
@@ -293,6 +321,14 @@ export function AuthScreen({
           />
         ) : null}
 
+        {notice ? (
+          <Banner
+            tone={notice === 'emailChanged' ? 'success' : 'info'}
+            title={t(locale, notice === 'emailChanged' ? 'accountEmailChanged' : 'accountEmailHalfway')}
+            testID="auth-email-notice"
+          />
+        ) : null}
+
         {bannerError ? (
           <Banner
             tone="error"
@@ -334,6 +370,7 @@ export function AuthScreen({
             <Text style={[styles.statusLabel, { color: colors.text }]}>
               {t(locale, 'authSignedInAsLabel')} {authEmail}
             </Text>
+            <AccountEditor locale={locale} email={authEmail} hasPassword={hasPassword} pendingEmail={pendingEmail} onChanged={onAuthChanged} />
             <Button
               label={t(locale, 'authSignOutBtn')}
               variant="destructive"
@@ -569,6 +606,9 @@ export function AuthScreen({
               />
             )}
 
+            <GoogleButton label={t(locale, 'authGoogleBtn')} disabled={busy || !hasBackend} onPress={() => void handleGoogle()} />
+            <Text style={[styles.errorText, { color: colors.textMuted }]}>{t(locale, 'authGoogleConsent')}</Text>
+
             <Button
               label={
                 mode === 'create'
@@ -639,7 +679,9 @@ export function AuthScreen({
         testID="auth-policy-sheet"
       >
         <Text style={[styles.sheetBody, { color: colors.text }]}>
-          {t(locale, policyModalOpen === 'terms' ? 'authTermsSummary' : 'privacyPolicySummary')}
+          {policyModalOpen === 'terms'
+            ? t(locale, 'authTermsSummary')
+            : `${t(locale, 'privacyPolicySummary')}\n\n${t(locale, 'privacyPolicyAccount')}`}
         </Text>
       </BottomSheet>
     </View>

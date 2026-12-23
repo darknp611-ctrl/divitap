@@ -19,9 +19,18 @@ export interface CsvImportResult {
   readonly warnings: readonly string[];
 }
 
-function parseCsvRows(input: string): string[][] {
+export interface CsvRecord {
+  /** Line in the file where the record starts, counted from 1. */
+  readonly line: number;
+  readonly cols: readonly string[];
+}
+
+/** Splits CSV text into records, without the blank ones. */
+export function readCsvRecords(input: string): CsvRecord[] {
   const clean = input.replace(/^\uFEFF/, '');
-  const rows: string[][] = [];
+  const records: CsvRecord[] = [];
+  let line = 1;
+  let startLine = 1;
   let row: string[] = [];
   let field = '';
   let inQuotes = false;
@@ -37,6 +46,7 @@ function parseCsvRows(input: string): string[][] {
           inQuotes = false;
         }
       } else {
+        if (ch === '\n') line += 1;
         field += ch;
       }
       continue;
@@ -46,24 +56,52 @@ function parseCsvRows(input: string): string[][] {
     } else if (ch === ',') {
       row.push(field.trim());
       field = '';
-    } else if (ch === '\r') {
-      if (clean[i + 1] === '\n') i += 1;
+    } else if (ch === '\r' || ch === '\n') {
+      if (ch === '\r' && clean[i + 1] === '\n') i += 1;
       row.push(field.trim());
-      if (row.some((c) => c.length > 0)) rows.push(row);
+      if (row.some((c) => c.length > 0)) records.push({ line: startLine, cols: row });
       row = [];
       field = '';
-    } else if (ch === '\n') {
-      row.push(field.trim());
-      if (row.some((c) => c.length > 0)) rows.push(row);
-      row = [];
-      field = '';
+      line += 1;
+      startLine = line;
     } else {
       field += ch;
     }
   }
   row.push(field.trim());
-  if (row.some((c) => c.length > 0)) rows.push(row);
-  return rows;
+  if (row.some((c) => c.length > 0)) records.push({ line: startLine, cols: row });
+  return records;
+}
+
+export interface NetShare {
+  readonly name: string;
+  readonly netMinor: number;
+}
+
+/**
+ * Turns each person's net (paid minus share; adds up to 0, not all 0) back into who paid and who owes.
+ * With several payers the file does not say who paid what, so only what is still owed is kept (`reduced`).
+ */
+export function contributionsFromNets(
+  amountMinor: number,
+  nets: readonly NetShare[]
+): { amountMinor: number; payers: PayerContribution[]; splits: SplitShare[]; reduced: boolean } {
+  // Typical export: one payer has +(cost - their share), everyone else has -(their share).
+  const main = nets.reduce((best, n) => (n.netMinor > best.netMinor ? n : best));
+  const splits = nets
+    .map((n) => ({ participantId: n.name, shareMinor: (n === main ? amountMinor : 0) - n.netMinor }))
+    .filter((s) => s.shareMinor !== 0);
+  if (splits.every((s) => s.shareMinor > 0)) {
+    return { amountMinor, payers: [{ participantId: main.name, paidMinor: amountMinor }], splits, reduced: false };
+  }
+  const payers = nets.filter((n) => n.netMinor > 0).map((n) => ({ participantId: n.name, paidMinor: n.netMinor }));
+  const total = payers.reduce((acc, p) => acc + p.paidMinor, 0);
+  return {
+    amountMinor: total,
+    payers,
+    splits: nets.filter((n) => n.netMinor < 0).map((n) => ({ participantId: n.name, shareMinor: -n.netMinor })),
+    reduced: total !== amountMinor,
+  };
 }
 
 /**
@@ -74,7 +112,7 @@ export function parseExpenseCsv(
   csvText: string,
   fallbackCurrency = 'USD'
 ): CsvImportResult {
-  const rows = parseCsvRows(csvText);
+  const rows = readCsvRecords(csvText).map((r) => r.cols);
   if (rows.length < 2) {
     return {
       participantNames: [],
@@ -163,69 +201,15 @@ export function parseExpenseCsv(
       continue;
     }
 
-    // Reconstruct positive payer contributions + non-negative shares preserving every net balance:
-    // If netSum == 0, let payers contribute `cost` proportionally to positive net creditors,
-    // and assign shares so `paid - share == netMinor`.
-    const positives = netByParticipant.filter((n) => n.netMinor > 0);
-    const negatives = netByParticipant.filter((n) => n.netMinor < 0);
-    const totalPositive = positives.reduce((acc, p) => acc + p.netMinor, 0);
-
-    if (totalPositive === 0) {
+    if (netByParticipant.every((n) => n.netMinor === 0)) {
       warnings.push(`Row ${r + 1}: all participant columns are 0; skipped.`);
       continue;
     }
-
-    // Choose primary payer = person with largest positive net balance, or allocate across positives.
-    // Typical expense-app export: single payer has +(cost - theirShare), debtors have -(theirShare).
-    const primaryPayer = positives.slice().sort((a, b) => b.netMinor - a.netMinor)[0];
-    const payers: PayerContribution[] = [{ participantId: primaryPayer.name, paidMinor: amountMinor }];
-    const splits: SplitShare[] = netByParticipant
-      .map((n) => {
-        const paid = n.name === primaryPayer.name ? amountMinor : 0;
-        const shareMinor = paid - n.netMinor;
-        return { participantId: n.name, shareMinor };
-      })
-      .filter((s) => s.shareMinor !== 0);
-
-    const shareSum = splits.reduce((acc, s) => acc + s.shareMinor, 0);
-    if (shareSum !== amountMinor || splits.some((s) => s.shareMinor < 0) || negatives.length === 0) {
-      // Fallback for multi-payer rows where a non-primary creditor exists
-      const multiPayers: PayerContribution[] = [];
-      const multiSplits: SplitShare[] = [];
-      for (const n of netByParticipant) {
-        if (n.netMinor > 0) {
-          multiPayers.push({ participantId: n.name, paidMinor: n.netMinor });
-        } else if (n.netMinor < 0) {
-          multiSplits.push({ participantId: n.name, shareMinor: -n.netMinor });
-        }
-      }
-      const multiTotal = multiPayers.reduce((acc, p) => acc + p.paidMinor, 0);
-      if (multiTotal !== amountMinor) {
-        warnings.push(`Row ${r + 1}: several people paid, so only what is still owed was imported, not the full cost.`);
-      }
-      expenses.push({
-        rowNumber: r + 1,
-        dateIso,
-        description,
-        category,
-        amountMinor: multiTotal,
-        currency,
-        payers: multiPayers,
-        splits: multiSplits,
-      });
-      continue;
+    const { reduced, ...money } = contributionsFromNets(amountMinor, netByParticipant);
+    if (reduced) {
+      warnings.push(`Row ${r + 1}: several people paid, so only what is still owed was imported, not the full cost.`);
     }
-
-    expenses.push({
-      rowNumber: r + 1,
-      dateIso,
-      description,
-      category,
-      amountMinor,
-      currency,
-      payers,
-      splits,
-    });
+    expenses.push({ rowNumber: r + 1, dateIso, description, category, currency, ...money });
   }
 
   return {

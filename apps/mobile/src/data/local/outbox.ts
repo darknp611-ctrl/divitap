@@ -1,5 +1,5 @@
 import * as SQLite from 'expo-sqlite';
-import { LOCAL_PLACEHOLDER_USER_ID, reconcileOutboxItem, type OutboxMutation, type SyncTransportResult } from '@divitap/core';
+import { importBatchKeys, LOCAL_PLACEHOLDER_USER_ID, reconcileOutboxItem, type OutboxMutation, type SyncTransportResult } from '@divitap/core';
 import { listLocalFriends, listLocalGroups } from './groups';
 import { getLocalIdentity } from './identity';
 import { getLocalDb, inTransaction } from './schema';
@@ -147,9 +147,12 @@ export async function backfillOutboxForAccount(userId: string): Promise<void> {
     }>(`SELECT * FROM local_group_members`),
     listLocalFriends(),
   ]);
+  // An import waits as one upload; queueing its rows again would let a part of it through alone.
+  const inBatch = new Set((await listAllOutbox()).filter((q) => q.entityType === 'import_batch').flatMap((q) => importBatchKeys(q.payload)));
   await inTransaction(db, async () => {
-    for (const g of groups) await queueOutbox(db, 'group', g.id, g);
+    for (const g of groups) if (!inBatch.has(`group:${g.id}`)) await queueOutbox(db, 'group', g.id, g);
     for (const m of members) {
+      if (inBatch.has(`group_member:${m.id}`)) continue;
       const member: LocalGroupMember = {
         id: m.id,
         groupId: m.group_id,
@@ -161,7 +164,7 @@ export async function backfillOutboxForAccount(userId: string): Promise<void> {
       };
       await queueOutbox(db, 'group_member', m.id, member);
     }
-    for (const f of friends) await queueOutbox(db, 'friend', f.id, f);
+    for (const f of friends) if (!inBatch.has(`friend:${f.id}`)) await queueOutbox(db, 'friend', f.id, f);
     await db.runAsync(`INSERT OR REPLACE INTO local_app_settings (key, value_json) VALUES (?, 'true')`, [flag]);
   });
 }

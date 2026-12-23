@@ -40,6 +40,7 @@ import { t, type AppLocale } from './src/i18n';
 import { applyLayoutDirection } from './src/i18n/direction';
 import { AppBackdrop } from './src/components/AppBackdrop';
 import { BottomNav } from './src/components/BottomNav';
+import { CaptureFlight, type Flight, type FlightRect } from './src/components/CaptureFlight';
 import {
   addLocalGroupMember,
   appendLocalLedgerEntry,
@@ -103,6 +104,7 @@ import {
   deleteLocalSupplementalIgnored,
   upsertLocalSupplementalCapture,
   type PersonalEntryRecord,
+  importLocally,
 } from './src/data/localDb';
 import {
   deleteAndAnonymizeRemoteAccount,
@@ -119,6 +121,17 @@ import {
   publishRemoteBalanceLink,
   revokeRemoteBalanceLink,
 } from './src/data/supabaseClient';
+import {
+  getAccountLogin,
+  getMyProfile,
+  getSharedPictures,
+  isGoogleSignInOpen,
+  NO_PROFILE,
+  pullProfiles,
+  removeMyPictures,
+  saveProfile,
+} from './src/data/account';
+import { ImportScreen } from './src/screens/ImportScreen';
 import { SetPasswordScreen } from './src/screens/SetPasswordScreen';
 import { createSyncRunner } from './src/data/syncRunner';
 import { applyPendingCaptureRoutes, syncNativeCaptureSettings } from './src/data/captureRoutes';
@@ -139,7 +152,6 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { InsightsScreen } from './src/screens/InsightsScreen';
 import { OnboardingGuideScreen } from './src/screens/OnboardingGuideScreen';
 import { PersonalSpacesScreen } from './src/screens/PersonalSpacesScreen';
-import { seedDemoPersonalData } from './src/data/local/demoData';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { SettleUpScreen } from './src/screens/SettleUpScreen';
 import { WelcomeScreen } from './src/screens/WelcomeScreen';
@@ -154,6 +166,10 @@ const INITIAL_SNAPSHOT: AppDataSnapshot = {
   identityState: 'local',
   currentUserName: LOCAL_USER_NAME,
   authEmail: null,
+  hasPassword: false,
+  pendingEmail: null,
+  profile: NO_PROFILE,
+  pictures: {},
   groups: [],
   groupMembers: [],
   formerMembers: [],
@@ -202,11 +218,14 @@ installGlobalErrorHandler();
 installSentry();
 
 function DiviTapAppShell() {
-  const { mode, setMode, colors, scheme } = useTheme();
+  const { mode, setMode, colors, scheme, reduceMotion } = useTheme();
   const [routeStack, setRouteStack] = useState<Route[]>([{ name: 'tabs', tab: 'home' }]);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [selectedFriendId, setSelectedFriendId] = useState<string | null>(null);
   const [data, setData] = useState<AppDataSnapshot>(INITIAL_SNAPSHOT);
+  const [flight, setFlight] = useState<Flight | null>(null);
+  /** The Item Box card being split, and where it was; it flies to Groups only once the split is saved. */
+  const splitCard = useRef<{ captureId: string; from: FlightRect | null } | null>(null);
   const dataRef = useRef(data);
   dataRef.current = data;
   const handledAuthCodesRef = useRef<Set<string>>(new Set());
@@ -286,6 +305,9 @@ function DiviTapAppShell() {
 
       const lastSync = await getAppSetting<LastSync>('last_sync');
       const personalSyncOn = await isPersonalSyncOn();
+      const login = await getAccountLogin();
+      const profile = sessionUserId ? await getMyProfile(sessionUserId) : NO_PROFILE;
+      const shared = sessionUserId ? await getSharedPictures(sessionUserId) : {};
 
       // The one place placeholder ids become the linked account's id; every screen reads this snapshot.
       const groups = resolveIdFields(rawGroups, ['createdBy'], alias);
@@ -335,6 +357,9 @@ function DiviTapAppShell() {
         identityState: identity.state,
         currentUserName: accountDisplayName(session) ?? LOCAL_USER_NAME,
         authEmail,
+        ...login,
+        profile,
+        pictures: sessionUserId && profile.picture ? { ...shared, [sessionUserId]: profile.picture } : shared,
         groups,
         groupMembers,
         formerMembers,
@@ -416,6 +441,8 @@ function DiviTapAppShell() {
           transient += (await flushOutboxToSupabase()).transient;
           await pullFromSupabase();
           await pruneSyncedOutbox();
+          // A missing picture must not make the whole sync look failed.
+          await pullProfiles().catch((err: unknown) => reportError(err, 'pull-profiles'));
         } catch (err) {
           transient += 1;
           // Server errors are plain objects ({ message, code }), not Error instances.
@@ -498,6 +525,12 @@ function DiviTapAppShell() {
   const handleAuthLink = async (link: AuthLink) => {
     const expired = () =>
       setRouteStack([{ name: 'tabs', tab: 'settings' }, { name: 'auth', initialMode: 'signin', linkExpired: true }]);
+    // The sign-in screen is waiting for this very link and uses its one-time code itself.
+    if (isGoogleSignInOpen()) return;
+    if (link.kind === 'halfway') {
+      setRouteStack([{ name: 'tabs', tab: 'settings' }, { name: 'auth', notice: 'emailHalfway' }]);
+      return;
+    }
     if (link.kind === 'error' || !getSupabaseConfig()) {
       expired();
       return;
@@ -520,6 +553,14 @@ function DiviTapAppShell() {
     const session = await getCurrentSession();
     if (!session) {
       await finish();
+      return;
+    }
+    // Confirming a new email for the account in use: signing out first would throw away the key this link needs.
+    if (link.flow === 'confirm' && session.user.new_email) {
+      await finish();
+      if ((await getCurrentSession())?.user.email === session.user.new_email) {
+        setRouteStack([{ name: 'tabs', tab: 'settings' }, { name: 'auth', notice: 'emailChanged' }]);
+      }
       return;
     }
     // shortcut: asks whenever someone is signed in, since a link does not say whose it is before the exchange.
@@ -634,6 +675,7 @@ function DiviTapAppShell() {
   };
 
   const handleCaptureShare = (capture: CaptureRecord) => {
+    if (splitCard.current?.captureId === capture.id) splitCard.current.from = null;
     navigate({
       name: 'addExpense',
       captureId: capture.id,
@@ -660,15 +702,33 @@ function DiviTapAppShell() {
     })();
   };
 
-  const handleCaptureIgnore = (captureId: string) => {
-    void (async () => {
-      await applyCaptureDecisionEverywhere(captureId, 'IGNORED');
-      await refreshAll();
-    })();
+  const handleCaptureIgnore = async (captureId: string) => {
+    await applyCaptureDecisionEverywhere(captureId, 'IGNORED');
+    await refreshAll();
   };
+
+  const flyCapture = (capture: CaptureRecord, from: FlightRect | null, target: Flight['target']) =>
+    new Promise<void>((resolve) => {
+      if (reduceMotion) {
+        resolve();
+        return;
+      }
+      setFlight({
+        capture,
+        from,
+        target,
+        onDone: () => {
+          setFlight(null);
+          resolve();
+        },
+      });
+    });
 
   const handleSaveExpense = guard('save-expense', async (entry: LedgerEntry, confirmedCaptureId?: string) => {
     await appendLocalLedgerEntry(entry);
+    const card = splitCard.current?.captureId === confirmedCaptureId ? splitCard.current : null;
+    const capture = card && dataRef.current.captures.find((c) => c.id === card.captureId);
+    splitCard.current = null;
     await afterSave('after-save-expense', async () => {
       if (confirmedCaptureId) await applyCaptureDecisionEverywhere(confirmedCaptureId, 'SHARED');
       if (entry.description.trim()) {
@@ -679,7 +739,10 @@ function DiviTapAppShell() {
         });
       }
     });
+    // From Home the card lifts off where it was; from the split screen it flies once that screen closes.
+    if (capture && card?.from) void flyCapture(capture, card.from, 'groups');
     await refreshAll();
+    if (capture && !card?.from) void flyCapture(capture, null, 'groups');
   });
 
   const handleCreateRecurringRule = guard('save-recurring', async (rule: Omit<RecurringRule, 'id'>) => {
@@ -786,6 +849,7 @@ function DiviTapAppShell() {
 
   const handleDeleteAccount = async () => {
     if (data.authEmail) {
+      await removeMyPictures();
       await deleteAndAnonymizeRemoteAccount(data.currentUserId);
     }
     await deleteAndAnonymizeLocalData();
@@ -851,6 +915,9 @@ function DiviTapAppShell() {
           authEmail={data.authEmail}
           initialMode={currentRoute.initialMode}
           linkExpired={currentRoute.linkExpired}
+          notice={currentRoute.notice}
+          hasPassword={data.hasPassword}
+          pendingEmail={data.pendingEmail}
           hasNotificationAccess={data.hasNotificationAccess}
           isDebugBuild={data.isDebugBuild}
           onAuthChanged={refreshAll}
@@ -858,6 +925,19 @@ function DiviTapAppShell() {
           onOpenPlayground={
             __DEV__ || data.isDebugBuild ? () => navigate({ name: 'playground' }) : undefined
           }
+          onBack={goBack}
+        />
+      );
+    }
+    if (currentRoute.name === 'importData') {
+      return (
+        <ImportScreen
+          data={data}
+          onImport={async (plan, target) => {
+            await importLocally(plan, target);
+            await refreshAll();
+            void handleSyncNow();
+          }}
           onBack={goBack}
         />
       );
@@ -980,7 +1060,11 @@ function DiviTapAppShell() {
             }
             onRefresh={() => void refreshAll()}
             onToggleTestPkg={handleToggleTestPkg}
-            onCapturePersonal={(c) => void handleCapturePersonal(c)}
+            onCapturePersonal={handleCapturePersonal}
+            onFly={flyCapture}
+            onSplitOpened={(captureId, from) => {
+              splitCard.current = { captureId, from };
+            }}
             onCapturePerson={handleCapturePerson}
             onCaptureShare={handleCaptureShare}
             onCaptureIgnore={handleCaptureIgnore}
@@ -1178,11 +1262,10 @@ function DiviTapAppShell() {
               divitapCapture.setDigestModeEnabled(enabled);
               await refreshAll();
             })}
-            onLoadDemoData={async () => {
-              const space = await getOrCreateDefaultPersonalSpace(data.currentUserId, data.homeCurrency);
-              const count = await seedDemoPersonalData(space.id, space.currency);
+            onSaveProfile={async (change) => {
+              await saveProfile(change);
               await refreshAll();
-              return count;
+              void handleSyncNow(); // brings the new name into the groups on this phone
             }}
             onNavigate={navigate}
           />
@@ -1205,6 +1288,7 @@ function DiviTapAppShell() {
           <BottomNav activeTab={currentRoute.tab} locale={data.locale} onSelectTab={selectTab} />
         </BlurTargetContext.Provider>
       ) : null}
+      {flight ? <CaptureFlight key={flight.capture.id} flight={flight} rules={data.merchantRules} /> : null}
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <BottomSheetHost />
     </View>

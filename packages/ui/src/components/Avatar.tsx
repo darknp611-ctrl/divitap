@@ -2,11 +2,14 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
+import { AvatarImage } from './AvatarImage';
 
 export interface AvatarProps {
   name: string;
   size?: number;
   toneIndex?: number;
+  /** `preset:<n>` or a photo's data address; the initials when missing. */
+  picture?: string | null;
   testID?: string;
 }
 
@@ -25,7 +28,7 @@ function hashName(name: string): number {
   return acc;
 }
 
-export function Avatar({ name, size = 40, toneIndex, testID }: AvatarProps) {
+export function Avatar({ name, size = 40, toneIndex, picture, testID }: AvatarProps) {
   const { colors } = useTheme();
   const paletteSlots = [
     { bg: colors.primarySoft, fg: colors.primary, border: colors.primary },
@@ -51,9 +54,11 @@ export function Avatar({ name, size = 40, toneIndex, testID }: AvatarProps) {
         },
       ]}
     >
-      <Text style={[styles.initials, { color: slot.fg }]}>
-        {getInitials(name)}
-      </Text>
+      <AvatarImage
+        picture={picture}
+        size={size - 2}
+        fallback={<Text style={[styles.initials, { color: slot.fg }]}>{getInitials(name)}</Text>}
+      />
     </View>
   );
 }

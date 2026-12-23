@@ -86,6 +86,7 @@ tags:
       id: "settings-privacy-policy-btn"
     direction: DOWN
     timeout: 60000
+    centerElement: true
 - tapOn:
     id: "settings-privacy-policy-btn"
 - assertVisible:
