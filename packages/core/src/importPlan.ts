@@ -2,6 +2,8 @@ import { contributionsFromNets, readCsvRecords } from './csvImport';
 import { currencyExponent, parseMajorToMinorStrict } from './money';
 
 export const MAX_IMPORT_ROWS = 2000;
+/** The server takes at most this many new people in one import. */
+const MAX_IMPORT_PEOPLE = 200;
 const MAX_GROUP_PEOPLE = 50;
 const MAX_NAME = 80;
 
@@ -201,7 +203,7 @@ export interface PlannedEntry extends ImportRow {
 }
 
 export type ImportBlocker =
-  | { readonly code: 'badRows' | 'pickSelf' | 'groupFull' | 'nothingNew' }
+  | { readonly code: 'badRows' | 'pickSelf' | 'groupFull' | 'tooManyPeople' | 'nothingNew' }
   | { readonly code: 'pickPerson'; readonly person: string; readonly options: readonly string[] };
 
 export interface ImportPlan {
@@ -252,6 +254,7 @@ export function planImport(file: ImportFile, ctx: ImportContext): ImportPlan {
     else newPeople.push(p.name);
   }
   if (inGroup && (ctx.group ? ctx.group.members.length : 1) + newPeople.length > MAX_GROUP_PEOPLE) blockers.push({ code: 'groupFull' });
+  else if (newPeople.length > MAX_IMPORT_PEOPLE) blockers.push({ code: 'tooManyPeople' });
 
   const known = new Set(ctx.existing.map((e) => e.key));
   const look = (e: { date: string; amountMinor: number; currency: string; description: string }) =>

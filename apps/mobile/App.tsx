@@ -104,6 +104,7 @@ import {
   deleteLocalSupplementalIgnored,
   upsertLocalSupplementalCapture,
   type PersonalEntryRecord,
+  importLocally,
 } from './src/data/localDb';
 import {
   deleteAndAnonymizeRemoteAccount,
@@ -128,7 +129,9 @@ import {
   NO_PROFILE,
   pullProfiles,
   removeMyPictures,
+  saveProfile,
 } from './src/data/account';
+import { ImportScreen } from './src/screens/ImportScreen';
 import { SetPasswordScreen } from './src/screens/SetPasswordScreen';
 import { createSyncRunner } from './src/data/syncRunner';
 import { applyPendingCaptureRoutes, syncNativeCaptureSettings } from './src/data/captureRoutes';
@@ -149,7 +152,6 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { InsightsScreen } from './src/screens/InsightsScreen';
 import { OnboardingGuideScreen } from './src/screens/OnboardingGuideScreen';
 import { PersonalSpacesScreen } from './src/screens/PersonalSpacesScreen';
-import { seedDemoPersonalData } from './src/data/local/demoData';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { SettleUpScreen } from './src/screens/SettleUpScreen';
 import { WelcomeScreen } from './src/screens/WelcomeScreen';
@@ -913,6 +915,9 @@ function DiviTapAppShell() {
           authEmail={data.authEmail}
           initialMode={currentRoute.initialMode}
           linkExpired={currentRoute.linkExpired}
+          notice={currentRoute.notice}
+          hasPassword={data.hasPassword}
+          pendingEmail={data.pendingEmail}
           hasNotificationAccess={data.hasNotificationAccess}
           isDebugBuild={data.isDebugBuild}
           onAuthChanged={refreshAll}
@@ -920,6 +925,19 @@ function DiviTapAppShell() {
           onOpenPlayground={
             __DEV__ || data.isDebugBuild ? () => navigate({ name: 'playground' }) : undefined
           }
+          onBack={goBack}
+        />
+      );
+    }
+    if (currentRoute.name === 'importData') {
+      return (
+        <ImportScreen
+          data={data}
+          onImport={async (plan, target) => {
+            await importLocally(plan, target);
+            await refreshAll();
+            void handleSyncNow();
+          }}
           onBack={goBack}
         />
       );
@@ -1244,11 +1262,10 @@ function DiviTapAppShell() {
               divitapCapture.setDigestModeEnabled(enabled);
               await refreshAll();
             })}
-            onLoadDemoData={async () => {
-              const space = await getOrCreateDefaultPersonalSpace(data.currentUserId, data.homeCurrency);
-              const count = await seedDemoPersonalData(space.id, space.currency);
+            onSaveProfile={async (change) => {
+              await saveProfile(change);
               await refreshAll();
-              return count;
+              void handleSyncNow(); // brings the new name into the groups on this phone
             }}
             onNavigate={navigate}
           />

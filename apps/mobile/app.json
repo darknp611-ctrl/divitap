@@ -47,7 +47,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "DiviTap reads receipt photos you choose, only on this device.",
+          "photosPermission": "DiviTap uses the photos you choose: receipts are read only on this device, and a profile picture is stored privately in your account.",
           "cameraPermission": "DiviTap uses the camera only when you scan a receipt total.",
           "microphonePermission": false
         }

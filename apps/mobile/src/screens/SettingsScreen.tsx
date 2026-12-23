@@ -4,12 +4,14 @@ import { CircleDollarSign, Globe, Palette, Watch } from 'lucide-react-native';
 import { SUPPORTED_CURRENCIES, type OutboxMutation } from '@divitap/core';
 import { Banner, Button, Card, Chip, ListItem, Toggle, tokens, useTheme } from '@divitap/ui';
 import { LOCALES, t, type AppLocale } from '../i18n';
+import type { ProfileChange } from '../data/repository';
 import type { AppDataSnapshot, Route } from '../types/navigation';
 import { SettingsSection } from '../components/SettingsSection';
 import { AccountSyncSection } from '../components/settings/AccountSyncSection';
 import { CaptureSection } from '../components/settings/CaptureSection';
 import { PrivacySection } from '../components/settings/PrivacySection';
 import { ProfileCard } from '../components/settings/ProfileCard';
+import { ProfileEditSheet } from '../components/settings/ProfileEditSheet';
 import { SettingsHeader } from '../components/settings/SettingsHeader';
 import { ThemePicker } from '../components/settings/ThemePicker';
 import {
@@ -39,8 +41,7 @@ export interface SettingsScreenProps {
   onChangeLocale: (locale: AppLocale) => Promise<void>;
   onChangeHomeCurrency: (currency: string) => Promise<void>;
   onToggleDigestMode: (enabled: boolean) => Promise<void>;
-  /** Debug builds only: fill Personal with three months of sample income and spending. */
-  onLoadDemoData?: () => Promise<number>;
+  onSaveProfile: (change: ProfileChange) => Promise<void>;
   onNavigate: (route: Route) => void;
 }
 
@@ -58,11 +59,12 @@ export function SettingsScreen({
   onChangeLocale,
   onChangeHomeCurrency,
   onToggleDigestMode,
-  onLoadDemoData,
+  onSaveProfile,
   onNavigate,
 }: SettingsScreenProps) {
   const { colors, mode, setMode, reduceMotion } = useTheme();
   const [openSections, setOpenSections] = useState<ReadonlySet<SectionId>>(new Set());
+  const [editingProfile, setEditingProfile] = useState(false);
   const allOpen = allSectionsOpen(openSections);
   const update = (next: (prev: ReadonlySet<SectionId>) => ReadonlySet<SectionId>) => {
     if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -101,6 +103,9 @@ export function SettingsScreen({
       <ProfileCard
         name={data.authEmail ? data.currentUserName : t(data.locale, 'appName')}
         email={data.authEmail}
+        picture={data.profile.picture}
+        onEdit={data.authEmail ? () => setEditingProfile(true) : undefined}
+        editLabel={t(data.locale, 'profileEditTitle')}
         captureOn={data.hasNotificationAccess}
         pendingOutbox={data.pendingOutboxCount}
         stats={[
@@ -248,8 +253,12 @@ export function SettingsScreen({
         {...sectionProps('privacy')}
         onExportData={onExportData}
         onDeleteAccount={onDeleteAccount}
-        onLoadDemoData={onLoadDemoData}
+        onOpenImport={() => onNavigate({ name: 'importData' })}
       />
+
+      {editingProfile && data.authEmail ? (
+        <ProfileEditSheet data={data} onSave={onSaveProfile} onClose={() => setEditingProfile(false)} />
+      ) : null}
     </ScrollView>
   );
 }

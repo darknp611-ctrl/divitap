@@ -674,7 +674,7 @@ export function GroupsScreen({
                     style={[styles.memberRow, idx > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}
                     testID={`group-member-item-${idx}`}
                   >
-                    <Avatar name={m.displayName} />
+                    <Avatar name={m.displayName} picture={m.userId ? data.pictures[m.userId] : null} />
                     <View style={styles.flex}>
                       <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>
                         {isMe ? 'You' : m.displayName}

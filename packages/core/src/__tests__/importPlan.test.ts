@@ -25,6 +25,14 @@ function plan(csv: string, over: Partial<ImportContext> = {}) {
   return { file, plan: planImport(file, { ...base, ...over }) };
 }
 
+describe('import limits', () => {
+  it('stops before the server would refuse more than 200 new people', () => {
+    const list = (n: number) => 'Name,Balance,Currency\n' + Array.from({ length: n }, (_, i) => `Person ${i},1.00,CAD`).join('\n');
+    expect(plan(list(200)).plan.blockers).toEqual([]);
+    expect(plan(list(201)).plan.blockers).toEqual([{ code: 'tooManyPeople' }]);
+  });
+});
+
 describe('readImportFile', () => {
   it('reads expenses, payments as settlements, and keeps the total row out', () => {
     const f = readImportFile(GROUP_CSV, 'CAD');
