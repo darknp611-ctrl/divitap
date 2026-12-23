@@ -8,7 +8,9 @@ import {
   linkVisible,
   nextGroupPhotoPath,
   parseGroupLogo,
-  openTotals, pairwiseOpenDebts,
+  openTotals,
+  pairwiseOpenDebts,
+  recordedId,
   reusableLink,
   searchCurrencies,
   settlementEntries,
@@ -196,5 +198,17 @@ describe('openTotals', () => {
   it('nets places per currency and drops what cancels out', () => {
     expect(openTotals([debt(null, 'CAD', 500), debt('g', 'CAD', -200), debt('g', 'USD', 300), debt(null, 'USD', -300)])).toEqual([{ currency: 'CAD', theyOweMinor: 300 }]);
     expect(openTotals([])).toEqual([]);
+  });
+});
+
+describe('recordedId', () => {
+  const members = [{ id: 'member-me', userId: 'me' }, { id: 'member-sam', userId: null }];
+  it('keeps the id a debt was recorded under, so the settlement cancels it', () => {
+    expect(recordedId('me', members, ['member-me', 'member-sam'])).toBe('member-me');
+    expect(recordedId('member-sam', members, ['member-me', 'member-sam'])).toBe('member-sam');
+  });
+  it('falls back to the person\'s usual id', () => {
+    expect(recordedId('me', members, [undefined, 'member-sam'])).toBe('me');
+    expect(recordedId('me', [], ['someone'])).toBe('me');
   });
 });

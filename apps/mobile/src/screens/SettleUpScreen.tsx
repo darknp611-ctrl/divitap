@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { LedgerEntry } from '@divitap/core';
-import { searchCurrencies, SUPPORTED_CURRENCIES } from '@divitap/core';
+import { recordedId, searchCurrencies, SUPPORTED_CURRENCIES } from '@divitap/core';
 import { Button, Card, Chip, Input, pickOne, SearchPick, tokens, useTheme, type FromTo } from '@divitap/ui';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { t } from '../i18n';
@@ -37,32 +37,22 @@ export function SettleUpScreen({
   onBack,
 }: SettleUpScreenProps) {
   const { colors } = useTheme();
-  const me = data.currentUserId;
+  const idOf = (person: string) =>
+    recordedId(person, [...data.groupMembers, ...data.formerMembers].filter((m) => m.groupId === groupId), [initialFromId, initialToId]);
+  const me = idOf(data.currentUserId);
   const friend = friendId ? data.friends.find((f) => f.id === friendId) : undefined;
   const place = groupId ? data.groups.find((g) => g.id === groupId)?.name : undefined;
 
-  const participants = useMemo(() => {
-    const list: Array<{ id: string; label: string }> = [
-      { id: data.currentUserId, label: data.authEmail ? `${data.currentUserName} (You)` : 'You' },
-    ];
-    if (groupId) {
-      for (const m of data.groupMembers.filter((gm) => gm.groupId === groupId)) {
-        const pid = m.userId ?? m.id;
-        if (!list.some((x) => x.id === pid)) {
-          list.push({ id: pid, label: m.displayName });
-        }
-      }
-    }
-    if (!groupId) {
-      for (const f of data.friends) list.push({ id: f.id, label: f.displayName });
-    }
-    return list;
-  }, [data.authEmail, data.currentUserId, data.currentUserName, data.friends, data.groupMembers, groupId]);
+  const participants: Array<{ id: string; label: string }> = [{ id: me, label: data.authEmail ? `${data.currentUserName} (You)` : 'You' }];
+  const others = groupId
+    ? data.groupMembers.filter((m) => m.groupId === groupId).map((m) => ({ id: idOf(m.userId ?? m.id), label: m.displayName }))
+    : data.friends.map((f) => ({ id: f.id, label: f.displayName }));
+  for (const p of others) if (!participants.some((x) => x.id === p.id)) participants.push(p);
 
   const [pair, setPair] = useState<FromTo>(() => {
     const from = initialFromId ?? me;
-    const others = participants.filter((p) => p.id !== from);
-    return { from, to: initialToId ?? (others.length === 1 ? others[0].id : null) };
+    const rest = participants.filter((p) => p.id !== from);
+    return { from, to: initialToId ?? (rest.length === 1 ? rest[0].id : null) };
   });
   const theyPaid = pair.from !== me;
   const setTheyPaid = (next: boolean) => {

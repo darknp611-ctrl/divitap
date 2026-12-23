@@ -118,3 +118,8 @@ export function backAction(at: { readonly depth: number; readonly tab: string | 
   if (at.tab && at.detailOpen) return 'closeDetail';
   return at.tab && at.tab !== 'home' ? 'home' : 'exit';
 }
+
+/** A member can be recorded by account or by membership. Picks the id among `recorded` that is this person, else their usual one. */
+export function recordedId(personId: string, members: readonly { readonly id: string; readonly userId: string | null }[], recorded: readonly (string | undefined)[]): string {
+  return recorded.find((r) => r !== undefined && (r === personId || members.some((m) => m.id === r && m.userId === personId))) ?? personId;
+}
