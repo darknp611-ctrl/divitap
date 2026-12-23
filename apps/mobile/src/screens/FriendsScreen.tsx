@@ -462,6 +462,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   container: {
     padding: tokens.spacing.lg,
+    paddingBottom: tokens.layout.bottomBarSpace,
     gap: tokens.spacing.md,
   },
   sectionTitle: {

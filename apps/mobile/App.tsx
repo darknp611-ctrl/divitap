@@ -35,7 +35,8 @@ import {
   type LedgerEntry,
   type RecurringRule,
 } from '@divitap/core';
-import { BottomSheetHost, DesignPlayground, SkeletonLoader, ThemeProvider, tokens, useTheme, type ThemeMode } from '@divitap/ui';
+import { BlurTargetView } from 'expo-blur';
+import { BlurTargetContext, BottomSheetHost, DesignPlayground, SkeletonLoader, ThemeProvider, tokens, useTheme, type ThemeMode } from '@divitap/ui';
 import { t, type AppLocale } from './src/i18n';
 import { applyLayoutDirection } from './src/i18n/direction';
 import { AppBackdrop } from './src/components/AppBackdrop';
@@ -212,6 +213,7 @@ function DiviTapAppShell() {
   // The session ended without the user signing out (expired or revoked): Settings says so (Design 4).
   const [signedOutNotice, setSignedOutNotice] = useState(false);
   const [bootReady, setBootReady] = useState(false);
+  const blurTarget = useRef<React.ComponentRef<typeof View>>(null);
   const [joinCode, setJoinCode] = useState<string | null>(null);
   const seenCaptureIdsRef = useRef<Set<string> | null>(null);
   const initialLaunchResolvedRef = useRef(false);
@@ -1202,16 +1204,23 @@ function DiviTapAppShell() {
   };
 
 
+  const showNav = bootReady && currentRoute.name === 'tabs';
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
-      <AppBackdrop />
-      <View style={styles.body}>{renderContent()}</View>
-      {bootReady && currentRoute.name === 'tabs' ? (
-        <BottomNav activeTab={currentRoute.tab} locale={data.locale} onSelectTab={selectTab} />
+    <View style={[styles.body, { backgroundColor: colors.background }]}>
+      <BlurTargetView ref={blurTarget} style={styles.body}>
+        <AppBackdrop />
+        <SafeAreaView style={[styles.safe, showNav && styles.underNav]}>
+          <View style={styles.body}>{renderContent()}</View>
+        </SafeAreaView>
+      </BlurTargetView>
+      {showNav ? (
+        <BlurTargetContext.Provider value={blurTarget}>
+          <BottomNav activeTab={currentRoute.tab} locale={data.locale} onSelectTab={selectTab} />
+        </BlurTargetContext.Provider>
       ) : null}
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <BottomSheetHost />
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -1248,6 +1257,7 @@ const styles = StyleSheet.create({
     paddingTop: Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? tokens.spacing.xl) : 0,
     paddingBottom: Platform.OS === 'android' ? tokens.spacing.lg : 0,
   },
+  underNav: { paddingBottom: 0 },
   body: {
     flex: 1,
   },

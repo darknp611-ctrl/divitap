@@ -242,7 +242,7 @@ export function ExpenseDetailScreen({
               accessibilityLabel="Post Comment"
               disabled={busy || !commentText.trim()}
               onPress={() => void appendAction('COMMENT', commentText.trim())}
-              style={[styles.sendBtn, { backgroundColor: commentText.trim() ? colors.primary : colors.border }]}
+              style={[styles.sendBtn, { backgroundColor: commentText.trim() ? colors.primaryFill : colors.border }]}
               hitSlop={8}
               testID="expense-comment-btn"
             >

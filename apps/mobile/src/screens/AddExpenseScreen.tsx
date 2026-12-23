@@ -821,7 +821,7 @@ export function AddExpenseScreen({
                   accessibilityRole="radio"
                   accessibilityState={{ selected: on }}
                   onPress={() => setSplitType(st.id)}
-                  style={[styles.gridCell, { backgroundColor: on ? colors.primary : colors.surfaceMuted }]}
+                  style={[styles.gridCell, { backgroundColor: on ? colors.primaryFill : colors.surfaceMuted }]}
                   testID={`split-type-${st.id}`}
                 >
                   <Text style={[styles.gridText, { color: on ? colors.onPrimary : colors.text }]}>{st.label}</Text>

@@ -989,6 +989,7 @@ const styles = StyleSheet.create({
   },
   container: {
     padding: tokens.spacing.lg,
+    paddingBottom: tokens.layout.bottomBarSpace,
     gap: tokens.spacing.md,
   },
   screenTitle: {

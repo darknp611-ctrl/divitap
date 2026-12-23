@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
   container: {
     paddingHorizontal: tokens.spacing.md + tokens.spacing.xs,
     paddingTop: tokens.spacing.lg,
-    paddingBottom: tokens.spacing.xxl,
+    paddingBottom: tokens.layout.bottomBarSpace,
     gap: tokens.spacing.sm + 4,
   },
   body: {

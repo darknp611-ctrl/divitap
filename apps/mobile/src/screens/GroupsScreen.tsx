@@ -1136,7 +1136,7 @@ const styles = StyleSheet.create({
   container: {
     paddingHorizontal: tokens.spacing.md,
     paddingTop: tokens.spacing.md,
-    paddingBottom: tokens.spacing.xxl * 2,
+    paddingBottom: tokens.layout.bottomBarSpace,
     gap: tokens.spacing.sm + tokens.spacing.xs,
   },
   subtle: { fontSize: tokens.typography.sizes.caption },

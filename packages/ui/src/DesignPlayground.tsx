@@ -15,7 +15,9 @@ import { Chip } from './components/Chip';
 import { EmptyState } from './components/EmptyState';
 import { FloatingActionButton } from './components/FloatingActionButton';
 import { Input } from './components/Input';
+import { GlassSurface } from './components/GlassSurface';
 import { ListItem } from './components/ListItem';
+import { PillAction } from './components/PillAction';
 import { SkeletonLoader } from './components/SkeletonLoader';
 import { Snackbar } from './components/Snackbar';
 import { Toggle } from './components/Toggle';
@@ -26,7 +28,7 @@ export interface DesignPlaygroundProps {
 }
 
 export function DesignPlayground({ onClose }: DesignPlaygroundProps) {
-  const { mode, setMode, scheme, colors } = useTheme();
+  const { mode, setMode, scheme, colors, glass } = useTheme();
   const [toggleVal, setToggleVal] = useState(true);
   const [sampleInput, setSampleInput] = useState('42.50');
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -83,9 +85,9 @@ export function DesignPlayground({ onClose }: DesignPlaygroundProps) {
         <Card style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Buttons & Disabled Reason</Text>
           <View style={styles.stack}>
-            <Button label="Primary (Emerald)" onPress={() => {}} variant="primary" />
-            <Button label="Secondary (Azure)" onPress={() => {}} variant="secondary" />
-            <Button label="Destructive (Pink)" onPress={() => {}} variant="destructive" />
+            <Button label="Primary" onPress={() => {}} variant="primary" />
+            <Button label="Secondary" onPress={() => {}} variant="secondary" />
+            <Button label="Destructive" onPress={() => {}} variant="destructive" />
             <Button label="Text Link" onPress={() => {}} variant="text" />
             <Button label="Ghost Outline" onPress={() => {}} variant="ghost" />
             <Button
@@ -94,6 +96,21 @@ export function DesignPlayground({ onClose }: DesignPlaygroundProps) {
               disabledReason="Complete required fields above to enable."
               onPress={() => {}}
             />
+          </View>
+        </Card>
+
+        <Card style={styles.section} testID="playground-glass-card">
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Glass, fallback and header action</Text>
+          <Text style={[styles.caption, { color: colors.textMuted }]}>{`This phone uses: ${glass}`}</Text>
+          {(['blur', 'solid'] as const).map((m) => (
+            <GlassSurface key={m} radius={tokens.radius.pill} forceMode={m} style={styles.glassSample}>
+              <Text style={[styles.body, { color: colors.text }]}>{m === 'blur' ? 'Frosted glass' : 'Solid fallback'}</Text>
+            </GlassSurface>
+          ))}
+          <View style={styles.chipRow}>
+            <PillAction label="New" icon={(c) => <Plus color={c} size={18} />} onPress={() => {}} />
+            <PillAction label="Add Friend" icon={(c) => <Plus color={c} size={18} />} onPress={() => {}} />
+            <Chip label="Not selected" onPress={() => {}} />
           </View>
         </Card>
 
@@ -255,6 +272,7 @@ const styles = StyleSheet.create({
   swatchHex: {
     fontSize: tokens.typography.sizes.caption,
   },
+  glassSample: { padding: tokens.spacing.md, alignItems: 'center' },
   stack: {
     gap: tokens.spacing.sm,
   },

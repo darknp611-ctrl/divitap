@@ -1,9 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { tokens, type, useTheme } from '@divitap/ui';
+import { Animated, Platform, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { GlassSurface, tokens, type, useTheme } from '@divitap/ui';
 import { Icon, type IconName } from './Icon';
-import { withAlpha } from '../utils/color';
 import { t, type AppLocale, type TranslationKey } from '../i18n';
 import type { MainTab } from '../types/navigation';
 
@@ -33,8 +31,7 @@ const ICONS: Record<MainTab, IconName> = {
 };
 
 export function BottomNav({ activeTab, locale, onSelectTab }: BottomNavProps) {
-  const { colors, scheme, reduceMotion } = useTheme();
-  const dark = scheme === 'dark';
+  const { colors, reduceMotion } = useTheme();
   const [barWidth, setBarWidth] = useState(0);
   const slide = useRef(new Animated.Value(0)).current;
   const activeIndex = Math.max(0, TABS.findIndex((x) => x.id === activeTab));
@@ -48,28 +45,15 @@ export function BottomNav({ activeTab, locale, onSelectTab }: BottomNavProps) {
   }, [activeIndex, tabWidth, reduceMotion, slide]);
 
   return (
-    <View style={styles.dock} testID="bottom-nav-bar">
-      <View
-        style={[styles.bar, { borderColor: dark ? withAlpha(colors.text, 0.2) : colors.glassBorder, shadowColor: colors.primary }]}
-        onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
-      >
-        <Svg style={StyleSheet.absoluteFill} preserveAspectRatio="none" viewBox="0 0 100 100" pointerEvents="none">
-          <Defs>
-            <LinearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={dark ? colors.text : colors.surface} stopOpacity={dark ? 0.2 : 0.7} />
-              <Stop offset="0.5" stopColor={dark ? colors.text : colors.surface} stopOpacity={dark ? 0.07 : 0.25} />
-              <Stop offset="1" stopColor={dark ? colors.text : colors.surface} stopOpacity={dark ? 0.12 : 0.4} />
-            </LinearGradient>
-          </Defs>
-          <Rect x="0" y="0" width="100" height="100" fill={colors.surface} fillOpacity={dark ? 0.78 : 0.62} />
-          <Rect x="0" y="0" width="100" height="100" fill="url(#glass)" />
-        </Svg>
+    <SafeAreaView style={styles.float} pointerEvents="box-none">
+    <View style={styles.dock} testID="bottom-nav-bar" pointerEvents="box-none">
+      <GlassSurface radius={tokens.radius.pill} style={styles.bar} onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}>
         {tabWidth > 0 ? (
           <Animated.View
             pointerEvents="none"
             style={[
               styles.pill,
-              { width: tabWidth, backgroundColor: colors.primaryFill, shadowColor: colors.primary, transform: [{ translateX: slide }] },
+              { width: tabWidth, backgroundColor: colors.primaryFill, transform: [{ translateX: slide }] },
             ]}
           />
         ) : null}
@@ -94,8 +78,9 @@ export function BottomNav({ activeTab, locale, onSelectTab }: BottomNavProps) {
             </Pressable>
           );
         })}
-      </View>
+      </GlassSurface>
     </View>
+    </SafeAreaView>
   );
 }
 
@@ -103,29 +88,16 @@ const BAR_PAD = 6;
 const TAB_GAP = 4;
 
 const styles = StyleSheet.create({
-  dock: { paddingHorizontal: 10, paddingTop: 4, paddingBottom: 16 },
-  bar: {
-    flexDirection: 'row',
-    borderWidth: 1,
-    borderRadius: tokens.radius.pill,
-    padding: BAR_PAD,
-    gap: TAB_GAP,
-    overflow: 'hidden',
-    elevation: 10,
-    shadowOpacity: 0.25,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-  },
+  // Floats over the page, which scrolls beneath it; screens leave tokens.layout.bottomBarSpace free at the end.
+  float: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  dock: { paddingHorizontal: tokens.spacing.md, paddingBottom: Platform.OS === 'android' ? tokens.spacing.lg + tokens.spacing.md : tokens.spacing.sm },
+  bar: { flexDirection: 'row', padding: BAR_PAD, gap: TAB_GAP },
   pill: {
     position: 'absolute',
     top: BAR_PAD,
     bottom: BAR_PAD,
     left: BAR_PAD,
     borderRadius: tokens.radius.pill,
-    elevation: 4,
-    shadowOpacity: 0.5,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
   },
   tab: {
     flex: 1,

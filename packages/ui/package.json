@@ -10,6 +10,8 @@
   },
   "peerDependencies": {
     "@expo/vector-icons": "*",
+    "expo-battery": "*",
+    "expo-blur": "*",
     "lucide-react-native": "*",
     "react": "*",
     "react-native": "*",

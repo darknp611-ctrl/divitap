@@ -297,6 +297,9 @@ export const tokens = {
     "base": 220,
     "slow": 360,
     "backdropFps": 15
+  },
+  "layout": {
+    "bottomBarSpace": 120
   }
 } as const;
 
