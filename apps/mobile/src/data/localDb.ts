@@ -12,3 +12,4 @@ export * from './local/dataExport';
 export * from './local/captures';
 export * from './local/identity';
 export * from './local/pull';
+export * from './local/importBatch';

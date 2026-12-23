@@ -1,4 +1,4 @@
-import type { PersonalEntryKind, SpaceKind } from '@divitap/core';
+import type { LedgerEntry, PersonalEntryKind, SpaceKind } from '@divitap/core';
 
 
 
@@ -94,4 +94,12 @@ export interface LocalConsentRecord {
   readonly consentType: string;
   readonly granted: boolean;
   readonly recordedAtMs: number;
+}
+
+/** The rows of one file import. They are uploaded together or not at all. */
+export interface ImportBatchPayload {
+  readonly groups: readonly LocalGroup[];
+  readonly members: readonly LocalGroupMember[];
+  readonly friends: readonly LocalFriend[];
+  readonly entries: readonly LedgerEntry[];
 }

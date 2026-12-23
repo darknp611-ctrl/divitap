@@ -6,6 +6,8 @@ export type OutboxEntityType =
   | 'group'
   | 'group_member'
   | 'friend'
+  /** A file import: its rows are uploaded together or not at all. */
+  | 'import_batch'
   | 'group_update'
   | 'group_member_update'
   | 'friend_update';

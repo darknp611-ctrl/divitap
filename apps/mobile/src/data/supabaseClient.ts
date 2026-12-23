@@ -180,6 +180,10 @@ export async function pushServerWrite(write: ServerWrite, item: OutboxMutation):
   if (!sb) {
     return { status: 'TRANSIENT_ERROR', errorMessage: 'Supabase client unavailable' };
   }
+  if (write.kind === 'rpc') {
+    const { error } = await sb.schema('divitap').rpc(write.fn, write.args);
+    return error ? classifySyncError(error.code, error.message) : { status: 'APPLIED', serverVersion: 1 };
+  }
   const table = sb.schema('divitap').from(write.table);
 
   if (write.kind === 'insert') {

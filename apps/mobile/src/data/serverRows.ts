@@ -5,12 +5,13 @@ import {
   type LedgerEntry,
   type OutboxMutation,
 } from '@divitap/core';
-import type { LocalFriend, LocalGroup, LocalGroupMember, LocalPersonalSpace, PersonalEntryRecord } from './localDb';
+import type { ImportBatchPayload, LocalFriend, LocalGroup, LocalGroupMember, LocalPersonalSpace, PersonalEntryRecord } from './localDb';
 
 /** What the uploader sends for one outbox item: an insert, or a versioned update of one row. */
 export type ServerWrite =
   | { readonly kind: 'insert'; readonly table: string; readonly row: Record<string, unknown> }
-  | { readonly kind: 'update'; readonly table: string; readonly id: string; readonly fields: Record<string, unknown> };
+  | { readonly kind: 'update'; readonly table: string; readonly id: string; readonly fields: Record<string, unknown> }
+  | { readonly kind: 'rpc'; readonly fn: 'import_batch'; readonly args: Record<string, unknown> };
 
 export interface ServerRowContext {
   readonly sessionUserId: string;
@@ -119,6 +120,23 @@ export function toServerWrite(item: OutboxMutation, ctx: ServerRowContext): Serv
           created_at: iso(f.createdAtMs),
         },
       };
+    }
+    case 'import_batch': {
+      const b = item.payload as ImportBatchPayload;
+      const rows = (entityType: OutboxMutation['entityType'], items: readonly unknown[]) =>
+        items.map((payload) => {
+          const write = toServerWrite({ ...item, entityType, payload }, ctx);
+          return write?.kind === 'insert' ? write.row : null;
+        });
+      const payload = {
+        groups: rows('group', b.groups),
+        members: rows('group_member', b.members),
+        friends: rows('friend', b.friends),
+        entries: rows('ledger_entry', b.entries),
+      };
+      // One row that is not this user's means the whole batch waits, never a part of it.
+      if (Object.values(payload).some((list) => list.includes(null))) return null;
+      return { kind: 'rpc', fn: 'import_batch', args: { payload } };
     }
     case 'group_update': {
       const p = item.payload as { groupMode?: string; tripCurrency?: string | null; archivedAt?: number };
