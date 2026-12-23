@@ -43,7 +43,7 @@ export function FlyOut({ from, to, showBin = false, onDone, children }: FlyOutPr
   if (reduceMotion) return null;
   const { dx, dy } = flyPath(from, to);
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View style={[StyleSheet.absoluteFill, styles.ltr]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {showBin ? (
         <Animated.View
           testID="transient-trash"
@@ -84,5 +84,7 @@ export function FlyOut({ from, to, showBin = false, onDone, children }: FlyOutPr
 }
 
 const styles = StyleSheet.create({
+  // Positions are measured from the left edge; in Arabic React Native would mirror them.
+  ltr: { direction: 'ltr' },
   bin: { position: 'absolute', width: BIN, height: BIN, borderRadius: BIN / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

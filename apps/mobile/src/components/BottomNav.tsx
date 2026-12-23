@@ -84,8 +84,9 @@ export function BottomNav({ activeTab, locale, onSelectTab }: BottomNavProps) {
   );
 }
 
-const BAR_PAD = 6;
-const TAB_GAP = 4;
+export const BAR_PAD = 6;
+export const TAB_GAP = 4;
+export const TAB_ORDER: readonly MainTab[] = TABS.map((x) => x.id);
 
 const styles = StyleSheet.create({
   // Floats over the page, which scrolls beneath it; screens leave tokens.layout.bottomBarSpace free at the end.

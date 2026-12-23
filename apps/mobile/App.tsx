@@ -40,6 +40,7 @@ import { t, type AppLocale } from './src/i18n';
 import { applyLayoutDirection } from './src/i18n/direction';
 import { AppBackdrop } from './src/components/AppBackdrop';
 import { BottomNav } from './src/components/BottomNav';
+import { CaptureFlight, type Flight, type FlightRect } from './src/components/CaptureFlight';
 import {
   addLocalGroupMember,
   appendLocalLedgerEntry,
@@ -215,11 +216,14 @@ installGlobalErrorHandler();
 installSentry();
 
 function DiviTapAppShell() {
-  const { mode, setMode, colors, scheme } = useTheme();
+  const { mode, setMode, colors, scheme, reduceMotion } = useTheme();
   const [routeStack, setRouteStack] = useState<Route[]>([{ name: 'tabs', tab: 'home' }]);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [selectedFriendId, setSelectedFriendId] = useState<string | null>(null);
   const [data, setData] = useState<AppDataSnapshot>(INITIAL_SNAPSHOT);
+  const [flight, setFlight] = useState<Flight | null>(null);
+  /** The Item Box card being split, and where it was; it flies to Groups only once the split is saved. */
+  const splitCard = useRef<{ captureId: string; from: FlightRect | null } | null>(null);
   const dataRef = useRef(data);
   dataRef.current = data;
   const handledAuthCodesRef = useRef<Set<string>>(new Set());
@@ -669,6 +673,7 @@ function DiviTapAppShell() {
   };
 
   const handleCaptureShare = (capture: CaptureRecord) => {
+    if (splitCard.current?.captureId === capture.id) splitCard.current.from = null;
     navigate({
       name: 'addExpense',
       captureId: capture.id,
@@ -695,15 +700,33 @@ function DiviTapAppShell() {
     })();
   };
 
-  const handleCaptureIgnore = (captureId: string) => {
-    void (async () => {
-      await applyCaptureDecisionEverywhere(captureId, 'IGNORED');
-      await refreshAll();
-    })();
+  const handleCaptureIgnore = async (captureId: string) => {
+    await applyCaptureDecisionEverywhere(captureId, 'IGNORED');
+    await refreshAll();
   };
+
+  const flyCapture = (capture: CaptureRecord, from: FlightRect | null, target: Flight['target']) =>
+    new Promise<void>((resolve) => {
+      if (reduceMotion) {
+        resolve();
+        return;
+      }
+      setFlight({
+        capture,
+        from,
+        target,
+        onDone: () => {
+          setFlight(null);
+          resolve();
+        },
+      });
+    });
 
   const handleSaveExpense = guard('save-expense', async (entry: LedgerEntry, confirmedCaptureId?: string) => {
     await appendLocalLedgerEntry(entry);
+    const card = splitCard.current?.captureId === confirmedCaptureId ? splitCard.current : null;
+    const capture = card && dataRef.current.captures.find((c) => c.id === card.captureId);
+    splitCard.current = null;
     await afterSave('after-save-expense', async () => {
       if (confirmedCaptureId) await applyCaptureDecisionEverywhere(confirmedCaptureId, 'SHARED');
       if (entry.description.trim()) {
@@ -714,7 +737,10 @@ function DiviTapAppShell() {
         });
       }
     });
+    // From Home the card lifts off where it was; from the split screen it flies once that screen closes.
+    if (capture && card?.from) void flyCapture(capture, card.from, 'groups');
     await refreshAll();
+    if (capture && !card?.from) void flyCapture(capture, null, 'groups');
   });
 
   const handleCreateRecurringRule = guard('save-recurring', async (rule: Omit<RecurringRule, 'id'>) => {
@@ -1016,7 +1042,11 @@ function DiviTapAppShell() {
             }
             onRefresh={() => void refreshAll()}
             onToggleTestPkg={handleToggleTestPkg}
-            onCapturePersonal={(c) => void handleCapturePersonal(c)}
+            onCapturePersonal={handleCapturePersonal}
+            onFly={flyCapture}
+            onSplitOpened={(captureId, from) => {
+              splitCard.current = { captureId, from };
+            }}
             onCapturePerson={handleCapturePerson}
             onCaptureShare={handleCaptureShare}
             onCaptureIgnore={handleCaptureIgnore}
@@ -1241,6 +1271,7 @@ function DiviTapAppShell() {
           <BottomNav activeTab={currentRoute.tab} locale={data.locale} onSelectTab={selectTab} />
         </BlurTargetContext.Provider>
       ) : null}
+      {flight ? <CaptureFlight key={flight.capture.id} flight={flight} rules={data.merchantRules} /> : null}
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <BottomSheetHost />
     </View>

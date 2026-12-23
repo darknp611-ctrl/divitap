@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
-  Easing,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -11,11 +10,13 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import {
+  balanceTone,
   computeConvertedNetBalances,
   listUnconvertedCurrencies,
   resolveEffectiveExpenses,
   splitEqual,
   suggestForMerchant,
+  withinLast24h,
   type CaptureRecord,
   type LedgerEntry,
 } from '@divitap/core';
@@ -33,6 +34,7 @@ import {
   useTheme,
 } from '@divitap/ui';
 import { HeroCard } from '../components/HeroCard';
+import type { FlightRect } from '../components/CaptureFlight';
 import { ProfileBadge } from '../components/ProfileBadge';
 import { useCountUp } from '../components/useCountUp';
 import { t } from '../i18n';
@@ -49,10 +51,14 @@ export interface HomeScreenProps {
   focusedCaptureId?: string;
   onRefresh: () => void;
   onToggleTestPkg: (enabled: boolean) => void;
-  onCapturePersonal: (capture: CaptureRecord) => void;
+  onCapturePersonal: (capture: CaptureRecord) => void | Promise<void>;
   onCapturePerson: (capture: CaptureRecord) => void;
   onCaptureShare: (capture: CaptureRecord) => void;
-  onCaptureIgnore: (captureId: string) => void;
+  onCaptureIgnore: (captureId: string) => void | Promise<void>;
+  /** Flies a copy of the card to the bin or a tab; resolves when it has landed. */
+  onFly: (capture: CaptureRecord, from: FlightRect | null, target: 'trash' | 'personal') => Promise<void>;
+  /** Where the card was when Split was tapped: it flies from there once the split is saved. */
+  onSplitOpened: (captureId: string, from: FlightRect | null) => void;
   /** Trash bin "Restore": puts an ignored capture back into the Item box. */
   onCaptureRestore: (captureId: string) => void;
   onCaptureDelete: (captureIds: string[]) => void;
@@ -187,7 +193,6 @@ function CategoryTile({ match, size = 40 }: { match: CategoryMatch; size?: numbe
   );
 }
 
-const FLY_MS = 720;
 
 export function HomeScreen({
   data,
@@ -197,6 +202,8 @@ export function HomeScreen({
   onCapturePersonal,
   onCaptureShare,
   onCaptureIgnore,
+  onFly,
+  onSplitOpened,
   onCaptureRestore,
   onCaptureDelete,
   onSaveCaptureExpense,
@@ -227,9 +234,10 @@ export function HomeScreen({
   const [leavingId, setLeavingId] = useState<string | null>(null);
 
   const toastOpacity = useRef(new Animated.Value(0)).current;
-  const leaveAnim = useRef(new Animated.Value(1)).current;
-  // Sideways progress runs on a different curve from the drop, which bends the straight line into an arc.
-  const leaveArc = useRef(new Animated.Value(1)).current;
+  // Moves on with every refresh, so an entry leaves the list when its 24 hours are over.
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => setNowMs(Date.now()), [data]);
+  const cardRefs = useRef(new Map<string, React.ComponentRef<typeof View>>());
   const trashPop = useRef(new Animated.Value(1)).current;
   const fabSpin = useRef(new Animated.Value(0)).current;
 
@@ -308,6 +316,7 @@ export function HomeScreen({
   const owedShown = useCountUp(owedToYouMinor);
   const oweShown = useCountUp(youOweMinor);
 
+  const balanceColor = { positive: colors.balancePositive, negative: colors.balanceNegative, neutral: colors.onPrimary }[balanceTone(netHome)];
   const groupCount = data.groups.filter((g) => !g.archivedAt).length;
   const netStatus =
     netHome > 0
@@ -317,12 +326,17 @@ export function HomeScreen({
       : t(data.locale, 'homeAllSettledLabel');
 
   const recentExpenses = useMemo(
-    () =>
-      resolveEffectiveExpenses(activeLedger)
-        .filter((r) => !r.isDeleted)
-        .slice(-5)
-        .reverse(),
-    [activeLedger]
+    () => {
+      // By when the expense was made: editing an old one doesn't bring it back.
+      const madeAt = new Map(activeLedger.map((e) => [e.id, e.createdAtMs]));
+      return withinLast24h(
+        resolveEffectiveExpenses(activeLedger)
+          .filter((r) => !r.isDeleted)
+          .map((r) => ({ ...r, createdAtMs: madeAt.get(r.rootId) ?? r.effectiveEntry.createdAtMs })),
+        nowMs
+      ).reverse();
+    },
+    [activeLedger, nowMs]
   );
 
 
@@ -340,27 +354,36 @@ export function HomeScreen({
     Animated.timing(fabSpin, { toValue: open ? 1 : 0, duration: 220, useNativeDriver: true }).start();
   };
 
-  // Current card fades and shrinks (520ms), then the decision is applied.
-  const decide = (item: CaptureRecord, apply: () => void) => {
-    if (item.id.startsWith(SIM_PREFIX)) {
-      setSimCaptures((prev) => prev.filter((c) => c.id !== item.id));
-      showToast('Simulated alert: nothing was saved');
-      return;
-    }
-    if (reduceMotion) {
-      apply();
-      return;
-    }
-    setLeavingId(item.id);
-    leaveAnim.setValue(1);
-    leaveArc.setValue(1);
-    Animated.parallel([
-      Animated.timing(leaveAnim, { toValue: 0, duration: FLY_MS, easing: Easing.in(Easing.quad), useNativeDriver: true }),
-      Animated.timing(leaveArc, { toValue: 0, duration: FLY_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-    ]).start(() => {
-      setLeavingId(null);
-      apply();
+  const measureCard = (id: string) =>
+    new Promise<FlightRect | null>((resolve) => {
+      const card = cardRefs.current.get(id);
+      if (card) card.measureInWindow((x, y, width, height) => resolve({ x, y, width, height }));
+      else resolve(null);
     });
+
+  // A copy of the card flies to its target, then the decision is applied. The card stays hidden until that is done.
+  const decide = async (item: CaptureRecord, target: 'trash' | 'personal', apply: () => void | Promise<void>) => {
+    if (leavingId) return;
+    const from = reduceMotion ? null : await measureCard(item.id);
+    setLeavingId(item.id);
+    try {
+      if (from) await onFly(item, from, target);
+      if (item.id.startsWith(SIM_PREFIX)) {
+        setSimCaptures((prev) => prev.filter((c) => c.id !== item.id));
+        showToast('Simulated alert: nothing was saved');
+      } else {
+        await apply();
+      }
+    } catch {
+      // The save already told the person it failed; the card comes back.
+    } finally {
+      setLeavingId(null);
+    }
+  };
+
+  const openSplit = async (item: CaptureRecord) => {
+    onSplitOpened(item.id, await measureCard(item.id));
+    setSplitTargetCapture(item);
   };
 
   const money = (minor: number, cur = data.homeCurrency) => formatMoney(minor, cur);
@@ -381,7 +404,7 @@ export function HomeScreen({
       >
         <View style={[styles.header, { borderBottomColor: withAlpha(colors.primary, 0.3) }]}>
           <View style={styles.brandRow}>
-            <ProfileBadge name={data.authEmail ? data.currentUserName : t(data.locale, 'appName')} live={data.hasNotificationAccess} />
+            <ProfileBadge picture={data.profile.picture} name={data.authEmail ? data.currentUserName : t(data.locale, 'appName')} live={data.hasNotificationAccess} />
             <View style={styles.flex}>
               <Text style={[type.labelSm, { color: colors.primary }]}>{t(data.locale, 'homeWelcomeBack')}</Text>
               <Text style={[type.headlineLg, { color: colors.text }]} numberOfLines={1} testID="divitap-app-title">
@@ -486,7 +509,7 @@ export function HomeScreen({
                   <Icon name="expand-more" size={16} color={colors.onPrimary} />
                 </Pressable>
               </View>
-              <Text style={[type.displayLgMobile, { color: colors.onPrimary }]} testID="home-net-balance-amount">
+              <Text style={[type.displayLgMobile, { color: balanceColor }]} testID="home-net-balance-amount">
                 {`${netHome > 0 ? '+' : netHome < 0 ? '-' : ''}${money(netShown).replace(' ', '')}`}
               </Text>
               <View style={[styles.heroChip, styles.heroStatus, { backgroundColor: withAlpha(colors.onPrimary, 0.12) }]}>
@@ -613,10 +636,14 @@ export function HomeScreen({
                       : detectCategory(item.merchant);
                     const cat = catColors(match, categories);
                     const isFocused = focusedCaptureId === item.id;
-                    const leaving = leavingId === item.id;
                     return (
-                      <Animated.View
+                      <View
                         key={item.id}
+                        ref={(node) => {
+                          if (node) cardRefs.current.set(item.id, node);
+                          else cardRefs.current.delete(item.id);
+                        }}
+                        collapsable={false}
                         testID={`capture-card-${idx}`}
                         style={[
                           styles.captureCard,
@@ -625,17 +652,7 @@ export function HomeScreen({
                             backgroundColor: cat.container,
                             borderColor: isFocused ? colors.primary : withAlpha(cat.fill, 0.4),
                           },
-                          leaving
-                            ? {
-                                opacity: leaveAnim.interpolate({ inputRange: [0, 0.12, 1], outputRange: [0, 0.9, 1] }),
-                                transform: [
-                                  { translateX: leaveArc.interpolate({ inputRange: [0, 1], outputRange: [150, 0] }) },
-                                  { translateY: leaveAnim.interpolate({ inputRange: [0, 1], outputRange: [380, 0] }) },
-                                  { rotate: leaveAnim.interpolate({ inputRange: [0, 1], outputRange: ['14deg', '0deg'] }) },
-                                  { scale: leaveAnim.interpolate({ inputRange: [0, 1], outputRange: [0.22, 1] }) },
-                                ],
-                              }
-                            : null,
+                          leavingId === item.id ? styles.leaving : null,
                         ]}
                       >
                         <View style={styles.cardTop}>
@@ -679,7 +696,7 @@ export function HomeScreen({
                           <Pressable
                             accessibilityRole="button"
                             disabled={sampleMode}
-                            onPress={() => decide(item, () => onCapturePersonal(item))}
+                            onPress={() => void decide(item, 'personal', () => onCapturePersonal(item))}
                             style={[styles.capBtn, { backgroundColor: colors.pending }]}
                             testID={`action-personal-${idx}`}
                           >
@@ -688,7 +705,7 @@ export function HomeScreen({
                           <Pressable
                             accessibilityRole="button"
                             disabled={sampleMode}
-                            onPress={() => setSplitTargetCapture(item)}
+                            onPress={() => void openSplit(item)}
                             style={[styles.capBtn, { backgroundColor: colors.primaryFill }]}
                             testID={`action-share-${idx}`}
                           >
@@ -697,14 +714,14 @@ export function HomeScreen({
                           <Pressable
                             accessibilityRole="button"
                             disabled={sampleMode}
-                            onPress={() => decide(item, () => onCaptureIgnore(item.id))}
+                            onPress={() => void decide(item, 'trash', () => onCaptureIgnore(item.id))}
                             style={[styles.capBtn, { backgroundColor: colors.error }]}
                             testID={`action-ignore-${idx}`}
                           >
                             <Text style={[type.labelLg, { color: colors.onError }]}>{t(data.locale, 'ignoreBtn')}</Text>
                           </Pressable>
                         </View>
-                      </Animated.View>
+                      </View>
                     );
                   })}
                 </ScrollView>
@@ -722,11 +739,9 @@ export function HomeScreen({
 
             {recentExpenses.length === 0 ? (
               <Card style={styles.marginX}>
-                <EmptyState
-                  title={t(data.locale, 'homeEmptyActivityTitle')}
-                  description={t(data.locale, 'homeEmptyActivityDesc')}
-                  testID="home-empty-activity"
-                />
+                <Text style={[type.bodyMd, styles.emptyActivity, { color: colors.textMuted }]} testID="home-empty-activity">
+                  {t(data.locale, 'homeNoActivity24h')}
+                </Text>
               </Card>
             ) : (
               <View style={styles.activityList} testID="home-activity-card">
@@ -1105,7 +1120,7 @@ export function HomeScreen({
                   testID="home-split-choice-personal"
                   onPress={() => {
                     setSplitTargetCapture(null);
-                    decide(cap, () => onCapturePersonal(cap));
+                    void decide(cap, 'personal', () => onCapturePersonal(cap));
                   }}
                   style={[styles.capBtn, styles.outlineBtn, { backgroundColor: withAlpha(colors.background, 0.6), borderColor: withAlpha(cat.fill, 0.3) }]}
                 >
@@ -1191,18 +1206,20 @@ const styles = StyleSheet.create({
   brandRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
   statusPill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, height: 40, borderRadius: 20, borderWidth: 1, flexShrink: 1, maxWidth: 160 },
   statusDot: { width: 8, height: 8, borderRadius: 4 },
-  heroCard: { marginHorizontal: 20, padding: 16, gap: 12 },
+  heroCard: { marginHorizontal: 20, paddingHorizontal: 16, paddingVertical: 12, gap: 4 },
   heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 },
   heroChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 32, borderRadius: 16 },
   heroStatus: { alignSelf: 'flex-start' },
-  splitSummaryRow: { flexDirection: 'row', gap: 12, marginTop: 4 },
-  tile: { flex: 1, borderRadius: 20, padding: 14, gap: 8 },
+  splitSummaryRow: { flexDirection: 'row', gap: 12 },
+  tile: { flex: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 },
+  emptyActivity: { textAlign: 'center' },
   splitLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   splitDot: { width: 8, height: 8, borderRadius: 4 },
   syncRow: { marginTop: 4 },
   boxHeader: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, paddingHorizontal: 20 },
   pillBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, height: 32, borderRadius: 16, borderWidth: 1 },
   carousel: { paddingHorizontal: 20 },
+  leaving: { opacity: 0 },
   captureCard: { borderRadius: tokens.radius.hero, borderWidth: 1, padding: 16, gap: 12 },
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   sourcePill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 32, borderRadius: 16, flexShrink: 1 },

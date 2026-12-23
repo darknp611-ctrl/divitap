@@ -25,6 +25,7 @@ export * from './components/Snackbar';
 export * from './components/Toggle';
 export * from './components/TopBar';
 export * from './theme/flyPath';
+export * from './components/AvatarImage';
 export * from './components/AvatarPicker';
 export * from './components/FlyOut';
 export * from './components/GoogleButton';
