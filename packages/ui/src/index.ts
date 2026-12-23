@@ -30,4 +30,8 @@ export * from './components/AvatarPicker';
 export * from './components/FlyOut';
 export * from './components/GoogleButton';
 export * from './components/PresetAvatar';
+export * from './theme/slide';
+export * from './components/GroupIcon';
+export * from './components/SearchPick';
+export * from './components/SlideToSettle';
 export * from './DesignPlayground';

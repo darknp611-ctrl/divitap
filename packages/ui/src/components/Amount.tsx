@@ -15,6 +15,8 @@ export interface AmountProps {
   color?: string;
   /** Draws the currency code smaller than the figure; the text read out stays the same. */
   smallCurrency?: boolean;
+  /** Drawn instead of the currency code, such as "$". The code is still read out. */
+  symbol?: string;
   testID?: string;
 }
 
@@ -27,6 +29,7 @@ export function Amount({
   align = 'end',
   color: colorOverride,
   smallCurrency = false,
+  symbol,
   testID,
 }: AmountProps) {
   const { colors } = useTheme();
@@ -55,9 +58,9 @@ export function Amount({
       >
         {sign}
         {smallCurrency ? (
-          <Text style={{ fontSize: Math.round(fontSize * 0.45) }}>{currency} </Text>
+          <Text style={{ fontSize: Math.round(fontSize * 0.45) }}>{symbol ?? currency} </Text>
         ) : (
-          `${currency} `
+          `${symbol ?? currency} `
         )}
         {absMajor}
       </Text>

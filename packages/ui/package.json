@@ -15,6 +15,7 @@
     "lucide-react-native": "*",
     "react": "*",
     "react-native": "*",
+    "react-native-gesture-handler": "*",
     "react-native-svg": "*"
   },
   "dependencies": {

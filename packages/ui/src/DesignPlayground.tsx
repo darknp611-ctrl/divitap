@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { searchCurrencies } from '@divitap/core';
 import { Home, Plus, Settings, ShieldCheck, Users, Wallet } from 'lucide-react-native';
 import { tokens } from './theme/tokens';
 import { useTheme } from './theme/ThemeProvider';
@@ -19,12 +20,19 @@ import { FlyOut } from './components/FlyOut';
 import { GoogleButton } from './components/GoogleButton';
 import { Input } from './components/Input';
 import { GlassSurface } from './components/GlassSurface';
+import { GroupIconPicker } from './components/GroupIcon';
 import { ListItem } from './components/ListItem';
 import { PillAction } from './components/PillAction';
+import { SearchPick } from './components/SearchPick';
 import { SkeletonLoader } from './components/SkeletonLoader';
+import { SlideToSettle } from './components/SlideToSettle';
 import { Snackbar } from './components/Snackbar';
 import { Toggle } from './components/Toggle';
 import { TopBar } from './components/TopBar';
+import { pickOne, type FromTo } from './theme/slide';
+
+const SAMPLE_CURRENCIES = ['CAD', 'CHF', 'INR', 'USD'].map((code) => ({ code, label: code }));
+const SAMPLE_PEOPLE = ['Maya', 'Liam', 'Alex', 'Noor'].map((name) => ({ id: name, label: name }));
 
 export interface DesignPlaygroundProps {
   onClose?: () => void;
@@ -39,6 +47,10 @@ export function DesignPlayground({ onClose }: DesignPlaygroundProps) {
   const [snackVisible, setSnackVisible] = useState(true);
   const [avatar, setAvatar] = useState<number | null>(0);
   const [flying, setFlying] = useState(false);
+  const [currency, setCurrency] = useState('CAD');
+  const [pair, setPair] = useState<FromTo>({ from: 'Maya', to: null });
+  const [groupIcon, setGroupIcon] = useState<number | null>(0);
+  const [slides, setSlides] = useState(0);
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -144,6 +156,43 @@ export function DesignPlayground({ onClose }: DesignPlaygroundProps) {
               </FlyOut>
             ) : null}
           </View>
+        </Card>
+
+        <Card style={styles.section} testID="playground-settle-card">
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Slide to settle, search bars, group icons</Text>
+          <SlideToSettle label="Settle up" onSlide={() => setSlides((n) => n + 1)} testID="playground-slide">
+            <Card>
+              <Text style={[styles.body, { color: colors.text }]}>{`Slide me right (${slides})`}</Text>
+            </Card>
+          </SlideToSettle>
+          <SlideToSettle label="Settle up" disabled onSlide={() => {}} testID="playground-slide-off">
+            <Card>
+              <Text style={[styles.body, { color: colors.textMuted }]}>Settled: does not move</Text>
+            </Card>
+          </SlideToSettle>
+          <SearchPick
+            label="Currency"
+            placeholder="Search"
+            emptyText="No match"
+            selected={{ id: currency, label: currency }}
+            search={(q) => searchCurrencies(SAMPLE_CURRENCIES, q).map((c) => ({ id: c.code, label: c.code }))}
+            onPick={setCurrency}
+            testID="playground-currency"
+          />
+          {(['from', 'to'] as const).map((side) => (
+            <SearchPick
+              key={side}
+              label={side === 'from' ? 'Who Paid' : 'Who Received'}
+              placeholder="Search"
+              emptyText="No match"
+              selected={SAMPLE_PEOPLE.find((p) => p.id === pair[side]) ?? null}
+              search={(q) => SAMPLE_PEOPLE.filter((p) => p.label.toLowerCase().includes(q.toLowerCase()))}
+              onPick={(id) => setPair((now) => pickOne(now, side, id))}
+              alwaysShow
+              testID={`playground-${side}`}
+            />
+          ))}
+          <GroupIconPicker selected={groupIcon} onPick={setGroupIcon} label="Icon {n}" />
         </Card>
 
         <Card style={styles.section}>
