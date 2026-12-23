@@ -347,16 +347,6 @@ export async function refreshRemoteBalanceLink(id: string, params: { title: stri
   return data.length > 0;
 }
 
-/** Turns a shared balance link off on the server. Throws when that failed, so the app never claims it is off. */
-export async function revokeRemoteBalanceLink(id: string): Promise<void> {
-  const { error } = await requireClient()
-    .schema('divitap')
-    .from('balance_share_links')
-    .update({ revoked_at: new Date().toISOString() })
-    .eq('id', id);
-  if (error) throw error;
-}
-
 export interface GroupInvitation {
   readonly inviteId: string;
   readonly groupName: string;

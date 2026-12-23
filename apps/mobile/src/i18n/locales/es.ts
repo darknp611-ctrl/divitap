@@ -41,7 +41,7 @@ export const es: Record<TranslationKey, string> = {
   homeNoActivity24h: "Sin actividad en las últimas 24 horas",
   importDataBtn: "Importar datos",
   needHelpBtn: "Necesito ayuda",
-  privacyPolicyAccount: "Si inicias sesión con Google, Google nos da tu nombre y tu correo. Tu foto de perfil se guarda de forma privada. Solo tú la ves, salvo que elijas compartirla, y puedes dejar de compartirla o quitarla cuando quieras.",
+  privacyPolicyAccount: "Si inicias sesión con Google, Google nos da tu nombre y tu correo. Tu foto de perfil se guarda de forma privada. Solo tú la ves, salvo que elijas compartirla, y puedes dejar de compartirla o quitarla cuando quieras. La foto de un grupo la pueden ver sus miembros activos.",
   importIntro: "Elige un archivo CSV, por ejemplo una exportación de otra app de gastos. Verás su contenido antes de guardar nada.",
   importChooseFileBtn: "Elegir archivo",
   importWhoAreYou: "¿Qué nombre es el tuyo?",

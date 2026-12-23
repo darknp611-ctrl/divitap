@@ -30,6 +30,7 @@ import { SettleSheet } from '../components/personal/SettleSheet';
 import { SpendingReportSheet } from '../components/personal/SpendingReportSheet';
 import { money } from '../components/personal/money';
 import { categoryTone } from '../utils/personalView';
+import { useBackToClose } from '../utils/useBackToClose';
 import type { AppDataSnapshot } from '../types/navigation';
 import {
   createUuidV4,
@@ -60,6 +61,7 @@ export function PersonalSpacesScreen({
   const [selectedSpaceId, setSelectedSpaceId] = useState<string | null>(() => data.personalSpaces[0]?.id ?? null);
   const activeSpace = data.personalSpaces.find((s) => s.id === selectedSpaceId) ?? null;
   const [monthMenuOpen, setMonthMenuOpen] = useState(false);
+  useBackToClose(monthMenuOpen, setMonthMenuOpen);
   const [settleOpen, setSettleOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [debtFeedback, setDebtFeedback] = useState<string | null>(null);

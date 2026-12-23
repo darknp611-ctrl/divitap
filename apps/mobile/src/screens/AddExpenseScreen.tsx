@@ -30,6 +30,7 @@ import { Icon } from '../components/Icon';
 import { withAlpha } from '../utils/color';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { t, type TranslationKey } from '../i18n';
+import { useBackToClose } from '../utils/useBackToClose';
 import type { AppDataSnapshot } from '../types/navigation';
 import { createUuidV4, formatMinorPlain, parseMajorToMinor } from '../utils/formatting';
 
@@ -129,6 +130,7 @@ export function AddExpenseScreen({
   );
   const [quickFriendName, setQuickFriendName] = useState('');
   const [showCurrencies, setShowCurrencies] = useState(false);
+  useBackToClose(showCurrencies, setShowCurrencies);
   const [category, setCategory] = useState(editTarget?.category ?? 'General');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [catAuto, setCatAuto] = useState(!editTarget);

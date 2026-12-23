@@ -41,7 +41,7 @@ export const id: Record<TranslationKey, string> = {
   homeNoActivity24h: "Tidak ada aktivitas dalam 24 jam terakhir",
   importDataBtn: "Impor data",
   needHelpBtn: "Butuh bantuan",
-  privacyPolicyAccount: "Jika kamu masuk dengan Google, Google memberi kami nama dan emailmu. Foto profilmu disimpan secara pribadi. Hanya kamu yang melihatnya kecuali kamu memilih membagikannya, dan kamu bisa berhenti membagikan atau menghapusnya kapan saja.",
+  privacyPolicyAccount: "Jika kamu masuk dengan Google, Google memberi kami nama dan emailmu. Foto profilmu disimpan secara pribadi. Hanya kamu yang melihatnya kecuali kamu memilih membagikannya, dan kamu bisa berhenti membagikan atau menghapusnya kapan saja. Foto grup dapat dilihat oleh anggota aktif grup itu.",
   importIntro: "Pilih file CSV, misalnya ekspor dari aplikasi pengeluaran lain. Kamu akan melihat isinya sebelum ada yang disimpan.",
   importChooseFileBtn: "Pilih file",
   importWhoAreYou: "Nama mana yang kamu?",
