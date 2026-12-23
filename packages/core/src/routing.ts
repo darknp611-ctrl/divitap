@@ -1,4 +1,4 @@
-import type { PersonalEntryInput } from './personal';
+import type { PersonalEntryInput, PersonalEntryKind } from './personal';
 
 /** A captured payment waiting to be filed. `profileId` stays null until the user picks a profile. */
 export interface RoutableCapture {
@@ -10,6 +10,19 @@ export interface RoutableCapture {
   readonly profileId: string | null;
   /** Category chosen at capture time; when missing it is guessed from the merchant. */
   readonly category?: string;
+  /** Missing means expense. */
+  readonly kind?: PersonalEntryKind;
+}
+
+export const INCOME_CATEGORIES = ['Salary', 'Freelance', 'Gift', 'Refund', 'Other income'] as const;
+
+/** Whether a payment may be filed into a profile. In a debt profile income is a debt payment, so earnings never go there. */
+export function canRouteTo(
+  space: { readonly currency: string; readonly kind?: string },
+  payment: { readonly currency: string; readonly kind?: PersonalEntryKind }
+): boolean {
+  if (payment.kind === 'income' && space.kind === 'debt') return false;
+  return space.currency.toUpperCase() === payment.currency.trim().toUpperCase();
 }
 
 const KEYWORDS: ReadonlyArray<readonly [string, readonly string[]]> = [
@@ -57,13 +70,13 @@ export function routeCapture(capture: RoutableCapture, spaceId: string): Persona
     spaceId,
     amountMinor: capture.amountMinor,
     currency: capture.currency.trim().toUpperCase(),
-    category: capture.category ?? suggestCategory(capture.merchant),
+    category: capture.category ?? (capture.kind === 'income' ? 'Other income' : suggestCategory(capture.merchant)),
     merchant: capture.merchant,
     monthKey: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
     isReimbursable: false,
     reimbursementStatus: 'none',
     isMonthClosing: false,
     createdAtMs: capture.createdAtMs,
-    kind: 'expense',
+    kind: capture.kind ?? 'expense',
   };
 }

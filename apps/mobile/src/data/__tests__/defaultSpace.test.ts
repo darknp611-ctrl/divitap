@@ -27,8 +27,8 @@ const fakeDb = {
     }
   },
 };
-vi.mock('../local/schema', () => ({ getLocalDb: async () => fakeDb }));
-vi.mock('../local/outbox', () => ({ placeholderOwnedBy: async (id: string) => id }));
+vi.mock('../local/schema', () => ({ getLocalDb: async () => fakeDb, inTransaction: async (_db: unknown, task: () => Promise<void>) => task() }));
+vi.mock('../local/outbox', () => ({ placeholderOwnedBy: async (id: string) => id, queuePersonal: async () => {} }));
 
 import { getOrCreateDefaultPersonalSpace } from '../local/personal';
 

@@ -212,6 +212,8 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
     // How a debt payment was paid (Cash, Debit, ...).
     `ALTER TABLE local_personal_entries ADD COLUMN paid_from TEXT;`,
     `ALTER TABLE local_personal_spaces ADD COLUMN kind TEXT NOT NULL DEFAULT 'standard';`,
+    // A payment waiting for a profile can be an earning.
+    `ALTER TABLE local_pending_payments ADD COLUMN kind TEXT NOT NULL DEFAULT 'expense';`,
     // Recurring rules keep an uneven split, their start day and the first expense's rate.
     `ALTER TABLE local_recurring_rules ADD COLUMN shares_json TEXT;`,
     `ALTER TABLE local_recurring_rules ADD COLUMN anchor_day INTEGER;`,

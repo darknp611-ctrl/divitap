@@ -1,7 +1,8 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
 import { detectDeviceDefaultCurrency, type SpaceKind } from '@divitap/core';
 import { createUuidV4 } from '../../utils/formatting';
-import { placeholderOwnedBy } from './outbox';
-import { getLocalDb } from './schema';
+import { placeholderOwnedBy, queuePersonal } from './outbox';
+import { getLocalDb, inTransaction } from './schema';
 import { type LocalPersonalSpace, type PendingPaymentRecord, type PersonalEntryRecord } from './types';
 
 const DEFAULT_SPACE_NAME = 'Personal Budget';
@@ -67,6 +68,7 @@ async function findOrCreateDefaultSpace(
     `INSERT INTO local_personal_spaces (id, owner_user_id, name, currency, created_at_ms) VALUES (?, ?, ?, ?, ?)`,
     [space.id, space.ownerUserId, space.name, space.currency, space.createdAtMs]
   );
+  await queuePersonal(db, 'personal_space', space);
   return space;
 }
 
@@ -105,16 +107,26 @@ export async function createLocalPersonalSpace(
     createdAtMs: Date.now(),
     kind,
   };
-  await db.runAsync(
-    `INSERT INTO local_personal_spaces (id, owner_user_id, name, currency, created_at_ms, kind) VALUES (?, ?, ?, ?, ?, ?)`,
-    [space.id, space.ownerUserId, space.name, space.currency, space.createdAtMs, space.kind ?? 'standard']
-  );
+  await inTransaction(db, async () => {
+    await db.runAsync(
+      `INSERT INTO local_personal_spaces (id, owner_user_id, name, currency, created_at_ms, kind) VALUES (?, ?, ?, ?, ?, ?)`,
+      [space.id, space.ownerUserId, space.name, space.currency, space.createdAtMs, space.kind ?? 'standard']
+    );
+    await queuePersonal(db, 'personal_space', space);
+  });
   return space;
 }
 
 export async function appendLocalPersonalEntry(entry: PersonalEntryRecord): Promise<void> {
   const db = await getLocalDb();
-  await db.runAsync(
+  await inTransaction(db, async () => {
+    if (await insertEntry(db, entry)) await queuePersonal(db, 'personal_entry', entry);
+  });
+}
+
+/** Adds one entry; false when its idempotency key is already here. */
+async function insertEntry(db: Pick<SQLiteDatabase, 'runAsync'>, entry: PersonalEntryRecord): Promise<boolean> {
+  const res = await db.runAsync(
     `INSERT OR IGNORE INTO local_personal_entries (
       id, idempotency_key, space_id, amount_minor, currency, category,
       merchant, month_key, is_reimbursable, reimbursement_status, is_month_closing, created_at_ms, kind, paid_from
@@ -136,6 +148,39 @@ export async function appendLocalPersonalEntry(entry: PersonalEntryRecord): Prom
       entry.paidFrom ?? null,
     ]
   );
+  return res.changes > 0;
+}
+
+/** Adds downloaded profiles. One already here is never changed. */
+export async function applyPulledPersonalSpaces(spaces: readonly LocalPersonalSpace[]): Promise<void> {
+  const db = await getLocalDb();
+  await inTransaction(db, async () => {
+    for (const s of spaces) {
+      await db.runAsync(
+        `INSERT OR IGNORE INTO local_personal_spaces (id, owner_user_id, name, currency, created_at_ms, kind) VALUES (?, ?, ?, ?, ?, ?)`,
+        [s.id, s.ownerUserId, s.name, s.currency, s.createdAtMs, s.kind ?? 'standard']
+      );
+    }
+  });
+}
+
+/** Adds downloaded entries. An entry whose profile was folded into the default one goes there. */
+export async function applyPulledPersonalEntries(entries: readonly PersonalEntryRecord[], defaultSpaceId: string): Promise<void> {
+  const known = new Set((await listLocalPersonalSpaces()).map((s) => s.id));
+  const db = await getLocalDb();
+  await inTransaction(db, async () => {
+    for (const e of entries) await insertEntry(db, known.has(e.spaceId) ? e : { ...e, spaceId: defaultSpaceId });
+  });
+}
+
+/** Queues every profile and entry on this phone, once personal sync has been turned on. Repeats are ignored. */
+export async function queueAllPersonal(): Promise<void> {
+  const [spaces, entries] = await Promise.all([listLocalPersonalSpaces(), listLocalPersonalEntries()]);
+  const db = await getLocalDb();
+  await inTransaction(db, async () => {
+    for (const s of spaces) await queuePersonal(db, 'personal_space', s);
+    for (const e of entries) await queuePersonal(db, 'personal_entry', e);
+  });
 }
 
 export async function listLocalPersonalEntries(spaceId?: string): Promise<PersonalEntryRecord[]> {
@@ -228,8 +273,8 @@ export async function listRoutedCaptureIds(): Promise<string[]> {
 export async function addPendingPayment(p: PendingPaymentRecord): Promise<void> {
   const db = await getLocalDb();
   await db.runAsync(
-    `INSERT OR IGNORE INTO local_pending_payments (id, amount_minor, currency, merchant, category, month_key, created_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [p.id, p.amountMinor, p.currency, p.merchant, p.category, p.monthKey, p.createdAtMs]
+    `INSERT OR IGNORE INTO local_pending_payments (id, amount_minor, currency, merchant, category, month_key, created_at_ms, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [p.id, p.amountMinor, p.currency, p.merchant, p.category, p.monthKey, p.createdAtMs, p.kind ?? 'expense']
   );
 }
 
@@ -237,11 +282,12 @@ export async function addPendingPayment(p: PendingPaymentRecord): Promise<void> 
 export async function listPendingPayments(): Promise<PendingPaymentRecord[]> {
   const db = await getLocalDb();
   const rows = await db.getAllAsync<{
-    id: string; amount_minor: number; currency: string; merchant: string; category: string; month_key: string; created_at_ms: number;
+    id: string; amount_minor: number; currency: string; merchant: string; category: string; month_key: string; created_at_ms: number; kind: string;
   }>(`SELECT * FROM local_pending_payments WHERE routed_space_id IS NULL ORDER BY created_at_ms DESC`);
   return rows.map((r) => ({
     id: r.id, amountMinor: r.amount_minor, currency: r.currency, merchant: r.merchant,
     category: r.category, monthKey: r.month_key, createdAtMs: r.created_at_ms,
+    kind: r.kind === 'income' ? 'income' : 'expense',
   }));
 }
 

@@ -8,6 +8,7 @@ const RANK: Record<OutboxEntityType, number> = {
   group: 1,
   group_member: 2,
   friend: 3,
+  personal_space: 3,
   group_update: 4,
   group_member_update: 4,
   friend_update: 4,
@@ -33,6 +34,7 @@ export function outboxParentKeys(item: OutboxMutation): string[] {
     groupId?: string | null;
     friendLinkId?: string | null;
     targetEntryId?: string | null;
+    spaceId?: string | null;
   };
   switch (item.entityType) {
     case 'group_member':
@@ -43,6 +45,8 @@ export function outboxParentKeys(item: OutboxMutation): string[] {
         p.friendLinkId ? `friend:${p.friendLinkId}` : null,
         p.targetEntryId ? `ledger_entry:${p.targetEntryId}` : null,
       ].filter((k): k is string => k !== null);
+    case 'personal_entry':
+      return p.spaceId ? [`personal_space:${p.spaceId}`] : [];
     case 'group_update':
     case 'group_member_update':
     case 'friend_update':

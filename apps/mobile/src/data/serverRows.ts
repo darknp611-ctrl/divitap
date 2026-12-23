@@ -5,7 +5,7 @@ import {
   type LedgerEntry,
   type OutboxMutation,
 } from '@divitap/core';
-import type { LocalFriend, LocalGroup, LocalGroupMember } from './localDb';
+import type { LocalFriend, LocalGroup, LocalGroupMember, LocalPersonalSpace, PersonalEntryRecord } from './localDb';
 
 /** What the uploader sends for one outbox item: an insert, or a versioned update of one row. */
 export type ServerWrite =
@@ -19,6 +19,8 @@ export interface ServerRowContext {
   readonly alias: IdentityAlias | null;
   /** friend_link_id -> the friend's real user id, so 1:1 entries reach the friend (counterparty_user_id). */
   readonly friendUserIdById: ReadonlyMap<string, string | null>;
+  /** Personal rows are sent only while their owner has turned personal sync on. */
+  readonly personalSync?: boolean;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -138,9 +140,41 @@ export function toServerWrite(item: OutboxMutation, ctx: ServerRowContext): Serv
         removed_at: p.removedAtMs === undefined ? undefined : iso(p.removedAtMs),
       });
     }
-    default:
-      // Personal data stays on the phone (decision D-b).
-      return null;
+    case 'personal_space': {
+      const s = item.payload as LocalPersonalSpace;
+      if (!ctx.personalSync || resolveParticipant(s.ownerUserId, alias) !== sessionUserId) return null;
+      return {
+        kind: 'insert',
+        table: 'personal_spaces',
+        row: { id: s.id, owner_user_id: sessionUserId, name: s.name, currency: s.currency, kind: s.kind ?? 'standard', created_at: iso(s.createdAtMs) },
+      };
+    }
+    case 'personal_entry': {
+      const e = item.payload as PersonalEntryRecord;
+      if (!ctx.personalSync) return null;
+      return {
+        kind: 'insert',
+        table: 'personal_entries',
+        row: {
+          // Entries made from a capture have no UUID; the server gives one and recognises repeats by the key.
+          ...(UUID.test(e.id) ? { id: e.id } : {}),
+          idempotency_key: e.idempotencyKey,
+          space_id: e.spaceId,
+          owner_user_id: sessionUserId,
+          amount_minor: e.amountMinor,
+          currency: e.currency,
+          category: e.category,
+          merchant: e.merchant,
+          month_key: e.monthKey,
+          is_reimbursable: e.isReimbursable,
+          reimbursement_status: e.reimbursementStatus,
+          is_month_closing: e.isMonthClosing,
+          kind: e.kind ?? 'expense',
+          paid_from: e.paidFrom ?? null,
+          created_at: iso(e.createdAtMs),
+        },
+      };
+    }
   }
 }
 

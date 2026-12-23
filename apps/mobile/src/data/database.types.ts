@@ -554,10 +554,12 @@ export type Database = {
           idempotency_key: string
           is_month_closing: boolean
           is_reimbursable: boolean
+          kind: string
           merchant: string
           month_key: string
           owner_user_id: string
           paid_from: string | null
+          received_at: string
           reimbursement_status: string
           space_id: string
         }
@@ -567,14 +569,16 @@ export type Database = {
           category?: string
           created_at?: string
           currency: string
-          id: string
+          id?: string
           idempotency_key: string
           is_month_closing?: boolean
           is_reimbursable?: boolean
+          kind?: string
           merchant?: string
           month_key: string
           owner_user_id: string
           paid_from?: string | null
+          received_at?: string
           reimbursement_status?: string
           space_id: string
         }
@@ -587,10 +591,12 @@ export type Database = {
           idempotency_key?: string
           is_month_closing?: boolean
           is_reimbursable?: boolean
+          kind?: string
           merchant?: string
           month_key?: string
           owner_user_id?: string
           paid_from?: string | null
+          received_at?: string
           reimbursement_status?: string
           space_id?: string
         }
@@ -612,6 +618,7 @@ export type Database = {
           kind: string
           name: string
           owner_user_id: string
+          received_at: string
         }
         ComputedFields: never
         Insert: {
@@ -621,6 +628,7 @@ export type Database = {
           kind?: string
           name: string
           owner_user_id: string
+          received_at?: string
         }
         Update: {
           created_at?: string
@@ -629,6 +637,7 @@ export type Database = {
           kind?: string
           name?: string
           owner_user_id?: string
+          received_at?: string
         }
         Relationships: []
       }
@@ -801,6 +810,7 @@ export type Database = {
         Args: { target_uid: string }
         Returns: undefined
       }
+      delete_my_personal_data: { Args: never; Returns: undefined }
       delete_invites_for_account: {
         Args: { target_uid: string }
         Returns: undefined

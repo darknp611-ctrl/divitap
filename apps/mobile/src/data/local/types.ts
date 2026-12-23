@@ -1,4 +1,4 @@
-import type { SpaceKind } from '@divitap/core';
+import type { PersonalEntryKind, SpaceKind } from '@divitap/core';
 
 
 
@@ -81,7 +81,12 @@ export interface PendingPaymentRecord {
   readonly category: string;
   readonly monthKey: string;
   readonly createdAtMs: number;
+  /** Missing means expense. */
+  readonly kind?: PersonalEntryKind;
 }
+
+/** Marks sample rows; they are never uploaded. */
+export const DEMO_PREFIX = 'demo-';
 
 export interface LocalConsentRecord {
   readonly id: string;

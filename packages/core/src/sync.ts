@@ -1,6 +1,7 @@
 /** Inserts, then `*_update` rows that change an already-queued or uploaded row by version. */
 export type OutboxEntityType =
   | 'ledger_entry'
+  | 'personal_space'
   | 'personal_entry'
   | 'group'
   | 'group_member'

@@ -3,7 +3,8 @@ import { LOCAL_PLACEHOLDER_USER_ID, reconcileOutboxItem, type OutboxMutation, ty
 import { listLocalFriends, listLocalGroups } from './groups';
 import { getLocalIdentity } from './identity';
 import { getLocalDb, inTransaction } from './schema';
-import { type LocalGroupMember } from './types';
+import { getAppSetting } from './settings';
+import { DEMO_PREFIX, type LocalGroupMember } from './types';
 
 export async function listAllOutbox(): Promise<OutboxMutation[]> {
   const db = await getLocalDb();
@@ -81,6 +82,29 @@ export async function queueOutbox(
     ) VALUES (?, ?, ?, ?, ?, ?, 'PENDING', 0, NULL, ?, ?)`,
     [`outbox-${key}`, key, entityType, entityId, expectedVersion, JSON.stringify(payload), now, now]
   );
+}
+
+/** Personal data is uploaded only while the owner of this phone's data has turned personal sync on. */
+export async function isPersonalSyncOn(): Promise<boolean> {
+  const userId = await getAppSetting<string>('personal_sync_user');
+  return userId !== null && (await getLocalIdentity())?.userId === userId;
+}
+
+/** Queues a personal profile or entry when personal sync is on. Sample rows always stay on the phone. */
+export async function queuePersonal(db: OutboxWriter, entityType: 'personal_space' | 'personal_entry', row: { readonly id: string }): Promise<void> {
+  if (row.id.startsWith(DEMO_PREFIX) || !(await isPersonalSyncOn())) return;
+  await queueOutbox(db, entityType, row.id, row);
+}
+
+/** Forgets that personal sync was on: nothing personal stays queued, and a later start downloads from the beginning. */
+export async function clearPersonalSync(): Promise<void> {
+  const db = await getLocalDb();
+  await inTransaction(db, async () => {
+    await db.runAsync(`DELETE FROM sync_outbox WHERE entity_type IN ('personal_space', 'personal_entry')`);
+    await db.runAsync(
+      `DELETE FROM local_app_settings WHERE key IN ('personal_sync_user', 'pull_cursor_personal_spaces_v2', 'pull_cursor_personal_entries_v2')`
+    );
+  });
 }
 
 /** Updates one local row, bumps its version, and queues the change against the version it had. */
