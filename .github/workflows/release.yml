@@ -23,7 +23,7 @@ jobs:
     # Create this environment with a required reviewer in the repository settings; until then it approves nothing.
     environment: production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v4
         with:
