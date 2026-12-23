@@ -284,12 +284,12 @@ export const tokens = {
       "dark": 0.24
     },
     "glassTintOpacity": {
-      "light": 0.58,
-      "dark": 0.62
+      "light": 0.66,
+      "dark": 0.72
     },
     "blurIntensity": {
-      "light": 45,
-      "dark": 40
+      "light": 60,
+      "dark": 60
     }
   },
   "motion": {

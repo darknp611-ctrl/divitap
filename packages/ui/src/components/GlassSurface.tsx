@@ -46,6 +46,8 @@ export function GlassSurface({ children, radius, style, forceMode, testID, onLay
             intensity={tokens.effects.blurIntensity[scheme]}
             blurMethod="dimezisBlurViewSdk31Plus"
             blurTarget={target ?? undefined}
+            // The default of 4 leaves text behind the bar readable.
+            blurReductionFactor={1}
           />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: alpha(colors.glassTint, tokens.effects.glassTintOpacity[scheme]) }]} />
         </View>

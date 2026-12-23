@@ -1017,8 +1017,8 @@ export function GroupsScreen({
                 accessibilityLabel="Join a group"
                 testID="groups-join-open-btn"
               >
-                <LogIn color={colors.primaryFill} size={16} />
-                {compact ? null : <Text style={[styles.outlinePillText, { color: colors.primaryFill }]}>Join</Text>}
+                <LogIn color={colors.primary} size={16} />
+                {compact ? null : <Text style={[styles.outlinePillText, { color: colors.primary }]}>Join</Text>}
               </Pressable>
               <PillAction
                 label={compact ? 'New' : 'New Group'}

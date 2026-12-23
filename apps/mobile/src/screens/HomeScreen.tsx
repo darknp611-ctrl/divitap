@@ -524,7 +524,7 @@ export function HomeScreen({
                 <View style={styles.syncRow}>
                   <Button
                     label={`${t(data.locale, 'homeSyncPendingBtn')} (${data.pendingOutboxCount})`}
-                    variant="ghost"
+                    variant="secondary"
                     testID="home-sync-now-btn"
                     onPress={onSyncNow}
                   />

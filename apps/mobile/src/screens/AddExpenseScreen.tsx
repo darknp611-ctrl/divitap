@@ -850,7 +850,7 @@ export function AddExpenseScreen({
               {effectiveSelectedIds.map((pid, idx) => (
                 <Input
                   key={pid}
-                  label={`${nameById.get(pid) ?? pid} Items (${currency})`}
+                  label={`${nameById.get(pid) ?? pid} had (${currency})`}
                   value={itemTexts[pid] ?? ''}
                   onChangeText={(val) => setItemTexts((prev) => ({ ...prev, [pid]: val }))}
                   placeholder="0.00"

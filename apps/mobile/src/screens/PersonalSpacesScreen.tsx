@@ -345,7 +345,7 @@ export function PersonalSpacesScreen({
                 </View>
                 <View style={styles.legendName}>
                   <Amount amountMinor={sh.amountMinor} currency={spaceCurrency} size="body" />
-                  <Text style={[type.monoSm, { color: shareColor(sh.category) }]}>{`${sh.percent}%`}</Text>
+                  <Text style={[type.monoSm, { color: colors.textMuted }]}>{`${sh.percent}%`}</Text>
                 </View>
               </View>
             ))}
@@ -375,7 +375,7 @@ export function PersonalSpacesScreen({
 
       <Card testID="personal-recent-card">
         <View style={styles.headRow}>
-          <View>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={[styles.sectionTitle, { color: colors.text }]} testID="personal-recent-title">{`Recent Activities · ${profileName}`}</Text>
             <Text style={[type.bodySm, { color: colors.textMuted }]}>Latest entries for this profile</Text>
           </View>

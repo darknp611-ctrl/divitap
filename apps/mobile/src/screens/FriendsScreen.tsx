@@ -454,9 +454,10 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
   container: {
-    padding: tokens.spacing.lg,
+    paddingHorizontal: tokens.spacing.md,
+    paddingTop: tokens.spacing.md,
     paddingBottom: tokens.layout.bottomBarSpace,
-    gap: tokens.spacing.md,
+    gap: tokens.spacing.sm + tokens.spacing.xs,
   },
   sectionTitle: {
     fontSize: tokens.typography.sizes.title,

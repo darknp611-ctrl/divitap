@@ -83,7 +83,8 @@ tags:
     element:
       id: "insights-export-preview"
     direction: DOWN
-- assertVisible: ".*Cloud Plan.*"
+# The employer report lists reimbursable entries only; Capture Payment does not mark any.
+- assertVisible: ".*Date,Month,Merchant.*"
 - tapOn:
     id: "insights-export-pdf-btn"
 - assertVisible: ".*%PDF-1.4.*"
