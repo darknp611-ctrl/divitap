@@ -57,7 +57,7 @@ export function SettleConfirm({ locale, name, debts, placeName, createdBy, onSet
               {placeName(d.groupId)}
             </Text>
           </View>
-          <Text style={[type.titleMd, { color: d.theyOweMinor > 0 ? colors.owed : colors.owe }]}>{money(d.theyOweMinor, d.currency)}</Text>
+          <Text style={[type.titleMd, { color: d.theyOweMinor > 0 ? colors.positive : colors.negative }]}>{money(d.theyOweMinor, d.currency)}</Text>
         </View>
       ))}
       <Text style={[type.bodySm, { color: colors.textMuted }]}>{t(locale, many ? 'settleManyCurrencies' : 'settleRecordOnly')}</Text>

@@ -213,6 +213,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: tokens.spacing.sm,
+    marginBottom: tokens.spacing.md,
   },
   error: {
     fontSize: tokens.typography.sizes.body,

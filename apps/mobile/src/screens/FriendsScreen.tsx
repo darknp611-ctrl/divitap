@@ -218,16 +218,18 @@ export function FriendsScreen({
               <Pressable
                 accessibilityRole="button"
                 onPress={() => {
-                  // The direct balance in its own currency, home currency first; group debts keep only their currency.
+                  // The direct balance in its own currency, home currency first. A group debt gives only its currency and direction.
                   const directDebts = ledger.debts.filter((d) => d.groupId === null);
                   const d = directDebts.find((x) => x.currency === data.homeCurrency) ?? directDebts[0];
+                  const open = d ?? openTotals(ledger.debts)[0];
+                  const theyPay = open !== undefined && open.theyOweMinor > 0;
                   onNavigate({
                     name: 'settleUp',
                     friendId: friend.id,
-                    fromId: d && d.theyOweMinor > 0 ? friend.id : data.currentUserId,
-                    toId: d && d.theyOweMinor > 0 ? data.currentUserId : friend.id,
+                    fromId: theyPay ? friend.id : data.currentUserId,
+                    toId: theyPay ? data.currentUserId : friend.id,
                     suggestedAmountMinor: d ? Math.abs(d.theyOweMinor) : undefined,
-                    currency: d?.currency ?? openTotals(ledger.debts)[0]?.currency ?? data.homeCurrency,
+                    currency: open?.currency ?? data.homeCurrency,
                   });
                 }}
                 style={[styles.heroBtn, { backgroundColor: colors.background }]}

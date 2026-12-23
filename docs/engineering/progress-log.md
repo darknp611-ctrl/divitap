@@ -181,3 +181,7 @@
 
 ## 2026-12-23: Groups, Friends, Settle Up and Android back (in progress)
 - Phase 1: plan written after a read-only review. No app code changed.
+- Phases 2-5: currency symbols, group name/icon/photo editing, CSV export, reusable balance link, slide to settle, searchable Settle Up, friend-only Add Expense and Settle Up, one Android back handler. Migration 20 (private group photo storage) is live. No new colour tokens.
+- Fixed on the way: Settle Up could swap who paid when a debt was recorded under a member id; the friend Settle Up now starts in the right direction for group debts too; Windows builds failed on native paths over 260 characters.
+- Phases 6-7 on a Galaxy S24 Ultra: new screens looked at in both themes. Full group names, a shorter Settle Up, an easier slide (a third of the row), larger group icons. The 18 unchanged-screen screenshots were compared pixel by pixel with the last merged version: 17 identical, the dark Friends one was covered by a phone reminder and has to be retaken.
+- Phone flows: 14 passed. `auth_link_expired` and `phase4_insights_modes_digest` failed once and passed on the re-run; the screens looked as if they had received one extra tap, cause not found.

@@ -1,6 +1,7 @@
 # Handoff (2026-12-23, branch `feat/groups-friends-settle-back`)
-- **In progress:** Groups, Friends, Settle Up, slide to settle and Android back. Plan: `docs/superpowers/plans/2026-12-23-groups-friends-settle-back.md`. Phase 1 (plan and draft PR) done; no app code changed yet.
-- **Found:** balance links have no web page yet. Do not share links until the owner has an address and a page.
+- **Done in code (PR #30):** currency symbols; group name, icon and photo editing; Export CSV; balance link shown for 5 minutes and reused; slide to settle; searchable Settle Up; friend-only Add Expense and Settle Up; Android back closes what is open, then goes back, then Home, then exits. Hosted database is on migration 20. Plan: `docs/superpowers/plans/2026-12-23-groups-friends-settle-back.md`.
+- **Rules to keep:** `LINK_BASE` in `BalanceLinkCard.tsx` stays `null` until the owner has a web address with a page behind it; settle several places only through `appendLocalLedgerEntries` (all or nothing); use `recordedId` when a person may be recorded by member id; a new inline menu needs `useBackToClose`.
+- **Not tried on a phone:** group photo upload, a balance link while signed in, the CSV share sheet, a slide with several currencies, `sync1` / `sync2` flows.
 
 # Handoff (2026-12-23, `feat/google-profile-import`, merged as PR #29)
 - **Done in code:** green/red overall balance and a shorter balance card; Item Box cards fly to a bin, Personal, or Groups (a split only once it is saved); Home activity shows the last 24 hours; Google sign-in; name and picture editing with a choice of who sees the picture; email and password changes; CSV import with a preview (all or nothing); Need Help placeholder; sample data removed. Plan: `docs/superpowers/plans/2026-12-23-google-profile-import.md`. Hosted database is on migration 19.
