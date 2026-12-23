@@ -135,7 +135,8 @@ async function loadPicture(avatar: string): Promise<string | null> {
   if (!parsed) return null;
   if (parsed.kind === 'preset') return avatar;
   const { data, error } = await requireClient().storage.from('avatars').download(parsed.path);
-  if (error) throw error;
+  // One missing file must not hold up the others; it is tried again at the next update.
+  if (error) return null;
   // Always drawn as a JPEG, whatever the file says it is.
   return (await readAsDataUri(data)).replace(/^data:[^;,]*/, 'data:image/jpeg');
 }
@@ -158,7 +159,7 @@ export async function pullProfiles(): Promise<void> {
   const avatar = row?.avatar ?? null;
   await setAppSetting(profileKey(userId), {
     avatar,
-    picture: avatar === mine.avatar ? mine.picture : avatar && (await loadPicture(avatar)),
+    picture: avatar === mine.avatar && mine.picture ? mine.picture : avatar && (await loadPicture(avatar)),
     visibility: (row?.avatar_visibility as AvatarVisibility | undefined) ?? 'private',
     viewers: row?.avatar_viewers ?? [],
   } satisfies MyProfile);
