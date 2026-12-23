@@ -14,13 +14,20 @@ tags:
 # Nobody is signed in, so there is no profile to edit.
 - assertNotVisible:
     id: "settings-profile-edit-btn"
-- tapOn:
-    id: "settings-expand-all-btn"
 - scrollUntilVisible:
     element:
-      id: "settings-help-btn"
+      id: "settings-privacy-card-header"
     direction: DOWN
-    centerElement: true
+    timeout: 40000
+- tapOn:
+    id: "settings-privacy-card-header"
+# To the end of the page, so the floating bar does not cover the buttons.
+- swipe:
+    direction: UP
+- swipe:
+    direction: UP
+- assertVisible:
+    id: "settings-help-btn"
 - assertNotVisible: "Load 3 months of sample data"
 # A placeholder: tapping it changes nothing.
 - tapOn:
@@ -41,7 +48,7 @@ tags:
     element:
       id: "settings-auth-btn"
     direction: UP
-    centerElement: true
+    timeout: 40000
 - tapOn:
     id: "settings-auth-btn"
 - scrollUntilVisible:
