@@ -47,8 +47,8 @@ export function AvatarPicker({ selected, onPreset, onGallery, onRemove, disabled
 
 const styles = StyleSheet.create({
   wrap: { gap: tokens.spacing.md },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
-  // Six per row inside a sheet; the touch area stays 48.
+  // Six per row on every width; the touch area stays 48.
+  grid: { flexDirection: 'row', flexWrap: 'wrap', width: 6 * 48, alignSelf: 'center' },
   cell: { width: 48, height: 48, borderRadius: 24, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', gap: tokens.spacing.sm },
   flex: { flex: 1 },

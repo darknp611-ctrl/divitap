@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Keyboard, Linking, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { authErrorKey, cleanDisplayName, parseAvatar, type AvatarVisibility } from '@divitap/core';
@@ -43,6 +43,16 @@ export interface ProfileEditSheetProps {
 export function ProfileEditSheet({ data, onSave, onClose }: ProfileEditSheetProps) {
   const { colors } = useTheme();
   const { height } = useWindowDimensions();
+  // The sheet rises with the keyboard, so its content has to shrink or the title leaves the screen.
+  const [keyboard, setKeyboard] = useState(0);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', (e) => setKeyboard(e.endCoordinates.height));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
   const locale = data.locale;
   const [name, setName] = useState(data.currentUserName);
   const [picture, setPicture] = useState<ProfileChange['picture']>({ kind: 'keep' });
@@ -108,7 +118,7 @@ export function ProfileEditSheet({ data, onSave, onClose }: ProfileEditSheetProp
 
   return (
     <BottomSheet visible title={t(locale, 'profileEditTitle')} onClose={onClose} testID="profile-edit-sheet">
-      <ScrollView style={{ maxHeight: height * 0.55 }} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <ScrollView style={{ maxHeight: Math.max(120, height * 0.62 - keyboard) }} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <View style={styles.preview}>
           <ProfileBadge name={name || data.currentUserName} live={false} picture={shown} />
         </View>

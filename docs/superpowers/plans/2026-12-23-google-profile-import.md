@@ -15,12 +15,12 @@
 - New text goes through `t()` in every language. New controls get a `testID` and an accessibility label.
 - New dependencies: `expo-web-browser` and `expo-image-manipulator` only.
 
-## Decisions approved by the owner (2026-12-23)
+## Decisions by the owner (2026-12-23, updated the same day)
 
-1. Google opens in a secure browser tab, using one Web client ID.
-2. Split flies after a target is picked. A custom split flies as its screen opens; the capture stays in the Item Box until the expense is saved.
-3. A profile picture is private to its owner. Friends keep seeing the initial.
-4. The current password is checked by the app and, where the project setting is on, by Supabase.
+1. Google opens in a secure browser tab, using one Web client ID. The built-in account popup is left for later.
+2. A split card flies to Groups only once the split is saved, for one-tap and custom splits alike.
+3. Each person chooses who sees their picture: only them (the default), their friends and groups, or people they pick. The privacy policy says so.
+4. Only the app checks the current password for now. Supabase's own check is decided later, after testing.
 5. The two libraries above.
 6. The paste-in import inside Groups stays as it is.
 
@@ -60,7 +60,7 @@ Any bad row blocks the import. Exact repeats are skipped. Likely repeats (same d
 - [ ] `TransientTrash`, `PresetAvatar` (12 original drawings), `AvatarPicker`, `GoogleButton` (existing `Button` with an icon). All shown in `DesignPlayground.tsx`.
 
 ### 3. Server (Phase 4)
-- [ ] Migration 19: private `avatars` bucket (JPEG and WebP, 512 KB) with owner-folder policies for read, add, change and delete.
+- [ ] Migration 19: private `avatars` bucket (JPEG, 512 KB) with owner-folder policies for read, add, change and delete.
 - [ ] `profiles.avatar` (`preset:<n>` or the owner's own path) and `save_my_profile(name, avatar)`, which also renames the caller's own member rows.
 - [ ] `import_batch(payload)`, run with the caller's own rights: groups, members, friends and entries in one transaction; a repeat changes nothing.
 - [ ] Account deletion also removes the picture.

@@ -1,0 +1,50 @@
+appId: com.divitap.app
+tags:
+  - smoke
+  - settings
+---
+# Choosing a file opens Android's own file picker, so the import itself is checked by hand.
+- runFlow: subflows/fresh_start_offline.yaml
+- extendedWaitUntil:
+    visible:
+      id: "divitap-home-screen"
+    timeout: 15000
+- tapOn:
+    id: "nav-tab-settings"
+# Nobody is signed in, so there is no profile to edit.
+- assertNotVisible:
+    id: "settings-profile-edit-btn"
+- tapOn:
+    id: "settings-expand-all-btn"
+- scrollUntilVisible:
+    element:
+      id: "settings-help-btn"
+    direction: DOWN
+    centerElement: true
+- assertNotVisible: "Load 3 months of sample data"
+# A placeholder: tapping it changes nothing.
+- tapOn:
+    id: "settings-help-btn"
+- assertVisible:
+    id: "settings-screen"
+- tapOn:
+    id: "settings-import-btn"
+- assertVisible:
+    id: "import-screen"
+- assertVisible:
+    id: "import-choose-btn"
+- tapOn:
+    id: "screen-back-btn"
+- assertVisible:
+    id: "settings-screen"
+- scrollUntilVisible:
+    element:
+      id: "settings-auth-btn"
+    direction: UP
+    centerElement: true
+- tapOn:
+    id: "settings-auth-btn"
+- scrollUntilVisible:
+    element:
+      id: "auth-google-btn"
+    direction: DOWN

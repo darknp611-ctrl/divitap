@@ -42,6 +42,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/e2e.ps1 -Device <adb
 | `group2_home_redesign.yaml` | Home redesign |
 | `capture_smoke.yaml` | Capture smoke test |
 | `capture_prepare.yaml` | Capture preparation helper |
+| `import_and_help.yaml` | Import screen, Need Help placeholder and Google button without an account |
 | `smoke_settings.yaml` | Settings smoke test |
 | `theme_smoke.yaml` | Theme switching |
 | `subflows/` | Reusable subflows |
