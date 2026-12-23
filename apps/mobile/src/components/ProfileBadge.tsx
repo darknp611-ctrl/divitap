@@ -11,11 +11,13 @@ export function ProfileBadge({ name, live }: { name: string; live: boolean }) {
 
   useEffect(() => {
     if (reduceMotion || !live) return;
+    // Three beats, then rest: an endless loop redraws the screen at its full refresh rate.
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulse, { toValue: 1, duration: 1400, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
         Animated.timing(pulse, { toValue: 0, duration: 1400, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-      ])
+      ]),
+      { iterations: 3 }
     );
     loop.start();
     return () => loop.stop();

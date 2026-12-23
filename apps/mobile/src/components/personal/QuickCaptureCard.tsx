@@ -75,6 +75,7 @@ export function QuickCaptureCard({
               key={k}
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
+              hitSlop={4}
               onPress={() => {
                 setKind(k);
                 setFeedback(null);

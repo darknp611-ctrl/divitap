@@ -6,6 +6,8 @@ import { backdropPose, shouldAnimateBackdrop, tokens, useTheme } from '@divitap/
 /** How far a glow wanders, as a fraction of the screen. */
 const DRIFT = 0.12;
 
+const nativeValue = () => new Animated.Value(0, { useNativeDriver: true });
+
 function Glow({ id, color, opacity, cx, cy, x, y }: { id: string; color: string; opacity: number; cx: number; cy: number; x: Animated.Value; y: Animated.Value }) {
   const { width, height } = useWindowDimensions();
   const shift = (v: Animated.Value, size: number) => v.interpolate({ inputRange: [-1, 1], outputRange: [-size * DRIFT, size * DRIFT] });
@@ -34,7 +36,8 @@ function Glow({ id, color, opacity, cx, cy, x, y }: { id: string; color: string;
 export function AppBackdrop() {
   const { colors, scheme, reduceMotion, lowPower } = useTheme();
   const [appActive, setAppActive] = useState(AppState.currentState !== 'background');
-  const pose = useRef({ ax: new Animated.Value(0), ay: new Animated.Value(0), bx: new Animated.Value(0), by: new Animated.Value(0) }).current;
+  // Native values: a step goes straight to the views instead of through a React update.
+  const pose = useRef({ ax: nativeValue(), ay: nativeValue(), bx: nativeValue(), by: nativeValue() }).current;
   const elapsed = useRef(0);
 
   useEffect(() => {
