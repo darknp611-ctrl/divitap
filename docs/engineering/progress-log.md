@@ -176,4 +176,5 @@
 - Phone (Galaxy S24 Ultra, Android 17): every DiviTap flow passes, including the new `import_and_help`; three flows needed scroll fixes because the floating bar took the tap or the list was off screen. `smoke_settings` fails: it checks stock Android wording that Samsung does not use. `sync1` and `sync2` were not run.
 - Design freeze, `v1.0-baseline` against this branch in both themes: Groups, Friends, Personal, the top of Settings and Add Expense are pixel-identical; Home, Privacy & Data and Sign in differ only where asked. The balance card is about 22% shorter.
 - Recorded: Ignore, Personal and saved-split flights. A CSV with a bad date is blocked with its line number; a good one imports with matching totals.
-- Still by hand: a real Google sign-in, a gallery photo, email and password change.
+- A real Google sign-in worked on the phone and on the hosted project.
+- Still by hand: a gallery photo, email and password change.
