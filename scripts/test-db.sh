@@ -22,6 +22,28 @@ CREATE TABLE IF NOT EXISTS auth.users (
   phone_confirmed_at TIMESTAMPTZ,
   raw_user_meta_data JSONB
 );
+CREATE SCHEMA IF NOT EXISTS storage;
+GRANT USAGE ON SCHEMA storage TO anon, authenticated, service_role;
+CREATE TABLE IF NOT EXISTS storage.buckets (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  public BOOLEAN DEFAULT FALSE,
+  file_size_limit BIGINT,
+  allowed_mime_types TEXT[]
+);
+DO $$
+BEGIN
+  -- Supabase owns the real table and already has these; only the stub needs them.
+  IF to_regclass('storage.objects') IS NULL THEN
+    CREATE TABLE storage.objects (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      bucket_id TEXT REFERENCES storage.buckets (id),
+      name TEXT
+    );
+    ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+    GRANT SELECT, INSERT, UPDATE, DELETE ON storage.objects TO anon, authenticated;
+  END IF;
+END $$;
 SQL
 
 for f in supabase/migrations/*.sql; do
