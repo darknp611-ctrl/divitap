@@ -72,7 +72,7 @@ jobs:
         run: ./gradlew bundleRelease --no-daemon
 
       - name: Upload bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: divitap-release-aab
           path: apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
