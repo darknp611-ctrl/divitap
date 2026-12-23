@@ -32,11 +32,6 @@ export interface AdjustmentAllocation {
   readonly adjustmentMinor: number;
 }
 
-export interface ItemizedLine {
-  readonly amountMinor: number;
-  readonly participantIds: readonly string[];
-}
-
 function assertNonNegativeSafeInt(value: number, label: string): void {
   if (!Number.isSafeInteger(value) || value < 0) {
     throw new RangeError(`${label} must be a non-negative safe integer, received ${value}`);
@@ -221,48 +216,21 @@ export function splitAdjustment(
   });
 }
 
-export function splitManualItemized(
-  items: readonly ItemizedLine[],
-  extraMinor: number,
-  allParticipantIds: readonly string[]
+/**
+ * Each person's own amounts come off the total first; what is left is shared equally by everyone,
+ * including those with own amounts. Leftover cents go out in the same order as an equal split.
+ */
+export function splitItemized(
+  totalMinor: number,
+  participantIds: readonly string[],
+  itemsMinor: Readonly<Record<string, number>>
 ): SplitShare[] {
-  assertNonNegativeSafeInt(extraMinor, 'extraMinor');
-  const sortedParticipants = uniqueSortedIds(allParticipantIds);
-  const subtotals = new Map<string, number>(sortedParticipants.map((id) => [id, 0]));
-
-  let itemsTotal = 0;
-  for (const item of items) {
-    assertNonNegativeSafeInt(item.amountMinor, 'item.amountMinor');
-    itemsTotal += item.amountMinor;
-    const itemShares = splitEqual(item.amountMinor, item.participantIds);
-    for (const s of itemShares) {
-      if (!subtotals.has(s.participantId)) {
-        throw new Error(`Item participant ${s.participantId} missing from allParticipantIds`);
-      }
-      subtotals.set(s.participantId, (subtotals.get(s.participantId) ?? 0) + s.shareMinor);
-    }
+  for (const [id, minor] of Object.entries(itemsMinor)) {
+    assertNonNegativeSafeInt(minor, `item for ${id}`);
+    if (!participantIds.includes(id)) throw new Error(`Item participant ${id} is not in the split`);
   }
-
-  if (extraMinor === 0) {
-    return sortedParticipants.map((participantId) => ({
-      participantId,
-      shareMinor: subtotals.get(participantId) ?? 0,
-    }));
-  }
-
-  const weights: WeightAllocation[] =
-    itemsTotal > 0
-      ? sortedParticipants
-          .filter((id) => (subtotals.get(id) ?? 0) > 0)
-          .map((id) => ({ participantId: id, weight: subtotals.get(id) ?? 0 }))
-      : sortedParticipants.map((id) => ({ participantId: id, weight: 1 }));
-
-  const extraAlloc = new Map(
-    allocateByWeights(extraMinor, weights).map((s) => [s.participantId, s.shareMinor])
+  return splitAdjustment(
+    totalMinor,
+    participantIds.map((participantId) => ({ participantId, adjustmentMinor: itemsMinor[participantId] ?? 0 }))
   );
-
-  return sortedParticipants.map((participantId) => ({
-    participantId,
-    shareMinor: (subtotals.get(participantId) ?? 0) + (extraAlloc.get(participantId) ?? 0),
-  }));
 }

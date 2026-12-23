@@ -239,17 +239,6 @@ export async function listLocalPersonalEntries(spaceId?: string): Promise<Person
   }));
 }
 
-export async function updatePersonalReimbursementStatus(
-  entryId: string,
-  status: PersonalEntryRecord['reimbursementStatus']
-): Promise<void> {
-  const db = await getLocalDb();
-  await db.runAsync(`UPDATE local_personal_entries SET reimbursement_status = ? WHERE id = ?`, [
-    status,
-    entryId,
-  ]);
-}
-
 /** Files a confirmed capture into a profile: appends the personal entry (idempotent) and remembers the route. */
 export async function routeLocalCapture(
   captureId: string,

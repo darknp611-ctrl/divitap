@@ -21,28 +21,35 @@ tags:
     id: "personal-spaces-screen"
 - scrollUntilVisible:
     element:
-      id: "personal-amount-input"
+      id: "personal-capture-btn"
     direction: DOWN
 - tapOn:
-    id: "personal-amount-input"
+    id: "personal-capture-amount-input"
 - inputText: "15.00"
 - hideKeyboard
 - tapOn:
-    id: "personal-merchant-input"
+    id: "personal-capture-merchant-input"
 - inputText: "Cloud Plan"
 - hideKeyboard
+- tapOn:
+    id: "personal-capture-btn"
 - scrollUntilVisible:
     element:
-      id: "personal-reimbursable-toggle"
+      id: "personal-route-select-0"
     direction: DOWN
 - tapOn:
-    id: "personal-reimbursable-toggle"
+    id: "personal-route-select-0"
+- tapOn:
+    id: "personal-route-option-0-0"
 - scrollUntilVisible:
     element:
-      id: "personal-add-btn"
+      id: "personal-route-confirm-0"
     direction: DOWN
 - tapOn:
-    id: "personal-add-btn"
+    id: "personal-route-confirm-0"
+- scrollUntilVisible:
+    element: "Cloud Plan"
+    direction: DOWN
 - scrollUntilVisible:
     element:
       id: "personal-open-insights-btn"
@@ -151,9 +158,5 @@ tags:
     id: "nav-tab-home"
 - assertVisible:
     id: "divitap-home-screen"
-- scrollUntilVisible:
-    element:
-      id: "home-digest-card"
-    direction: DOWN
-- assertVisible:
-    id: "home-digest-summary-text"
+- assertNotVisible:
+    id: "home-digest-card"

@@ -11,7 +11,6 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import {
-  buildDigestSummary,
   computeConvertedNetBalances,
   listUnconvertedCurrencies,
   resolveEffectiveExpenses,
@@ -50,7 +49,6 @@ export interface HomeScreenProps {
   focusedCaptureId?: string;
   onRefresh: () => void;
   onToggleTestPkg: (enabled: boolean) => void;
-  onDisableDigestMode: () => Promise<void>;
   onCapturePersonal: (capture: CaptureRecord) => void;
   onCapturePerson: (capture: CaptureRecord) => void;
   onCaptureShare: (capture: CaptureRecord) => void;
@@ -196,7 +194,6 @@ export function HomeScreen({
   focusedCaptureId,
   onRefresh,
   onToggleTestPkg,
-  onDisableDigestMode,
   onCapturePersonal,
   onCaptureShare,
   onCaptureIgnore,
@@ -328,7 +325,6 @@ export function HomeScreen({
     [activeLedger]
   );
 
-  const digest = useMemo(() => buildDigestSummary(activeCaptures, Date.now(), 24), [activeCaptures]);
 
   const handlePullRefresh = () => {
     setRefreshing(true);
@@ -579,25 +575,6 @@ export function HomeScreen({
             <Text style={[type.bodyMd, styles.caption, { color: colors.textMuted }]}>
               {t(data.locale, 'confirmBeforeShareNote')}
             </Text>
-
-            {data.digestSettings.enabled ? (
-              <Card testID="home-digest-card" style={styles.marginX}>
-                <Text style={[type.titleMd, { color: colors.text }]}>{t(data.locale, 'digestModeTitle')}</Text>
-                <Text style={[type.bodySm, { color: colors.textMuted }]} testID="home-digest-summary-text">
-                  {`${digest.captureCount} quiet capture(s) in last 24h${
-                    digest.merchants.length > 0 ? ` • ${digest.merchants.slice(0, 3).join(', ')}` : ''
-                  }`}
-                </Text>
-                <View style={styles.syncRow}>
-                  <Button
-                    label={t(data.locale, 'instantModeWarningBtn')}
-                    variant="secondary"
-                    testID="home-switch-instant-btn"
-                    onPress={() => void onDisableDigestMode()}
-                  />
-                </View>
-              </Card>
-            ) : null}
 
             <View testID="pending-inbox-list">
               {activeCaptures.length === 0 ? (

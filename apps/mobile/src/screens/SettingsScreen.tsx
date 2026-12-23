@@ -29,6 +29,7 @@ export interface SettingsScreenProps {
   onToggleAllowlistPkg: (pkg: string, enabled: boolean) => Promise<void>;
   onToggleTestPkg: (enabled: boolean) => void;
   onSyncNow: () => Promise<void>;
+  onTogglePersonalSync: (on: boolean) => Promise<void>;
   onResolveConflict: (item: OutboxMutation, choice: 'mine' | 'theirs') => Promise<void>;
   onRetryFailed: (id: string) => Promise<void>;
   /** The session expired without the user signing out (Design 4). */
@@ -48,6 +49,7 @@ export function SettingsScreen({
   onToggleAllowlistPkg,
   onToggleTestPkg,
   onSyncNow,
+  onTogglePersonalSync,
   onResolveConflict,
   onRetryFailed,
   signedOutNotice = false,
@@ -111,6 +113,7 @@ export function SettingsScreen({
       <AccountSyncSection
         data={data}
         onSyncNow={onSyncNow}
+        onTogglePersonalSync={onTogglePersonalSync}
         onResolveConflict={onResolveConflict}
         onRetryFailed={onRetryFailed}
         onNavigate={onNavigate}

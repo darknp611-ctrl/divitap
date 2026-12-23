@@ -17,6 +17,7 @@ import {
   Card,
   EmptyState,
   Input,
+  PillAction,
   Toggle,
   tokens,
   useTheme,
@@ -1019,15 +1020,12 @@ export function GroupsScreen({
                 <LogIn color={colors.primaryFill} size={16} />
                 {compact ? null : <Text style={[styles.outlinePillText, { color: colors.primaryFill }]}>Join</Text>}
               </Pressable>
-              <Pressable
-                accessibilityRole="button"
+              <PillAction
+                label={compact ? 'New' : 'New Group'}
+                icon={(c) => <Plus color={c} size={18} />}
                 onPress={() => setCreateOpen(true)}
-                style={[styles.newBtn, { backgroundColor: colors.primaryFill, shadowColor: colors.primaryFill }]}
                 testID="groups-new-open-btn"
-              >
-                <Plus color={colors.onPrimary} size={18} />
-                <Text style={[styles.newBtnText, { color: colors.onPrimary }]}>{compact ? 'New' : 'New Group'}</Text>
-              </Pressable>
+              />
             </View>
           }
         />
@@ -1153,18 +1151,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   outlinePillText: { fontSize: tokens.typography.sizes.body - 1, fontWeight: tokens.typography.weights.bold },
-  newBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.xs,
-    minHeight: 38,
-    paddingHorizontal: tokens.spacing.sm + tokens.spacing.xs,
-    borderRadius: tokens.radius.pill,
-    shadowOpacity: 0.5,
-    shadowRadius: 12,
-    elevation: 6,
-  },
-  newBtnText: { fontSize: tokens.typography.sizes.body - 1, fontWeight: tokens.typography.weights.bold },
   search: {
     flexDirection: 'row',
     alignItems: 'center',

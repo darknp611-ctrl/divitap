@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Button, Card, Chip, tokens, type, useTheme } from '@divitap/ui';
+import { canRouteTo, type PersonalEntryKind } from '@divitap/core';
+import { Amount, Button, Card, Chip, tokens, type, useTheme } from '@divitap/ui';
 import type { LocalPersonalSpace } from '../../data/localDb';
-import { money } from './money';
 
 export interface RoutableItem {
   readonly id: string;
@@ -11,6 +11,7 @@ export interface RoutableItem {
   readonly amountMinor: number;
   readonly currency: string;
   readonly category: string;
+  readonly kind?: PersonalEntryKind;
   readonly dateLabel: string;
   readonly createdAtMs: number;
   readonly monthKey: string;
@@ -35,8 +36,8 @@ export function CaptureRoutingCard({
     <Card testID="personal-routing-card">
       <View style={styles.head}>
         <View style={styles.flex}>
-          <Text style={[type.titleMd, { color: colors.text }]}>Captured Payments · Route to Profile</Text>
-          <Text style={[type.bodySm, { color: colors.textMuted }]}>Captured items wait here until you pick a profile</Text>
+          <Text style={[type.titleMd, { color: colors.text }]}>Captured Payments</Text>
+          <Text style={[type.bodySm, { color: colors.textMuted }]}>Each one waits here until you pick its profile</Text>
         </View>
         <View style={[styles.chip, { backgroundColor: items.length === 0 ? colors.primaryContainer : colors.pendingContainer }]}>
           <Text style={[type.labelSm, { color: items.length === 0 ? colors.primary : colors.pending }]} testID="personal-review-count">
@@ -54,12 +55,18 @@ export function CaptureRoutingCard({
                 <Text style={[type.bodyMd, { color: colors.text }]}>{c.merchant}</Text>
                 <Text style={[type.bodySm, { color: colors.textMuted }]}>{`${c.dateLabel} · ${c.category}`}</Text>
               </View>
-              <Text style={[type.monoSm, { color: colors.text }]}>{money(c.amountMinor, c.currency)}</Text>
+              <Amount
+                amountMinor={c.amountMinor}
+                currency={c.currency}
+                direction={c.kind === 'income' ? 'owed' : 'owe'}
+                color={c.kind === 'income' ? undefined : colors.text}
+                label={c.kind === 'income' ? 'Earned' : 'Spent'}
+              />
             </View>
             <Button label={chosen ? chosen.name : 'Choose profile'} variant="secondary" testID={`personal-route-select-${i}`} onPress={() => setOpenId(openId === c.id ? null : c.id)} />
             {openId === c.id ? (
               <View style={styles.chips}>
-                {spaces.filter((sp) => sp.currency === c.currency).map((s, j) => (
+                {spaces.filter((sp) => canRouteTo(sp, c)).map((s, j) => (
                   <Chip
                     key={s.id}
                     label={s.name}

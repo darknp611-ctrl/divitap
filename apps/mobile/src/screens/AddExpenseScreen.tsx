@@ -1,19 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import {
-  Briefcase,
-  Car,
-  ChevronDown,
-  Clapperboard,
-  HeartPulse,
-  House,
-  Plane,
-  ShoppingCart,
-  Sparkles,
-  Utensils,
-  Zap,
-  type LucideIcon,
-} from 'lucide-react-native';
+import { ChevronDown } from 'lucide-react-native';
 import {
   computeNextDueMs,
   convertAmountMinor,
@@ -23,12 +10,11 @@ import {
   splitAdjustment,
   splitEqual,
   splitExact,
-  splitManualItemized,
+  splitItemized,
   splitPercent,
   splitShares,
   suggestForMerchant,
   SUPPORTED_CURRENCIES,
-  type ItemizedLine,
   type LedgerEntry,
   type RecurrenceFrequency,
   type RecurringRule,
@@ -220,13 +206,8 @@ export function AddExpenseScreen({
   const [shareTexts, setShareTexts] = useState<Record<string, string>>({});
   const [adjustTexts, setAdjustTexts] = useState<Record<string, string>>({});
 
-  // Manual itemized lines
-  const [itemLines, setItemLines] = useState<ItemizedLine[]>([]);
-  const [draftItemAmount, setDraftItemAmount] = useState('');
-  const [draftItemParticipants, setDraftItemParticipants] = useState<string[]>([
-    data.currentUserId,
-  ]);
-  const [extraTaxText, setExtraTaxText] = useState('0.00');
+  // Itemized: what each person had themselves, tax included
+  const [itemTexts, setItemTexts] = useState<Record<string, string>>({});
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -263,7 +244,7 @@ export function AddExpenseScreen({
     setCurrency(next);
     setRateText('');
     setRateNote(null);
-    setItemLines([]);
+    setItemTexts({});
   };
 
   const handleSelectFriend = (fid: string | null) => {
@@ -273,22 +254,7 @@ export function AddExpenseScreen({
     if (payerId !== fid) setPayerId(data.currentUserId);
   };
 
-  const handleAddItemLine = () => {
-    const minor = parseMajorToMinor(draftItemAmount, currency, data.locale);
-    if (minor === null || minor <= 0) {
-      setErrorMsg('Enter a positive item amount.');
-      return;
-    }
-    const validParticipants = draftItemParticipants.filter((id) =>
-      effectiveSelectedIds.includes(id)
-    );
-    const targetIds = validParticipants.length > 0 ? validParticipants : effectiveSelectedIds;
-    setItemLines((prev) => [...prev, { amountMinor: minor, participantIds: targetIds }]);
-    setDraftItemAmount('');
-    setErrorMsg(null);
-  };
-
-  const splitComputation = useMemo((): { shares: SplitShare[]; error: string | null } => {
+  const splitComputation = useMemo((): { shares: SplitShare[]; error: string | null; restMinor?: number } => {
     const parsedTotal = parseMajorToMinor(amountText, currency, data.locale);
     if (parsedTotal === null || parsedTotal <= 0) {
       return { shares: [], error: 'Enter a valid positive total amount.' };
@@ -336,16 +302,24 @@ export function AddExpenseScreen({
           return { shares: splitAdjustment(parsedTotal, allocs), error: null };
         }
         case 'manual_itemized': {
-          const extraMinor = parseMajorToMinor(extraTaxText, currency, data.locale) ?? 0;
-          const shares = splitManualItemized(itemLines, extraMinor, effectiveSelectedIds);
-          const sum = shares.reduce((acc, s) => acc + s.shareMinor, 0);
-          if (sum !== parsedTotal) {
+          const items: Record<string, number> = {};
+          for (const pid of effectiveSelectedIds) {
+            const text = (itemTexts[pid] ?? '').trim();
+            const minor = text === '' ? 0 : parseMajorToMinor(text, currency, data.locale);
+            if (minor === null || minor < 0) {
+              const name = availableParticipants.find((p) => p.id === pid)?.label ?? '';
+              return { shares: [], error: `Check the amount for ${name}.` };
+            }
+            items[pid] = minor;
+          }
+          const itemsMinor = Object.values(items).reduce((sum, minor) => sum + minor, 0);
+          if (itemsMinor > parsedTotal) {
             return {
-              shares,
-              error: `Itemized total (${formatMinorPlain(sum, currency)}) must equal ${formatMinorPlain(parsedTotal, currency)}.`,
+              shares: [],
+              error: `Items add up to ${formatMinorPlain(itemsMinor, currency)} ${currency}, which is ${formatMinorPlain(itemsMinor - parsedTotal, currency)} more than the total.`,
             };
           }
-          return { shares, error: null };
+          return { shares: splitItemized(parsedTotal, effectiveSelectedIds, items), error: null, restMinor: parsedTotal - itemsMinor };
         }
       }
     } catch (err) {
@@ -357,12 +331,12 @@ export function AddExpenseScreen({
   }, [
     adjustTexts,
     amountText,
+    availableParticipants,
     currency,
     data.locale,
     effectiveSelectedIds,
     exactTexts,
-    extraTaxText,
-    itemLines,
+    itemTexts,
     percentTexts,
     shareTexts,
     splitType,
@@ -660,31 +634,6 @@ export function AddExpenseScreen({
               />
             </View>
           ) : null}
-          <View style={[styles.sectionHead, styles.categoryHead]}>
-            <Text style={[styles.rowLabel, { color: colors.textMuted }]}>Category</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setPickerOpen(true)}
-              testID="expense-category-more-btn"
-            >
-              <Text style={[styles.sectionNote, { color: colors.primary }]}>{category} · All</Text>
-            </Pressable>
-          </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-            {EXPENSE_CATEGORIES.map(({ name, Icon }) => (
-              <Pill
-                key={name}
-                label={name}
-                Icon={Icon}
-                selected={category === name}
-                testID={`expense-category-${name}`}
-                onPress={() => {
-                  setCatAuto(false);
-                  setCategory(name);
-                }}
-              />
-            ))}
-          </ScrollView>
         </Card>
         </SlideIn>
 
@@ -895,47 +844,32 @@ export function AddExpenseScreen({
 
           {splitType === 'manual_itemized' ? (
             <View style={styles.splitInputs}>
-              <Input
-                label={`Item Amount (${currency})`}
-                value={draftItemAmount}
-                onChangeText={setDraftItemAmount}
-                placeholder="10.00"
-                keyboardType="decimal-pad"
-                testID="itemized-amount-input"
-              />
-              <Text style={[styles.label, { color: colors.textMuted }]}>Item Shared By</Text>
-              <View style={styles.chipRow}>
-                {effectiveSelectedIds.map((pid, idx) => {
-                  const chosen = draftItemParticipants.includes(pid);
-                  return (
-                    <Pill
-                      key={pid}
-                      label={nameById.get(pid) ?? pid}
-                      selected={chosen}
-                      testID={`itemized-participant-${idx}`}
-                      onPress={() =>
-                        setDraftItemParticipants((prev) =>
-                          prev.includes(pid) ? prev.filter((x) => x !== pid) : [...prev, pid]
-                        )
-                      }
-                    />
-                  );
-                })}
-              </View>
-              <Button
-                label={`Add Line Item (${itemLines.length} added)`}
-                variant="secondary"
-                testID="itemized-add-line-btn"
-                onPress={handleAddItemLine}
-              />
-              <Input
-                label={`Tax / Tip Extra (${currency})`}
-                value={extraTaxText}
-                onChangeText={setExtraTaxText}
-                placeholder="0.00"
-                keyboardType="decimal-pad"
-                testID="itemized-extra-input"
-              />
+              <Text style={[styles.label, { color: colors.textMuted }]}>
+                Enter what each person had, tax included. Everyone shares the rest equally.
+              </Text>
+              {effectiveSelectedIds.map((pid, idx) => (
+                <Input
+                  key={pid}
+                  label={`${nameById.get(pid) ?? pid} Items (${currency})`}
+                  value={itemTexts[pid] ?? ''}
+                  onChangeText={(val) => setItemTexts((prev) => ({ ...prev, [pid]: val }))}
+                  placeholder="0.00"
+                  keyboardType="decimal-pad"
+                  testID={`split-itemized-input-${idx}`}
+                />
+              ))}
+              {splitComputation.restMinor !== undefined ? (
+                <ListItem
+                  title="Left to share equally"
+                  subtitle={`Between ${effectiveSelectedIds.length} ${effectiveSelectedIds.length === 1 ? 'person' : 'people'}`}
+                  testID="itemized-remainder"
+                  right={<Amount amountMinor={splitComputation.restMinor} currency={currency} />}
+                />
+              ) : splitComputation.error ? (
+                <Text style={[styles.error, { color: colors.warning }]} testID="itemized-error" accessibilityLiveRegion="polite">
+                  {splitComputation.error}
+                </Text>
+              ) : null}
             </View>
           ) : null}
         </Card>
@@ -1029,18 +963,6 @@ export function AddExpenseScreen({
   );
 }
 
-const EXPENSE_CATEGORIES: ReadonlyArray<{ name: string; Icon: LucideIcon }> = [
-  { name: 'General', Icon: Sparkles },
-  { name: 'Food', Icon: Utensils },
-  { name: 'Groceries', Icon: ShoppingCart },
-  { name: 'Transport', Icon: Car },
-  { name: 'Utilities', Icon: Zap },
-  { name: 'Rent', Icon: House },
-  { name: 'Fun', Icon: Clapperboard },
-  { name: 'Travel', Icon: Plane },
-  { name: 'Health', Icon: HeartPulse },
-  { name: 'Work', Icon: Briefcase },
-];
 
 /** Compact selectable pill used across this screen (the shared Chip is 48 tall). */
 function Pill({
@@ -1048,13 +970,11 @@ function Pill({
   selected,
   onPress,
   testID,
-  Icon,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   testID?: string;
-  Icon?: LucideIcon;
 }) {
   const { colors } = useTheme();
   const fg = selected ? colors.onPrimary : colors.text;
@@ -1072,7 +992,6 @@ function Pill({
           : { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
       ]}
     >
-      {Icon ? <Icon color={fg} size={14} strokeWidth={2} /> : null}
       <Text style={[styles.pillLabel, { color: fg }]}>{label}</Text>
     </Pressable>
   );
@@ -1084,7 +1003,7 @@ const SPLIT_NOTES: Record<SplitType, string> = {
   percent: 'By percentage',
   shares: 'By shares',
   adjustment: 'Equal plus adjustments',
-  manual_itemized: 'By item',
+  manual_itemized: 'Own items, rest shared equally',
 };
 
 const styles = StyleSheet.create({
@@ -1099,9 +1018,6 @@ const styles = StyleSheet.create({
   },
   card: {
     padding: tokens.spacing.md,
-  },
-  categoryHead: {
-    marginTop: tokens.spacing.md,
   },
   pill: {
     flexDirection: 'row',

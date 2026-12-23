@@ -30,7 +30,6 @@ import {
   resolveClaimedMembers,
   resolveLedgerEntry,
   type AuthLink,
-  type BudgetRule,
   type CaptureRecord,
   type LedgerEntry,
   type RecurringRule,
@@ -71,6 +70,7 @@ import {
   linkLocalIdentity,
   dropOutboxItem,
   getAppSetting,
+  isPersonalSyncOn,
   retryOutboxItem,
   setAppSetting,
   listAllOutbox,
@@ -101,8 +101,6 @@ import {
   updateLocalGroupMode,
   updateLocalSupplementalCaptureDecision,
   deleteLocalSupplementalIgnored,
-  updatePersonalReimbursementStatus,
-  upsertLocalBudget,
   upsertLocalSupplementalCapture,
   type PersonalEntryRecord,
 } from './src/data/localDb';
@@ -110,6 +108,7 @@ import {
   deleteAndAnonymizeRemoteAccount,
   flushOutboxToSupabase,
   pullFromSupabase,
+  setPersonalSync,
   keepMineForConflict,
   getCurrentSession,
   accountDisplayName,
@@ -184,6 +183,7 @@ const INITIAL_SNAPSHOT: AppDataSnapshot = {
   merchantRules: [],
   balanceLinks: [],
   digestSettings: { enabled: false, hour: 20 },
+  personalSyncOn: false,
   routedCaptureIds: [],
   pendingPayments: [],
 };
@@ -285,6 +285,7 @@ function DiviTapAppShell() {
       ]);
 
       const lastSync = await getAppSetting<LastSync>('last_sync');
+      const personalSyncOn = await isPersonalSyncOn();
 
       // The one place placeholder ids become the linked account's id; every screen reads this snapshot.
       const groups = resolveIdFields(rawGroups, ['createdBy'], alias);
@@ -348,6 +349,7 @@ function DiviTapAppShell() {
         // Only edits to groups, members and friends can be dropped safely; ledger rows are never discarded.
         failedItems: outbox.filter((o) => o.status === 'FAILED'),
         lastSync,
+        personalSyncOn,
         conflictItems: outbox.filter((o) => o.status === 'CONFLICT' && o.entityType.endsWith('_update')),
         captures: mergedCaptures,
         hasNotificationAccess: divitapCapture.isNotificationAccessEnabled(),
@@ -978,11 +980,6 @@ function DiviTapAppShell() {
             }
             onRefresh={() => void refreshAll()}
             onToggleTestPkg={handleToggleTestPkg}
-            onDisableDigestMode={guard('onDisableDigestMode', async () => {
-              await setLocalDigestSettings({ enabled: false, hour: data.digestSettings.hour });
-              divitapCapture.setDigestModeEnabled(false);
-              await refreshAll();
-            })}
             onCapturePersonal={(c) => void handleCapturePersonal(c)}
             onCapturePerson={handleCapturePerson}
             onCaptureShare={handleCaptureShare}
@@ -1134,22 +1131,6 @@ function DiviTapAppShell() {
               await routePendingPayment(pendingId, spaceId, entry);
               await refreshAll();
             })}
-            onUpdateReimbursement={guard('onUpdateReimbursement', async (entryId, status) => {
-              await updatePersonalReimbursementStatus(entryId, status);
-              await refreshAll();
-            })}
-            onSaveBudget={guard('onSaveBudget', async (budget: Omit<BudgetRule, 'id'> & { id?: string }) => {
-              await upsertLocalBudget(budget);
-              await refreshAll();
-            })}
-            onLearnMerchantRule={guard('onLearnMerchantRule', async (merchant, category) => {
-              await learnLocalMerchantRule({
-                merchant,
-                category,
-                defaultDecision: 'PERSONAL',
-              });
-              await refreshAll();
-            })}
             onOpenInsights={() => navigate({ name: 'insights' })}
           />
         );
@@ -1178,6 +1159,12 @@ function DiviTapAppShell() {
             })}
             onToggleTestPkg={handleToggleTestPkg}
             onSyncNow={handleSyncNow}
+            onTogglePersonalSync={async (on) => {
+              await setPersonalSync(on);
+              await afterSave('personal-sync-consent', () => recordLocalConsent(data.currentUserId, 'personal_sync', on));
+              await refreshAll();
+              if (on) void handleSyncNow();
+            }}
             onExportData={exportAllLocalData}
             onDeleteAccount={handleDeleteAccount}
             onChangeLocale={changeLocale}

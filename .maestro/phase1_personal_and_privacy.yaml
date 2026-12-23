@@ -20,40 +20,78 @@ tags:
     id: "personal-spaces-screen"
 - scrollUntilVisible:
     element:
-      id: "personal-amount-input"
+      id: "personal-capture-btn"
     direction: DOWN
 - tapOn:
-    id: "personal-amount-input"
+    id: "personal-capture-amount-input"
 - inputText: "12.50"
 - hideKeyboard
 - tapOn:
-    id: "personal-merchant-input"
+    id: "personal-capture-merchant-input"
 - inputText: "Airport Coffee"
 - hideKeyboard
+- tapOn:
+    id: "personal-capture-btn"
 - scrollUntilVisible:
     element:
-      id: "personal-reimbursable-toggle"
+      id: "personal-route-select-0"
     direction: DOWN
 - tapOn:
-    id: "personal-reimbursable-toggle"
+    id: "personal-route-select-0"
+- tapOn:
+    id: "personal-route-option-0-0"
 - scrollUntilVisible:
     element:
-      id: "personal-add-btn"
+      id: "personal-route-confirm-0"
     direction: DOWN
 - tapOn:
-    id: "personal-add-btn"
+    id: "personal-route-confirm-0"
 - scrollUntilVisible:
-    element:
-      id: "personal-entries-card"
+    element: "Airport Coffee"
     direction: DOWN
-- assertVisible: "Airport Coffee"
 - scrollUntilVisible:
     element:
-      id: "personal-close-month-btn"
+      id: "personal-capture-kind-income"
+    direction: UP
+- scrollUntilVisible:
+    element:
+      id: "personal-capture-btn"
     direction: DOWN
 - tapOn:
-    id: "personal-close-month-btn"
-- assertVisible: "Month Closing • CLOSING RECORD"
+    id: "personal-capture-kind-income"
+- tapOn:
+    id: "personal-capture-amount-input"
+- inputText: "900.00"
+- hideKeyboard
+- tapOn:
+    id: "personal-capture-merchant-input"
+- inputText: "December Pay"
+- hideKeyboard
+- tapOn:
+    id: "personal-capture-btn"
+- scrollUntilVisible:
+    element:
+      id: "personal-route-select-0"
+    direction: DOWN
+- tapOn:
+    id: "personal-route-select-0"
+- tapOn:
+    id: "personal-route-option-0-0"
+- scrollUntilVisible:
+    element:
+      id: "personal-route-confirm-0"
+    direction: DOWN
+- tapOn:
+    id: "personal-route-confirm-0"
+- scrollUntilVisible:
+    element: "December Pay"
+    direction: DOWN
+- assertVisible:
+    text: ".*900.00.*"
+# Personal entries never become a debt.
+- tapOn:
+    id: "nav-tab-friends"
+- assertNotVisible: "December Pay"
 - tapOn:
     id: "nav-tab-settings"
 - assertVisible:

@@ -14,7 +14,7 @@ DiviTap is a free, privacy-first personal and shared expense app built on a loca
 ## 2. Data Storage & Encryption
 - **On-Device Database:** Your local database is encrypted using SQLCipher with a random 256-bit key stored in the Android Keystore (Keystore-backed SecureStore).
 - **Captured payments:** on Android, payments read from notifications wait in a separate database in DiviTap's private storage: amount, merchant, last four card digits and source app, never the message text. Other apps cannot open it and Android's own storage encryption protects it, but it does not have the extra SQLCipher layer.
-- **Personal spending stays on your phone:** personal spaces, their entries and budgets are never uploaded.
+- **Personal spending stays on your phone unless you choose otherwise:** personal spaces and their entries (expenses and earnings) are uploaded only if you sign in and turn on **Settings -> Account & Sync -> Sync personal entries**, which is off by default. The copy is sent over TLS, only your account can read it, and it is never part of a group, a friend's balance or a debt. Turning the setting off deletes the copy for all your devices; what is on your phone stays. Budgets are never uploaded.
 - **Cloud Sync (Optional):** If you sign in, the groups, members, friends and shared expenses you create are sent over TLS to Supabase Postgres, protected by Row-Level Security (RLS). Shared ledger tables are append-only, so edit and delete history stays auditable.
 - **Read-Only Balance Links:** If you generate a read-only balance share link for a group, only the group title, currency, and simplified settlement summary (`from`, `to`, `amount`) are included — never raw notifications or personal spending.
 

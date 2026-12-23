@@ -18,7 +18,7 @@ Related: the existing [privacy-policy.md](privacy-policy.md) is the current publ
 [COMPANY NAME] ([COMPANY ADDRESS], [CONTACT EMAIL]) decides how your data is used. Data protection contact: [DPO OR PRIVACY CONTACT, if required, to be confirmed by counsel].
 
 ## 2. What stays on your device
-- Personal spaces, entries and budgets.
+- Personal spaces and entries, unless you turn on personal sync (off by default). Budgets always.
 - The Pending Inbox of captures you have not confirmed.
 - Your local database, which is encrypted with a key held in the Android Keystore.
 
@@ -32,11 +32,12 @@ Capture is opt-in. We read notifications only from apps you choose. Raw notifica
 | Display name | Show you to group members | Your group members and friends |
 | Groups, members, friends | Run shared features | Members of that group |
 | Confirmed shared expenses and settlements (integer minor units plus currency) | Shared balances | Members of that group or friend |
+| Personal spaces and entries, only while you have personal sync turned on (off by default) | Private copy for your other devices | Only you and us; deleted when you turn it off |
 | Consent records, preferences | Remember your choices | You and us |
 | Invitation email addresses you enter | Deliver the invitation | Deleted on answer or within a day of expiry, per the current policy; to be confirmed against the live system |
 | Audit log | Keep history trustworthy | Group members for shared records |
 
-Not sent: personal spaces, unconfirmed captures, raw notification text, contacts, location.
+Not sent: personal spaces and entries while personal sync is off, budgets, unconfirmed captures, raw notification text, contacts, location.
 
 ## 5. Services and third parties
 - Backend hosting, database and sign-in: Supabase [PROVIDER REGION, to be filled in].

@@ -10,6 +10,7 @@ import {
   EmptyState,
   Input,
   ListItem,
+  PillAction,
   tokens,
   useTheme,
 } from '@divitap/ui';
@@ -343,15 +344,7 @@ export function FriendsScreen({
           badge={data.friends.length > 0 ? `${data.friends.length} ${data.friends.length === 1 ? 'friend' : 'friends'}` : undefined}
           testID="friends-count-badge"
           right={
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setAddOpen(true)}
-              style={[styles.addBtn, { backgroundColor: colors.primaryFill, shadowColor: colors.primaryFill }]}
-              testID="friends-add-open-btn"
-            >
-              <Plus color={colors.onPrimary} size={18} />
-              <Text style={[styles.addBtnText, { color: colors.onPrimary }]}>Add Friend</Text>
-            </Pressable>
+            <PillAction label="Add Friend" icon={(c) => <Plus color={c} size={18} />} onPress={() => setAddOpen(true)} testID="friends-add-open-btn" />
           }
         />
 
@@ -475,21 +468,6 @@ const styles = StyleSheet.create({
   empty: {
     fontSize: tokens.typography.sizes.body,
     marginTop: tokens.spacing.sm,
-  },
-  addBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.xs,
-    paddingHorizontal: tokens.spacing.md,
-    minHeight: 44,
-    borderRadius: tokens.radius.pill,
-    shadowOpacity: 0.5,
-    shadowRadius: 12,
-    elevation: 6,
-  },
-  addBtnText: {
-    fontSize: tokens.typography.sizes.body,
-    fontWeight: tokens.typography.weights.bold,
   },
   search: {
     flexDirection: 'row',

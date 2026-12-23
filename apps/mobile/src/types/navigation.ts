@@ -101,6 +101,8 @@ export interface AppDataSnapshot {
   readonly merchantRules: readonly MerchantRule[];
   readonly balanceLinks: readonly LocalBalanceLink[];
   readonly digestSettings: DigestSettings;
+  /** The private server copy of personal profiles and entries; off unless the person turned it on. */
+  readonly personalSyncOn: boolean;
   /** Capture ids already filed into a profile (Personal "Where each payment goes"). */
   readonly routedCaptureIds: readonly string[];
   /** Hand-captured payments waiting for a profile (Personal "Captured Payments"). */

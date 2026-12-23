@@ -1,29 +1,19 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { Wallet } from 'lucide-react-native';
 import {
-  buildMonthCloseSummary,
-  computeBudgetProgress,
-  computeMonthCashflow,
   debtBalance,
   routeCapture,
   spendingReport,
   suggestCategory,
-  suggestForMerchant,
-  type BudgetRule,
   type DebtPaymentInput,
+  type PersonalEntryKind,
   type SpaceKind,
 } from '@divitap/core';
 import {
   Amount,
-  Button,
   Card,
-  Chip,
-  EmptyState,
-  Input,
   ListItem,
-  Toggle,
   tokens,
   type,
   useTheme,
@@ -31,10 +21,7 @@ import {
 import type { PendingPaymentRecord, PersonalEntryRecord } from '../data/localDb';
 import { t } from '../i18n';
 import { Icon } from '../components/Icon';
-import { withAlpha } from '../utils/color';
 import { categoryShares } from '../utils/categoryShares';
-import { BudgetBar } from '../components/personal/BudgetBar';
-import { CashflowCard } from '../components/personal/CashflowCard';
 import { CaptureRoutingCard, type RoutableItem } from '../components/personal/CaptureRoutingCard';
 import { OutflowHero } from '../components/personal/OutflowHero';
 import { ProfilePills } from '../components/personal/ProfilePills';
@@ -42,13 +29,11 @@ import { QuickCaptureCard } from '../components/personal/QuickCaptureCard';
 import { SettleSheet } from '../components/personal/SettleSheet';
 import { SpendingReportSheet } from '../components/personal/SpendingReportSheet';
 import { money } from '../components/personal/money';
-import { categoryTone, dayHeading, groupByDay, trailingMonthKeys } from '../utils/personalView';
+import { categoryTone } from '../utils/personalView';
 import type { AppDataSnapshot } from '../types/navigation';
 import {
-  computeUserSharedShareForMonth,
   createUuidV4,
   currentMonthKey,
-  parseMajorToMinor,
 } from '../utils/formatting';
 
 export interface PersonalSpacesScreenProps {
@@ -58,38 +43,8 @@ export interface PersonalSpacesScreenProps {
   onRouteCapture: (captureId: string, spaceId: string, entry: PersonalEntryRecord) => Promise<void>;
   onCapturePayment: (payment: PendingPaymentRecord) => Promise<void>;
   onRoutePending: (pendingId: string, spaceId: string, entry: PersonalEntryRecord) => Promise<void>;
-  onUpdateReimbursement: (
-    entryId: string,
-    status: PersonalEntryRecord['reimbursementStatus']
-  ) => Promise<void>;
-  onSaveBudget: (budget: Omit<BudgetRule, 'id'> & { id?: string }) => Promise<void>;
-  onLearnMerchantRule: (merchant: string, category: string) => Promise<void>;
   onOpenInsights: () => void;
 }
-
-type PersonalTab = 'entries' | 'budgets' | 'carry';
-const TABS: ReadonlyArray<{ id: PersonalTab; label: string }> = [
-  { id: 'entries', label: 'Entries' },
-  { id: 'budgets', label: 'Budgets' },
-  { id: 'carry', label: 'Carry-Forward' },
-];
-
-const CATEGORIES = [
-  'General',
-  'Food',
-  'Groceries',
-  'Dining',
-  'Transport',
-  'Utilities',
-  'Rent',
-  'Shopping',
-  'Health',
-  'Subscriptions',
-  'Entertainment',
-  'Work',
-] as const;
-const INCOME_CATEGORIES = ['Salary', 'Freelance', 'Gift', 'Refund', 'Other income'] as const;
-const BUDGET_CATEGORIES = ['ALL', ...CATEGORIES] as const;
 
 export function PersonalSpacesScreen({
   data,
@@ -98,13 +53,10 @@ export function PersonalSpacesScreen({
   onRouteCapture,
   onCapturePayment,
   onRoutePending,
-  onUpdateReimbursement,
-  onSaveBudget,
-  onLearnMerchantRule,
   onOpenInsights,
 }: PersonalSpacesScreenProps) {
   const { colors, categories } = useTheme();
-  // null = All Profiles. Starts on the first profile so the add-entry form below is ready (Maestro flows rely on it).
+  // null = All Profiles.
   const [selectedSpaceId, setSelectedSpaceId] = useState<string | null>(() => data.personalSpaces[0]?.id ?? null);
   const activeSpace = data.personalSpaces.find((s) => s.id === selectedSpaceId) ?? null;
   const [monthMenuOpen, setMonthMenuOpen] = useState(false);
@@ -118,22 +70,6 @@ export function PersonalSpacesScreen({
     const d = new Date(Date.UTC(y, m - 1 + delta, 1));
     setMonthKey(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`);
   };
-  const [amountText, setAmountText] = useState('');
-  const [merchant, setMerchant] = useState('');
-  const [entryKind, setEntryKind] = useState<'expense' | 'income'>('expense');
-  const [category, setCategory] = useState<string>('General');
-  const chooseKind = (k: 'expense' | 'income') => {
-    setEntryKind(k);
-    setCategory(k === 'income' ? 'Salary' : 'General');
-    if (k === 'income') setIsReimbursable(false);
-  };
-  const [isReimbursable, setIsReimbursable] = useState(false);
-  const [budgetCategory, setBudgetCategory] = useState<string>('ALL');
-  const [budgetLimitText, setBudgetLimitText] = useState('');
-  const [tab, setTab] = useState<PersonalTab>('entries');
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
   const spaceCurrency = activeSpace?.currency ?? data.homeCurrency;
   // All Profiles adds up routed, non-debt profiles in the home currency (as the mockup does).
   const scopeIds = useMemo(
@@ -157,42 +93,6 @@ export function PersonalSpacesScreen({
     });
   }, []);
 
-  const sharedShareMinor = useMemo(
-    () =>
-      computeUserSharedShareForMonth(
-        data.ledgerEntries,
-        data.currentUserId,
-        monthKey,
-        spaceCurrency
-      ),
-    [data.currentUserId, data.ledgerEntries, monthKey, spaceCurrency]
-  );
-
-  const monthSummary = useMemo(
-    () =>
-      activeSpace
-        ? buildMonthCloseSummary(
-            data.personalEntries,
-            sharedShareMinor,
-            monthKey,
-            activeSpace.id,
-            spaceCurrency
-          )
-        : null,
-    [activeSpace, data.personalEntries, monthKey, sharedShareMinor, spaceCurrency]
-  );
-
-  const cashflow = useMemo(
-    () => computeMonthCashflow(data.personalEntries, monthKey, activeSpace?.id ?? '', spaceCurrency),
-    [activeSpace, data.personalEntries, monthKey, spaceCurrency]
-  );
-  const trend = useMemo(
-    () =>
-      trailingMonthKeys(monthKey, 3).map((k) =>
-        computeMonthCashflow(data.personalEntries, k, activeSpace?.id ?? '', spaceCurrency)
-      ),
-    [activeSpace, data.personalEntries, monthKey, spaceCurrency]
-  );
   const isDebt = activeSpace?.kind === 'debt';
   const debt = useMemo(
     () => (isDebt && activeSpace ? debtBalance(data.personalEntries.filter((e) => e.spaceId === activeSpace.id), monthKey, spaceCurrency) : null),
@@ -203,7 +103,7 @@ export function PersonalSpacesScreen({
     const key = (ms: number) => new Date(ms).toISOString().slice(0, 7);
     const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
     return [
-      ...data.pendingPayments.map((p) => ({ id: p.id, source: 'manual' as const, merchant: p.merchant, amountMinor: p.amountMinor, currency: p.currency, category: p.category, dateLabel: day(p.createdAtMs), createdAtMs: p.createdAtMs, monthKey: p.monthKey })),
+      ...data.pendingPayments.map((p) => ({ id: p.id, source: 'manual' as const, merchant: p.merchant, amountMinor: p.amountMinor, currency: p.currency, category: p.category, kind: p.kind, dateLabel: day(p.createdAtMs), createdAtMs: p.createdAtMs, monthKey: p.monthKey })),
       ...data.captures
         .filter((c) => c.decision === 'PERSONAL' && !done.has(c.id))
         .map((c) => ({ id: c.id, source: 'capture' as const, merchant: c.merchant, amountMinor: c.amountMinor, currency: c.currency, category: suggestCategory(c.merchant), dateLabel: day(c.createdAtMs), createdAtMs: c.createdAtMs, monthKey: key(c.createdAtMs) })),
@@ -241,7 +141,7 @@ export function PersonalSpacesScreen({
   const handleRoute = async (item: RoutableItem, spaceId: string) => {
     const entry = {
       ...routeCapture(
-        { id: item.id, amountMinor: item.amountMinor, currency: item.currency, merchant: item.merchant, createdAtMs: item.createdAtMs, profileId: null, category: item.category },
+        { id: item.id, amountMinor: item.amountMinor, currency: item.currency, merchant: item.merchant, createdAtMs: item.createdAtMs, profileId: null, category: item.category, kind: item.kind },
         spaceId
       ),
       monthKey: item.monthKey,
@@ -249,45 +149,18 @@ export function PersonalSpacesScreen({
     if (item.source === 'manual') await onRoutePending(item.id, spaceId, entry);
     else await onRouteCapture(item.id, spaceId, entry);
   };
-  const handleCapturePayment = async (p: { amountMinor: number; merchant: string; category: string }) => {
+  const handleCapturePayment = async (p: { amountMinor: number; merchant: string; category: string; kind: PersonalEntryKind }) => {
     await onCapturePayment({
       id: createUuidV4(),
       amountMinor: p.amountMinor,
       currency: data.homeCurrency,
       merchant: p.merchant,
       category: p.category,
+      kind: p.kind,
       monthKey,
       createdAtMs: Date.now(),
     });
   };
-  const [showAll, setShowAll] = useState(false);
-  const ENTRY_LIMIT = 12;
-  const realEntries = useMemo(() => spaceEntries.filter((e) => !e.isMonthClosing), [spaceEntries]);
-  const dayGroups = useMemo(
-    () => groupByDay(showAll ? realEntries : [...realEntries].sort((a, b) => b.createdAtMs - a.createdAtMs).slice(0, ENTRY_LIMIT)),
-    [realEntries, showAll]
-  );
-  const closingEntries = useMemo(() => spaceEntries.filter((e) => e.isMonthClosing), [spaceEntries]);
-
-  const budgetProgressList = useMemo(
-    () =>
-      activeSpace
-        ? computeBudgetProgress(
-            data.budgets,
-            data.personalEntries,
-            monthKey,
-            activeSpace.id,
-            spaceCurrency
-          )
-        : [],
-    [activeSpace, data.budgets, data.personalEntries, monthKey, spaceCurrency]
-  );
-
-  const merchantSuggestion = useMemo(
-    () => suggestForMerchant(merchant, data.merchantRules),
-    [data.merchantRules, merchant]
-  );
-
   const debtProgress = useMemo(() => {
     if (!debt) return null;
     const paid = debt.paymentsMinor;
@@ -320,101 +193,6 @@ export function PersonalSpacesScreen({
       },
     ];
   }, [shares]);
-  const combinedMonthTotalMinor = monthSummary?.combinedTotalMinor ?? sharedShareMinor;
-  const carryForwardCount = monthSummary?.carryForwardItems.length ?? 0;
-
-  const handleAddEntry = async () => {
-    if (!activeSpace) return;
-    const amountMinor = parseMajorToMinor(amountText, spaceCurrency, data.locale);
-    if (amountMinor === null || amountMinor <= 0) {
-      setErrorMsg('Enter a positive amount (e.g. 18.50).');
-      return;
-    }
-    setErrorMsg(null);
-    setBusy(true);
-    try {
-      const entry: PersonalEntryRecord = {
-        id: createUuidV4(),
-        idempotencyKey: createUuidV4(),
-        spaceId: activeSpace.id,
-        amountMinor,
-        currency: spaceCurrency,
-        category,
-        merchant: merchant.trim() || category,
-        monthKey,
-        isReimbursable: entryKind === 'expense' && isReimbursable,
-        reimbursementStatus: entryKind === 'expense' && isReimbursable ? 'awaiting_payment' : 'none',
-        isMonthClosing: false,
-        createdAtMs: Date.now(),
-        kind: entryKind,
-      };
-      await onAddPersonalEntry(entry);
-      if (merchant.trim() && entryKind === 'expense') {
-        await onLearnMerchantRule(merchant.trim(), category);
-      }
-      setAmountText('');
-      setMerchant('');
-      setIsReimbursable(false);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleSaveBudget = async () => {
-    if (!activeSpace) return;
-    const limitMinor = parseMajorToMinor(budgetLimitText, spaceCurrency, data.locale);
-    if (limitMinor === null || limitMinor <= 0) {
-      setErrorMsg('Enter a positive budget limit (e.g. 200.00).');
-      return;
-    }
-    setErrorMsg(null);
-    setBusy(true);
-    try {
-      const existing = data.budgets.find(
-        (b) =>
-          b.spaceId === activeSpace.id &&
-          b.monthKey === monthKey &&
-          b.category.toUpperCase() === budgetCategory.toUpperCase()
-      );
-      await onSaveBudget({
-        id: existing?.id,
-        spaceId: activeSpace.id,
-        category: budgetCategory,
-        limitMinor,
-        currency: spaceCurrency,
-        monthKey,
-      });
-      setBudgetLimitText('');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleCloseMonth = async () => {
-    if (!activeSpace) return;
-    setBusy(true);
-    try {
-      const closingEntry: PersonalEntryRecord = {
-        id: createUuidV4(),
-        // Fixed per month, so pressing Close twice records it once.
-        idempotencyKey: `month-closing-${activeSpace.id}-${monthKey}`,
-        spaceId: activeSpace.id,
-        amountMinor: combinedMonthTotalMinor,
-        currency: spaceCurrency,
-        category: 'Month Closing',
-        merchant: `Closed ${monthKey} (${carryForwardCount} awaiting reimbursement)`,
-        monthKey,
-        isReimbursable: false,
-        reimbursementStatus: 'none',
-        isMonthClosing: true,
-        createdAtMs: Date.now(),
-      };
-      await onAddPersonalEntry(closingEntry);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const C = 2 * Math.PI * 78;
   let offset = 0;
   const arcs = shares.map((sh) => {
@@ -573,9 +351,6 @@ export function PersonalSpacesScreen({
             ))}
           </View>
         ) : null}
-        <Text style={[type.bodySm, { color: colors.textMuted }]}>
-          {`${carryForwardCount} uncleared reimbursable items`}
-        </Text>
         <Pressable
           accessibilityRole="button"
           onPress={() => setReportOpen(true)}
@@ -618,305 +393,20 @@ export function PersonalSpacesScreen({
                 title={item.merchant}
                 subtitle={`${new Date(item.createdAtMs).toISOString().slice(0, 10)} · ${item.category} · ${spaceName(item.spaceId)}${isPayment ? ` · Paid from ${item.paidFrom ?? 'Other'}` : inDebt ? ' · Debt charge' : ''}`}
                 testID={`personal-recent-item-${idx}`}
-                right={<Amount amountMinor={item.amountMinor} currency={item.currency} direction={item.kind === 'income' ? 'owed' : 'neutral'} label="" />}
+                right={
+                  <Amount
+                    amountMinor={item.amountMinor}
+                    currency={item.currency}
+                    direction={item.kind === 'income' ? 'owed' : 'owe'}
+                    color={item.kind === 'income' ? undefined : colors.text}
+                    label={inDebt ? (item.kind === 'income' ? 'Paid' : 'Charged') : item.kind === 'income' ? 'Earned' : 'Spent'}
+                  />
+                }
               />
             );
           })
         )}
       </Card>
-
-      <View style={[styles.segment, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}>
-        {TABS.map(({ id, label }) => {
-          const on = tab === id;
-          return (
-            <Pressable
-              key={id}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              onPress={() => setTab(id)}
-              style={[styles.segmentItem, on && { backgroundColor: colors.primaryFill }]}
-              testID={`personal-tab-${id}`}
-            >
-              <Text style={[type.labelSm, { color: on ? colors.onPrimary : colors.textMuted }]} numberOfLines={1}>
-                {label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {tab === 'entries' ? (
-        <>
-      <CashflowCard month={cashflow} trend={trend} currency={spaceCurrency} />
-      <Card testID="add-personal-entry-card">
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>
-          {entryKind === 'income' ? 'Add Income' : 'Add Personal Expense'}
-        </Text>
-        <View style={[styles.segment, styles.kindSegment, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          {(['expense', 'income'] as const).map((k) => {
-            const on = entryKind === k;
-            return (
-              <Pressable
-                key={k}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
-                onPress={() => chooseKind(k)}
-                style={[styles.segmentItem, on && { backgroundColor: k === 'income' ? colors.owed : colors.primaryFill }]}
-                testID={`personal-kind-${k}`}
-              >
-                <Text style={[type.labelLg, { color: on ? (k === 'income' ? colors.onOwed : colors.onPrimary) : colors.textMuted }]}>
-                  {k === 'income' ? 'Income' : 'Expense'}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        <Input
-          label={`Amount (${spaceCurrency})`}
-          value={amountText}
-          onChangeText={setAmountText}
-          placeholder="0.00"
-          keyboardType="decimal-pad"
-          testID="personal-amount-input"
-        />
-        <Input
-          label="Merchant or Note"
-          value={merchant}
-          onChangeText={setMerchant}
-          placeholder={entryKind === 'income' ? 'Employer, client, refund...' : 'Coffee, transit, groceries...'}
-          testID="personal-merchant-input"
-        />
-        {entryKind === 'expense' ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Auto-detect category"
-            onPress={() => setCategory(suggestCategory(merchant))}
-            style={[styles.autoBtn, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}
-            testID="personal-auto-category-btn"
-          >
-            <Icon name="auto-awesome" size={18} color={colors.primary} />
-            <Text style={[type.labelSm, { color: colors.text }]}>{`Auto: ${suggestCategory(merchant)}`}</Text>
-          </Pressable>
-        ) : null}
-        {merchantSuggestion && entryKind === 'expense' ? (
-          <View style={styles.chipRow}>
-            <Chip
-              label={`${t(data.locale, 'suggestedLabel')}: ${merchantSuggestion.suggestedCategory}`}
-              selected={category === merchantSuggestion.suggestedCategory}
-              testID="personal-merchant-suggestion"
-              onPress={() => setCategory(merchantSuggestion.suggestedCategory)}
-            />
-          </View>
-        ) : null}
-        <Text style={[styles.label, { color: colors.textMuted }]}>Category</Text>
-        <View style={styles.chipRow}>
-          {(entryKind === 'income' ? INCOME_CATEGORIES : CATEGORIES).map((c) => (
-            <Chip
-              key={c}
-              label={c}
-              selected={category === c}
-              testID={`personal-category-${c}`}
-              onPress={() => setCategory(c)}
-            />
-          ))}
-        </View>
-        <View style={styles.spacer} />
-        {entryKind === 'expense' ? (
-          <Toggle
-            label="Reimbursable (carries forward if uncleared)"
-            value={isReimbursable}
-            testID="personal-reimbursable-toggle"
-            onValueChange={setIsReimbursable}
-          />
-        ) : null}
-        {errorMsg ? (
-          <Text style={[styles.error, { color: colors.negative }]}>{errorMsg}</Text>
-        ) : null}
-        <View style={styles.spacer} />
-        <Button
-          label={entryKind === 'income' ? 'Add Income' : 'Add Personal Expense'}
-          disabled={busy || !activeSpace}
-          icon={<Wallet color={colors.onPrimary} size={18} />}
-          testID="personal-add-btn"
-          onPress={() => void handleAddEntry()}
-        />
-      </Card>
-
-      <Card testID="personal-entries-card">
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Entries ({monthKey})</Text>
-        {spaceEntries.length === 0 ? (
-          <EmptyState
-            title="No personal entries this month"
-            description="Personal expenses and confirmed personal captures appear privately here."
-            testID="personal-empty-state"
-          />
-        ) : (
-          <>
-            {dayGroups.map((g) => (
-              <View key={g.dayKey} style={styles.dayBlock}>
-                <Text style={[type.monoSm, styles.dayHeading, { color: colors.textMuted }]}>{dayHeading(g.dayKey)}</Text>
-                {g.items.map((item) => {
-                  const idx = spaceEntries.indexOf(item);
-                  const isIncome = item.kind === 'income';
-                  return (
-                    <ListItem
-                      key={item.id}
-                      title={item.merchant}
-                      subtitle={`${item.category}${item.isReimbursable ? ` • ${item.reimbursementStatus === 'awaiting_payment' ? 'Awaiting reimbursement' : 'Reimbursed'}` : ''}`}
-                      testID={`personal-entry-item-${idx}`}
-                      left={
-                        <View style={[styles.catDot, { backgroundColor: withAlpha(shareColor(item.category), 0.22) }]}>
-                          <View style={[styles.catDotInner, { backgroundColor: isIncome ? colors.owed : shareColor(item.category) }]} />
-                        </View>
-                      }
-                      right={
-                        <Amount
-                          amountMinor={item.amountMinor}
-                          currency={item.currency}
-                          direction={isIncome ? 'owed' : 'neutral'}
-                          label=""
-                        />
-                      }
-                      onPress={
-                        item.isReimbursable
-                          ? () =>
-                              void onUpdateReimbursement(
-                                item.id,
-                                item.reimbursementStatus === 'awaiting_payment' ? 'reimbursed' : 'awaiting_payment'
-                              )
-                          : undefined
-                      }
-                    />
-                  );
-                })}
-              </View>
-            ))}
-            {realEntries.length > ENTRY_LIMIT ? (
-              <Button
-                label={showAll ? 'Show fewer' : `Show all ${realEntries.length} entries`}
-                variant="ghost"
-                testID="personal-show-all-btn"
-                onPress={() => setShowAll((v) => !v)}
-              />
-            ) : null}
-            {closingEntries.map((item) => (
-              <ListItem
-                key={item.id}
-                title={item.merchant}
-                subtitle={`${item.category} • CLOSING RECORD`}
-                testID={`personal-entry-item-${spaceEntries.indexOf(item)}`}
-                right={<Amount amountMinor={item.amountMinor} currency={item.currency} />}
-              />
-            ))}
-          </>
-        )}
-        <View style={styles.spacer} />
-        <Button
-          label={t(data.locale, 'closeMonthBtn')}
-          variant="secondary"
-          disabled={busy || !activeSpace}
-          testID="personal-close-month-btn"
-          onPress={() => void handleCloseMonth()}
-        />
-      </Card>
-
-        </>
-      ) : null}
-
-      {tab === 'budgets' ? (
-        <>
-      <Card testID="personal-budgets-card">
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>
-          {t(data.locale, 'budgetsTitle')} ({monthKey})
-        </Text>
-        <View style={styles.chipRow}>
-          {BUDGET_CATEGORIES.map((c) => (
-            <Chip
-              key={c}
-              label={c}
-              selected={budgetCategory === c}
-              testID={`budget-category-${c}`}
-              onPress={() => setBudgetCategory(c)}
-            />
-          ))}
-        </View>
-        <View style={styles.spacer} />
-        <Input
-          label={`Limit (${spaceCurrency})`}
-          value={budgetLimitText}
-          onChangeText={setBudgetLimitText}
-          placeholder="200.00"
-          keyboardType="decimal-pad"
-          testID="budget-limit-input"
-        />
-        <Button
-          label={t(data.locale, 'addBudgetBtn')}
-          variant="secondary"
-          disabled={busy || !activeSpace}
-          testID="budget-save-btn"
-          onPress={() => void handleSaveBudget()}
-        />
-        {budgetProgressList.length > 0 ? (
-          <View style={styles.spacer} />
-        ) : null}
-        {budgetProgressList.map((bp, idx) => (
-          <BudgetBar
-            key={bp.budgetId}
-            progress={bp}
-            overLabel={t(data.locale, 'overBudgetBadge')}
-            testID={`budget-item-${idx}`}
-            badgeTestID={`budget-over-badge-${idx}`}
-          />
-        ))}
-      </Card>
-
-        </>
-      ) : null}
-
-      {tab === 'carry' ? (
-        <>
-      <Card testID="personal-carry-forward-card">
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>
-          {t(data.locale, 'carryForwardTitle')}
-        </Text>
-        {monthSummary ? (
-          <ListItem
-            title={`${monthSummary.monthKey} -> ${monthSummary.nextMonthKey}`}
-            subtitle={`${monthSummary.carryForwardItems.length} ${t(data.locale, 'reimbursableAwaiting')}`}
-            testID="carry-forward-summary-row"
-            right={
-              <Amount
-                amountMinor={monthSummary.reimbursableAwaitingMinor}
-                currency={monthSummary.currency}
-              />
-            }
-          />
-        ) : null}
-        {monthSummary?.carryForwardItems.map((item, idx) => (
-          <ListItem
-            key={item.id}
-            title={item.merchant}
-            subtitle={
-              item.reimbursementStatus === 'reimbursed'
-                ? t(data.locale, 'reimbursableCleared')
-                : t(data.locale, 'reimbursableAwaiting')
-            }
-            testID={`carry-forward-item-${idx}`}
-            right={<Amount amountMinor={item.amountMinor} currency={item.currency} />}
-            onPress={() =>
-              void onUpdateReimbursement(
-                item.id,
-                item.reimbursementStatus === 'awaiting_payment'
-                  ? 'reimbursed'
-                  : 'awaiting_payment'
-              )
-            }
-          />
-        ))}
-      </Card>
-
-        </>
-      ) : null}
 
       {debt ? (
         <SettleSheet visible={settleOpen} balance={debt} monthKey={monthKey} locale={data.locale} onClose={() => setSettleOpen(false)} onPay={handlePay} />
@@ -936,16 +426,6 @@ export function PersonalSpacesScreen({
 }
 
 const styles = StyleSheet.create({
-  autoBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: tokens.spacing.xs,
-    paddingHorizontal: tokens.spacing.sm,
-    paddingVertical: tokens.spacing.xs,
-    borderRadius: tokens.radius.pill,
-    borderWidth: 1,
-  },
   headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacing.sm },
   monthPill: {
     flexDirection: 'row',
@@ -960,15 +440,6 @@ const styles = StyleSheet.create({
   monthLabel: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs },
   monthMenu: { borderWidth: 1, borderRadius: tokens.radius.md, padding: tokens.spacing.xs, alignSelf: 'flex-end' },
   monthOption: { paddingHorizontal: tokens.spacing.md, paddingVertical: tokens.spacing.sm, borderRadius: tokens.radius.sm },
-  spaceRow: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs },
-  segment: { flex: 1, flexDirection: 'row', padding: 4, gap: 4, borderRadius: tokens.radius.pill, borderWidth: 1 },
-  kindSegment: { flex: 0, marginBottom: tokens.spacing.sm },
-  dayBlock: { gap: 2 },
-  dayHeading: { paddingTop: tokens.spacing.sm, paddingBottom: 2 },
-  catDot: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  catDotInner: { width: 12, height: 12, borderRadius: 6 },
-  segmentItem: { flex: 1, paddingVertical: 8, paddingHorizontal: 4, borderRadius: tokens.radius.pill, alignItems: 'center' },
-  plusBtn: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   hero: { borderRadius: tokens.radius.hero, borderWidth: 1, padding: tokens.spacing.md, gap: tokens.spacing.md },
   tagPill: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: tokens.radius.pill, borderWidth: 1 },
   donutWrap: { alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
@@ -992,37 +463,9 @@ const styles = StyleSheet.create({
     paddingBottom: tokens.layout.bottomBarSpace,
     gap: tokens.spacing.md,
   },
-  screenTitle: {
-    fontSize: tokens.typography.sizes.display,
-    fontWeight: tokens.typography.weights.bold,
-  },
   sectionTitle: {
     fontSize: tokens.typography.sizes.title,
     fontWeight: tokens.typography.weights.bold,
     marginBottom: tokens.spacing.sm,
-  },
-  label: {
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: tokens.typography.weights.medium,
-    marginBottom: tokens.spacing.xs,
-  },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: tokens.spacing.sm,
-  },
-  spacer: {
-    height: tokens.spacing.sm,
-  },
-  error: {
-    fontSize: tokens.typography.sizes.body,
-    marginTop: tokens.spacing.xs,
-  },
-  budgetRight: {
-    alignItems: 'flex-end',
-  },
-  overBudgetText: {
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: tokens.typography.weights.bold,
   },
 });
