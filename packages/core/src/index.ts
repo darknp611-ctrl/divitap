@@ -28,3 +28,4 @@ export * from './outflow';
 export * from './homeView';
 export * from './importPlan';
 export * from './account';
+export * from './groupView';

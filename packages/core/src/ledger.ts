@@ -106,7 +106,7 @@ export function activeSettlements(entries: readonly LedgerEntry[]): LedgerEntry[
 }
 
 /** Every person's net per currency, over all non-deleted expenses and settlements. Zero nets are left out. */
-function netByCurrency(entries: readonly LedgerEntry[]): Map<string, Map<string, number>> {
+export function netByCurrency(entries: readonly LedgerEntry[]): Map<string, Map<string, number>> {
   const byCurrency = new Map<string, Map<string, number>>();
   const counted = [
     ...resolveEffectiveExpenses(entries).filter((r) => !r.isDeleted).map((r) => r.effectiveEntry),

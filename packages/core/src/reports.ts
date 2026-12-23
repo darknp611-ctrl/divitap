@@ -2,12 +2,12 @@ import { currencyExponent, formatMinorUnits } from './money';
 import { isIncomeEntry, type PersonalEntryInput, type ReimbursementStatus } from './personal';
 
 /** JPY has 0 decimals, KWD 3: the currency decides where the point goes. */
-function formatMinorDecimal(amountMinor: number, currency: string): string {
+export function formatMinorDecimal(amountMinor: number, currency: string): string {
   return formatMinorUnits(amountMinor, currencyExponent(currency));
 }
 
 /** Quotes a cell when needed. A leading = + - @ would run as a formula in a spreadsheet, so it is made text. */
-function escapeCsvCell(raw: string): string {
+export function escapeCsvCell(raw: string): string {
   const value = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   if (/[",\r\n]/.test(value)) {
     return `"${value.replaceAll('"', '""')}"`;
