@@ -7,7 +7,10 @@ import {
   LINK_VISIBLE_MS,
   linkVisible,
   nextGroupPhotoPath,
+  dayChoices,
   expenseSide,
+  matchesDay,
+  matchesSearch,
   groupMark,
   parseGroupLogo,
   openTotals,
@@ -232,5 +235,29 @@ describe('recordedId', () => {
   it('falls back to the person\'s usual id', () => {
     expect(recordedId('me', members, [undefined, 'member-sam'])).toBe('me');
     expect(recordedId('me', [], ['someone'])).toBe('me');
+  });
+});
+
+describe('finding a group expense', () => {
+  const days = ['2026-12-24', '2026-12-03', '2026-02-14', '2025-12-24', '2025-12-24'];
+
+  it('filters by year, month and day, together or alone', () => {
+    const pick = (year: string | null, month: string | null, day: string | null) => days.filter((d) => matchesDay(d, { year, month, day }));
+    expect(pick(null, null, null)).toEqual(days);
+    expect(pick('2026', null, null)).toEqual(['2026-12-24', '2026-12-03', '2026-02-14']);
+    expect(pick(null, '12', null)).toHaveLength(4);
+    expect(pick('2026', '12', '24')).toEqual(['2026-12-24']);
+  });
+
+  it('offers only years, months and days that have an expense', () => {
+    expect(dayChoices(days, { year: null, month: null, day: null })).toEqual({ years: ['2026', '2025'], months: ['02', '12'], days: [] });
+    expect(dayChoices(days, { year: '2026', month: '12', day: '24' })).toEqual({ years: ['2026', '2025'], months: ['02', '12'], days: ['03', '24'] });
+    expect(dayChoices(days, { year: '2025', month: null, day: null }).months).toEqual(['12']);
+  });
+
+  it('searches every typed word, ignoring case and accents', () => {
+    const text = 'Café Lunch Food Sam 2026-12-24 $1,234.56 1234.56';
+    for (const q of ['', '  ', 'cafe', 'LUNCH sam', '1234.5', '1,234', '2026-12']) expect(matchesSearch(text, q)).toBe(true);
+    for (const q of ['dinner', 'lunch kim']) expect(matchesSearch(text, q)).toBe(false);
   });
 });

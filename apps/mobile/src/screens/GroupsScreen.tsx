@@ -1,17 +1,21 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { ArrowLeft, Check, ChevronRight, LogIn, Pencil, Plus, Search, Share2 } from 'lucide-react-native';
 import {
-  expenseSide,
   computeConvertedNetBalances,
   csvFileName,
+  expenseSide,
+  formatMinorDecimal,
   groupExpensesCsv,
   listUnconvertedCurrencies,
+  matchesDay,
+  matchesSearch,
   openTotals,
   pairwiseOpenDebts,
   resolveEffectiveExpenses,
   simplifyDebts,
   splitEqual,
+  type DayFilter,
   type LedgerEntry,
   type OpenDebt,
 } from '@divitap/core';
@@ -31,6 +35,7 @@ import {
   useTheme,
 } from '@divitap/ui';
 import { BalanceLinkCard } from '../components/BalanceLinkCard';
+import { ANY_DAY, ExpenseFilterSheet, ExpenseSearchBox, ExpenseTool } from '../components/ExpenseFinder';
 import { GroupBadge } from '../components/GroupBadge';
 import { GroupEditSheet } from '../components/GroupEditSheet';
 import { HeroCard } from '../components/HeroCard';
@@ -45,6 +50,7 @@ import { SettleConfirm } from '../components/SettleConfirm';
 import { reportError } from '../observability';
 import { plainMoney, plainSymbol } from '../utils/money';
 import { shareCsv } from '../utils/shareCsv';
+import { useBackToClose } from '../utils/useBackToClose';
 import type { AppDataSnapshot, Route } from '../types/navigation';
 
 export interface GroupsScreenProps {
@@ -138,6 +144,118 @@ function Pill({
   );
 }
 
+type ResolvedExpenses = ReturnType<typeof resolveEffectiveExpenses>;
+
+/** Kept while an expense is open, so coming back shows the same list. Cleared on leaving the group. */
+let keptView: { groupId: string; filter: DayFilter; query: string } | null = null;
+
+/** Its own component, so typing in the search box redraws the list and not the whole screen. */
+function GroupExpenses({ groupId, expenses, activeRecurring, myIds, nameOf, locale, onOpen }: {
+  groupId: string;
+  expenses: ResolvedExpenses;
+  activeRecurring: number;
+  myIds: ReadonlySet<string>;
+  nameOf: (id: string) => string;
+  locale: AppLocale;
+  onOpen: (rootId: string) => void;
+}) {
+  const { colors } = useTheme();
+  const kept = keptView?.groupId === groupId ? keptView : null;
+  const [filter, setFilter] = useState<DayFilter>(kept?.filter ?? ANY_DAY);
+  const [query, setQuery] = useState(kept?.query ?? '');
+  const [searchOpen, setSearchOpen] = useState(query !== '');
+  const [filterOpen, setFilterOpen] = useState(false);
+  useEffect(() => {
+    keptView = { groupId, filter, query };
+  }, [groupId, filter, query]);
+  const closeSearch = useCallback(() => {
+    setSearchOpen(false);
+    setQuery('');
+  }, []);
+  useBackToClose(searchOpen, closeSearch);
+
+  const rows = expenses.map((res) => {
+    const e = res.effectiveEntry;
+    const paidBy = nameOf(e.payers[0]?.participantId ?? e.createdBy);
+    return { res, e, paidBy, date: new Date(e.createdAtMs).toISOString().slice(0, 10) };
+  });
+  const shown = rows.filter(
+    ({ e, paidBy, date }) =>
+      matchesDay(date, filter) &&
+      matchesSearch([e.description, e.category, paidBy, date, plainMoney(e.amountMinor, e.currency), formatMinorDecimal(e.amountMinor, e.currency)].join(' '), query)
+  );
+  const filtered = filter.year !== null || filter.month !== null;
+  const narrowed = filtered || query.trim() !== '';
+
+  return (
+    <View style={[styles.panel, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]} testID="group-expenses-card">
+      <View style={styles.cardHead}>
+        <View style={styles.flex}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>Group Expenses</Text>
+          <Text style={[styles.subtle, { color: colors.textMuted }]} testID="group-expenses-count">
+            {narrowed
+              ? t(locale, 'expenseShown').replace('{n}', String(shown.length)).replace('{total}', String(expenses.length))
+              : `${activeRecurring} active recurring • ${expenses.length} expense(s)`}
+          </Text>
+        </View>
+        {expenses.length > 0 ? (
+          <>
+            <ExpenseTool kind="search" label={t(locale, 'expenseSearch')} on={searchOpen} onPress={() => (searchOpen ? closeSearch() : setSearchOpen(true))} testID="group-expense-search-btn" />
+            <ExpenseTool kind="filter" label={t(locale, 'expenseFilter')} on={filtered} onPress={() => setFilterOpen(true)} testID="group-expense-filter-btn" />
+          </>
+        ) : null}
+      </View>
+      {searchOpen ? <ExpenseSearchBox value={query} onChange={setQuery} onClose={closeSearch} locale={locale} /> : null}
+      {expenses.length === 0 ? <Text style={[styles.empty, { color: colors.textMuted }]}>No expenses in this group yet.</Text> : null}
+      {expenses.length > 0 && shown.length === 0 ? (
+        <Text style={[styles.empty, { color: colors.textMuted }]} testID="group-expenses-no-match">{t(locale, 'expenseNoMatch')}</Text>
+      ) : null}
+      {shown.map(({ res, e, paidBy, date }, idx) => {
+        const side = expenseSide(e, myIds);
+        return (
+          <Pressable
+            key={res.rootId}
+            accessibilityRole="button"
+            onPress={() => onOpen(res.rootId)}
+            style={[styles.expenseRow, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
+            testID={`group-expense-item-${idx}`}
+          >
+            <View style={styles.flex}>
+              <View style={styles.expenseTitleRow}>
+                <Text style={[styles.rowName, styles.shrink, { color: colors.text }]} numberOfLines={1}>
+                  {e.description}
+                </Text>
+                {e.category && e.category !== 'General' ? <Tag label={e.category} /> : null}
+              </View>
+              <Text style={[styles.subtle, { color: colors.textMuted }]} numberOfLines={1}>
+                Paid by {paidBy} • {date}
+                {res.isDisputed ? ' • Disputed' : ''}
+              </Text>
+            </View>
+            <Amount
+              amountMinor={e.amountMinor}
+              currency={e.currency} symbol={plainSymbol(e.currency)}
+              size="body"
+              align="end"
+              color={side === 'lent' ? colors.positive : side === 'borrowed' ? colors.negative : colors.primaryFill}
+            />
+            <ChevronRight color={colors.textMuted} size={16} />
+          </Pressable>
+        );
+      })}
+      <ExpenseFilterSheet
+        visible={filterOpen}
+        days={rows.map((r) => r.date)}
+        filter={filter}
+        onChange={setFilter}
+        count={shown.length}
+        locale={locale}
+        onClose={() => setFilterOpen(false)}
+      />
+    </View>
+  );
+}
+
 function Tag({ label, testID }: { label: string; testID?: string }) {
   const { colors } = useTheme();
   return (
@@ -203,6 +321,7 @@ export function GroupsScreen({
   // Also reached with Android's back gesture, so the next group never opens on the last one's tab or sheet.
   useEffect(() => {
     if (selectedGroupId) return;
+    keptView = null;
     setTab('expenses');
     setEditOpen(false);
     setInviteOpen(false);
@@ -606,59 +725,15 @@ export function GroupsScreen({
           </View>
 
           {tab === 'expenses' ? (
-            <View style={sectionCard} testID="group-expenses-card">
-              <View style={styles.cardHead}>
-                <View style={styles.flex}>
-                  <Text style={[styles.cardTitle, { color: colors.text }]}>Group Expenses</Text>
-                  <Text style={[styles.subtle, { color: colors.textMuted }]}>
-                    {activeRecurring} active recurring • {resolvedExpenses.length} expense(s)
-                  </Text>
-                </View>
-                <View style={[styles.countBadge, { backgroundColor: colors.primarySoft }]}>
-                  <Text style={[styles.countText, { color: colors.primaryFill }]}>{resolvedExpenses.length}</Text>
-                </View>
-              </View>
-              {resolvedExpenses.length === 0 ? (
-                <Text style={[styles.empty, { color: colors.textMuted }]}>No expenses in this group yet.</Text>
-              ) : (
-                resolvedExpenses.map((res, idx) => {
-                  const e = res.effectiveEntry;
-                  const payer = e.payers[0]?.participantId ?? e.createdBy;
-                  const side = expenseSide(e, myIds);
-                  const date = new Date(e.createdAtMs).toISOString().slice(0, 10);
-                  return (
-                    <Pressable
-                      key={res.rootId}
-                      accessibilityRole="button"
-                      onPress={() => onNavigate({ name: 'expenseDetail', rootEntryId: res.rootId })}
-                      style={[styles.expenseRow, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
-                      testID={`group-expense-item-${idx}`}
-                    >
-                      <View style={styles.flex}>
-                        <View style={styles.expenseTitleRow}>
-                          <Text style={[styles.rowName, styles.shrink, { color: colors.text }]} numberOfLines={1}>
-                            {e.description}
-                          </Text>
-                          {e.category && e.category !== 'General' ? <Tag label={e.category} /> : null}
-                        </View>
-                        <Text style={[styles.subtle, { color: colors.textMuted }]} numberOfLines={1}>
-                          Paid by {nameOf(payer)} • {date}
-                          {res.isDisputed ? ' • Disputed' : ''}
-                        </Text>
-                      </View>
-                      <Amount
-                        amountMinor={e.amountMinor}
-                        currency={e.currency} symbol={plainSymbol(e.currency)}
-                        size="body"
-                        align="end"
-                        color={side === 'lent' ? colors.positive : side === 'borrowed' ? colors.negative : colors.primaryFill}
-                      />
-                      <ChevronRight color={colors.textMuted} size={16} />
-                    </Pressable>
-                  );
-                })
-              )}
-            </View>
+            <GroupExpenses
+              groupId={selectedGroup.id}
+              expenses={resolvedExpenses}
+              activeRecurring={activeRecurring}
+              myIds={myIds}
+              nameOf={nameOf}
+              locale={data.locale}
+              onOpen={(rootEntryId) => onNavigate({ name: 'expenseDetail', rootEntryId })}
+            />
           ) : null}
 
           {tab === 'balances' ? (
@@ -1276,15 +1351,6 @@ const styles = StyleSheet.create({
   },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm },
   cardTitle: { fontSize: tokens.typography.sizes.subtitle, fontWeight: tokens.typography.weights.bold },
-  countBadge: {
-    minWidth: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: tokens.spacing.xs + 2,
-  },
-  countText: { fontSize: tokens.typography.sizes.caption, fontWeight: tokens.typography.weights.bold },
   expenseRow: {
     flexDirection: 'row',
     alignItems: 'center',

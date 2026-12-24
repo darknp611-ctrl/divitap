@@ -139,3 +139,33 @@ export function backAction(at: { readonly depth: number; readonly tab: string | 
 export function recordedId(personId: string, members: readonly { readonly id: string; readonly userId: string | null }[], recorded: readonly (string | undefined)[]): string {
   return recorded.find((r) => r !== undefined && (r === personId || members.some((m) => m.id === r && m.userId === personId))) ?? personId;
 }
+
+/** Parts of a "YYYY-MM-DD" day; null means any. */
+export interface DayFilter {
+  readonly year: string | null;
+  readonly month: string | null;
+  readonly day: string | null;
+}
+
+export function matchesDay(ymd: string, f: DayFilter): boolean {
+  const [year, month, day] = ymd.split('-');
+  return (f.year === null || f.year === year) && (f.month === null || f.month === month) && (f.day === null || f.day === day);
+}
+
+/** What can still be picked: newest year first, months of that year, and days once a month is picked. */
+export function dayChoices(ymds: readonly string[], f: DayFilter): { years: string[]; months: string[]; days: string[] } {
+  const parts = (i: number, within: DayFilter) => [...new Set(ymds.filter((d) => matchesDay(d, within)).map((d) => d.split('-')[i]))].sort();
+  return {
+    years: parts(0, { year: null, month: null, day: null }).reverse(),
+    months: parts(1, { year: f.year, month: null, day: null }),
+    days: f.month === null ? [] : parts(2, { ...f, day: null }),
+  };
+}
+
+const plain = (text: string) => text.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** Every typed word has to be somewhere in the text. */
+export function matchesSearch(text: string, query: string): boolean {
+  const all = plain(text);
+  return plain(query).split(/\s+/).every((word) => all.includes(word));
+}
