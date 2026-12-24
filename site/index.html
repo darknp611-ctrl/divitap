@@ -47,7 +47,10 @@
     document.getElementById('none').hidden = ok;
     if (!ok) return;
     document.getElementById('code').textContent = code;
-    document.getElementById('open').href = 'divitap://join/' + code;
+    var app = 'divitap://join/' + code;
+    document.getElementById('open').href = app;
+    // Opens the app without a tap. Some browsers block this, or the app is missing: then the page simply stays.
+    if (/Android/i.test(navigator.userAgent)) location.href = app;
   }
   var copy = document.getElementById('copy');
   copy.addEventListener('click', function () {
