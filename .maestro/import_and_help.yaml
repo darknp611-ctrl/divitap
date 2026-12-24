@@ -29,9 +29,11 @@ tags:
 - assertVisible:
     id: "settings-help-btn"
 - assertNotVisible: "Load 3 months of sample data"
-# A placeholder: tapping it changes nothing.
 - tapOn:
     id: "settings-help-btn"
+- assertVisible:
+    id: "help-report-bug-btn"
+- back
 - assertVisible:
     id: "settings-screen"
 - tapOn:

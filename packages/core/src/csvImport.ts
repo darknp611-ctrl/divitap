@@ -1,3 +1,4 @@
+import { localDay } from './day';
 import type { PayerContribution } from './ledger';
 import { currencyExponent, parseMajorToMinorStrict } from './money';
 import type { SplitShare } from './splits';
@@ -174,7 +175,7 @@ export function parseExpenseCsv(
       warnings.push(`Row ${r + 1}: invalid positive cost "${costRaw}", skipped.`);
       continue;
     }
-    const dateIso = (dateIdx >= 0 ? cols[dateIdx] : '') || new Date().toISOString().slice(0, 10);
+    const dateIso = (dateIdx >= 0 ? cols[dateIdx] : '') || localDay(Date.now());
     if (Number.isNaN(Date.parse(dateIso))) {
       warnings.push(`Row ${r + 1}: unreadable date "${dateIso}", skipped. Use YYYY-MM-DD.`);
       continue;

@@ -76,7 +76,9 @@ public final class DiviTapCaptureModule: Module {
       if status == errSecSuccess {
         return bytes.map { String(format: "%02x", $0) }.joined()
       }
-      return UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+      // The system generator, never a shorter or guessable key.
+      var generator = SystemRandomNumberGenerator()
+      return (0..<32).map { _ in String(format: "%02x", UInt8.random(in: .min ... .max, using: &generator)) }.joined()
     }
 
     Function("getParserConfigVersion") { () -> Int in
@@ -128,7 +130,8 @@ public final class DiviTapCaptureModule: Module {
     }
 
     AsyncFunction("scanTotalOnlyReceipt") { (imageUri: String, promise: Promise) in
-      let cleanPath = imageUri.replacingOccurrences(of: "file://", with: "")
+      // URL also decodes %20 and other escaped characters in the file name.
+      let cleanPath = URL(string: imageUri).flatMap { $0.isFileURL ? $0.path : nil } ?? imageUri
       guard let image = UIImage(contentsOfFile: cleanPath) else {
         promise.resolve(["ok": false, "reason": "image_load_failed"])
         return

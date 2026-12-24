@@ -46,6 +46,7 @@ function query(table: string) {
       after = /gt\."?([^",]+)/.exec(filter)?.[1] ?? '';
       return q;
     },
+    gt: () => q,
     order: () => q,
     limit: async () => ({ data: rows().filter((r) => String(r.received_at) > after), error: null }),
     then: (done: (v: unknown) => void) => done({ data: rows(), error: null }),

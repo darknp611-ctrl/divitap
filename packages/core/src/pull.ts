@@ -19,7 +19,7 @@ export function isAfterCursor(row: PullCursor, cursor: PullCursor | null): boole
 }
 
 /** Lowest uuid: every id compares after it. The server column is a uuid, so '' would be refused. */
-const MIN_UUID = '00000000-0000-0000-0000-000000000000';
+export const MIN_UUID = '00000000-0000-0000-0000-000000000000';
 
 /** Start of a run: the saved cursor moved back by the overlap window. */
 export function pullStart(cursor: PullCursor | null): PullCursor | null {

@@ -7,6 +7,7 @@ import {
   blockingParent,
   classifySyncError,
   cursorFilter,
+  MIN_UUID,
   nameFromAccount,
   PULL_PAGE_SIZE,
   pullStart,
@@ -156,7 +157,12 @@ export async function signOut(): Promise<void> {
   const sb = getSupabaseClient();
   if (!sb) return;
   expectingSignOut = true;
-  await sb.auth.signOut();
+  try {
+    // The listener below runs before this returns.
+    await sb.auth.signOut();
+  } finally {
+    expectingSignOut = false;
+  }
 }
 
 /** Calls back when the session ends without the user signing out (expired or revoked). */
@@ -166,7 +172,6 @@ export function subscribeUnexpectedSignOut(onSignedOut: () => void): () => void 
   const { data } = sb.auth.onAuthStateChange((event) => {
     if (event !== 'SIGNED_OUT') return;
     if (!expectingSignOut) onSignedOut();
-    expectingSignOut = false;
   });
   return () => data.subscription.unsubscribe();
 }
@@ -466,6 +471,19 @@ async function pullTable(
   }
 }
 
+/** Every group this account can read. In pages: the server cuts one answer off at 1,000 rows without saying so. */
+async function readableGroupIds(sb: SupabaseClient): Promise<Set<string>> {
+  const ids = new Set<string>();
+  let last = MIN_UUID;
+  for (;;) {
+    const { data, error } = await sb.schema('divitap').from('groups').select('id').gt('id', last).order('id', { ascending: true }).limit(1000);
+    if (error) throw error;
+    if (data.length === 0) return ids;
+    for (const g of data) ids.add(g.id);
+    last = data[data.length - 1].id;
+  }
+}
+
 /**
  * Downloads what other members (and your other devices) wrote (Design 3): groups, members, your friends,
  * then ledger rows, then your personal entries if you turned personal sync on. Row-level security decides what is readable.
@@ -564,9 +582,7 @@ export async function pullFromSupabase(): Promise<number> {
     );
   });
 
-  const { data: ids, error } = await sb.schema('divitap').from('groups').select('id');
-  if (error) throw error;
-  await archiveGroupsMissingFromServer(new Set((ids ?? []).map((g: { id: string }) => g.id)));
+  await archiveGroupsMissingFromServer(await readableGroupIds(sb));
   if (await isPersonalSyncOn()) {
     const outbox = await listAllOutbox();
     const { data: spaces, error: spacesError } = await sb.schema('divitap').from('personal_spaces').select('id').limit(1);

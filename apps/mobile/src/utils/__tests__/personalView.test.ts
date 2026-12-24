@@ -7,8 +7,8 @@ describe('personalView', () => {
     expect(trailingMonthKeys('2026-12', 3)).toEqual(['2026-10', '2026-11', '2026-12']);
   });
 
-  it('groups by UTC day, newest first', () => {
-    const at = (d: string) => Date.parse(`${d}Z`);
+  it('groups by the day on the phone, newest first', () => {
+    const at = (d: string) => Date.parse(d);
     const groups = groupByDay([
       { createdAtMs: at('2026-12-01T10:00:00'), n: 'a' },
       { createdAtMs: at('2026-12-03T09:00:00'), n: 'b' },

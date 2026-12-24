@@ -21,6 +21,7 @@ import {
   type DayFilter,
   type LedgerEntry,
   type OpenDebt,
+  localDay,
 } from '@divitap/core';
 import {
   Amount,
@@ -206,7 +207,7 @@ function GroupExpenses({ groupId, history, activeRecurring, myIds, nameOf, local
           : myIds.has(to)
             ? t(locale, 'settlePaidMe').replace('{name}', () => nameOf(from))
             : t(locale, 'settleRow').replace('{from}', () => nameOf(from)).replace('{to}', () => nameOf(to));
-    return { row, e, payment, paidBy: nameOf(from), date: new Date(e.createdAtMs).toISOString().slice(0, 10) };
+    return { row, e, payment, paidBy: nameOf(from), date: localDay(e.createdAtMs) };
   });
   const expenseCount = rows.filter((r) => r.payment === null).length;
   const shown = rows.filter(

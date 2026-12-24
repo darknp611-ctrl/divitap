@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { Platform, Share, StyleSheet, Text, View } from 'react-native';
 import { Directory } from 'expo-file-system';
 import { Shield } from 'lucide-react-native';
-import { buildReportPacket } from '@divitap/core';
-import { BottomSheet, Button, tokens, useTheme } from '@divitap/ui';
+import { buildReportPacket, localDay } from '@divitap/core';
+import { BottomSheet, Button, tokens, type, useTheme } from '@divitap/ui';
 import appConfig from '../../../app.json';
 import { getLastErrorId, getRecentLogs, reportError } from '../../observability';
 import { t } from '../../i18n';
@@ -18,6 +18,13 @@ export interface PrivacySectionProps {
   onDeleteAccount: () => Promise<void>;
   onOpenImport: () => void;
 }
+
+const HELP = [
+  ['helpCaptureQ', 'helpCaptureA'],
+  ['helpInviteQ', 'helpInviteA'],
+  ['helpFixQ', 'helpFixA'],
+  ['helpPhoneQ', 'helpPhoneA'],
+] as const;
 
 function reportPacket(): string {
   const c = Platform.constants as { Brand?: string; Model?: string; Release?: string; osVersion?: string };
@@ -38,6 +45,7 @@ export function PrivacySection({ data, open, onToggle, onExportData, onDeleteAcc
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [policyVisible, setPolicyVisible] = useState(false);
   const [reportVisible, setReportVisible] = useState(false);
+  const [helpVisible, setHelpVisible] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const handleExport = async () => {
@@ -61,7 +69,7 @@ export function PrivacySection({ data, open, onToggle, onExportData, onDeleteAcc
       return; // the folder picker was closed
     }
     try {
-      const file = folder.createFile(`divitap-export-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
+      const file = folder.createFile(`divitap-export-${localDay(Date.now())}.json`, 'application/json');
       await file.write(exportJson);
       setStatusMsg('All your data is saved in the folder you chose. The file is not encrypted.');
     } catch (err) {
@@ -101,10 +109,9 @@ export function PrivacySection({ data, open, onToggle, onExportData, onDeleteAcc
             onPress={() => setPolicyVisible(true)}
           />
           <Button label={t(data.locale, 'exportDataBtn')} variant="secondary" testID="settings-export-btn" onPress={() => void handleExport()} />
-          <Button label="Report a bug" variant="secondary" testID="settings-report-bug-btn" onPress={() => setReportVisible(true)} />
+          <Button label={t(data.locale, 'reportBugBtn')} variant="secondary" testID="settings-report-bug-btn" onPress={() => setReportVisible(true)} />
           <Button label={t(data.locale, 'importDataBtn')} variant="secondary" testID="settings-import-btn" onPress={onOpenImport} />
-          {/* Does nothing yet on purpose: it will open the help website once there is one. */}
-          <Button label={t(data.locale, 'needHelpBtn')} variant="secondary" testID="settings-help-btn" onPress={() => undefined} />
+          <Button label={t(data.locale, 'needHelpBtn')} variant="secondary" testID="settings-help-btn" onPress={() => setHelpVisible(true)} />
           {!confirmDelete ? (
             <Button label={t(data.locale, 'deleteAccountBtn')} variant="ghost" testID="settings-delete-btn" onPress={() => setConfirmDelete(true)} />
           ) : (
@@ -126,7 +133,7 @@ export function PrivacySection({ data, open, onToggle, onExportData, onDeleteAcc
         ) : null}
       </SettingsSection>
 
-      <BottomSheet visible={reportVisible} title="Report a bug" onClose={() => setReportVisible(false)} testID="report-bug-modal">
+      <BottomSheet visible={reportVisible} title={t(data.locale, 'reportBugBtn')} onClose={() => setReportVisible(false)} testID="report-bug-modal">
         <Text style={[styles.body, { color: colors.textMuted }]}>
           This text has no amounts, merchants, emails or notification text. Share it, then attach a screenshot you checked yourself.
         </Text>
@@ -134,6 +141,24 @@ export function PrivacySection({ data, open, onToggle, onExportData, onDeleteAcc
           {reportPacket()}
         </Text>
         <Button label="Share report" testID="report-bug-share-btn" onPress={() => void Share.share({ message: reportPacket() })} />
+      </BottomSheet>
+
+      <BottomSheet visible={helpVisible} title={t(data.locale, 'needHelpBtn')} onClose={() => setHelpVisible(false)} testID="help-modal">
+        {HELP.map(([question, answer]) => (
+          <View key={question} style={styles.answer}>
+            <Text style={[type.titleMd, { color: colors.text }]}>{t(data.locale, question)}</Text>
+            <Text style={[styles.body, { color: colors.textMuted }]}>{t(data.locale, answer)}</Text>
+          </View>
+        ))}
+        <Button
+          label={t(data.locale, 'reportBugBtn')}
+          variant="secondary"
+          testID="help-report-bug-btn"
+          onPress={() => {
+            setHelpVisible(false);
+            setReportVisible(true);
+          }}
+        />
       </BottomSheet>
 
       <BottomSheet
@@ -151,6 +176,7 @@ export function PrivacySection({ data, open, onToggle, onExportData, onDeleteAcc
 }
 
 const styles = StyleSheet.create({
+  answer: { gap: tokens.spacing.xs },
   body: { fontSize: tokens.typography.sizes.body, marginBottom: tokens.spacing.xs },
   btnStack: { gap: tokens.spacing.sm, marginTop: tokens.spacing.sm },
   mono: { fontSize: tokens.typography.sizes.caption, marginTop: tokens.spacing.sm },

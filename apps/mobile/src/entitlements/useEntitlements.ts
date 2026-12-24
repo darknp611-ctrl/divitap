@@ -11,8 +11,9 @@ import {
   type Usage,
 } from '@divitap/core';
 import { getAppSetting, setAppSetting } from '../data/localDb';
+import { getServerTier } from '../data/serverTier';
 import type { AppDataSnapshot } from '../types/navigation';
-import { computeUsage } from './usage';
+import { computeUsage, monthStartMs } from './usage';
 
 export const NOT_CONNECTED_MESSAGE = 'Billing not connected yet';
 const TIER_KEY = 'tier';
@@ -31,7 +32,7 @@ export interface Entitlements {
   restore(): Promise<PurchaseResult>;
 }
 
-/** Release builds: no store is wired up yet, so nothing can be bought and the tier stays free. */
+/** Release builds: no store is wired up yet, so nothing can be bought. */
 const notConnected: BillingProvider = {
   getTier: async () => 'free',
   purchasePremium: async () => 'free',
@@ -39,20 +40,23 @@ const notConnected: BillingProvider = {
 };
 
 /**
- * Current tier + this month's usage. The tier is kept in app settings.
- * Debug builds use the in-memory mock billing; release builds ignore any stored tier and stay free.
+ * Current tier + this month's usage. Release builds use the plan the server holds for the account (free without one).
+ * Debug builds use the in-memory mock billing, with its tier kept in app settings.
  */
 export function useEntitlements(data: AppDataSnapshot, isDebugBuild: boolean): Entitlements {
   const [tier, setTier] = useState<Tier>('free');
   const billingRef = useRef<BillingProvider>(notConnected);
 
   useEffect(() => {
+    let live = true;
     if (!isDebugBuild) {
       billingRef.current = notConnected;
-      setTier('free');
-      return;
+      // Read after every sync, which is when a new answer can have arrived.
+      void getServerTier(data.currentUserId).then((next) => live && setTier(next));
+      return () => {
+        live = false;
+      };
     }
-    let live = true;
     void getAppSetting<Tier>(TIER_KEY).then((stored) => {
       if (!live) return;
       const initial: Tier = stored === 'premium' ? 'premium' : 'free';
@@ -62,7 +66,7 @@ export function useEntitlements(data: AppDataSnapshot, isDebugBuild: boolean): E
     return () => {
       live = false;
     };
-  }, [isDebugBuild]);
+  }, [isDebugBuild, data.currentUserId, data.lastSync]);
 
   const run = useCallback(
     async (action: 'purchasePremium' | 'restore'): Promise<PurchaseResult> => {
@@ -77,9 +81,12 @@ export function useEntitlements(data: AppDataSnapshot, isDebugBuild: boolean): E
     [isDebugBuild]
   );
 
+  // Part of the key below, so the count starts again when a month begins while the app is open.
+  const month = monthStartMs(Date.now());
+  const { ledgerEntries, personalEntries, personalSpaces, captures, currentUserId } = data;
   const usage = useMemo(
-    () => computeUsage(data, Date.now()),
-    [data.ledgerEntries, data.personalEntries, data.personalSpaces, data.captures, data.currentUserId]
+    () => computeUsage({ ledgerEntries, personalEntries, personalSpaces, captures, currentUserId }, month),
+    [month, ledgerEntries, personalEntries, personalSpaces, captures, currentUserId]
   );
 
   return useMemo(

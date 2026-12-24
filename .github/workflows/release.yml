@@ -4,6 +4,7 @@ name: Release bundle
 # Needs these repository secrets (see docs/operations/release.md):
 #   DIVITAP_UPLOAD_KEYSTORE_B64, DIVITAP_UPLOAD_STORE_PASSWORD, DIVITAP_UPLOAD_KEY_ALIAS, DIVITAP_UPLOAD_KEY_PASSWORD
 #   EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY
+# Optional: EXPO_PUBLIC_SENTRY_DSN (without it the app sends no crash reports)
 
 on:
   workflow_dispatch:
@@ -39,7 +40,7 @@ jobs:
         run: npm ci
 
       - name: Checks
-        run: npm run lint && npm run typecheck && npm test
+        run: npm run lint && npm run docs:check && npm run typecheck && npm test
 
       - name: Prebuild Android native project
         working-directory: apps/mobile
@@ -69,7 +70,8 @@ jobs:
           DIVITAP_UPLOAD_KEY_PASSWORD: ${{ secrets.DIVITAP_UPLOAD_KEY_PASSWORD }}
           EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
-        run: ./gradlew bundleRelease --no-daemon
+          EXPO_PUBLIC_SENTRY_DSN: ${{ secrets.EXPO_PUBLIC_SENTRY_DSN }}
+        run: ./gradlew :divitap-capture:testDebugUnitTest bundleRelease --no-daemon
 
       - name: Upload bundle
         uses: actions/upload-artifact@v4

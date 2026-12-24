@@ -1,3 +1,4 @@
+import { localDay } from './day';
 import { currencyExponent, formatMinorUnits } from './money';
 import { isIncomeEntry, type PersonalEntryInput, type ReimbursementStatus } from './personal';
 
@@ -38,7 +39,7 @@ export function generateReimbursementCsv(
   for (const item of items) {
     const cur = item.currency.toUpperCase();
     totalsByCurrency[cur] = (totalsByCurrency[cur] ?? 0) + item.amountMinor;
-    const dateIso = new Date(item.createdAtMs).toISOString().slice(0, 10);
+    const dateIso = localDay(item.createdAtMs);
     lines.push(
       [
         escapeCsvCell(dateIso),
@@ -93,7 +94,7 @@ export function generateReimbursementPdf(
   const reportLines: string[] = [
     `DiviTap Employer Reimbursement Report - ${monthKey}`,
     `Prepared for: ${employeeName}`,
-    `Generated: ${new Date().toISOString().slice(0, 10)}`,
+    `Generated: ${localDay(Date.now())}`,
     '------------------------------------------------------------',
   ];
 
@@ -108,7 +109,7 @@ export function generateReimbursementPdf(
     // shortcut: one page holds 35 rows; add pages when people report more in a month.
     for (const item of items.slice(0, 35)) {
       const cur = item.currency.toUpperCase();
-      const dateStr = new Date(item.createdAtMs).toISOString().slice(0, 10);
+      const dateStr = localDay(item.createdAtMs);
       reportLines.push(
         `${dateStr} | ${item.merchant.slice(0, 22).padEnd(22)} | ${item.reimbursementStatus.padEnd(16)} | ${formatMinorDecimal(item.amountMinor, cur)} ${cur}`
       );

@@ -1,4 +1,4 @@
-import type { PersonalEntryInput } from '@divitap/core';
+import { localDay, type PersonalEntryInput } from '@divitap/core';
 
 /** Months back from `monthKey` (inclusive), oldest first: ('2026-12', 3) -> 2026-10, 2026-11, 2026-12. */
 export function trailingMonthKeys(monthKey: string, count: number): string[] {
@@ -12,7 +12,7 @@ export function trailingMonthKeys(monthKey: string, count: number): string[] {
 }
 
 export interface DayGroup<T> {
-  /** UTC day as YYYY-MM-DD. */
+  /** The phone's local day as YYYY-MM-DD. */
   readonly dayKey: string;
   readonly items: T[];
 }
@@ -22,7 +22,7 @@ export function groupByDay<T extends Pick<PersonalEntryInput, 'createdAtMs'>>(en
   const sorted = [...entries].sort((a, b) => b.createdAtMs - a.createdAtMs);
   const groups: DayGroup<T>[] = [];
   for (const e of sorted) {
-    const dayKey = new Date(e.createdAtMs).toISOString().slice(0, 10);
+    const dayKey = localDay(e.createdAtMs);
     const last = groups[groups.length - 1];
     if (last && last.dayKey === dayKey) last.items.push(e);
     else groups.push({ dayKey, items: [e] });

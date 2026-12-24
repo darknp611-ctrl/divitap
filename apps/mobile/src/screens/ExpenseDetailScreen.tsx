@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Flag, Pencil, SendHorizontal } from 'lucide-react-native';
-import { resolveRoot, type LedgerEntry } from '@divitap/core';
+import { localDay, resolveRoot, type LedgerEntry } from '@divitap/core';
 import { LetterAvatar } from '../components/LetterAvatar';
 import { Amount, Button, tokens, useTheme } from '@divitap/ui';
 import { t } from '../i18n';
@@ -93,7 +93,7 @@ export function ExpenseDetailScreen({
   };
 
   const rootEntry = history.find((h) => h.id === rootEntryId) ?? effective;
-  const when = new Date(rootEntry.createdAtMs).toISOString().slice(0, 10);
+  const when = localDay(rootEntry.createdAtMs);
   const groupLabel = effective.groupId
     ? `${data.groups.find((g) => g.id === effective.groupId)?.name ?? 'Group'} Group`
     : 'Direct 1:1';

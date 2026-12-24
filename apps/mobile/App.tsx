@@ -41,6 +41,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { BlurTargetContext, BottomSheetHost, DesignPlayground, SkeletonLoader, ThemeProvider, tokens, useTheme, type ThemeMode } from '@divitap/ui';
 import { t, type AppLocale } from './src/i18n';
 import { applyLayoutDirection } from './src/i18n/direction';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { AppBackdrop } from './src/components/AppBackdrop';
 import { BottomNav } from './src/components/BottomNav';
 import { CaptureFlight, type Flight, type FlightRect } from './src/components/CaptureFlight';
@@ -139,6 +140,8 @@ import {
   saveProfile,
 } from './src/data/account';
 import { openBalanceLink } from './src/data/balanceLink';
+import { clearPictures } from './src/data/pictures';
+import { refreshServerTier } from './src/data/serverTier';
 import { getGroupPhotos, pullGroupPhotos, saveGroupDetails } from './src/data/groupPhotos';
 import { ImportScreen } from './src/screens/ImportScreen';
 import { SetPasswordScreen } from './src/screens/SetPasswordScreen';
@@ -488,6 +491,7 @@ function DiviTapAppShell() {
           await pruneSyncedOutbox();
           // A missing picture must not make the whole sync look failed.
           await pullProfiles().catch((err: unknown) => reportError(err, 'pull-profiles'));
+          await refreshServerTier().catch((err: unknown) => reportError(err, 'refresh-tier'));
           await pullGroupPhotos(await listLocalGroups()).catch((err: unknown) => reportError(err, 'pull-group-photos'));
         } catch (err) {
           transient += 1;
@@ -526,55 +530,8 @@ function DiviTapAppShell() {
     [refreshAll]
   );
 
-  useEffect(() => {
-    // New captures land quietly in the Item box; no sheet pops up over the app.
-    const unsubNative = divitapCapture.subscribeCaptureEvents(() => {
-      void refreshAll();
-    });
-    const appStateSub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        syncRunnerRef.current?.resume();
-        void refreshAll();
-      } else {
-        syncRunnerRef.current?.pause();
-      }
-    });
-    const openCaptureUrl = (url: string | null | undefined) => {
-      const authLink = parseAuthUrl(url);
-      if (authLink) {
-        void handleAuthLink(authLink);
-        return;
-      }
-      const join = joinCodeFrom(url);
-      if (join) {
-        setJoinCode(join);
-        void setAppSetting('handled_join_link', url);
-        setSelectedGroupId(null);
-        setRouteStack([{ name: 'tabs', tab: 'groups' }]);
-        return;
-      }
-      const focusedCaptureId = parseCaptureIdFromUrl(url);
-      if (focusedCaptureId) {
-        setRouteStack([{ name: 'tabs', tab: 'home', focusedCaptureId }]);
-        void refreshAll();
-      }
-    };
-    void (async () => {
-      const url = await Linking.getInitialURL();
-      // Android hands over the link an app was opened with again each time it restarts that app. The invite page numbers every tap.
-      if (joinCodeFrom(url) && url === (await getAppSetting<string>('handled_join_link'))) return;
-      openCaptureUrl(url);
-    })();
-    const linkSub = Linking.addEventListener('url', ({ url }) => openCaptureUrl(url));
-    return () => {
-      unsubNative();
-      appStateSub.remove();
-      linkSub.remove();
-    };
-  }, [refreshAll]);
-
   // A reset or confirmation link (Design 4). Codes are remembered so a remount never re-uses one.
-  const handleAuthLink = async (link: AuthLink) => {
+  const handleAuthLink = useCallback(async (link: AuthLink) => {
     const expired = () =>
       setRouteStack([{ name: 'tabs', tab: 'settings' }, { name: 'auth', initialMode: 'signin', linkExpired: true }]);
     // The sign-in screen is waiting for this very link and uses its one-time code itself.
@@ -628,7 +585,54 @@ function DiviTapAppShell() {
         },
       ]
     );
-  };
+  }, [refreshAll]);
+
+  useEffect(() => {
+    // New captures land quietly in the Item box; no sheet pops up over the app.
+    const unsubNative = divitapCapture.subscribeCaptureEvents(() => {
+      void refreshAll();
+    });
+    const appStateSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        syncRunnerRef.current?.resume();
+        void refreshAll();
+      } else {
+        syncRunnerRef.current?.pause();
+      }
+    });
+    const openCaptureUrl = (url: string | null | undefined) => {
+      const authLink = parseAuthUrl(url);
+      if (authLink) {
+        void handleAuthLink(authLink);
+        return;
+      }
+      const join = joinCodeFrom(url);
+      if (join) {
+        setJoinCode(join);
+        void setAppSetting('handled_join_link', url);
+        setSelectedGroupId(null);
+        setRouteStack([{ name: 'tabs', tab: 'groups' }]);
+        return;
+      }
+      const focusedCaptureId = parseCaptureIdFromUrl(url);
+      if (focusedCaptureId) {
+        setRouteStack([{ name: 'tabs', tab: 'home', focusedCaptureId }]);
+        void refreshAll();
+      }
+    };
+    void (async () => {
+      const url = await Linking.getInitialURL();
+      // Android hands over the link an app was opened with again each time it restarts that app. The invite page numbers every tap.
+      if (joinCodeFrom(url) && url === (await getAppSetting<string>('handled_join_link'))) return;
+      openCaptureUrl(url);
+    })();
+    const linkSub = Linking.addEventListener('url', ({ url }) => openCaptureUrl(url));
+    return () => {
+      unsubNative();
+      appStateSub.remove();
+      linkSub.remove();
+    };
+  }, [refreshAll, handleAuthLink]);
 
   /** True (and opens the paywall) when the Free plan blocks this NEW action. Existing data is untouched. */
   const lockedOut = (key: GateKey): boolean => {
@@ -853,6 +857,7 @@ function DiviTapAppShell() {
       await deleteAndAnonymizeRemoteAccount(data.currentUserId);
     }
     await deleteAndAnonymizeLocalData();
+    clearPictures();
     divitapCapture.clearInbox();
     await refreshAll();
   };
@@ -1331,7 +1336,9 @@ export default function App() {
   return (
     <GestureHandlerRootView style={styles.body}>
     <ThemeProvider initialMode={savedMode ?? 'dark'} onModeChange={(m) => void setAppSetting('theme_mode', m)}>
-      <DiviTapAppShell />
+      <ErrorBoundary>
+        <DiviTapAppShell />
+      </ErrorBoundary>
     </ThemeProvider>
     </GestureHandlerRootView>
   );

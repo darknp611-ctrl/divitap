@@ -14,6 +14,7 @@ import {
   type PersonalRecurring,
   type RecurrenceFrequency,
   type SpaceKind,
+  localDay,
 } from '@divitap/core';
 import {
   Amount,
@@ -120,13 +121,12 @@ export function PersonalSpacesScreen({
   );
   const routableItems = useMemo<RoutableItem[]>(() => {
     const done = new Set(data.routedCaptureIds);
-    const key = (ms: number) => new Date(ms).toISOString().slice(0, 7);
-    const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+    const key = (ms: number) => localDay(ms).slice(0, 7);
     return [
-      ...data.pendingPayments.map((p) => ({ id: p.id, source: 'manual' as const, merchant: p.merchant, amountMinor: p.amountMinor, currency: p.currency, category: p.category, kind: p.kind, dateLabel: day(p.createdAtMs), createdAtMs: p.createdAtMs, monthKey: p.monthKey })),
+      ...data.pendingPayments.map((p) => ({ id: p.id, source: 'manual' as const, merchant: p.merchant, amountMinor: p.amountMinor, currency: p.currency, category: p.category, kind: p.kind, dateLabel: localDay(p.createdAtMs), createdAtMs: p.createdAtMs, monthKey: p.monthKey })),
       ...data.captures
         .filter((c) => c.decision === 'PERSONAL' && !done.has(c.id))
-        .map((c) => ({ id: c.id, source: 'capture' as const, merchant: c.merchant, amountMinor: c.amountMinor, currency: c.currency, category: suggestCategory(c.merchant), dateLabel: day(c.createdAtMs), createdAtMs: c.createdAtMs, monthKey: key(c.createdAtMs) })),
+        .map((c) => ({ id: c.id, source: 'capture' as const, merchant: c.merchant, amountMinor: c.amountMinor, currency: c.currency, category: suggestCategory(c.merchant), dateLabel: localDay(c.createdAtMs), createdAtMs: c.createdAtMs, monthKey: key(c.createdAtMs) })),
     ].filter((i) => i.monthKey === monthKey);
   }, [data.captures, data.pendingPayments, data.routedCaptureIds, monthKey]);
   const spaceName = (id: string) => data.personalSpaces.find((sp) => sp.id === id)?.name ?? 'Unassigned';
@@ -405,7 +405,7 @@ export function PersonalSpacesScreen({
               <ListItem
                 key={item.id}
                 title={item.merchant}
-                subtitle={`${new Date(item.createdAtMs).toISOString().slice(0, 10)} · ${item.category} · ${spaceName(item.spaceId)}${isPayment ? ` · Paid from ${item.paidFrom ?? 'Other'}` : inDebt ? ' · Debt charge' : ''}${rule ? ` · ↻ ${repeatName(rule.frequency, data.locale)}` : ''}`}
+                subtitle={`${localDay(item.createdAtMs)} · ${item.category} · ${spaceName(item.spaceId)}${isPayment ? ` · Paid from ${item.paidFrom ?? 'Other'}` : inDebt ? ' · Debt charge' : ''}${rule ? ` · ↻ ${repeatName(rule.frequency, data.locale)}` : ''}`}
                 onPress={() => setEditing(item)}
                 testID={`personal-recent-item-${idx}`}
                 right={

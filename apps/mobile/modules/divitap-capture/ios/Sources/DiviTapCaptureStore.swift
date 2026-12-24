@@ -65,8 +65,8 @@ public final class DiviTapCaptureStore {
   private static let shortcutsConfiguredKey = "divitap_ios_shortcuts_configured_v1"
   private static let dedupWindowMs: Int64 = 15 * 60 * 1000
 
-  public static let defaultPublicKeyHex =
-    "e1a7f8699672f6d9eb6088021a5b62b99d837d75c064a17d450fd423a55f49e8"
+  /// Empty until a real key pair exists, so every remote parser update is refused.
+  public static let defaultPublicKeyHex = ""
 
   private let defaults: UserDefaults
   private let lock = NSLock()
@@ -197,6 +197,9 @@ public final class DiviTapCaptureStore {
     envelopeJson: String,
     publicKeyHex: String = DiviTapCaptureStore.defaultPublicKeyHex
   ) -> (valid: Bool, version: Int, reason: String?) {
+    guard !publicKeyHex.isEmpty else {
+      return (false, getParserConfigVersion(), "invalid_public_key")
+    }
     guard
       let jsonData = envelopeJson.data(using: .utf8),
       let envelope = try? JSONDecoder().decode(SignedConfigEnvelope.self, from: jsonData),

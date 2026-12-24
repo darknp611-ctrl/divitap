@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_TRANSLATIONS, LOCALES, localeFromDevice, nextLocale, t, TRANSLATIONS } from '../index';
+import { LOCALES, localeFromDevice, nextLocale, t, TRANSLATIONS } from '../index';
 
 const placeholders = (s: string) => (s.match(/\{[a-zA-Z]+\}/g) ?? []).sort();
 
@@ -7,7 +7,7 @@ describe('localization', () => {
   const enKeys = Object.keys(TRANSLATIONS.en).sort();
 
   it.each(LOCALES.map((l) => l.code))('%s has every key, no empty text, and the same placeholders', (code) => {
-    const table = ALL_TRANSLATIONS[code];
+    const table = TRANSLATIONS[code];
     expect(Object.keys(table).sort()).toEqual(enKeys);
     for (const key of enKeys as Array<keyof typeof TRANSLATIONS.en>) {
       expect(table[key].trim(), `${code}.${key}`).not.toBe('');

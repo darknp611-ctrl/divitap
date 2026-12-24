@@ -13,7 +13,6 @@ export default tseslint.config(
       'apps/mobile/android/**',
       'apps/mobile/ios/**',
       'test-results/**',
-      'supabase/**',
     ],
   },
   js.configs.recommended,
@@ -21,7 +20,7 @@ export default tseslint.config(
   {
     files: ['apps/mobile/**/*.{ts,tsx}', 'packages/ui/**/*.{ts,tsx}'],
     plugins: { 'react-hooks': reactHooks },
-    rules: { 'react-hooks/rules-of-hooks': 'error' },
+    rules: { 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'error' },
   },
   {
     files: ['packages/core/**/*.ts'],

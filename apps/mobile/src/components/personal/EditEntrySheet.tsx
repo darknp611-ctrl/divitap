@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
-import type { PersonalRecurring, RecurrenceFrequency } from '@divitap/core';
+import { localDay, type PersonalRecurring, type RecurrenceFrequency } from '@divitap/core';
 import { BottomSheet, Button, Input, tokens, type, useTheme } from '@divitap/ui';
 import type { PersonalEntryRecord } from '../../data/localDb';
 import { t, type AppLocale } from '../../i18n';
@@ -42,13 +42,13 @@ export function EditEntrySheet({ entry, rule, locale, onSave, onClose }: {
   };
 
   return (
-    <BottomSheet visible title={t(locale, 'entryEdit')} subtitle={`${new Date(entry.createdAtMs).toISOString().slice(0, 10)} · ${entry.category}`} onClose={onClose} hideDone testID="personal-edit-sheet">
+    <BottomSheet visible title={t(locale, 'entryEdit')} subtitle={`${localDay(entry.createdAtMs)} · ${entry.category}`} onClose={onClose} hideDone testID="personal-edit-sheet">
       <Input label={t(locale, 'entryName')} value={name} onChangeText={setName} testID="personal-edit-name-input" />
       <Input label={`${t(locale, 'bentoAmount')} (${plainSymbol(entry.currency)})`} value={amountText} onChangeText={setAmountText} keyboardType="decimal-pad" testID="personal-edit-amount-input" />
       <RepeatPicker value={repeat} onChange={setRepeat} locale={locale} testID="personal-edit-repeat" />
       {rule && repeat === rule.frequency ? (
         <Text style={[type.bodySm, styles.note, { color: colors.textMuted }]} testID="personal-edit-next">
-          {t(locale, 'repeatNext').replace('{date}', new Date(rule.nextDueMs).toISOString().slice(0, 10))}
+          {t(locale, 'repeatNext').replace('{date}', localDay(rule.nextDueMs))}
         </Text>
       ) : null}
       {error ? <Text style={[type.bodySm, styles.note, { color: colors.negative }]} testID="personal-edit-error">{error}</Text> : null}
