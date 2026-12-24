@@ -1,5 +1,6 @@
 // Copies site/ to dist/site with the public Supabase address and key filled in, ready for the gh-pages branch.
 // Usage: node scripts/build-site.mjs   (reads EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY)
+import { Buffer } from 'node:buffer';
 import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
