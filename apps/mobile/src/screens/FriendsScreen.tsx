@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ArrowLeft, Check, Plus, Search } from 'lucide-react-native';
 import { computePairwiseLedger, openTotals, pairwiseOpenDebts, type LedgerEntry, type OpenDebt, type PairwiseLedger } from '@divitap/core';
 import {
@@ -16,6 +16,7 @@ import {
   useTheme,
 } from '@divitap/ui';
 import { FriendLinkCode } from '../components/FriendLinkCode';
+import { GrowingRows, GrowingScrollView } from '../components/GrowingList';
 import { HeroCard } from '../components/HeroCard';
 import { PageTitle } from '../components/PageTitle';
 import { BADGE_SIZE } from '../components/GroupBadge';
@@ -151,7 +152,7 @@ export function FriendsScreen({
 
     return (
       <View style={styles.root} testID="friend-detail-screen">
-        <ScrollView contentContainerStyle={styles.container}>
+        <GrowingScrollView contentContainerStyle={styles.container}>
           <View style={styles.detailHeader}>
             <Pressable
               accessibilityRole="button"
@@ -275,7 +276,8 @@ export function FriendsScreen({
               {ledger.items.length === 0 ? (
                 <Text style={[styles.empty, { color: colors.textMuted }]}>No expenses with {friend.displayName} yet.</Text>
               ) : (
-                ledger.items.map((item, idx) => {
+                <GrowingRows rows={ledger.items}>
+                  {(item, idx) => {
                   const date = new Date(item.createdAtMs).toLocaleDateString(data.locale, { month: 'short', day: 'numeric' });
                   const delta = item.deltaMinor ?? 0;
                   const who =
@@ -306,7 +308,8 @@ export function FriendsScreen({
                       onPress={() => onNavigate({ name: 'expenseDetail', rootEntryId: item.rootId })}
                     />
                   );
-                })
+                  }}
+                </GrowingRows>
               )}
             </Card>
           ) : (
@@ -347,7 +350,7 @@ export function FriendsScreen({
               <Button label="Remove Friend" variant="destructive" testID="friend-detail-remove-btn" onPress={handleRemove} />
             </>
           )}
-        </ScrollView>
+        </GrowingScrollView>
       </View>
     );
   }
@@ -359,7 +362,7 @@ export function FriendsScreen({
 
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={styles.container} testID="friends-screen">
+      <GrowingScrollView contentContainerStyle={styles.container} testID="friends-screen">
         <PageTitle
           title={t(data.locale, 'navFriends')}
           badge={data.friends.length > 0 ? `${data.friends.length} ${data.friends.length === 1 ? 'friend' : 'friends'}` : undefined}
@@ -394,7 +397,8 @@ export function FriendsScreen({
           </Card>
         ) : (
           <View style={styles.list} testID="friends-list-card">
-            {visible.map((f, idx) => {
+            <GrowingRows rows={visible}>
+              {(f, idx) => {
               const { netMinor: net, debts } = ledgerFor(f);
               return (
                 <SlideToSettle
@@ -443,13 +447,14 @@ export function FriendsScreen({
                 )}
                 </SlideToSettle>
               );
-            })}
+              }}
+            </GrowingRows>
             {visible.length === 0 ? (
               <Text style={[styles.empty, { color: colors.textMuted }]}>No friends match "{query}".</Text>
             ) : null}
           </View>
         )}
-      </ScrollView>
+      </GrowingScrollView>
 
       {settling ? (
         <SettleConfirm

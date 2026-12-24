@@ -1,8 +1,10 @@
 name: E2E (Maestro)
 
-# Nightly and manual. Runs every flow that works without a server on an Android emulator.
-# Left to scripts/e2e.ps1: sync1 and sync2 (local Supabase), capture_prepare and capture_smoke (a posted
-# notification between the two), and smoke_settings (checks the emulator, not the app).
+# Nightly and manual, on Android emulators: "offline" runs every flow that works without a server, "sync" runs
+# sync1 and sync2 against a Supabase started from this repository's migrations. Two jobs, because the server's
+# address is built into the app.
+# Left to scripts/e2e.ps1: capture_prepare and capture_smoke (a posted notification between the two), and
+# smoke_settings (checks the emulator, not the app).
 
 on:
   workflow_dispatch:
@@ -15,7 +17,11 @@ permissions:
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [offline, sync]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,13 +33,21 @@ jobs:
           distribution: "temurin"
           java-version: "17"
       - run: npm ci
+      - name: Start a local Supabase with every migration
+        if: matrix.suite == 'sync'
+        run: |
+          npx supabase start --exclude studio,imgproxy,edge-runtime,logflare,vector,postgres-meta,mailpit
+          npx supabase status -o env > "$RUNNER_TEMP/supabase.env"
+          # The keys of a local Supabase are the same on every computer; they open nothing else.
+          { echo "EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321"; sed -n 's/^ANON_KEY="\(.*\)"$/EXPO_PUBLIC_SUPABASE_ANON_KEY=\1/p' "$RUNNER_TEMP/supabase.env"; } >> "$GITHUB_ENV"
       - name: Prebuild and build debug APK
         working-directory: apps/mobile
         env:
           CI: "1"
         run: |
           npx expo prebuild --platform android
-          cd android && ./gradlew assembleDebug --no-daemon
+          # Only the emulator's processor type, which saves most of the native build.
+          cd android && ./gradlew assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon
       - name: Install Maestro (fixed version, checksum verified)
         env:
           MAESTRO_VERSION: 2.13.0
@@ -43,6 +57,12 @@ jobs:
           echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | sha256sum --check
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      # Without this the emulator may not use the processor's virtualisation, and does not start.
+      - name: Let the emulator use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
       - name: Run flows on emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
@@ -50,10 +70,11 @@ jobs:
           arch: x86_64
           script: |
             adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
-            maestro test $(ls .maestro/*.yaml | grep -vE '/(sync1|sync2|capture|smoke_settings)') --format junit --output test-results/e2e.xml
+            adb reverse tcp:54321 tcp:54321
+            maestro test $(ls .maestro/*.yaml | grep ${{ matrix.suite == 'sync' && '-E' || '-vE' }} '/(sync1|sync2${{ matrix.suite == 'sync' && '' || '|capture|smoke_settings' }})') -e JOIN_EMAIL=join-${{ github.run_id }}@example.com --format junit --output test-results/e2e.xml
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: e2e-results
+          name: e2e-results-${{ matrix.suite }}
           path: test-results/
           retention-days: 7

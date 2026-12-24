@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { ChevronDown } from 'lucide-react-native';
 import {
   computeNextDueMs,
@@ -7,35 +7,31 @@ import {
   DEFAULT_EXCHANGE_RATE_MICROS,
   formatRateMicros,
   parseRateToMicros,
-  splitAdjustment,
-  splitEqual,
-  splitExact,
-  splitItemized,
-  splitPercent,
-  splitShares,
   suggestForMerchant,
   SUPPORTED_CURRENCIES,
   type LedgerEntry,
   type RecurrenceFrequency,
   type RecurringRule,
-  type SplitShare,
   type SplitType,
 } from '@divitap/core';
 import { fetchRateMicros } from '../data/fxRates';
-import { Amount, BottomSheet, Button, Card, Input, ListItem, tokens, useTheme } from '@divitap/ui';
+import { Amount, Button, Card, Input, ListItem, useTheme } from '@divitap/ui';
 import { CATEGORIES, categoryFromLabel, detectCategory } from '../data/categories';
 import { CategoryOrb } from '../components/CategoryOrb';
 import { AmountBox } from '../components/AmountBox';
 import { bento, bentoBox, BentoTile } from '../components/BentoTile';
 import { SlideIn } from '../components/SlideIn';
-import { Icon } from '../components/Icon';
-import { withAlpha } from '../utils/color';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { t, type TranslationKey } from '../i18n';
 import { useBackToClose } from '../utils/useBackToClose';
 import type { AppDataSnapshot } from '../types/navigation';
 import { plainMoney } from '../utils/money';
 import { createUuidV4, formatMinorPlain, parseMajorToMinor } from '../utils/formatting';
+import { CategorySheet } from '../components/expense/CategorySheet';
+import { Pill, SectionHead } from '../components/expense/parts';
+import { SplitModeCard } from '../components/expense/SplitModeCard';
+import { styles } from '../components/expense/styles';
+import { computeSplit, type SplitTexts } from '../utils/splitForm';
 
 export interface AddExpenseScreenProps {
   data: AppDataSnapshot;
@@ -63,14 +59,6 @@ const RECURRENCE_OPTIONS: ReadonlyArray<{
   { id: 'biweekly', labelKey: 'recurringBiweekly' },
   { id: 'monthly', labelKey: 'recurringMonthly' },
   { id: 'yearly', labelKey: 'recurringYearly' },
-];
-const SPLIT_TYPES: ReadonlyArray<{ readonly id: SplitType; readonly label: string }> = [
-  { id: 'equal', label: 'Equal' },
-  { id: 'exact', label: 'Exact' },
-  { id: 'percent', label: 'Percent' },
-  { id: 'shares', label: 'Shares' },
-  { id: 'adjustment', label: 'Adjust' },
-  { id: 'manual_itemized', label: 'Itemized' },
 ];
 
 export function AddExpenseScreen({
@@ -209,17 +197,16 @@ export function AddExpenseScreen({
   );
 
   // Per-participant split inputs
-  const [exactTexts, setExactTexts] = useState<Record<string, string>>(() =>
-    Object.fromEntries(
+  const [splitTexts, setSplitTexts] = useState<SplitTexts>(() => ({
+    exact: Object.fromEntries(
       (editTarget?.splits ?? []).map((s) => [s.participantId, formatMinorPlain(s.shareMinor, editTarget?.currency ?? currency, data.locale)])
-    )
-  );
-  const [percentTexts, setPercentTexts] = useState<Record<string, string>>({});
-  const [shareTexts, setShareTexts] = useState<Record<string, string>>({});
-  const [adjustTexts, setAdjustTexts] = useState<Record<string, string>>({});
-
-  // Itemized: what each person had themselves, tax included
-  const [itemTexts, setItemTexts] = useState<Record<string, string>>({});
+    ),
+    percent: {},
+    shares: {},
+    adjustment: {},
+    // What each person had themselves, tax included.
+    manual_itemized: {},
+  }));
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -256,7 +243,7 @@ export function AddExpenseScreen({
     setCurrency(next);
     setRateText('');
     setRateNote(null);
-    setItemTexts({});
+    setSplitTexts((prev) => ({ ...prev, manual_itemized: {} }));
   };
 
   const handleSelectFriend = (fid: string | null) => {
@@ -266,93 +253,11 @@ export function AddExpenseScreen({
     if (payerId !== fid) setPayerId(data.currentUserId);
   };
 
-  const splitComputation = useMemo((): { shares: SplitShare[]; error: string | null; restMinor?: number } => {
-    const parsedTotal = parseMajorToMinor(amountText, currency, data.locale);
-    if (parsedTotal === null || parsedTotal <= 0) {
-      return { shares: [], error: 'Enter a valid positive total amount.' };
-    }
-    if (effectiveSelectedIds.length === 0) {
-      return { shares: [], error: 'Select at least one participant.' };
-    }
-
-    try {
-      switch (splitType) {
-        case 'equal':
-          return { shares: splitEqual(parsedTotal, effectiveSelectedIds), error: null };
-        case 'exact': {
-          const allocs = effectiveSelectedIds.map((pid) => ({
-            participantId: pid,
-            amountMinor: parseMajorToMinor(exactTexts[pid] ?? '0', currency, data.locale) ?? -1,
-          }));
-          return { shares: splitExact(parsedTotal, allocs), error: null };
-        }
-        case 'percent': {
-          const allocs = effectiveSelectedIds.map((pid) => ({
-            participantId: pid,
-            // Percent as basis points: two decimals whatever the currency, "50" -> 5000 = 50.00%
-            basisPoints: parseMajorToMinor(percentTexts[pid] ?? '0', 'USD', data.locale) ?? -1,
-          }));
-          return { shares: splitPercent(parsedTotal, allocs), error: null };
-        }
-        case 'shares': {
-          const allocs = effectiveSelectedIds.map((pid) => ({
-            participantId: pid,
-            weight: Number.parseInt(shareTexts[pid] ?? '1', 10),
-          }));
-          return { shares: splitShares(parsedTotal, allocs), error: null };
-        }
-        case 'adjustment': {
-          const allocs = effectiveSelectedIds.map((pid) => {
-            const raw = (adjustTexts[pid] ?? '0').trim();
-            const isNeg = raw.startsWith('-');
-            const absMinor = parseMajorToMinor(isNeg ? raw.slice(1) : raw, currency, data.locale);
-            return {
-              participantId: pid,
-              adjustmentMinor: absMinor === null ? Number.NaN : isNeg ? -absMinor : absMinor,
-            };
-          });
-          return { shares: splitAdjustment(parsedTotal, allocs), error: null };
-        }
-        case 'manual_itemized': {
-          const items: Record<string, number> = {};
-          for (const pid of effectiveSelectedIds) {
-            const text = (itemTexts[pid] ?? '').trim();
-            const minor = text === '' ? 0 : parseMajorToMinor(text, currency, data.locale);
-            if (minor === null || minor < 0) {
-              const name = availableParticipants.find((p) => p.id === pid)?.label ?? '';
-              return { shares: [], error: `Check the amount for ${name}.` };
-            }
-            items[pid] = minor;
-          }
-          const itemsMinor = Object.values(items).reduce((sum, minor) => sum + minor, 0);
-          if (itemsMinor > parsedTotal) {
-            return {
-              shares: [],
-              error: `Items add up to ${formatMinorPlain(itemsMinor, currency)} ${currency}, which is ${formatMinorPlain(itemsMinor - parsedTotal, currency)} more than the total.`,
-            };
-          }
-          return { shares: splitItemized(parsedTotal, effectiveSelectedIds, items), error: null, restMinor: parsedTotal - itemsMinor };
-        }
-      }
-    } catch (err) {
-      return {
-        shares: [],
-        error: err instanceof Error ? err.message : 'Invalid split values',
-      };
-    }
-  }, [
-    adjustTexts,
-    amountText,
-    availableParticipants,
-    currency,
-    data.locale,
-    effectiveSelectedIds,
-    exactTexts,
-    itemTexts,
-    percentTexts,
-    shareTexts,
-    splitType,
-  ]);
+  const nameOf = useCallback((pid: string) => availableParticipants.find((p) => p.id === pid)?.label ?? pid, [availableParticipants]);
+  const splitComputation = useMemo(
+    () => computeSplit({ amountText, currency, locale: data.locale, splitType, participantIds: effectiveSelectedIds, texts: splitTexts, nameOf }),
+    [amountText, currency, data.locale, splitType, effectiveSelectedIds, splitTexts, nameOf]
+  );
 
   const handleQuickAddFriend = async () => {
     if (!quickFriendName.trim()) return;
@@ -498,7 +403,6 @@ export function AddExpenseScreen({
     }
   };
 
-  const nameById = new Map(availableParticipants.map((p) => [p.id, p.label]));
   const activeGroups = data.groups.filter((g) => !g.archivedAt);
   const recurrenceLabel = t(data.locale, RECURRENCE_OPTIONS.find((o) => o.id === recurrence)?.labelKey ?? 'recurringOneTime');
   const previewStatus = splitComputation.error
@@ -506,13 +410,6 @@ export function AddExpenseScreen({
       ? 'Awaiting amount'
       : 'Check split'
     : 'Balanced';
-
-  const SectionHead = ({ title, note, noteTone }: { title: string; note?: string; noteTone?: string }) => (
-    <View style={styles.sectionHead}>
-      <Text style={[styles.sectionTitle, { color: colors.text }]}>{title}</Text>
-      {note ? <Text style={[styles.sectionNote, { color: noteTone ?? colors.primary }]}>{note}</Text> : null}
-    </View>
-  );
 
   const catMatch = useMemo(() => {
     for (const c of CATEGORIES) {
@@ -801,120 +698,16 @@ export function AddExpenseScreen({
         </SlideIn>
 
         <SlideIn index={2}>
-        <Card style={styles.card}>
-          <SectionHead title="Split Mode" note={SPLIT_NOTES[splitType]} />
-          <View style={styles.grid}>
-            {SPLIT_TYPES.map((st) => {
-              const on = splitType === st.id;
-              return (
-                <Pressable
-                  key={st.id}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: on }}
-                  onPress={() => setSplitType(st.id)}
-                  style={[styles.gridCell, { backgroundColor: on ? colors.primaryFill : colors.surfaceMuted }]}
-                  testID={`split-type-${st.id}`}
-                >
-                  <Text style={[styles.gridText, { color: on ? colors.onPrimary : colors.text }]}>{st.label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          {splitType === 'exact' ? (
-            <View style={styles.splitInputs}>
-              {effectiveSelectedIds.map((pid, idx) => (
-                <Input
-                  key={pid}
-                  label={`${nameById.get(pid) ?? pid} Exact (${currency})`}
-                  value={exactTexts[pid] ?? ''}
-                  onChangeText={(val) => setExactTexts((prev) => ({ ...prev, [pid]: val }))}
-                  placeholder="0.00"
-                  keyboardType="decimal-pad"
-                  testID={`split-exact-input-${idx}`}
-                />
-              ))}
-            </View>
-          ) : null}
-
-          {splitType === 'percent' ? (
-            <View style={styles.splitInputs}>
-              {effectiveSelectedIds.map((pid, idx) => (
-                <Input
-                  key={pid}
-                  label={`${nameById.get(pid) ?? pid} Percent (%)`}
-                  value={percentTexts[pid] ?? ''}
-                  onChangeText={(val) => setPercentTexts((prev) => ({ ...prev, [pid]: val }))}
-                  placeholder="50.00"
-                  keyboardType="decimal-pad"
-                  testID={`split-percent-input-${idx}`}
-                />
-              ))}
-            </View>
-          ) : null}
-
-          {splitType === 'shares' ? (
-            <View style={styles.splitInputs}>
-              {effectiveSelectedIds.map((pid, idx) => (
-                <Input
-                  key={pid}
-                  label={`${nameById.get(pid) ?? pid} Shares`}
-                  value={shareTexts[pid] ?? '1'}
-                  onChangeText={(val) => setShareTexts((prev) => ({ ...prev, [pid]: val }))}
-                  placeholder="1"
-                  keyboardType="number-pad"
-                  testID={`split-shares-input-${idx}`}
-                />
-              ))}
-            </View>
-          ) : null}
-
-          {splitType === 'adjustment' ? (
-            <View style={styles.splitInputs}>
-              {effectiveSelectedIds.map((pid, idx) => (
-                <Input
-                  key={pid}
-                  label={`${nameById.get(pid) ?? pid} Adjustment (+/- ${currency})`}
-                  value={adjustTexts[pid] ?? '0'}
-                  onChangeText={(val) => setAdjustTexts((prev) => ({ ...prev, [pid]: val }))}
-                  placeholder="0.00 or -2.00"
-                  keyboardType="numbers-and-punctuation"
-                  testID={`split-adjustment-input-${idx}`}
-                />
-              ))}
-            </View>
-          ) : null}
-
-          {splitType === 'manual_itemized' ? (
-            <View style={styles.splitInputs}>
-              <Text style={[styles.label, { color: colors.textMuted }]}>
-                Enter what each person had, tax included. Everyone shares the rest equally.
-              </Text>
-              {effectiveSelectedIds.map((pid, idx) => (
-                <Input
-                  key={pid}
-                  label={`${nameById.get(pid) ?? pid} had (${currency})`}
-                  value={itemTexts[pid] ?? ''}
-                  onChangeText={(val) => setItemTexts((prev) => ({ ...prev, [pid]: val }))}
-                  placeholder="0.00"
-                  keyboardType="decimal-pad"
-                  testID={`split-itemized-input-${idx}`}
-                />
-              ))}
-              {splitComputation.restMinor !== undefined ? (
-                <ListItem
-                  title="Left to share equally"
-                  subtitle={`Between ${effectiveSelectedIds.length} ${effectiveSelectedIds.length === 1 ? 'person' : 'people'}`}
-                  testID="itemized-remainder"
-                  right={<Amount amountMinor={splitComputation.restMinor} currency={currency} />}
-                />
-              ) : splitComputation.error ? (
-                <Text style={[styles.error, { color: colors.warning }]} testID="itemized-error" accessibilityLiveRegion="polite">
-                  {splitComputation.error}
-                </Text>
-              ) : null}
-            </View>
-          ) : null}
-        </Card>
+        <SplitModeCard
+          splitType={splitType}
+          onSplitType={setSplitType}
+          participantIds={effectiveSelectedIds}
+          nameOf={nameOf}
+          currency={currency}
+          texts={splitTexts}
+          onText={(mode, pid, text) => setSplitTexts((prev) => ({ ...prev, [mode]: { ...prev[mode], [pid]: text } }))}
+          result={splitComputation}
+        />
         </SlideIn>
 
         {!editTarget ? (
@@ -948,7 +741,7 @@ export function AddExpenseScreen({
             splitComputation.shares.map((s, idx) => (
               <ListItem
                 key={s.participantId}
-                title={nameById.get(s.participantId) ?? s.participantId}
+                title={nameOf(s.participantId)}
                 testID={`split-preview-item-${idx}`}
                 right={<Amount amountMinor={s.shareMinor} currency={currency} />}
               />
@@ -970,233 +763,15 @@ export function AddExpenseScreen({
         />
       </ScrollView>
 
-      <BottomSheet visible={pickerOpen} title="Select Category" onClose={() => setPickerOpen(false)} hideDone testID="expense-category-sheet">
-        <ScrollView style={{ maxHeight: 420 }}>
-          {CATEGORIES.map((c) => {
-            const tone = categories[c.key];
-            return (
-              <View key={c.key} style={{ marginBottom: tokens.spacing.md }}>
-                <Text style={[styles.subHead, { color: tone.fill }]}>{c.label}</Text>
-                <View style={styles.chipRow}>
-                  {c.subs.map((sc) => (
-                    <Pressable
-                      key={sc.key}
-                      accessibilityRole="button"
-                      accessibilityLabel={sc.label}
-                      onPress={() => {
-                        setCatAuto(false);
-                        setCategory(sc.label);
-                        setPickerOpen(false);
-                      }}
-                      style={[styles.pill, { backgroundColor: withAlpha(tone.fill, 0.18), borderColor: tone.fill }]}
-                      testID={`expense-category-pick-${sc.key}`}
-                    >
-                      <Icon name={sc.icon} size={16} color={tone.fill} />
-                      <Text style={[styles.pillLabel, { color: tone.fill }]}>{sc.label}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
-            );
-          })}
-        </ScrollView>
-      </BottomSheet>
+      <CategorySheet
+        visible={pickerOpen}
+        onPick={(label) => {
+          setCatAuto(false);
+          setCategory(label);
+          setPickerOpen(false);
+        }}
+        onClose={() => setPickerOpen(false)}
+      />
     </View>
   );
 }
-
-
-/** Compact selectable pill used across this screen (the shared Chip is 48 tall). */
-function Pill({
-  label,
-  selected,
-  onPress,
-  testID,
-}: {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-  testID?: string;
-}) {
-  const { colors } = useTheme();
-  const fg = selected ? colors.onPrimary : colors.text;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      accessibilityLabel={label}
-      onPress={onPress}
-      testID={testID}
-      style={[
-        styles.pill,
-        selected
-          ? { backgroundColor: colors.primaryFill, borderColor: colors.primaryFill }
-          : { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
-      ]}
-    >
-      <Text style={[styles.pillLabel, { color: fg }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-const SPLIT_NOTES: Record<SplitType, string> = {
-  equal: 'Divided equally',
-  exact: 'Exact amounts',
-  percent: 'By percentage',
-  shares: 'By shares',
-  adjustment: 'Equal plus adjustments',
-  manual_itemized: 'Own items, rest shared equally',
-};
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
-  container: {
-    paddingHorizontal: tokens.spacing.md,
-    paddingTop: tokens.spacing.xs,
-    paddingBottom: tokens.spacing.xl,
-    gap: tokens.spacing.sm + tokens.spacing.xs,
-  },
-  card: {
-    padding: tokens.spacing.md,
-  },
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.xs + 2,
-    minHeight: 34,
-    borderWidth: 1,
-    borderRadius: tokens.radius.pill,
-    paddingHorizontal: tokens.spacing.sm + tokens.spacing.xs,
-  },
-  pillLabel: {
-    fontSize: tokens.typography.sizes.body - 1,
-    fontWeight: tokens.typography.weights.semibold,
-  },
-  sectionHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: tokens.spacing.sm,
-    marginBottom: tokens.spacing.sm,
-  },
-  sectionTitle: {
-    fontSize: tokens.typography.sizes.subtitle,
-    fontWeight: tokens.typography.weights.bold,
-  },
-  sectionNote: {
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: tokens.typography.weights.bold,
-  },
-  cardLabel: {
-    fontSize: tokens.typography.sizes.body,
-    fontWeight: tokens.typography.weights.bold,
-  },
-  label: {
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: tokens.typography.weights.medium,
-    marginBottom: tokens.spacing.xs,
-  },
-  inlineRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.xs,
-  },
-  headerPill: {
-    borderWidth: 1,
-    borderRadius: tokens.radius.pill,
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: tokens.spacing.xs,
-  },
-  pillText: {
-    fontSize: tokens.typography.sizes.body,
-    fontWeight: tokens.typography.weights.bold,
-  },
-  currencyPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.xs,
-    borderRadius: tokens.radius.pill,
-    paddingHorizontal: tokens.spacing.md,
-    minHeight: 36,
-  },
-  smallPill: {
-    borderWidth: 1,
-    borderRadius: tokens.radius.pill,
-    paddingHorizontal: tokens.spacing.sm,
-    minHeight: 36,
-    justifyContent: 'center',
-  },
-  smallPillText: {
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: tokens.typography.weights.bold,
-  },
-  descRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: tokens.radius.md, padding: 6, marginTop: tokens.spacing.sm },
-  descInput: {
-    flex: 1,
-    minWidth: 0,
-    paddingHorizontal: tokens.spacing.xs,
-    fontSize: tokens.typography.sizes.body,
-  },
-  amountGap: { marginTop: tokens.spacing.sm },
-  panel: { padding: tokens.spacing.md, gap: tokens.spacing.sm },
-  subHead: { fontSize: tokens.typography.sizes.body, fontWeight: tokens.typography.weights.medium },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: tokens.spacing.sm,
-  },
-  segment: {
-    flexDirection: 'row',
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderRadius: tokens.radius.pill,
-    padding: 2,
-  },
-  segmentItem: {
-    paddingHorizontal: tokens.spacing.sm,
-    paddingVertical: tokens.spacing.xs,
-    borderRadius: tokens.radius.pill,
-  },
-  segmentText: {
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: tokens.typography.weights.bold,
-  },
-  checkChip: {
-    borderWidth: 1,
-    borderRadius: tokens.radius.pill,
-    paddingHorizontal: tokens.spacing.md,
-    minHeight: 34,
-    justifyContent: 'center',
-  },
-  checkChipText: {
-    fontSize: tokens.typography.sizes.body - 1,
-    fontWeight: tokens.typography.weights.bold,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: tokens.spacing.sm,
-  },
-  gridCell: {
-    flexBasis: '30%',
-    flexGrow: 1,
-    minHeight: 40,
-    borderRadius: tokens.radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  gridText: {
-    fontSize: tokens.typography.sizes.body - 1,
-    fontWeight: tokens.typography.weights.bold,
-  },
-  splitInputs: {
-    marginTop: tokens.spacing.md,
-    gap: tokens.spacing.sm,
-  },
-  error: {
-    fontSize: tokens.typography.sizes.body,
-    fontWeight: tokens.typography.weights.semibold,
-  },
-});
