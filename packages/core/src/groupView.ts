@@ -68,6 +68,14 @@ export function csvFileName(groupName: string, day: Date): string {
   return `${[...slug].slice(0, 60).join('') || 'group'}-expenses-${localDay(day.getTime())}.csv`;
 }
 
+/** Whether I get money back from an expense or borrowed in it. Paid by me for myself counts as lent; null when I have no part. */
+export function expenseSide(entry: Pick<LedgerEntry, 'payers' | 'splits'>, myIds: ReadonlySet<string>): 'lent' | 'borrowed' | null {
+  const paid = entry.payers.reduce((acc, p) => acc + (myIds.has(p.participantId) ? p.paidMinor : 0), 0);
+  const share = entry.splits.reduce((acc, s) => acc + (myIds.has(s.participantId) ? s.shareMinor : 0), 0);
+  if (paid === 0 && share === 0) return null;
+  return paid >= share ? 'lent' : 'borrowed';
+}
+
 /** The newest link of a group that the server still answers, so tapping again never makes a second one. */
 export function reusableLink<T extends { readonly groupId: string | null; readonly revokedAtMs: number | null; readonly createdAtMs: number }>(
   links: readonly T[],

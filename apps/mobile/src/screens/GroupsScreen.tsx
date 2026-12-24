@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { ArrowLeft, Check, ChevronRight, LogIn, Pencil, Plus, Search, Share2 } from 'lucide-react-native';
 import {
+  expenseSide,
   computeConvertedNetBalances,
   csvFileName,
   groupExpensesCsv,
@@ -623,6 +624,7 @@ export function GroupsScreen({
                 resolvedExpenses.map((res, idx) => {
                   const e = res.effectiveEntry;
                   const payer = e.payers[0]?.participantId ?? e.createdBy;
+                  const side = expenseSide(e, myIds);
                   const date = new Date(e.createdAtMs).toISOString().slice(0, 10);
                   return (
                     <Pressable
@@ -649,7 +651,7 @@ export function GroupsScreen({
                         currency={e.currency} symbol={plainSymbol(e.currency)}
                         size="body"
                         align="end"
-                        color={colors.primaryFill}
+                        color={side === 'lent' ? colors.positive : side === 'borrowed' ? colors.negative : colors.primaryFill}
                       />
                       <ChevronRight color={colors.textMuted} size={16} />
                     </Pressable>

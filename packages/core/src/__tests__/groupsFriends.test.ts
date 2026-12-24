@@ -7,6 +7,7 @@ import {
   LINK_VISIBLE_MS,
   linkVisible,
   nextGroupPhotoPath,
+  expenseSide,
   groupMark,
   parseGroupLogo,
   openTotals,
@@ -160,6 +161,18 @@ describe('group name and icon', () => {
     for (const bad of [null, '', 'home', 'icon:999', 'g2/g2.jpg', 'g1/../x.jpg', 'https://x.test/a.jpg']) {
       expect(parseGroupLogo('g1', bad)).toBeNull();
     }
+  });
+
+  it('tells whether an expense brings me money back or I borrowed', () => {
+    const me = new Set(['me', 'member-me']);
+    const side = (paid: [string, number][], shares: [string, number][]) =>
+      expenseSide({ payers: paid.map(([participantId, paidMinor]) => ({ participantId, paidMinor })), splits: shares.map(([participantId, shareMinor]) => ({ participantId, shareMinor })) }, me);
+    expect(side([['me', 1000]], [['me', 500], ['sam', 500]])).toBe('lent');
+    expect(side([['member-me', 1000]], [['sam', 1000]])).toBe('lent');
+    expect(side([['sam', 1000]], [['me', 500], ['sam', 500]])).toBe('borrowed');
+    expect(side([['me', 200], ['sam', 800]], [['me', 500], ['sam', 500]])).toBe('borrowed');
+    expect(side([['me', 1000]], [['me', 1000]])).toBe('lent');
+    expect(side([['sam', 1000]], [['sam', 500], ['kim', 500]])).toBeNull();
   });
 
   it('keeps the chosen colour with the icon or the letter', () => {
