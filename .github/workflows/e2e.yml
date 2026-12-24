@@ -1,7 +1,8 @@
-name: E2E (Maestro smoke)
+name: E2E (Maestro)
 
-# Nightly and manual. Runs the offline-capable smoke flows on an Android emulator.
-# Flows that need a local Supabase stay in scripts/e2e.ps1 until a backend job exists.
+# Nightly and manual. Runs every flow that works without a server on an Android emulator.
+# Left to scripts/e2e.ps1: sync1 and sync2 (local Supabase), capture_prepare and capture_smoke (a posted
+# notification between the two), and smoke_settings (checks the emulator, not the app).
 
 on:
   workflow_dispatch:
@@ -42,14 +43,14 @@ jobs:
           echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | sha256sum --check
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
-      - name: Run smoke flows on emulator
+      - name: Run flows on emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 34
           arch: x86_64
           script: |
             adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
-            maestro test .maestro/theme_smoke.yaml .maestro/phase1_navigation_smoke.yaml --format junit --output test-results/e2e.xml
+            maestro test $(ls .maestro/*.yaml | grep -vE '/(sync1|sync2|capture|smoke_settings)') --format junit --output test-results/e2e.xml
       - uses: actions/upload-artifact@v4
         if: always()
         with:
