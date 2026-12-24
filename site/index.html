@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Join a group on DiviTap</title>
+<style>
+  :root { color-scheme: light dark; --bg: #EAF6F9; --card: #FFFFFF; --text: #0B1F26; --muted: #456069; --line: #C9E3E9; --code: #F3FAFC; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #080D14; --card: #121A24; --text: #F2F7FA; --muted: #A9B9C6; --line: #2C3B4A; --code: #1A2430; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  main { width: 100%; max-width: 400px; padding: 24px; background: var(--card); border: 1px solid var(--line); border-radius: 24px; }
+  h1 { margin: 0 0 8px; font-size: 24px; line-height: 1.25; }
+  p { margin: 0 0 16px; color: var(--muted); }
+  a { display: block; padding: 14px; margin-bottom: 24px; border-radius: 16px; background: #56CFE1; color: #020617; font-weight: 700; text-align: center; text-decoration: none; }
+  a:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+  code { display: block; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--code); color: var(--text); font: 700 18px/1.4 ui-monospace, monospace; text-align: center; overflow-wrap: anywhere; user-select: all; }
+  p:last-child { margin: 16px 0 0; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <div id="invite" hidden>
+    <h1>You're invited to a group</h1>
+    <p>DiviTap needs to be installed on this phone.</p>
+    <a id="open" href="#">Open in DiviTap</a>
+    <p>If the button does nothing, enter this code in DiviTap under Groups, Join a group:</p>
+    <code id="code"></code>
+  </div>
+  <div id="none">
+    <h1>This invitation link is incomplete</h1>
+    <p>Ask the person who sent it to share it again.</p>
+  </div>
+</main>
+<script>
+  // The code is only read here; it is never sent anywhere. Letters, digits and dashes only.
+  function show() {
+    var code = location.hash.slice(1);
+    var ok = /^[A-Za-z0-9-]{16,24}$/.test(code);
+    document.getElementById('invite').hidden = !ok;
+    document.getElementById('none').hidden = ok;
+    if (!ok) return;
+    document.getElementById('code').textContent = code;
+    document.getElementById('open').href = 'divitap://join/' + code;
+  }
+  show();
+  addEventListener('hashchange', show);
+</script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 # Handoff (2026-12-23, branch `feat/groups-friends-settle-back`)
 - **Done in code (PR #30):** currency symbols; group name, icon and photo editing; Export CSV; balance link shown for 5 minutes and reused; slide to settle; searchable Settle Up; friend-only Add Expense and Settle Up; Android back closes what is open, then goes back, then Home, then exits. Hosted database is on migration 20. Plan: `docs/superpowers/plans/2026-12-23-groups-friends-settle-back.md`.
+- **Invite links:** `utils/inviteLink.ts` points to `site/index.html`, meant for GitHub Pages; the owner still has to approve publishing it. The code stays after `#`. Balance links are separate and stay off.
 - **Group colours:** the number in `groups.logo` points into `groupColors` in `design/tokens.json`; add new colours at the end (ten at most) and never reorder. An older app shows such a group as its letter.
 - **Rules to keep:** `LINK_BASE` in `BalanceLinkCard.tsx` stays `null` until the owner has a web address with a page behind it; settle several places only through `appendLocalLedgerEntries` (all or nothing); use `recordedId` when a person may be recorded by member id; a new inline menu needs `useBackToClose`.
 - **Not tried on a phone:** group photo upload, a balance link while signed in, the CSV share sheet, a slide with several currencies, `sync1` / `sync2` flows.

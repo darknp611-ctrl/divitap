@@ -1036,7 +1036,6 @@ export function GroupsScreen({
         >
           <InviteCard
             group={selectedGroup}
-            placeholders={members.filter((m) => !m.userId)}
             locale={data.locale}
             signedIn={signedIn}
             bare
