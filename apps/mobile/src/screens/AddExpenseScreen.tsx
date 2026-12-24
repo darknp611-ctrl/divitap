@@ -91,9 +91,9 @@ export function AddExpenseScreen({
   const { colors, categories } = useTheme();
 
   const initialAmount = editTarget
-    ? formatMinorPlain(editTarget.amountMinor, editTarget.currency)
+    ? formatMinorPlain(editTarget.amountMinor, editTarget.currency, data.locale)
     : prefillAmountMinor !== undefined && prefillAmountMinor > 0
-    ? formatMinorPlain(prefillAmountMinor, prefillCurrency ?? data.homeCurrency)
+    ? formatMinorPlain(prefillAmountMinor, prefillCurrency ?? data.homeCurrency, data.locale)
     : '';
 
   const [amountText, setAmountText] = useState(initialAmount);
@@ -211,7 +211,7 @@ export function AddExpenseScreen({
   // Per-participant split inputs
   const [exactTexts, setExactTexts] = useState<Record<string, string>>(() =>
     Object.fromEntries(
-      (editTarget?.splits ?? []).map((s) => [s.participantId, formatMinorPlain(s.shareMinor, editTarget?.currency ?? currency)])
+      (editTarget?.splits ?? []).map((s) => [s.participantId, formatMinorPlain(s.shareMinor, editTarget?.currency ?? currency, data.locale)])
     )
   );
   const [percentTexts, setPercentTexts] = useState<Record<string, string>>({});

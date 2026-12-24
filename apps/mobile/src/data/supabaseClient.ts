@@ -184,6 +184,12 @@ export async function pushServerWrite(write: ServerWrite, item: OutboxMutation):
   }
   const table = sb.schema('divitap').from(write.table);
 
+  if (write.kind === 'personal') {
+    // Nothing matching means the row is already gone, which leaves nothing to change.
+    const { error } = await (write.fields ? table.update(write.fields) : table.delete()).eq(write.column, write.value);
+    return error ? classifySyncError(error.code, error.message) : { status: 'APPLIED', serverVersion: 1 };
+  }
+
   if (write.kind === 'insert') {
     const { error } = await table.insert(write.row);
     if (!error) return { status: 'APPLIED', serverVersion: Number(write.row.version ?? 1) };

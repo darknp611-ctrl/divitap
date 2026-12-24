@@ -21,6 +21,12 @@ describe('mobile money formatting and monthly personal share helpers', () => {
     expect(parseMajorToMinor('abc')).toBeNull();
   });
 
+  it('what a field is filled with reads back as the same amount in every language', () => {
+    for (const locale of ['en', 'fr', 'de', 'es', 'pt-BR', 'id', 'hi', 'ar']) {
+      expect(parseMajorToMinor(formatMinorPlain(12500, 'KWD', locale), 'KWD', locale)).toBe(12500);
+    }
+  });
+
   it('formats minor units back to major decimal string', () => {
     expect(formatMinorPlain(2450)).toBe('24.50');
     expect(formatMinorPlain(5)).toBe('0.05');

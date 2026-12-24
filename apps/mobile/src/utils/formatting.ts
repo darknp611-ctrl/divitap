@@ -20,9 +20,13 @@ export function parseMajorToMinor(raw: string, currency = 'USD', locale?: string
   });
 }
 
-/** Minor units as a plain major-unit string with the currency's own decimals ("24.50", JPY "1200"). */
-export function formatMinorPlain(amountMinor: number, currency = 'USD'): string {
-  return formatMinorUnits(amountMinor, currencyExponent(currency));
+/**
+ * Minor units as a plain major-unit string with the currency's own decimals ("24.50", JPY "1200").
+ * Pass the locale when it fills a field: parseMajorToMinor reads "12.500" as 12500 in German.
+ */
+export function formatMinorPlain(amountMinor: number, currency = 'USD', locale?: string): string {
+  const text = formatMinorUnits(amountMinor, currencyExponent(currency));
+  return locale && COMMA_DECIMAL.has(locale) ? text.replace('.', ',') : text;
 }
 
 export function currentMonthKey(nowMs: number = Date.now()): string {

@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { LedgerEntry } from '@divitap/core';
-import { recordedId, searchCurrencies, SUPPORTED_CURRENCIES } from '@divitap/core';
+import { recordedId, replaceSettlement, searchCurrencies, SUPPORTED_CURRENCIES } from '@divitap/core';
 import { Button, pickOne, SearchPick, tokens, useTheme, type FromTo } from '@divitap/ui';
 import { AmountBox } from '../components/AmountBox';
 import { bento, bentoBox, BentoTile } from '../components/BentoTile';
@@ -22,7 +22,11 @@ export interface SettleUpScreenProps {
   initialToId?: string;
   suggestedAmountMinor?: number;
   initialCurrency?: string;
-  onSaveSettlement: (entry: LedgerEntry) => Promise<void>;
+  /** Correcting this payment: it is replaced, on its own day. */
+  editTarget?: LedgerEntry;
+  /** Saves all of them or none. */
+  onSave: (entries: LedgerEntry[]) => Promise<void>;
+  onSaved: () => void;
   onBack: () => void;
 }
 
@@ -36,7 +40,9 @@ export function SettleUpScreen({
   initialToId,
   suggestedAmountMinor,
   initialCurrency,
-  onSaveSettlement,
+  editTarget,
+  onSave,
+  onSaved,
   onBack,
 }: SettleUpScreenProps) {
   const { colors } = useTheme();
@@ -50,6 +56,15 @@ export function SettleUpScreen({
     ? data.groupMembers.filter((m) => m.groupId === groupId).map((m) => ({ id: idOf(m.userId ?? m.id), label: m.displayName }))
     : data.friends.filter((f) => !friendId || f.id === friendId).map((f) => ({ id: f.id, label: f.displayName }));
   for (const p of others) if (!participants.some((x) => x.id === p.id)) participants.push(p);
+  // A payment can name someone who has left since.
+  for (const id of editTarget ? [initialFromId, initialToId] : []) {
+    if (!id || participants.some((x) => x.id === id)) continue;
+    const label =
+      data.formerMembers.find((m) => m.id === id || m.userId === id)?.displayName ??
+      data.friends.find((f) => f.friendUserId === id)?.displayName ??
+      t(data.locale, 'unknownMember');
+    participants.push({ id, label });
+  }
 
   const [pair, setPair] = useState<FromTo>(() => {
     const from = initialFromId ?? me;
@@ -68,10 +83,10 @@ export function SettleUpScreen({
   const togglePanel = (next: 'currency' | 'from' | 'to') => setPanel((now) => (now === next ? null : next));
   useBackToClose(panel !== null, closePanel);
   const [amountText, setAmountText] = useState(
-    suggestedAmountMinor && suggestedAmountMinor > 0 ? formatMinorPlain(suggestedAmountMinor, initialCurrency ?? data.homeCurrency) : ''
+    suggestedAmountMinor && suggestedAmountMinor > 0 ? formatMinorPlain(suggestedAmountMinor, initialCurrency ?? data.homeCurrency, data.locale) : ''
   );
   const [currency, setCurrency] = useState(initialCurrency ?? data.homeCurrency);
-  const [note, setNote] = useState('Settlement payment');
+  const [note, setNote] = useState(editTarget?.description ?? 'Settlement payment');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -111,8 +126,8 @@ export function SettleUpScreen({
         version: 1,
         createdAtMs: Date.now(),
       };
-      await onSaveSettlement(entry);
-      onBack();
+      await onSave(editTarget ? replaceSettlement(editTarget, entry, { deleteId: createUuidV4(), deleteKey: createUuidV4(), nowMs: Date.now() }) : [entry]);
+      onSaved();
     } catch {
       // The app already said that saving failed; what was typed stays.
     } finally {
@@ -123,7 +138,7 @@ export function SettleUpScreen({
   return (
     <View style={styles.root} testID="settle-up-screen">
       <ScreenHeader
-        title="Settle Up"
+        title={editTarget ? t(data.locale, 'payFix') : 'Settle Up'}
         subtitle={place ? t(data.locale, 'settleInPlace').replace('{place}', () => place) : 'Record-only partial or full settlement'}
         onBack={onBack}
       />
@@ -208,7 +223,7 @@ export function SettleUpScreen({
         ) : null}
 
         <Button
-          label="Record Settlement"
+          label={editTarget ? t(data.locale, 'paySaveFix') : 'Record Settlement'}
           disabled={busy}
           testID="save-settlement-btn"
           onPress={() => void handleSave()}

@@ -54,6 +54,7 @@ interface DiviTapCaptureNative {
     imageUri: string
   ): Promise<{ ok: boolean; id?: string; amountMinor?: number; currency?: string; merchant?: string; needsDetails?: boolean; reason?: string }>;
   postSettlementNotice?(id: string, title: string, body: string): boolean;
+  renderReportPdf?(docJson: string, fileUri: string): Promise<boolean>;
   isDigestModeEnabled?(): boolean;
   setDigestModeEnabled?(enabled: boolean): boolean;
   scanReceiptTextTotalOnly?(
@@ -136,6 +137,11 @@ export const divitapCapture = {
   /** A notification on this phone. False when notifications are not allowed. */
   postSettlementNotice(id: string, title: string, body: string): boolean {
     return nativeModule?.postSettlementNotice ? nativeModule.postSettlementNotice(id, title, body) : false;
+  },
+  /** Paints a laid-out report into an existing file in the app's cache. Android only so far. */
+  async renderReportPdf(docJson: string, fileUri: string): Promise<void> {
+    if (!nativeModule?.renderReportPdf) throw new Error('PDF reports need the Android app');
+    await nativeModule.renderReportPdf(docJson, fileUri);
   },
   getPendingInbox(): CaptureRecord[] {
     return nativeModule ? nativeModule.getPendingInbox() : [];

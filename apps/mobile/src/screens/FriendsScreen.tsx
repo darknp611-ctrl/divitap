@@ -302,7 +302,7 @@ export function FriendsScreen({
                           direction={delta > 0 ? 'owed' : delta < 0 ? 'owe' : 'neutral'}
                         />
                       }
-                      onPress={item.kind === 'EXPENSE' ? () => onNavigate({ name: 'expenseDetail', rootEntryId: item.rootId }) : undefined}
+                      onPress={() => onNavigate({ name: 'expenseDetail', rootEntryId: item.rootId })}
                     />
                   );
                 })

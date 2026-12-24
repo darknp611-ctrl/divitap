@@ -34,11 +34,19 @@ const biggestFirst = (map: ReadonlyMap<string, number>): SpendPart[] =>
     .map(([category, amountMinor]) => ({ category, amountMinor }))
     .sort((a, b) => b.amountMinor - a.amountMinor || a.category.localeCompare(b.category));
 
-/** What a list of expenses in one currency went on, month by month. */
-export function spendMonths(expenses: readonly LedgerEntry[], monthKeys: readonly string[]): MonthParts[] {
+/** One month cut into weeks: the 1st to the 7th, and so on. */
+export function monthWeeks(monthKey: string): { readonly months: string[]; readonly keyOf: (ms: number) => string } {
+  const [y, m] = monthKey.split('-').map(Number);
+  const days = new Date(y, m, 0).getDate();
+  const months = [1, 8, 15, 22, 29].filter((d) => d <= days).map((d) => `${d}-${Math.min(d + 6, days)}`);
+  return { months, keyOf: (ms) => months[Math.floor((new Date(ms).getDate() - 1) / 7)] };
+}
+
+/** What a list of expenses in one currency went on, month by month (or by whatever `keyOf` returns). */
+export function spendMonths(expenses: readonly LedgerEntry[], monthKeys: readonly string[], keyOf: (ms: number) => string = monthKeyOf): MonthParts[] {
   const byMonth = new Map(monthKeys.map((k) => [k, new Map<string, number>()] as const));
   for (const e of expenses) {
-    const month = byMonth.get(monthKeyOf(e.createdAtMs));
+    const month = byMonth.get(keyOf(e.createdAtMs));
     if (month) addTo(month, e.category?.trim() || 'General', e.amountMinor);
   }
   return monthKeys.map((monthKey) => ({ monthKey, parts: biggestFirst(byMonth.get(monthKey) ?? new Map()) }));

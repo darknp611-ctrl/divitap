@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
-import type { MemberSpend, MonthStack, SpendPart } from '@divitap/core';
+import type { MemberSpend, MonthFlow, MonthStack, SpendPart } from '@divitap/core';
 import { tokens, type, useTheme } from '@divitap/ui';
 import { t, type AppLocale } from '../../i18n';
 import { withAlpha } from '../../utils/color';
@@ -64,8 +64,41 @@ export function CategoryRows({ parts, money, testID }: { parts: readonly SpendPa
   );
 }
 
-/** One column per month, cut up by category. Tapping a month lists what it went on. */
-export function MonthStacks({ months, money, locale, testID }: { months: readonly MonthStack[]; money: Money; locale: AppLocale; testID: string }) {
+/** Three coloured boxes: what came in, what went out, and the difference. */
+export function FlowTiles({ flow, money, locale, testID }: { flow: Pick<MonthFlow, 'earnedMinor' | 'spentMinor' | 'netMinor'>; money: Money; locale: AppLocale; testID: string }) {
+  const { colors } = useTheme();
+  const over = flow.netMinor < 0;
+  const tiles = [
+    { id: 'earned', label: t(locale, 'flowEarned'), minor: flow.earnedMinor, soft: colors.positiveSoft, ink: colors.positive },
+    { id: 'spent', label: t(locale, 'flowSpent'), minor: flow.spentMinor, soft: colors.primarySoft, ink: colors.primary },
+    { id: 'left', label: t(locale, over ? 'flowOver' : 'flowLeft'), minor: flow.netMinor, soft: over ? colors.negativeSoft : colors.positiveSoft, ink: over ? colors.negative : colors.positive },
+  ];
+  return (
+    <View style={styles.tiles}>
+      {tiles.map((x) => (
+        <View key={x.id} accessible style={[styles.tile, { backgroundColor: x.soft }]} testID={`${testID}-${x.id}`}>
+          <Text style={[type.labelSm, { color: x.ink }]} numberOfLines={1}>{x.label}</Text>
+          <Text style={[type.titleMd, { color: x.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{`${x.minor < 0 ? '-' : ''}${money(x.minor)}`}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * One column per month, cut up by category. Tapping a month lists what it went on.
+ * With `flows`, what was earned stands beside it and the difference is worked out.
+ */
+export function MonthStacks({ months, flows, titleOf, money, locale, testID }: {
+  months: readonly MonthStack[];
+  /** Same months, same order. */
+  flows?: readonly MonthFlow[];
+  /** For columns that are not months, such as weeks. */
+  titleOf?: (key: string, form: 'long' | 'short') => string;
+  money: Money;
+  locale: AppLocale;
+  testID: string;
+}) {
   const { colors, reduceMotion } = useTheme();
   const colorOf = useCategoryColor();
   const [picked, setPicked] = useState<string | null>(null);
@@ -75,16 +108,22 @@ export function MonthStacks({ months, money, locale, testID }: { months: readonl
     Animated.timing(grow, { toValue: 1, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [grow, reduceMotion]);
 
+  const earnedOf = (key: string) => flows?.find((f) => f.monthKey === key)?.earnedMinor ?? 0;
+  const long = (key: string) => titleOf?.(key, 'long') ?? monthName(key, locale, 'long', true);
   const shown =
-    months.find((m) => m.monthKey === picked) ?? [...months].reverse().find((m) => m.totalMinor > 0) ?? months[months.length - 1];
-  const max = Math.max(1, ...months.map((m) => m.totalMinor));
+    months.find((m) => m.monthKey === picked) ?? [...months].reverse().find((m) => m.totalMinor > 0 || earnedOf(m.monthKey) > 0) ?? months[months.length - 1];
+  const max = Math.max(1, ...months.map((m) => Math.max(m.totalMinor, earnedOf(m.monthKey))));
   if (!shown) return null;
+  const flow = flows?.find((f) => f.monthKey === shown.monthKey);
+  const barHeight = (minor: number) => (minor > 0 ? Math.max(4, (minor / max) * PLOT_HEIGHT) : 0);
+  const rise = { transformOrigin: 'bottom', transform: [{ scaleY: grow }] } as const;
   return (
     <View style={styles.rows}>
       <View style={styles.between} accessibilityLiveRegion="polite">
-        <Text style={[type.bodyMd, { color: colors.textMuted }]}>{monthName(shown.monthKey, locale, 'long', true)}</Text>
-        <Text style={[type.headlineSm, { color: colors.text }]} testID={`${testID}-total`}>{money(shown.totalMinor)}</Text>
+        <Text style={[type.bodyMd, { color: colors.textMuted }]}>{long(shown.monthKey)}</Text>
+        {flow ? null : <Text style={[type.headlineSm, { color: colors.text }]} testID={`${testID}-total`}>{money(shown.totalMinor)}</Text>}
       </View>
+      {flow ? <FlowTiles flow={flow} money={money} locale={locale} testID={`${testID}-flow`} /> : null}
       <View style={styles.plot}>
         {months.map((m, idx) => {
           const on = m.monthKey === shown.monthKey;
@@ -93,25 +132,21 @@ export function MonthStacks({ months, money, locale, testID }: { months: readonl
               key={m.monthKey}
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
-              accessibilityLabel={`${monthName(m.monthKey, locale, 'long', true)}, ${money(m.totalMinor)}`}
+              accessibilityLabel={`${long(m.monthKey)}, ${flows ? `${t(locale, 'flowEarned')} ${money(earnedOf(m.monthKey))}, ${t(locale, 'flowSpent')} ` : ''}${money(m.totalMinor)}`}
               onPress={() => setPicked(m.monthKey)}
               style={[styles.col, on && { backgroundColor: colors.surfaceHigh }]}
               testID={`${testID}-${idx}`}
             >
               <View style={[styles.colPlot, { borderBottomColor: colors.border }]}>
-                <Animated.View
-                  style={[
-                    styles.stack,
-                    { height: m.totalMinor > 0 ? Math.max(4, (m.totalMinor / max) * PLOT_HEIGHT) : 0, transformOrigin: 'bottom', transform: [{ scaleY: grow }] },
-                  ]}
-                >
+                {flows ? <Animated.View style={[styles.stack, styles.beside, { height: barHeight(earnedOf(m.monthKey)), backgroundColor: colors.positiveFill }, rise]} /> : null}
+                <Animated.View style={[styles.stack, flows && styles.beside, { height: barHeight(m.totalMinor) }, rise]}>
                   {m.parts.map((p) => (
                     <View key={p.category} style={{ flexGrow: p.amountMinor, flexBasis: 0, backgroundColor: colorOf(p.category) }} />
                   ))}
                 </Animated.View>
               </View>
               <Text style={[type.labelSm, { color: on ? colors.text : colors.textMuted }]} numberOfLines={1}>
-                {monthName(m.monthKey, locale, months.length > 6 ? 'narrow' : 'short')}
+                {titleOf?.(m.monthKey, 'short') ?? monthName(m.monthKey, locale, months.length > 6 ? 'narrow' : 'short')}
               </Text>
             </Pressable>
           );
@@ -217,8 +252,11 @@ const styles = StyleSheet.create({
   fill: { height: 8, borderRadius: 4 },
   plot: { flexDirection: 'row' },
   col: { flex: 1, alignItems: 'center', gap: tokens.spacing.xs, paddingVertical: tokens.spacing.xs, borderRadius: tokens.radius.sm },
-  colPlot: { height: PLOT_HEIGHT, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'flex-end', borderBottomWidth: 1 },
+  colPlot: { height: PLOT_HEIGHT, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: GAP, borderBottomWidth: 1 },
   stack: { width: '56%', maxWidth: 24, flexDirection: 'column-reverse', gap: GAP, borderTopLeftRadius: 4, borderTopRightRadius: 4, overflow: 'hidden' },
+  beside: { width: '38%', maxWidth: 18 },
+  tiles: { flexDirection: 'row', gap: tokens.spacing.sm },
+  tile: { flex: 1, borderRadius: tokens.radius.md, paddingHorizontal: tokens.spacing.sm, paddingVertical: tokens.spacing.sm, gap: 2 },
   legend: { flexDirection: 'row', gap: tokens.spacing.md },
   barSpace: { flex: 1 },
   barValue: { minWidth: 72, textAlign: 'right' },

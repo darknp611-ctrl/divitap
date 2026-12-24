@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
+  asRecurringRule,
   computeCategoryBreakdown,
+  csvFileName,
   detectSubscriptions,
-  generateReimbursementCsv,
-  generateReimbursementPdf,
+  monthFlows,
+  profileCsv,
+  profileReport,
   stackMonths,
-  type ReimbursementStatus,
 } from '@divitap/core';
 import {
   Amount,
@@ -18,13 +20,17 @@ import {
   tokens,
   useTheme,
 } from '@divitap/ui';
-import { CategoryRows, MonthStacks } from '../components/charts/charts';
+import { FlowTiles, MonthStacks } from '../components/charts/charts';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { t } from '../i18n';
+import { reportError } from '../observability';
 import type { AppDataSnapshot } from '../types/navigation';
 import { currentMonthKey } from '../utils/formatting';
 import { plainMoney } from '../utils/money';
 import { trailingMonthKeys } from '../utils/personalView';
+import { reportTheme } from '../utils/reportTheme';
+import { shareCsv } from '../utils/shareCsv';
+import { reportWords, shareReport } from '../utils/shareReport';
 
 export interface InsightsScreenProps {
   data: AppDataSnapshot;
@@ -36,11 +42,11 @@ export interface InsightsScreenProps {
   onUpgrade?: () => void;
 }
 
-const REPORT_FILTERS: ReadonlyArray<'all' | ReimbursementStatus> = [
-  'all',
-  'awaiting_payment',
-  'reimbursed',
-];
+const REPORT_SPANS = [
+  { months: 1, key: 'repThisMonth' },
+  { months: 6, key: 'charts6' },
+  { months: 12, key: 'charts12' },
+] as const;
 
 export function InsightsScreen({ data, spaceId, onBack, chartLocked, onUpgrade }: InsightsScreenProps) {
   const { colors } = useTheme();
@@ -52,8 +58,11 @@ export function InsightsScreen({ data, spaceId, onBack, chartLocked, onUpgrade }
     return data.personalEntries.filter((e) => ids.has(e.spaceId));
   }, [data.personalEntries, data.personalSpaces, space]);
   const [selectedCurrency, setSelectedCurrency] = useState(defaultCurrency);
-  const [reportFilter, setReportFilter] = useState<'all' | ReimbursementStatus>('all');
-  const [exportPreview, setExportPreview] = useState<string | null>(null);
+  const [reportSpan, setReportSpan] = useState<1 | 6 | 12>(6);
+  const [reportNote, setReportNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  // In a debt profile what comes in is a payment towards it, not money earned.
+  const isDebt = space?.kind === 'debt';
 
   const currencies = useMemo(() => {
     const set = new Set<string>([defaultCurrency]);
@@ -63,33 +72,55 @@ export function InsightsScreen({ data, spaceId, onBack, chartLocked, onUpgrade }
   const money = (minor: number) => plainMoney(minor, selectedCurrency);
 
   const partsOf = (key: string) => computeCategoryBreakdown(entries, [], data.currentUserId, key, selectedCurrency);
-  const categoryBreakdown = partsOf(monthKey);
-  const trend = stackMonths(trailingMonthKeys(monthKey, 6).map((key) => ({ monthKey: key, parts: partsOf(key) })));
+  const trendKeys = trailingMonthKeys(monthKey, 6);
+  const trend = stackMonths(trendKeys.map((key) => ({ monthKey: key, parts: partsOf(key) })));
+  const flows = monthFlows(entries, trendKeys, selectedCurrency);
 
   // Recurring rules belong to groups and friends, not to one profile.
-  const subscriptions = useMemo(
-    () => detectSubscriptions(entries, space ? [] : data.recurringRules),
-    [data.recurringRules, entries, space]
-  );
+  const subscriptions = useMemo(() => {
+    const ids = new Set(entries.map((e) => e.spaceId));
+    const personal = data.personalRecurring.filter((r) => r.kind === 'expense' && ids.has(r.spaceId)).map(asRecurringRule);
+    return detectSubscriptions(entries, space ? personal : [...personal, ...data.recurringRules]);
+  }, [data.personalRecurring, data.recurringRules, entries, space]);
 
-  const handleExportCsv = () => {
-    const result = generateReimbursementCsv(entries, monthKey, reportFilter);
-    setExportPreview(
-      `CSV (${result.itemCount} item(s)):\n${result.csv.slice(0, 420)}`
-    );
+  const reportMonths = trailingMonthKeys(monthKey, reportSpan);
+  const profileName = space?.name ?? 'All Profiles';
+  /** Runs an export that returns false when there was nothing in it. */
+  const runExport = async (action: () => Promise<boolean>) => {
+    setBusy(true);
+    setReportNote(null);
+    try {
+      if (!(await action())) setReportNote(t(data.locale, 'repEmpty'));
+    } catch (err) {
+      reportError(err, 'export-profile-report');
+      setReportNote(t(data.locale, 'repFailed'));
+    } finally {
+      setBusy(false);
+    }
   };
-
-  const handleExportPdf = () => {
-    const result = generateReimbursementPdf(
-      entries,
-      monthKey,
-      data.currentUserName
-    );
-    const headerLine = result.pdfContent.split('\n')[0] ?? '%PDF-1.4';
-    setExportPreview(
-      `${headerLine} • ${result.itemCount} item(s) • ${result.pdfContent.length} bytes`
-    );
-  };
+  const handleExportCsv = () =>
+    runExport(async () => {
+      const csv = profileCsv(entries, reportMonths, selectedCurrency);
+      if (csv !== null) await shareCsv(csvFileName(profileName, new Date()), csv);
+      return csv !== null;
+    });
+  const handleExportPdf = () =>
+    runExport(async () => {
+      const words = reportWords(data.locale);
+      const doc = profileReport({
+        ...words,
+        text: isDebt ? { ...words.text, earned: t(data.locale, 'chartsPaid'), spent: t(data.locale, 'repCharged'), left: t(data.locale, 'repDebtChange') } : words.text,
+        theme: reportTheme,
+        title: profileName,
+        currency: selectedCurrency,
+        money: (minor, currency) => `${minor < 0 ? '-' : ''}${plainMoney(minor, currency)}`,
+        entries,
+        months: reportMonths,
+        debt: isDebt,
+      });
+      if (doc !== null) await shareReport(csvFileName(profileName, new Date()).replace(/\.csv$/, '.pdf'), doc);
+      return doc !== null;
+    });
 
   return (
     <View style={styles.root} testID="insights-screen">
@@ -113,20 +144,12 @@ export function InsightsScreen({ data, spaceId, onBack, chartLocked, onUpgrade }
           </View>
         ) : null}
 
-        <Card testID="insights-category-card">
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            {t(data.locale, 'categoryChartTitle')} ({monthKey})
-          </Text>
-          {categoryBreakdown.length === 0 ? (
-            <EmptyState
-              title="No spend data this month"
-              description="Add an expense to this profile to view category breakdown."
-              testID="insights-category-empty"
-            />
-          ) : (
-            <CategoryRows parts={categoryBreakdown} money={money} testID="insights-category-row" />
-          )}
-        </Card>
+        {isDebt ? null : (
+          <Card testID="insights-flow-card">
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>{`${t(data.locale, 'trendTitle')} (${monthKey})`}</Text>
+            <FlowTiles flow={flows[flows.length - 1]} money={money} locale={data.locale} testID="insights-flow" />
+          </Card>
+        )}
 
         {chartLocked ? (
           <Card testID="insights-trend-locked-card">
@@ -149,8 +172,9 @@ export function InsightsScreen({ data, spaceId, onBack, chartLocked, onUpgrade }
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
             {t(data.locale, 'monthlyTrendTitle')}
           </Text>
+          <Text style={[styles.caption, { color: colors.textMuted }]}>{t(data.locale, isDebt ? 'chartsTapMonth' : 'flowTapMonth')}</Text>
           <View testID="insights-trend-chart">
-            <MonthStacks key={selectedCurrency} months={trend.months} money={money} locale={data.locale} testID="insights-trend-item" />
+            <MonthStacks key={selectedCurrency} months={trend.months} flows={isDebt ? undefined : flows} money={money} locale={data.locale} testID="insights-trend-item" />
           </View>
         </Card>
         )}
@@ -181,40 +205,37 @@ export function InsightsScreen({ data, spaceId, onBack, chartLocked, onUpgrade }
         </Card>
 
         <Card testID="insights-reports-card">
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            {t(data.locale, 'insightsTitle')} ({monthKey})
-          </Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>{t(data.locale, 'repTitle')}</Text>
+          <Text style={[styles.caption, styles.hint, { color: colors.textMuted }]}>{t(data.locale, 'repHintProfile')}</Text>
           <View style={styles.chipRow}>
-            {REPORT_FILTERS.map((f) => (
+            {REPORT_SPANS.map((r) => (
               <Chip
-                key={f}
-                label={f}
-                selected={reportFilter === f}
-                testID={`insights-report-filter-${f}`}
-                onPress={() => setReportFilter(f)}
+                key={r.months}
+                label={t(data.locale, r.key)}
+                tone="primary"
+                selected={reportSpan === r.months}
+                testID={`insights-report-span-${r.months}`}
+                onPress={() => setReportSpan(r.months)}
               />
             ))}
           </View>
           <View style={styles.btnStack}>
             <Button
-              label={t(data.locale, 'exportReimburseCsvBtn')}
-              variant="secondary"
-              testID="insights-export-csv-btn"
-              onPress={handleExportCsv}
+              label={t(data.locale, chartLocked ? 'repPdfLocked' : 'repPdf')}
+              disabled={busy}
+              testID="insights-export-pdf-btn"
+              onPress={() => (chartLocked ? onUpgrade?.() : void handleExportPdf())}
             />
             <Button
-              label={t(data.locale, 'exportReimbursePdfBtn')}
-              testID="insights-export-pdf-btn"
-              onPress={handleExportPdf}
+              label={t(data.locale, 'repCsv')}
+              variant="secondary"
+              disabled={busy}
+              testID="insights-export-csv-btn"
+              onPress={() => void handleExportCsv()}
             />
           </View>
-          {exportPreview ? (
-            <Text
-              style={[styles.preview, { color: colors.textMuted }]}
-              testID="insights-export-preview"
-            >
-              {exportPreview}
-            </Text>
+          {reportNote ? (
+            <Text style={[styles.preview, { color: colors.textMuted }]} accessibilityLiveRegion="polite" testID="insights-export-note">{reportNote}</Text>
           ) : null}
         </Card>
       </ScrollView>
@@ -243,6 +264,9 @@ const styles = StyleSheet.create({
   },
   caption: {
     fontSize: tokens.typography.sizes.caption,
+  },
+  hint: {
+    marginBottom: tokens.spacing.sm,
   },
   btnStack: {
     gap: tokens.spacing.sm,

@@ -30,3 +30,6 @@ export * from './importPlan';
 export * from './account';
 export * from './groupView';
 export * from './groupCharts';
+export * from './personalPlan';
+export * from './reportPages';
+export * from './designedReports';

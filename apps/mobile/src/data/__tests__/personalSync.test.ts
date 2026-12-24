@@ -10,7 +10,24 @@ const server = { spaces: [] as Row[], entries: [] as Row[], other: [] as string[
 function query(table: string) {
   const rows = () => (table === 'personal_spaces' ? server.spaces : table === 'personal_entries' ? server.entries : []);
   let after = '';
+  // An update or delete, carried out once the row is named.
+  let change: ((row: Row) => void) | null = null;
   const q = {
+    update: (fields: Row) => {
+      change = (row) => Object.assign(row, fields, { received_at: new Date(1e12 + server.clock++).toISOString() });
+      return q;
+    },
+    delete: () => {
+      change = (row) => {
+        rows().splice(rows().indexOf(row), 1);
+        if (table === 'personal_spaces') server.entries = server.entries.filter((e) => e.space_id !== row.id);
+      };
+      return q;
+    },
+    eq: (column: string, value: unknown) => {
+      if (change) rows().filter((r) => r[column] === value).forEach(change);
+      return q;
+    },
     insert: async (row: Row) => {
       if (!table.startsWith('personal_')) {
         server.other.push(table);
@@ -110,6 +127,50 @@ describe('filing captures', () => {
   });
 });
 
+describe('recurring payments', () => {
+  it('records each date once, follows a correction, and stops when switched off', async () => {
+    const p = await phone();
+    const start = Date.UTC(2026, 0, 31, 12);
+    vi.useFakeTimers({ now: start, toFake: ['Date'] });
+    try {
+      await p.add('gym', { createdAtMs: start, monthKey: '2026-01', merchant: 'Gym' });
+      const all = () => p.db.listLocalPersonalEntries();
+      const gym = (await all())[0];
+      await p.db.updateLocalPersonalEntry(gym, 'monthly', null);
+      const later = Date.UTC(2026, 2, 31, 13);
+      await p.db.runDuePersonalRecurring(later);
+      await p.db.runDuePersonalRecurring(later);
+      expect((await all()).map((e) => new Date(e.createdAtMs).toISOString().slice(0, 10)).sort()).toEqual(['2026-01-31', '2026-02-28', '2026-03-31']);
+      let [rule] = await p.db.listLocalPersonalRecurring();
+      await p.db.updateLocalPersonalEntry({ ...gym, amountMinor: 900 }, 'monthly', rule);
+      await p.db.runDuePersonalRecurring(Date.UTC(2026, 3, 30, 13));
+      expect((await all()).map((e) => [e.monthKey, e.amountMinor]).sort()).toEqual([['2026-01', 900], ['2026-02', 500], ['2026-03', 500], ['2026-04', 900]]);
+      // Another rhythm is the same recurring payment: entries it already recorded still belong to it.
+      const id = rule.id;
+      await p.db.updateLocalPersonalEntry({ ...gym, amountMinor: 900 }, 'yearly', rule);
+      expect((await p.db.listLocalPersonalRecurring()).map((r) => [r.id, r.frequency])).toEqual([[id, 'yearly']]);
+      [rule] = await p.db.listLocalPersonalRecurring();
+      await p.db.updateLocalPersonalEntry({ ...gym, amountMinor: 900 }, null, rule);
+      await p.db.runDuePersonalRecurring(Date.UTC(2027, 0, 1));
+      expect(await all()).toHaveLength(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('archived groups', () => {
+  it('come back when unarchived, and the upload says so', async () => {
+    const p = await phone();
+    const group = await p.db.createLocalGroup({ name: 'Home', createdBy: ME, ownerDisplayName: 'Me' });
+    await p.db.archiveLocalGroup(group.id);
+    await p.db.unarchiveLocalGroup(group.id);
+    expect((await p.db.listLocalGroups()).map((g) => g.archivedAt)).toEqual([null]);
+    const last = (await p.db.listAllOutbox()).filter((o) => o.entityType === 'group_update').at(-1);
+    expect(last?.payload).toMatchObject({ archivedAt: null });
+  });
+});
+
 describe('personal sync', () => {
   it('is off by default: nothing personal is queued or uploaded', async () => {
     const p = await phone();
@@ -192,5 +253,49 @@ describe('personal sync', () => {
     await p.sync.flushOutboxToSupabase();
     expect(server.entries).toEqual([]);
     expect(await p.db.listLocalPersonalEntries()).toHaveLength(2);
+  });
+
+  it('a deleted profile goes from the server too and does not come back', async () => {
+    const p = await phone();
+    await p.sync.setPersonalSync(true);
+    const trip = await p.db.createLocalPersonalSpace(ME, 'Trip', 'CAD');
+    await p.add('k1');
+    await p.db.appendLocalPersonalEntry({ ...(await p.db.listLocalPersonalEntries())[0], id: 't1', idempotencyKey: 'personal-capture-t1', spaceId: trip.id }, 'monthly');
+    await p.sync.flushOutboxToSupabase();
+    expect(server.spaces).toHaveLength(2);
+    await p.db.deleteLocalPersonalSpace(trip.id);
+    await p.sync.pullFromSupabase();
+    expect((await p.db.listLocalPersonalSpaces()).map((s) => s.id)).toEqual([p.space.id]);
+    await p.sync.flushOutboxToSupabase();
+    await p.sync.pullFromSupabase();
+    expect(server.spaces.map((s) => s.id)).toEqual([p.space.id]);
+    expect((await p.db.listLocalPersonalEntries()).map((e) => e.idempotencyKey)).toEqual(['k1']);
+    expect(await p.db.listLocalPersonalRecurring()).toEqual([]);
+    // The captured payment stays filed instead of asking for a profile again.
+    expect(await p.db.listRoutedCaptureIds()).toContain('t1');
+  });
+
+  it('a corrected entry reaches the other phone, and a correction still waiting here is kept', async () => {
+    const first = await phone();
+    await first.add('k1');
+    await first.sync.setPersonalSync(true);
+    await first.sync.flushOutboxToSupabase();
+    const second = await phone();
+    await second.sync.setPersonalSync(true);
+    await second.sync.flushOutboxToSupabase();
+    await second.sync.pullFromSupabase();
+    const fix = async (p: typeof first, merchant: string, amountMinor: number) =>
+      p.db.updateLocalPersonalEntry({ ...(await p.db.listLocalPersonalEntries())[0], merchant, amountMinor }, null, null);
+    const seen = async (p: typeof first) => (await p.db.listLocalPersonalEntries()).map((e) => [e.merchant, e.amountMinor]);
+    await fix(first, 'Bakery', 700);
+    await fix(first, 'Bakery', 800);
+    await first.sync.flushOutboxToSupabase();
+    await second.sync.pullFromSupabase();
+    expect(await seen(second)).toEqual([['Bakery', 800]]);
+    await fix(second, 'Deli', 900);
+    await fix(first, 'Bar', 100);
+    await first.sync.flushOutboxToSupabase();
+    await second.sync.pullFromSupabase();
+    expect(await seen(second)).toEqual([['Deli', 900]]);
   });
 });

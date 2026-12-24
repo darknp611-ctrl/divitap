@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { detectDeviceDefaultCurrency, type SpaceKind } from '@divitap/core';
-import { createUuidV4 } from '../../utils/formatting';
+import { asRecurringRule, detectDeviceDefaultCurrency, dueAfter, generateDueRecurringInstances, type PersonalRecurring, type RecurrenceFrequency, type SpaceKind } from '@divitap/core';
+import { createUuidV4, currentMonthKey } from '../../utils/formatting';
 import { placeholderOwnedBy, queuePersonal } from './outbox';
 import { getLocalDb, inTransaction } from './schema';
 import { type LocalPersonalSpace, type PendingPaymentRecord, type PersonalEntryRecord } from './types';
@@ -45,6 +45,7 @@ async function findOrCreateDefaultSpace(
     for (const d of dupes) {
       await db.runAsync(`UPDATE local_personal_entries SET space_id = ? WHERE space_id = ?`, [r.id, d.id]);
       await db.runAsync(`UPDATE local_budgets SET space_id = ? WHERE space_id = ?`, [r.id, d.id]);
+      await db.runAsync(`UPDATE local_personal_recurring SET space_id = ? WHERE space_id = ?`, [r.id, d.id]);
       await db.runAsync(`DELETE FROM local_personal_spaces WHERE id = ?`, [d.id]);
     }
     return {
@@ -117,15 +118,146 @@ export async function createLocalPersonalSpace(
   return space;
 }
 
-export async function appendLocalPersonalEntry(entry: PersonalEntryRecord): Promise<void> {
+/**
+ * Removes a profile with its entries, budgets and recurring payments. Payments that were captured into it stay
+ * marked as filed, so they do not come back asking for a profile.
+ */
+export async function deleteLocalPersonalSpace(spaceId: string): Promise<void> {
   const db = await getLocalDb();
   await inTransaction(db, async () => {
-    if (await insertEntry(db, entry)) await queuePersonal(db, 'personal_entry', entry);
+    for (const prefix of ['personal-capture-', 'capture-route-']) {
+      await db.runAsync(
+        `INSERT OR IGNORE INTO local_capture_routes (capture_id, space_id, routed_at_ms)
+         SELECT substr(idempotency_key, ?), space_id, ? FROM local_personal_entries WHERE space_id = ? AND idempotency_key LIKE ?`,
+        [prefix.length + 1, Date.now(), spaceId, `${prefix}%`]
+      );
+    }
+    await db.runAsync(
+      `DELETE FROM sync_outbox WHERE entity_type LIKE 'personal_%' AND (entity_id = ? OR entity_id IN (SELECT id FROM local_personal_entries WHERE space_id = ?))`,
+      [spaceId, spaceId]
+    );
+    await db.runAsync(`DELETE FROM local_personal_entries WHERE space_id = ?`, [spaceId]);
+    await db.runAsync(`DELETE FROM local_budgets WHERE space_id = ?`, [spaceId]);
+    await db.runAsync(`DELETE FROM local_personal_recurring WHERE space_id = ?`, [spaceId]);
+    await db.runAsync(`DELETE FROM local_personal_spaces WHERE id = ?`, [spaceId]);
+    await queuePersonal(db, 'personal_space_delete', { id: spaceId });
   });
 }
 
+/** Adds an entry; `repeat` also makes it a recurring one. */
+export async function appendLocalPersonalEntry(entry: PersonalEntryRecord, repeat: RecurrenceFrequency | null = null): Promise<void> {
+  const db = await getLocalDb();
+  await inTransaction(db, async () => {
+    if (!(await insertEntry(db, entry))) return;
+    await queuePersonal(db, 'personal_entry', entry);
+    if (repeat) await insertRecurring(db, entry, repeat);
+  });
+}
+
+type Writer = Pick<SQLiteDatabase, 'runAsync'>;
+
+async function insertRecurring(db: Writer, entry: PersonalEntryRecord, frequency: RecurrenceFrequency): Promise<void> {
+  await db.runAsync(
+    `INSERT INTO local_personal_recurring (id, space_id, source_entry_id, kind, category, merchant, amount_minor, currency, frequency, next_due_ms, anchor_day)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      createUuidV4(),
+      entry.spaceId,
+      entry.id,
+      entry.kind === 'income' ? 'income' : 'expense',
+      entry.category,
+      entry.merchant,
+      entry.amountMinor,
+      entry.currency,
+      frequency,
+      dueAfter(entry.createdAtMs, frequency, Date.now()),
+      new Date(entry.createdAtMs).getUTCDate(),
+    ]
+  );
+}
+
+/**
+ * Changes an entry's name or amount and whether it repeats. `rule` is the recurring payment it belongs to now;
+ * the ones still to come take the new name and amount, the ones already recorded stay as they are.
+ */
+export async function updateLocalPersonalEntry(
+  entry: PersonalEntryRecord,
+  repeat: RecurrenceFrequency | null,
+  rule: PersonalRecurring | null
+): Promise<void> {
+  const db = await getLocalDb();
+  await inTransaction(db, async () => {
+    await db.runAsync(`UPDATE local_personal_entries SET merchant = ?, amount_minor = ? WHERE id = ?`, [entry.merchant, entry.amountMinor, entry.id]);
+    // Only the newest correction uploads: an older one retried later would undo it.
+    await db.runAsync(`DELETE FROM sync_outbox WHERE entity_type = 'personal_entry_update' AND entity_id = ?`, [entry.id]);
+    await queuePersonal(db, 'personal_entry_update', entry);
+    if (rule && repeat) {
+      const changed = rule.frequency !== repeat;
+      await db.runAsync(`UPDATE local_personal_recurring SET merchant = ?, amount_minor = ?, frequency = ?, next_due_ms = ?, anchor_day = ? WHERE id = ?`, [
+        entry.merchant,
+        entry.amountMinor,
+        repeat,
+        changed ? dueAfter(entry.createdAtMs, repeat, Date.now()) : rule.nextDueMs,
+        changed ? new Date(entry.createdAtMs).getUTCDate() : rule.anchorDay,
+        rule.id,
+      ]);
+      return;
+    }
+    if (rule) await db.runAsync(`DELETE FROM local_personal_recurring WHERE id = ?`, [rule.id]);
+    if (repeat) await insertRecurring(db, entry, repeat);
+  });
+}
+
+export async function listLocalPersonalRecurring(): Promise<PersonalRecurring[]> {
+  const db = await getLocalDb();
+  const rows = await db.getAllAsync<{
+    id: string; space_id: string; source_entry_id: string; kind: string; category: string; merchant: string;
+    amount_minor: number; currency: string; frequency: RecurrenceFrequency; next_due_ms: number; anchor_day: number;
+  }>(`SELECT * FROM local_personal_recurring ORDER BY next_due_ms ASC`);
+  return rows.map((r) => ({
+    id: r.id,
+    spaceId: r.space_id,
+    sourceEntryId: r.source_entry_id,
+    kind: r.kind === 'income' ? 'income' : 'expense',
+    category: r.category,
+    merchant: r.merchant,
+    amountMinor: r.amount_minor,
+    currency: r.currency,
+    frequency: r.frequency,
+    nextDueMs: r.next_due_ms,
+    anchorDay: r.anchor_day,
+  }));
+}
+
+/** Records every recurring payment that has come due. Each date is recorded once, however often this runs. */
+export async function runDuePersonalRecurring(nowMs = Date.now()): Promise<void> {
+  const rules = await listLocalPersonalRecurring();
+  const { dueInstances, updatedRules } = generateDueRecurringInstances(rules.map(asRecurringRule), nowMs);
+  for (const due of dueInstances) {
+    const rule = rules.find((r) => r.id === due.ruleId);
+    if (!rule) continue;
+    await appendLocalPersonalEntry({
+      id: createUuidV4(),
+      idempotencyKey: due.idempotencyKey,
+      spaceId: rule.spaceId,
+      amountMinor: rule.amountMinor,
+      currency: rule.currency,
+      category: rule.category,
+      merchant: rule.merchant,
+      monthKey: currentMonthKey(due.dueAtMs),
+      isReimbursable: false,
+      reimbursementStatus: 'none',
+      isMonthClosing: false,
+      createdAtMs: due.dueAtMs,
+      kind: rule.kind,
+    });
+  }
+  const db = await getLocalDb();
+  for (const r of updatedRules) await db.runAsync(`UPDATE local_personal_recurring SET next_due_ms = ? WHERE id = ?`, [r.nextDueMs, r.id]);
+}
+
 /** Adds one entry; false when its idempotency key is already here. */
-async function insertEntry(db: Pick<SQLiteDatabase, 'runAsync'>, entry: PersonalEntryRecord): Promise<boolean> {
+async function insertEntry(db: Writer, entry: PersonalEntryRecord): Promise<boolean> {
   const res = await db.runAsync(
     `INSERT OR IGNORE INTO local_personal_entries (
       id, idempotency_key, space_id, amount_minor, currency, category,
@@ -151,11 +283,20 @@ async function insertEntry(db: Pick<SQLiteDatabase, 'runAsync'>, entry: Personal
   return res.changes > 0;
 }
 
+/** Profiles deleted here; the server may still hand them out until that deletion is uploaded. */
+async function deletedSpaceIds(): Promise<Set<string>> {
+  const db = await getLocalDb();
+  const rows = await db.getAllAsync<{ entity_id: string }>(`SELECT entity_id FROM sync_outbox WHERE entity_type = 'personal_space_delete'`);
+  return new Set(rows.map((r) => r.entity_id));
+}
+
 /** Adds downloaded profiles. One already here is never changed. */
 export async function applyPulledPersonalSpaces(spaces: readonly LocalPersonalSpace[]): Promise<void> {
   const db = await getLocalDb();
+  const deleted = await deletedSpaceIds();
   await inTransaction(db, async () => {
     for (const s of spaces) {
+      if (deleted.has(s.id)) continue;
       await db.runAsync(
         `INSERT OR IGNORE INTO local_personal_spaces (id, owner_user_id, name, currency, created_at_ms, kind) VALUES (?, ?, ?, ?, ?, ?)`,
         [s.id, s.ownerUserId, s.name, s.currency, s.createdAtMs, s.kind ?? 'standard']
@@ -164,12 +305,22 @@ export async function applyPulledPersonalSpaces(spaces: readonly LocalPersonalSp
   });
 }
 
-/** Adds downloaded entries. An entry whose profile was folded into the default one goes there. */
+/** Adds downloaded entries and brings over a changed name or amount. An entry whose profile was folded into the default one goes there. */
 export async function applyPulledPersonalEntries(entries: readonly PersonalEntryRecord[], defaultSpaceId: string): Promise<void> {
   const known = new Set((await listLocalPersonalSpaces()).map((s) => s.id));
+  const deleted = await deletedSpaceIds();
   const db = await getLocalDb();
   await inTransaction(db, async () => {
-    for (const e of entries) await insertEntry(db, known.has(e.spaceId) ? e : { ...e, spaceId: defaultSpaceId });
+    for (const e of entries) {
+      if (deleted.has(e.spaceId)) continue;
+      if (await insertEntry(db, known.has(e.spaceId) ? e : { ...e, spaceId: defaultSpaceId })) continue;
+      // A change made here that is still waiting to upload is newer than what was downloaded.
+      await db.runAsync(
+        `UPDATE local_personal_entries SET merchant = ?, amount_minor = ? WHERE idempotency_key = ?
+         AND id NOT IN (SELECT entity_id FROM sync_outbox WHERE entity_type = 'personal_entry_update' AND status <> 'SYNCED')`,
+        [e.merchant, e.amountMinor, e.idempotencyKey]
+      );
+    }
   });
 }
 
@@ -243,10 +394,11 @@ export async function listLocalPersonalEntries(spaceId?: string): Promise<Person
 export async function routeLocalCapture(
   captureId: string,
   spaceId: string,
-  entry: PersonalEntryRecord
+  entry: PersonalEntryRecord,
+  repeat: RecurrenceFrequency | null = null
 ): Promise<void> {
   const db = await getLocalDb();
-  await appendLocalPersonalEntry(entry);
+  await appendLocalPersonalEntry(entry, repeat);
   await db.runAsync(
     `INSERT OR REPLACE INTO local_capture_routes (capture_id, space_id, routed_at_ms) VALUES (?, ?, ?)`,
     [captureId, spaceId, Date.now()]

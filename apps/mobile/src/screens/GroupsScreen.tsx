@@ -8,12 +8,14 @@ import {
   expenseSide,
   formatMinorDecimal,
   groupExpensesCsv,
+  groupReport,
   listUnconvertedCurrencies,
   matchesDay,
   matchesSearch,
   openTotals,
   pairwiseOpenDebts,
   resolveEffectiveExpenses,
+  resolveRoot,
   simplifyDebts,
   splitEqual,
   type DayFilter,
@@ -51,7 +53,9 @@ import { PageTitle } from '../components/PageTitle';
 import { SettleConfirm } from '../components/SettleConfirm';
 import { reportError } from '../observability';
 import { plainMoney, plainSymbol } from '../utils/money';
+import { reportTheme } from '../utils/reportTheme';
 import { shareCsv } from '../utils/shareCsv';
+import { reportWords, shareReport } from '../utils/shareReport';
 import { useBackToClose } from '../utils/useBackToClose';
 import type { AppDataSnapshot, Route } from '../types/navigation';
 
@@ -73,6 +77,7 @@ export interface GroupsScreenProps {
   onAddMember: (groupId: string, displayName: string) => Promise<void>;
   onRemoveMember: (memberId: string) => Promise<void>;
   onArchiveGroup: (groupId: string) => Promise<void>;
+  onUnarchiveGroup: (groupId: string) => Promise<void>;
   onCreateBalanceLink: (params: {
     groupId: string;
     title: string;
@@ -238,9 +243,10 @@ function GroupExpenses({ groupId, history, activeRecurring, myIds, nameOf, local
       {shown.map(({ row, e, payment, paidBy, date }, idx) => {
         if (payment !== null) {
           return (
-            <View
+            <Pressable
               key={row.id}
-              accessible
+              accessibilityRole="button"
+              onPress={() => onOpen(row.id)}
               style={[styles.expenseRow, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
               testID={`group-payment-item-${idx}`}
             >
@@ -249,10 +255,11 @@ function GroupExpenses({ groupId, history, activeRecurring, myIds, nameOf, local
                   <Text style={[styles.rowName, styles.shrink, { color: colors.text }]} numberOfLines={1}>{payment}</Text>
                   <Tag label={t(locale, 'settleTag')} />
                 </View>
-                <Text style={[styles.subtle, { color: colors.textMuted }]} numberOfLines={1}>{date} • {e.description}</Text>
+                <Text style={[styles.subtle, { color: colors.textMuted }]} numberOfLines={1}>{date} • {e.description}{row.disputed ? ' • Disputed' : ''}</Text>
               </View>
               <Amount amountMinor={e.amountMinor} currency={e.currency} symbol={plainSymbol(e.currency)} size="body" align="end" color={colors.primaryFill} />
-            </View>
+              <ChevronRight color={colors.textMuted} size={16} />
+            </Pressable>
           );
         }
         const side = expenseSide(e, myIds);
@@ -320,6 +327,7 @@ export function GroupsScreen({
   onAddMember,
   onRemoveMember,
   onArchiveGroup,
+  onUnarchiveGroup,
   onCreateBalanceLink,
   onEditGroup,
   onSettle,
@@ -645,13 +653,37 @@ export function GroupsScreen({
         setBusy(false);
       }
     };
+    const exportReport = async () => {
+      const doc = groupReport({
+        ...reportWords(data.locale),
+        theme: reportTheme,
+        title: selectedGroup.name,
+        currency: displayCurrency,
+        money: (minor, currency) => `${minor < 0 ? '-' : ''}${plainMoney(minor, currency)}`,
+        entries: groupEntries,
+        nameOf: (id) => nameMap.get(id) ?? t(data.locale, 'unknownMember'),
+      });
+      if (doc === null) {
+        setToast(t(data.locale, 'csvNothing'));
+        return;
+      }
+      setBusy(true);
+      try {
+        await shareReport(csvFileName(selectedGroup.name, new Date()).replace(/\.csv$/, '.pdf'), doc);
+      } catch (err) {
+        reportError(err, 'export-group-report');
+        setToast(t(data.locale, 'repFailed'));
+      } finally {
+        setBusy(false);
+      }
+    };
     const resolvedExpenses = resolveEffectiveExpenses(groupEntries)
       .filter((r) => !r.isDeleted)
       .reverse();
     const madeAt = new Map(groupEntries.map((e) => [e.id, e.createdAtMs]));
     const history: HistoryRow[] = [
       ...resolvedExpenses.map((r) => ({ id: r.rootId, entry: r.effectiveEntry, disputed: r.isDisputed, atMs: madeAt.get(r.rootId) ?? r.effectiveEntry.createdAtMs })),
-      ...activeSettlements(groupEntries).map((e) => ({ id: e.id, entry: e, disputed: false, atMs: e.createdAtMs })),
+      ...activeSettlements(groupEntries).map((e) => ({ id: e.id, entry: e, disputed: resolveRoot(groupEntries, e.id)?.isDisputed ?? false, atMs: e.createdAtMs })),
     ].sort((a, b) => b.atMs - a.atMs);
     // Expenses in other currencies are shown in the list, not added up as if they were this one.
     const totalGroupSpendMinor = resolvedExpenses
@@ -1061,9 +1093,16 @@ export function GroupsScreen({
               </View>
 
               <View style={sectionCard} testID="group-csv-export-card">
-                <Text style={[styles.cardTitle, { color: colors.text }]}>{t(data.locale, 'csvExportTitle')}</Text>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>{t(data.locale, 'repTitle')}</Text>
+                <Text style={[styles.subtle, { color: colors.textMuted }]}>{t(data.locale, 'repHintGroup')}</Text>
+                <Button
+                  label={t(data.locale, chartsLocked ? 'repPdfLocked' : 'repPdf')}
+                  disabled={busy}
+                  testID="group-report-btn"
+                  onPress={() => (chartsLocked ? onNavigate({ name: 'paywall', reason: 'chartView' }) : void exportReport())}
+                />
                 <Text style={[styles.subtle, { color: colors.textMuted }]}>{t(data.locale, 'csvExportHint')}</Text>
-                <Button label={t(data.locale, 'csvExportTitle')} variant="secondary" disabled={busy} testID="csv-export-btn" onPress={() => void exportCsv()} />
+                <Button label={t(data.locale, 'repCsv')} variant="secondary" disabled={busy} testID="csv-export-btn" onPress={() => void exportCsv()} />
               </View>
 
               {!selectedGroup.archivedAt ? (
@@ -1086,7 +1125,18 @@ export function GroupsScreen({
                 >
                   <Text style={[styles.archiveText, { color: colors.negative }]}>Archive Group</Text>
                 </Pressable>
-              ) : null}
+              ) : selectedGroup.gone ? null : (
+                <Button
+                  label={t(data.locale, 'groupUnarchive')}
+                  disabled={busy}
+                  testID="unarchive-group-btn"
+                  onPress={() =>
+                    void onUnarchiveGroup(selectedGroup.id)
+                      .then(() => setToast(t(data.locale, 'groupUnarchived').replace('{name}', () => selectedGroup.name)))
+                      .catch(() => undefined)
+                  }
+                />
+              )}
             </>
           ) : null}
         </ScrollView>

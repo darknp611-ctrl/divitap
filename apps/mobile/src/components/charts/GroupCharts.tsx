@@ -1,12 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { memberSpend, monthKeyOf, spendMonths, stackMonths, weekdaySpend, type LedgerEntry } from '@divitap/core';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { memberSpend, monthKeyOf, monthWeeks, spendMonths, stackMonths, weekdaySpend, type LedgerEntry } from '@divitap/core';
 import { Button, tokens, type, useTheme } from '@divitap/ui';
 import { t, type AppLocale } from '../../i18n';
 import { plainMoney, plainSymbol } from '../../utils/money';
 import { trailingMonthKeys } from '../../utils/personalView';
+import { useBackToClose } from '../../utils/useBackToClose';
 import { Icon } from '../Icon';
-import { CategoryRows, ChartCard, MemberBars, MonthStacks, WeekHeat } from './charts';
+import { CategoryRows, ChartCard, MemberBars, monthName, MonthStacks, WeekHeat } from './charts';
 
 /** Premium: where a group's money goes, in the group's currency. */
 export function GroupCharts({ expenses, currency, nameOf, locale }: {
@@ -17,19 +18,28 @@ export function GroupCharts({ expenses, currency, nameOf, locale }: {
   locale: AppLocale;
 }) {
   const { colors } = useTheme();
-  const [span, setSpan] = useState<6 | 12>(6);
+  /** The last 6 or 12 months, or one month such as '2026-10'. */
+  const [span, setSpan] = useState<6 | 12 | string>(6);
+  const [menuOpen, setMenuOpen] = useState(false);
+  useBackToClose(menuOpen, setMenuOpen);
+  const [barBottom, setBarBottom] = useState(0);
+  const oneMonth = typeof span === 'string';
   const money = (minor: number) => plainMoney(minor, currency);
   const view = useMemo(() => {
     const counted = expenses.filter((e) => e.currency === currency);
     if (counted.length === 0) return null;
     // Ends at the latest expense, so an old group still shows something.
-    const keys = trailingMonthKeys(monthKeyOf(counted.reduce((last, e) => Math.max(last, e.createdAtMs), 0)), span);
+    const keys = typeof span === 'string' ? [span] : trailingMonthKeys(monthKeyOf(counted.reduce((last, e) => Math.max(last, e.createdAtMs), 0)), span);
     const inSpan = counted.filter((e) => keys.includes(monthKeyOf(e.createdAtMs)));
-    const { months, order } = stackMonths(spendMonths(inSpan, keys));
+    if (inSpan.length === 0) return null;
+    const weeks = typeof span === 'string' ? monthWeeks(span) : null;
+    const { months, order } = stackMonths(spendMonths(inSpan, weeks?.months ?? keys, weeks?.keyOf));
     const totalMinor = inSpan.reduce((acc, e) => acc + e.amountMinor, 0);
     const started = months.findIndex((m) => m.totalMinor > 0);
     return {
       months,
+      count: inSpan.length,
+      choices: [...new Set(counted.map((e) => monthKeyOf(e.createdAtMs)))].sort().reverse(),
       totalMinor,
       averageMinor: Math.round(totalMinor / (months.length - started)),
       biggest: inSpan.reduce((top, e) => (e.amountMinor > top.amountMinor ? e : top)),
@@ -64,7 +74,7 @@ export function GroupCharts({ expenses, currency, nameOf, locale }: {
   );
   return (
     <View style={styles.wrap} testID="group-charts">
-      <View style={[styles.spans, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <View onLayout={(e) => setBarBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)} style={[styles.spans, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         {([6, 12] as const).map((n) => (
           <Pressable
             key={n}
@@ -77,14 +87,33 @@ export function GroupCharts({ expenses, currency, nameOf, locale }: {
             <Text style={[type.labelLg, { color: span === n ? colors.onPrimary : colors.textMuted }]}>{t(locale, n === 6 ? 'charts6' : 'charts12')}</Text>
           </Pressable>
         ))}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: oneMonth, expanded: menuOpen }}
+          onPress={() => setMenuOpen((v) => !v)}
+          style={[styles.span, styles.monthSpan, oneMonth && { backgroundColor: colors.primaryFill }]}
+          testID="group-charts-month-btn"
+        >
+          <Text style={[type.labelLg, styles.shrink, { color: oneMonth ? colors.onPrimary : colors.textMuted }]} numberOfLines={1}>
+            {typeof span === 'string' ? monthName(span, locale, 'short', true) : t(locale, 'chartsMonth')}
+          </Text>
+          <Icon name="expand-more" size={18} color={oneMonth ? colors.onPrimary : colors.textMuted} />
+        </Pressable>
       </View>
       {stat(t(locale, 'chartsTotal'), money(view.totalMinor), null, 'total')}
       <View style={styles.row}>
-        {stat(t(locale, 'chartsAverage'), money(view.averageMinor), null, 'average')}
+        {oneMonth ? stat(t(locale, 'chartsCount'), String(view.count), null, 'count') : stat(t(locale, 'chartsAverage'), money(view.averageMinor), null, 'average')}
         {stat(t(locale, 'chartsBiggest'), money(view.biggest.amountMinor), view.biggest.description, 'biggest')}
       </View>
-      <ChartCard title={t(locale, 'chartsOverTime')} hint={t(locale, 'chartsTapMonth')} testID="group-charts-months-card">
-        <MonthStacks key={span} months={view.months} money={money} locale={locale} testID="group-charts-month" />
+      <ChartCard title={t(locale, 'chartsOverTime')} hint={t(locale, oneMonth ? 'chartsTapWeek' : 'chartsTapMonth')} testID="group-charts-months-card">
+        <MonthStacks
+          key={span}
+          months={view.months}
+          titleOf={typeof span === 'string' ? (days, form) => (form === 'short' ? days : `${days} ${monthName(span, locale, 'long')}`) : undefined}
+          money={money}
+          locale={locale}
+          testID="group-charts-month"
+        />
       </ChartCard>
       <ChartCard title={t(locale, 'chartsWho')} hint={t(locale, 'chartsWhoHint')} testID="group-charts-members-card">
         <MemberBars members={view.members} nameOf={nameOf} money={money} locale={locale} />
@@ -96,6 +125,30 @@ export function GroupCharts({ expenses, currency, nameOf, locale }: {
         <WeekHeat key={span} days={view.days} money={money} locale={locale} />
       </ChartCard>
       {partialNote}
+      {menuOpen ? (
+        <>
+          <Pressable accessibilityLabel="Close" onPress={() => setMenuOpen(false)} style={[StyleSheet.absoluteFill, styles.menuBack]} testID="group-charts-menu-close" />
+          <View style={[styles.menu, { top: barBottom + tokens.spacing.xs, backgroundColor: colors.surfaceLow, borderColor: colors.border }]} testID="group-charts-month-menu">
+            <ScrollView nestedScrollEnabled style={styles.menuScroll}>
+              {view.choices.map((m) => (
+                <Pressable
+                  key={m}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: m === span }}
+                  onPress={() => {
+                    setSpan(m);
+                    setMenuOpen(false);
+                  }}
+                  style={[styles.menuItem, m === span && { backgroundColor: colors.primaryContainer }]}
+                  testID={`group-charts-month-option-${m}`}
+                >
+                  <Text style={[type.bodyMd, { color: m === span ? colors.primary : colors.text }]}>{monthName(m, locale, 'long', true)}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        </>
+      ) : null}
     </View>
   );
 }
@@ -131,6 +184,11 @@ const styles = StyleSheet.create({
   stat: { flexGrow: 1, flexBasis: 0, borderWidth: 1, borderRadius: tokens.radius.lg, paddingHorizontal: tokens.spacing.md, paddingVertical: tokens.spacing.sm + tokens.spacing.xs },
   spans: { flexDirection: 'row', alignSelf: 'flex-start', borderWidth: 1, borderRadius: tokens.radius.pill, padding: tokens.spacing.xs },
   span: { minHeight: 36, justifyContent: 'center', paddingHorizontal: tokens.spacing.md, borderRadius: tokens.radius.pill },
+  monthSpan: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs, flexShrink: 1 },
+  menu: { position: 'absolute', left: 0, minWidth: 220, borderWidth: 1, borderRadius: tokens.radius.md, padding: tokens.spacing.xs, zIndex: 2, elevation: 8 },
+  menuBack: { zIndex: 1 },
+  menuScroll: { maxHeight: 264 },
+  menuItem: { minHeight: 44, justifyContent: 'center', paddingHorizontal: tokens.spacing.md, borderRadius: tokens.radius.sm },
   locked: { borderWidth: 1, borderRadius: tokens.radius.lg, padding: tokens.spacing.lg, gap: tokens.spacing.md },
   lockedTitle: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm },
   shrink: { flexShrink: 1 },

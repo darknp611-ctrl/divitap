@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { canRouteTo, INCOME_CATEGORIES, type PersonalEntryKind } from '@divitap/core';
+import { canRouteTo, INCOME_CATEGORIES, type PersonalEntryKind, type RecurrenceFrequency } from '@divitap/core';
 import { BottomSheet, Button, Card, Chip, tokens, type, useTheme } from '@divitap/ui';
 import { t, type AppLocale } from '../../i18n';
 import { CATEGORIES, detectCategory, type CategoryKey } from '../../data/categories';
@@ -9,6 +9,7 @@ import { withAlpha } from '../../utils/color';
 import { CategoryOrb } from '../CategoryOrb';
 import { Icon } from '../Icon';
 import { money } from './money';
+import { RepeatPicker } from './RepeatPicker';
 
 /** Capture Payment: an expense with an auto-detected category, or an earning with its source. Goes into the open profile, or waits for one. */
 export function QuickCaptureCard({
@@ -21,7 +22,7 @@ export function QuickCaptureCard({
   /** Null: All Profiles is open, so the payment waits until one is picked. */
   profile: { readonly name: string; readonly currency: string; readonly kind?: string } | null;
   locale: AppLocale;
-  onCapture: (p: { amountMinor: number; merchant: string; category: string; kind: PersonalEntryKind }) => Promise<void>;
+  onCapture: (p: { amountMinor: number; merchant: string; category: string; kind: PersonalEntryKind; repeat: RecurrenceFrequency | null }) => Promise<void>;
 }) {
   const { colors, categories } = useTheme();
   const [kind, setKind] = useState<PersonalEntryKind>('expense');
@@ -32,6 +33,9 @@ export function QuickCaptureCard({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [repeat, setRepeat] = useState<RecurrenceFrequency | null>(null);
+  // A payment that still waits for a profile can be made recurring once it has one.
+  const canRepeat = profile !== null && canRouteTo(profile, { currency, kind });
 
   const auto = detectCategory(merchant);
   const cat = manual ? CATEGORIES.find((c) => c.key === manual.catKey) ?? auto.category : auto.category;
@@ -51,7 +55,7 @@ export function QuickCaptureCard({
     const name = merchant.trim() || category;
     setBusy(true);
     try {
-      await onCapture({ amountMinor, merchant: name, category, kind });
+      await onCapture({ amountMinor, merchant: name, category, kind, repeat: canRepeat ? repeat : null });
       const what = `${name}, ${money(amountMinor, currency)}`;
       setFeedback(
         !profile
@@ -63,6 +67,7 @@ export function QuickCaptureCard({
       setAmountText('');
       setMerchant('');
       setManual(null);
+      setRepeat(null);
     } finally {
       setBusy(false);
     }
@@ -146,6 +151,7 @@ export function QuickCaptureCard({
         <Text style={[type.labelSm, { color: colors.textMuted }]} testID="personal-detected-source">{detectedNote}</Text>
       </View>
       )}
+      {canRepeat ? <RepeatPicker value={repeat} onChange={setRepeat} locale={locale} testID="personal-capture-repeat" /> : null}
       <Button label={earning ? 'Capture Earning' : 'Capture Payment'} disabled={busy} icon={<Icon name="inbox" size={18} color={colors.onPrimary} />} testID="personal-capture-btn" onPress={() => void save()} />
       <Text style={[type.bodySm, { color: colors.textMuted }]}>Only you see this. It never changes a group balance or a debt.</Text>
       {feedback ? <Text style={[type.bodySm, { color: colors.primary }]} testID="personal-capture-feedback">{feedback}</Text> : null}

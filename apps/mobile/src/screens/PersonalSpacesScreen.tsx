@@ -4,11 +4,15 @@ import Svg, { Circle } from 'react-native-svg';
 import {
   canRouteTo,
   debtBalance,
+  monthFlows,
+  personalRuleFor,
   routeCapture,
   spendingReport,
   suggestCategory,
   type DebtPaymentInput,
   type PersonalEntryKind,
+  type PersonalRecurring,
+  type RecurrenceFrequency,
   type SpaceKind,
 } from '@divitap/core';
 import {
@@ -25,12 +29,16 @@ import { Icon } from '../components/Icon';
 import { categoryShares } from '../utils/categoryShares';
 import { CaptureRoutingCard, type RoutableItem } from '../components/personal/CaptureRoutingCard';
 import { OutflowHero } from '../components/personal/OutflowHero';
+import { EditEntrySheet } from '../components/personal/EditEntrySheet';
 import { ProfilePills } from '../components/personal/ProfilePills';
 import { QuickCaptureCard } from '../components/personal/QuickCaptureCard';
+import { repeatName } from '../components/personal/RepeatPicker';
 import { SettleSheet } from '../components/personal/SettleSheet';
 import { SpendingReportSheet } from '../components/personal/SpendingReportSheet';
+import { FlowTiles } from '../components/charts/charts';
 import { money } from '../components/personal/money';
-import { plainSymbol } from '../utils/money';
+import { confirmDestructive } from '../utils/confirm';
+import { plainMoney, plainSymbol } from '../utils/money';
 import { categoryTone } from '../utils/personalView';
 import { useBackToClose } from '../utils/useBackToClose';
 import type { AppDataSnapshot } from '../types/navigation';
@@ -43,7 +51,9 @@ export interface PersonalSpacesScreenProps {
   data: AppDataSnapshot;
   onAddPersonalEntry: (entry: PersonalEntryRecord) => Promise<void>;
   onCreateSpace: (name: string, currency: string, kind: SpaceKind) => Promise<void>;
-  onRouteCapture: (captureId: string, spaceId: string, entry: PersonalEntryRecord) => Promise<void>;
+  onRouteCapture: (captureId: string, spaceId: string, entry: PersonalEntryRecord, repeat?: RecurrenceFrequency | null) => Promise<void>;
+  onEditEntry: (entry: PersonalEntryRecord, repeat: RecurrenceFrequency | null, rule: PersonalRecurring | null) => Promise<void>;
+  onDeleteSpace: (spaceId: string) => Promise<void>;
   onCapturePayment: (payment: PendingPaymentRecord) => Promise<void>;
   onRoutePending: (pendingId: string, spaceId: string, entry: PersonalEntryRecord) => Promise<void>;
   /** Null: All Profiles. */
@@ -55,6 +65,8 @@ export function PersonalSpacesScreen({
   onAddPersonalEntry,
   onCreateSpace,
   onRouteCapture,
+  onEditEntry,
+  onDeleteSpace,
   onCapturePayment,
   onRoutePending,
   onOpenInsights,
@@ -68,6 +80,7 @@ export function PersonalSpacesScreen({
   const [headBottom, setHeadBottom] = useState(0);
   const [settleOpen, setSettleOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [editing, setEditing] = useState<PersonalEntryRecord | null>(null);
   const [debtFeedback, setDebtFeedback] = useState<string | null>(null);
 
   const [monthKey, setMonthKey] = useState(currentMonthKey());
@@ -90,6 +103,7 @@ export function PersonalSpacesScreen({
   const scopeEntries = useMemo(() => data.personalEntries.filter((e) => scopeIds.has(e.spaceId)), [data.personalEntries, scopeIds]);
   const spaceEntries = useMemo(() => scopeEntries.filter((e) => e.monthKey === monthKey), [monthKey, scopeEntries]);
   const report = useMemo(() => spendingReport(scopeEntries, monthKey, spaceCurrency), [monthKey, scopeEntries, spaceCurrency]);
+  const flow = useMemo(() => monthFlows(scopeEntries, [monthKey], spaceCurrency)[0], [monthKey, scopeEntries, spaceCurrency]);
   const profileName = activeSpace?.name ?? 'All Profiles';
   const monthOptions = useMemo(() => {
     const [y, m] = currentMonthKey().split('-').map(Number);
@@ -155,14 +169,14 @@ export function PersonalSpacesScreen({
     if (item.source === 'manual') await onRoutePending(item.id, spaceId, entry);
     else await onRouteCapture(item.id, spaceId, entry);
   };
-  const handleCapturePayment = async (p: { amountMinor: number; merchant: string; category: string; kind: PersonalEntryKind }) => {
+  const handleCapturePayment = async (p: { amountMinor: number; merchant: string; category: string; kind: PersonalEntryKind; repeat: RecurrenceFrequency | null }) => {
     const id = createUuidV4();
     const createdAtMs = Date.now();
     if (activeSpace && canRouteTo(activeSpace, { currency: spaceCurrency, kind: p.kind })) {
       await onRouteCapture(id, activeSpace.id, {
         ...routeCapture({ id, ...p, currency: spaceCurrency, createdAtMs, profileId: null }, activeSpace.id),
         monthKey,
-      });
+      }, p.repeat);
       return;
     }
     await onCapturePayment({
@@ -275,14 +289,16 @@ export function PersonalSpacesScreen({
         />
       ) : (
         <OutflowHero
-          subtitle={`True Monthly Outflow · ${profileName} · ${monthKey}`}
-          totalMinor={report.totalMinor}
+          subtitle={flow.earnedMinor > 0 ? `${t(data.locale, flow.netMinor < 0 ? 'flowOver' : 'flowLeft')} · ${profileName} · ${monthKey}` : `True Monthly Outflow · ${profileName} · ${monthKey}`}
+          totalMinor={flow.earnedMinor > 0 ? flow.netMinor : flow.spentMinor}
           currency={spaceCurrency}
-          leftLabel="Total Spent"
-          leftMinor={report.totalMinor}
+          leftLabel={flow.earnedMinor > 0 ? t(data.locale, 'flowEarned') : 'Total Spent'}
+          leftMinor={flow.earnedMinor > 0 ? flow.earnedMinor : flow.spentMinor}
+          midLabel={flow.earnedMinor > 0 ? t(data.locale, 'flowSpent') : undefined}
+          midMinor={flow.spentMinor}
           rightLabel="To Route"
           rightCount={routableItems.length}
-          barPercent={100}
+          barPercent={flow.earnedMinor > 0 ? Math.max(0, Math.min(100, Math.round((flow.netMinor * 100) / flow.earnedMinor))) : 100}
         />
       )}
 
@@ -331,6 +347,7 @@ export function PersonalSpacesScreen({
           </View>
         </View>
         </Pressable>
+        {!debt && flow.earnedMinor > 0 ? <FlowTiles flow={flow} money={(minor) => plainMoney(minor, spaceCurrency)} locale={data.locale} testID="personal-flow" /> : null}
         {legendRows.length > 0 ? (
           <View style={[styles.legend, { borderTopColor: colors.border }]}>
             {legendRows.map((sh, idx) => (
@@ -382,12 +399,14 @@ export function PersonalSpacesScreen({
         ) : (
           recent.slice(0, 10).map((item, idx) => {
             const isPayment = item.category === 'Debt payment';
+            const rule = personalRuleFor(item, data.personalRecurring);
             const inDebt = data.personalSpaces.find((sp) => sp.id === item.spaceId)?.kind === 'debt';
             return (
               <ListItem
                 key={item.id}
                 title={item.merchant}
-                subtitle={`${new Date(item.createdAtMs).toISOString().slice(0, 10)} · ${item.category} · ${spaceName(item.spaceId)}${isPayment ? ` · Paid from ${item.paidFrom ?? 'Other'}` : inDebt ? ' · Debt charge' : ''}`}
+                subtitle={`${new Date(item.createdAtMs).toISOString().slice(0, 10)} · ${item.category} · ${spaceName(item.spaceId)}${isPayment ? ` · Paid from ${item.paidFrom ?? 'Other'}` : inDebt ? ' · Debt charge' : ''}${rule ? ` · ↻ ${repeatName(rule.frequency, data.locale)}` : ''}`}
+                onPress={() => setEditing(item)}
                 testID={`personal-recent-item-${idx}`}
                 right={
                   <Amount
@@ -405,6 +424,39 @@ export function PersonalSpacesScreen({
         )}
       </Card>
 
+      {activeSpace ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() =>
+            confirmDestructive(
+              data.locale,
+              t(data.locale, 'profileDeleteAsk').replace('{name}', () => activeSpace.name),
+              t(data.locale, 'profileDeleteBody'),
+              t(data.locale, 'profileDelete'),
+              () => {
+                setSelectedSpaceId(data.personalSpaces.find((sp) => sp.id !== activeSpace.id)?.id ?? null);
+                void onDeleteSpace(activeSpace.id).catch(() => undefined);
+              }
+            )
+          }
+          style={[styles.reportsBtn, { borderColor: colors.negative }]}
+          testID="personal-delete-profile-btn"
+        >
+          <Icon name="delete" size={18} color={colors.negative} />
+          <Text style={[type.labelLg, { color: colors.negative }]}>{t(data.locale, 'profileDelete')}</Text>
+        </Pressable>
+      ) : null}
+
+      {editing ? (
+        <EditEntrySheet
+          key={editing.id}
+          entry={editing}
+          rule={personalRuleFor(editing, data.personalRecurring) ?? null}
+          locale={data.locale}
+          onSave={onEditEntry}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
       {debt ? (
         <SettleSheet visible={settleOpen} balance={debt} monthKey={monthKey} locale={data.locale} onClose={() => setSettleOpen(false)} onPay={handlePay} />
       ) : null}
@@ -415,6 +467,7 @@ export function PersonalSpacesScreen({
         profileLabel={profileName}
         currency={spaceCurrency}
         report={report}
+        flow={flow}
         debt={debt}
         colorFor={shareColor}
       />

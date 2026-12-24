@@ -50,6 +50,11 @@ import {
   appendLocalLedgerEntry,
   appendLocalPersonalEntry,
   archiveLocalGroup,
+  deleteLocalPersonalSpace,
+  listLocalPersonalRecurring,
+  runDuePersonalRecurring,
+  unarchiveLocalGroup,
+  updateLocalPersonalEntry,
   claimLocalFriend,
   removeLocalFriend,
   createLocalFriend,
@@ -202,6 +207,7 @@ const INITIAL_SNAPSHOT: AppDataSnapshot = {
   debugLogs: [],
   budgets: [],
   recurringRules: [],
+  personalRecurring: [],
   merchantRules: [],
   balanceLinks: [],
   digestSettings: { enabled: false, hour: 20 },
@@ -264,6 +270,7 @@ function DiviTapAppShell() {
       const homeCurrency = await getLocalHomeCurrency();
       await getOrCreateDefaultPersonalSpace(userId, homeCurrency);
       await runDueRecurringRules(Date.now());
+      await runDuePersonalRecurring();
 
       const profiles = await listLocalPersonalSpaces();
       await applyPendingCaptureRoutes(userId, homeCurrency, profiles.length === 1 ? profiles[0].id : null);
@@ -289,6 +296,7 @@ function DiviTapAppShell() {
         firstLaunchGuideDone,
         routedCaptureIds,
         pendingPayments,
+        personalRecurring,
       ] = await Promise.all([
         listLocalGroups(),
         listLocalGroupMembers(),
@@ -310,6 +318,7 @@ function DiviTapAppShell() {
         getFirstLaunchGuideDone(),
         listRoutedCaptureIds(),
         listPendingPayments(),
+        listLocalPersonalRecurring(),
       ]);
 
       const lastSync = await getAppSetting<LastSync>('last_sync');
@@ -421,6 +430,7 @@ function DiviTapAppShell() {
         debugLogs: divitapCapture.getDebugLogs(),
         budgets,
         recurringRules,
+        personalRecurring,
         merchantRules,
         balanceLinks,
         digestSettings,
@@ -1034,7 +1044,10 @@ function DiviTapAppShell() {
           initialToId={currentRoute.toId}
           suggestedAmountMinor={currentRoute.suggestedAmountMinor}
           initialCurrency={currentRoute.currency}
-          onSaveSettlement={handleAppendLedger}
+          editTarget={currentRoute.editTarget}
+          onSave={handleSettle}
+          // A corrected payment has a new id, so its old page is left too.
+          onSaved={() => setRouteStack((prev) => prev.slice(0, Math.max(1, prev.length - (currentRoute.editTarget ? 2 : 1))))}
           onBack={goBack}
         />
       );
@@ -1117,6 +1130,10 @@ function DiviTapAppShell() {
               await archiveLocalGroup(groupId);
               await refreshAll();
             })}
+            onUnarchiveGroup={guard('onUnarchiveGroup', async (groupId) => {
+              await unarchiveLocalGroup(groupId);
+              await refreshAll();
+            })}
             onCreateBalanceLink={guard('onCreateBalanceLink', async (params) => {
               const link = await openBalanceLink(params, {
                 publish: (made) =>
@@ -1191,8 +1208,16 @@ function DiviTapAppShell() {
               await createLocalPersonalSpace(data.currentUserId, name, currency, kind);
               await refreshAll();
             })}
-            onRouteCapture={guard('onRouteCapture', async (captureId, spaceId, entry) => {
-              await routeLocalCapture(captureId, spaceId, entry);
+            onRouteCapture={guard('onRouteCapture', async (captureId, spaceId, entry, repeat) => {
+              await routeLocalCapture(captureId, spaceId, entry, repeat);
+              await refreshAll();
+            })}
+            onEditEntry={guard('onEditEntry', async (entry, repeat, rule) => {
+              await updateLocalPersonalEntry(entry, repeat, rule);
+              await refreshAll();
+            })}
+            onDeleteSpace={guard('onDeleteSpace', async (spaceId) => {
+              await deleteLocalPersonalSpace(spaceId);
               await refreshAll();
             })}
             onCapturePayment={guard('onCapturePayment', async (payment) => {

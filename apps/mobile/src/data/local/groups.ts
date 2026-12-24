@@ -78,6 +78,7 @@ export async function listLocalGroups(): Promise<LocalGroup[]> {
     logo: string | null;
     archived_at: number | null;
     created_at_ms: number;
+    version: number;
   }>(`SELECT * FROM local_groups ORDER BY created_at_ms DESC`);
 
   return rows.map((r) => ({
@@ -88,6 +89,7 @@ export async function listLocalGroups(): Promise<LocalGroup[]> {
     tripCurrency: r.trip_currency ?? null,
     logo: r.logo ?? null,
     archivedAt: r.archived_at,
+    gone: r.archived_at !== null && r.version === 0,
     createdAtMs: r.created_at_ms,
   }));
 }
@@ -111,6 +113,10 @@ export async function updateLocalGroupDetails(groupId: string, details: { readon
 export async function archiveLocalGroup(groupId: string): Promise<void> {
   const archivedAt = Date.now();
   await updateWithOutbox('local_groups', 'group_update', groupId, 'archived_at = ?', [archivedAt], { archivedAt });
+}
+
+export async function unarchiveLocalGroup(groupId: string): Promise<void> {
+  await updateWithOutbox('local_groups', 'group_update', groupId, 'archived_at = NULL', [], { archivedAt: null });
 }
 
 export async function listLocalGroupMembers(groupId?: string): Promise<LocalGroupMember[]> {

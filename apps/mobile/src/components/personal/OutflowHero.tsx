@@ -11,6 +11,9 @@ export interface OutflowHeroProps {
   currency: string;
   leftLabel: string;
   leftMinor: number;
+  /** A third box between the two. */
+  midLabel?: string;
+  midMinor?: number;
   rightLabel: string;
   /** Shown instead of an amount (To Route count). */
   rightCount?: number;
@@ -46,8 +49,14 @@ export function OutflowHero(p: OutflowHeroProps) {
       <View style={styles.boxes}>
         <View style={[styles.box, { backgroundColor: withAlpha(colors.onPrimary, 0.12) }]} testID="personal-outflow-left">
           <Text style={[type.labelSm, { color: withAlpha(colors.onPrimary, 0.75) }]}>{p.leftLabel}</Text>
-          <Text style={[type.titleMd, { color: colors.onPrimary }]}>{money(p.leftMinor, p.currency)}</Text>
+          <Text style={[type.titleMd, { color: colors.onPrimary }]} numberOfLines={1} adjustsFontSizeToFit>{money(p.leftMinor, p.currency)}</Text>
         </View>
+        {p.midLabel ? (
+          <View style={[styles.box, { backgroundColor: withAlpha(colors.onPrimary, 0.12) }]} testID="personal-outflow-mid">
+            <Text style={[type.labelSm, { color: withAlpha(colors.onPrimary, 0.75) }]}>{p.midLabel}</Text>
+            <Text style={[type.titleMd, { color: colors.onPrimary }]} numberOfLines={1} adjustsFontSizeToFit>{money(p.midMinor ?? 0, p.currency)}</Text>
+          </View>
+        ) : null}
         <View style={[styles.box, { backgroundColor: withAlpha(colors.onPrimary, 0.12), borderColor: rightTone, borderWidth: 2 }]} testID="personal-outflow-right">
           <Text style={[type.labelSm, { color: withAlpha(colors.onPrimary, 0.75) }]}>{allRouted ? 'All Routed' : p.rightLabel}</Text>
           <Text style={[type.titleMd, { color: colors.onPrimary }]} testID="personal-to-route-count">

@@ -47,7 +47,7 @@ tags:
 - assertVisible:
     id: "insights-screen"
 - assertVisible:
-    id: "insights-category-row-0"
+    id: "insights-flow-card"
 # The trend chart is a Premium feature; a free user sees the locked card.
 - scrollUntilVisible:
     element:
@@ -61,21 +61,16 @@ tags:
     direction: DOWN
 - assertVisible:
     id: "insights-subscriptions-card"
+# The spreadsheet opens the phone's share sheet; the designed PDF is Premium, so a free user gets the plans.
 - scrollUntilVisible:
     element:
       id: "insights-export-csv-btn"
     direction: DOWN
 - tapOn:
     id: "insights-export-csv-btn"
-- scrollUntilVisible:
-    element:
-      id: "insights-export-preview"
-    direction: DOWN
-# The employer report lists reimbursable entries only; Capture Payment does not mark any.
-- assertVisible: ".*Date,Month,Merchant.*"
-- tapOn:
+- back
+- assertVisible:
     id: "insights-export-pdf-btn"
-- assertVisible: ".*%PDF-1.4.*"
 - tapOn:
     id: "screen-back-btn"
 - assertVisible:

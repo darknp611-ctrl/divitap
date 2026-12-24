@@ -5,6 +5,7 @@ import type {
   LedgerEntry,
   MerchantRule,
   NotificationDebugLogEntry,
+  PersonalRecurring,
   RecurringRule,
 } from '@divitap/core';
 import type {
@@ -57,6 +58,8 @@ export type Route =
       toId?: string;
       suggestedAmountMinor?: number;
       currency?: string;
+      /** Correcting this payment instead of recording a new one. */
+      editTarget?: LedgerEntry;
     };
 
 /** Last sync run that had a session: when, whether every push and pull worked, and the error if not. */
@@ -110,6 +113,7 @@ export interface AppDataSnapshot {
   readonly debugLogs: readonly NotificationDebugLogEntry[];
   readonly budgets: readonly BudgetRule[];
   readonly recurringRules: readonly RecurringRule[];
+  readonly personalRecurring: readonly PersonalRecurring[];
   readonly merchantRules: readonly MerchantRule[];
   readonly balanceLinks: readonly LocalBalanceLink[];
   readonly digestSettings: DigestSettings;

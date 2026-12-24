@@ -24,6 +24,8 @@ export interface LocalGroup {
   /** 'icon:<n>:<colour>', 'letter:<colour>', a photo path, or null for the letter. Read it with parseGroupLogo. */
   readonly logo: string | null;
   readonly archivedAt: number | null;
+  /** The server no longer shows this group to you: you left or were removed. */
+  readonly gone?: boolean;
   readonly createdAtMs: number;
 }
 
