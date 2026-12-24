@@ -216,6 +216,8 @@ export const ptBR: Record<TranslationKey, string> = {
   groupNameError: "Digite um nome de até 80 caracteres.",
   groupIconLabel: "Ícone",
   groupIconOption: "Ícone {n}",
+  groupColorOption: "Cor {n}",
+  groupColorHint: "Deslize o logo para mudar a cor",
   groupUseLetter: "Usar a primeira letra",
   groupPhotoSignIn: "Entre para adicionar uma foto. Os ícones funcionam sem conta.",
   groupPhotoDenied: "O DiviTap não consegue abrir suas fotos. Permita nas configurações do celular ou escolha um ícone.",

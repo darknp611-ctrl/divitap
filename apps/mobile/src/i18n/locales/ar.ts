@@ -216,6 +216,8 @@ export const ar: Record<TranslationKey, string> = {
   groupNameError: "أدخل اسمًا لا يزيد عن 80 حرفًا.",
   groupIconLabel: "الأيقونة",
   groupIconOption: "الأيقونة {n}",
+  groupColorOption: "اللون {n}",
+  groupColorHint: "اسحب الشعار لتغيير لونه",
   groupUseLetter: "استخدام الحرف الأول",
   groupPhotoSignIn: "سجّل الدخول لإضافة صورة. الأيقونات تعمل دون حساب.",
   groupPhotoDenied: "لا يمكن لـ DiviTap فتح صورك. اسمح بذلك في إعدادات الهاتف أو اختر أيقونة.",

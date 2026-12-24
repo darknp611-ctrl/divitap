@@ -182,7 +182,6 @@ export function FriendsScreen({
                   size="display"
                   align="start"
                   color={colors.onHero}
-                  smallCurrency
                   testID="friend-balance-amount"
                 />
                 <Text style={[styles.heroStatus, { color: colors.onHero }]}>
@@ -423,7 +422,6 @@ export function FriendsScreen({
                       direction={net > 0 ? 'owed' : net < 0 ? 'owe' : 'neutral'}
                       size="body"
                       align="end"
-                      smallCurrency
                     />
                     <Text style={[styles.rowStatus, { color: colors.textMuted }]}>{balanceLabel(net)}</Text>
                   </View>

@@ -216,6 +216,8 @@ export const hi: Record<TranslationKey, string> = {
   groupNameError: "80 अक्षरों तक का नाम लिखें।",
   groupIconLabel: "आइकन",
   groupIconOption: "आइकन {n}",
+  groupColorOption: "रंग {n}",
+  groupColorHint: "रंग बदलने के लिए लोगो को स्वाइप करें",
   groupUseLetter: "पहला अक्षर इस्तेमाल करें",
   groupPhotoSignIn: "फ़ोटो जोड़ने के लिए साइन इन करें। आइकन बिना खाते के भी चलते हैं।",
   groupPhotoDenied: "DiviTap आपकी फ़ोटो नहीं खोल पा रहा। फ़ोन की सेटिंग में अनुमति दें या कोई आइकन चुनें।",

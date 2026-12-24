@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { tokens } from '../theme/tokens';
-import { pickOne, slideAccepted, slideOffset } from '../theme/slide';
+import { pickOne, slideAccepted, slideOffset, stripIndex } from '../theme/slide';
 
 describe('slide to settle', () => {
   it('follows the finger to the right only, and never past the row', () => {
@@ -34,4 +34,10 @@ it('the text behind the row is readable in both themes', () => {
     const [hi, lo] = [lum(c.onOwedContainer), lum(c.owedContainer)].sort((a, b) => b - a);
     expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThanOrEqual(4.5);
   }
+});
+
+describe('colour strip', () => {
+  it('picks the colour nearest the middle and stays inside the row', () => {
+    expect([-20, 0, 31, 33, 128, 9_999].map((x) => stripIndex(x, 64, 10))).toEqual([0, 0, 0, 1, 2, 9]);
+  });
 });

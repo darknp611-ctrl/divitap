@@ -19,3 +19,8 @@ export function pickOne(now: FromTo, side: 'from' | 'to', id: string): FromTo {
   const next = now[side] === id ? null : id;
   return { from: null, to: null, [side]: next, [other]: next !== null && now[other] === next ? null : now[other] };
 }
+
+/** The item in the middle of a row of `count` items that are `step` apart. */
+export function stripIndex(x: number, step: number, count: number): number {
+  return Math.min(count - 1, Math.max(0, Math.round(x / step)));
+}

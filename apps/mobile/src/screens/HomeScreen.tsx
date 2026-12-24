@@ -509,7 +509,7 @@ export function HomeScreen({
                   <Icon name="expand-more" size={16} color={colors.onPrimary} />
                 </Pressable>
               </View>
-              <Text style={[type.displayLgMobile, { color: balanceColor }]} testID="home-net-balance-amount">
+              <Text style={[type.displayLgMobile, { color: balanceColor }, netHome > 0 && [styles.netPanel, { backgroundColor: colors.onPrimary }]]} testID="home-net-balance-amount">
                 {`${netHome > 0 ? '+' : netHome < 0 ? '-' : ''}${money(netShown).replace(' ', '')}`}
               </Text>
               <View style={[styles.heroChip, styles.heroStatus, { backgroundColor: withAlpha(colors.onPrimary, 0.12) }]}>
@@ -1210,6 +1210,7 @@ const styles = StyleSheet.create({
   heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 },
   heroChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 32, borderRadius: 16 },
   heroStatus: { alignSelf: 'flex-start' },
+  netPanel: { alignSelf: 'flex-start', paddingHorizontal: tokens.spacing.md, paddingVertical: tokens.spacing.xs, marginVertical: tokens.spacing.xs, borderRadius: tokens.radius.md, overflow: 'hidden' },
   splitSummaryRow: { flexDirection: 'row', gap: 12 },
   tile: { flex: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 },
   emptyActivity: { textAlign: 'center' },

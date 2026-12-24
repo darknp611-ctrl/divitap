@@ -540,7 +540,6 @@ export function GroupsScreen({
                   size="display"
                   align="start"
                   color={colors.onHero}
-                  smallCurrency
                   testID="group-balance-amount"
                 />
                 <Text style={[styles.heroStatus, { color: colors.onHero }]}>
@@ -650,7 +649,6 @@ export function GroupsScreen({
                         currency={e.currency} symbol={plainSymbol(e.currency)}
                         size="body"
                         align="end"
-                        smallCurrency
                         color={colors.primaryFill}
                       />
                       <ChevronRight color={colors.textMuted} size={16} />
@@ -698,7 +696,6 @@ export function GroupsScreen({
                               direction={x.theyOweMinor > 0 ? 'owed' : x.theyOweMinor < 0 ? 'owe' : 'neutral'}
                               size="body"
                               align="end"
-                              smallCurrency
                             />
                           ))}
                         </View>
@@ -750,7 +747,6 @@ export function GroupsScreen({
                         direction={bal > 0 ? 'owed' : bal < 0 ? 'owe' : 'neutral'}
                         size="body"
                         align="end"
-                        smallCurrency
                       />
                       <Text style={[styles.subtle, { color: colors.textMuted }]}>
                         {bal === 0 ? 'settled' : bal > 0 ? 'gets back' : 'owes'}
@@ -1104,7 +1100,6 @@ export function GroupsScreen({
                       direction={myBal > 0 ? 'owed' : myBal < 0 ? 'owe' : 'neutral'}
                       size="body"
                       align="end"
-                      smallCurrency
                     />
                     <Text style={[styles.subtle, { color: colors.textMuted }]}>
                       {myBal === 0 ? 'settled' : myBal > 0 ? 'you are owed' : 'you owe'}

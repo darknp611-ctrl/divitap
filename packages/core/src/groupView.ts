@@ -90,13 +90,21 @@ export function cleanGroupName(raw: string): string | null {
   return name.length > 0 && name.length <= 80 ? name : null;
 }
 
-export type GroupLogo = { readonly kind: 'icon'; readonly index: number } | { readonly kind: 'photo'; readonly path: string };
+/** A letter or an icon can carry a colour, a number into the palette. Without one the group's name decides. */
+export type GroupLogo = { readonly kind: 'icon'; readonly index: number; readonly color?: number } | { readonly kind: 'letter'; readonly color: number } | { readonly kind: 'photo'; readonly path: string };
 
 /** Any member can write this field, so only an app icon or a photo in this group's own folder is accepted. */
 export function parseGroupLogo(groupId: string, value: string | null | undefined): GroupLogo | null {
-  const icon = /^icon:(\d{1,2})$/.exec(value ?? '');
-  if (icon) return Number(icon[1]) < GROUP_ICON_COUNT ? { kind: 'icon', index: Number(icon[1]) } : null;
+  const icon = /^icon:(\d{1,2})(?::(\d))?$/.exec(value ?? '');
+  if (icon) return Number(icon[1]) < GROUP_ICON_COUNT ? { kind: 'icon', index: Number(icon[1]), color: icon[2] === undefined ? undefined : Number(icon[2]) } : null;
+  const letter = /^letter:(\d)$/.exec(value ?? '');
+  if (letter) return { kind: 'letter', color: Number(letter[1]) };
   return value && value.startsWith(`${groupId}/`) && /^g\d\.jpg$/.test(value.slice(groupId.length + 1)) ? { kind: 'photo', path: value } : null;
+}
+
+/** What is saved for an icon, or for the letter when `icon` is null. */
+export function groupMark(icon: number | null, color: number): string {
+  return icon === null ? `letter:${color}` : `icon:${icon}:${color}`;
 }
 
 /** Ten names in turn: a new name makes every phone load the new picture. */

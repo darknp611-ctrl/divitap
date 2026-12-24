@@ -7,6 +7,7 @@ import {
   LINK_VISIBLE_MS,
   linkVisible,
   nextGroupPhotoPath,
+  groupMark,
   parseGroupLogo,
   openTotals,
   pairwiseOpenDebts,
@@ -159,6 +160,14 @@ describe('group name and icon', () => {
     for (const bad of [null, '', 'home', 'icon:999', 'g2/g2.jpg', 'g1/../x.jpg', 'https://x.test/a.jpg']) {
       expect(parseGroupLogo('g1', bad)).toBeNull();
     }
+  });
+
+  it('keeps the chosen colour with the icon or the letter', () => {
+    expect(groupMark(3, 7)).toBe('icon:3:7');
+    expect(groupMark(null, 7)).toBe('letter:7');
+    expect(parseGroupLogo('g1', 'icon:3:7')).toEqual({ kind: 'icon', index: 3, color: 7 });
+    expect(parseGroupLogo('g1', 'letter:7')).toEqual({ kind: 'letter', color: 7 });
+    for (const bad of ['letter:10', 'letter:', 'icon:3:', 'icon:3:12', 'icon:12:1']) expect(parseGroupLogo('g1', bad)).toBeNull();
   });
 
   it('gives each new photo another name, so no phone keeps the old picture', () => {

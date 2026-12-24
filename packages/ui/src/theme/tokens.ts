@@ -52,7 +52,7 @@ export const tokens = {
       "onOwedContainer": "#064E3B",
       "owe": "#F43F5E",
       "onOwe": "#40000D",
-      "balancePositive": "#064E3B",
+      "balancePositive": "#6EF7B9",
       "balanceNegative": "#881337",
       "oweContainer": "#FFE1E5",
       "onOweContainer": "#7F1230",
@@ -124,7 +124,7 @@ export const tokens = {
       "onOwedContainer": "#6FFBBE",
       "owe": "#F43F5E",
       "onOwe": "#40000D",
-      "balancePositive": "#064E3B",
+      "balancePositive": "#6EF7B9",
       "balanceNegative": "#881337",
       "oweContainer": "#67001B",
       "onOweContainer": "#FFDADB",
@@ -245,6 +245,18 @@ export const tokens = {
       "onContainer": "#E4E4E7"
     }
   },
+  "groupColors": [
+    "#56CFE1",
+    "#3B82F6",
+    "#6366F1",
+    "#A855F7",
+    "#EC4899",
+    "#F43F5E",
+    "#F97316",
+    "#F59E0B",
+    "#84CC16",
+    "#14B8A6"
+  ],
   "categoriesLight": {
     "entertainment": {
       "fill": "#A855F7",

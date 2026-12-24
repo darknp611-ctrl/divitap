@@ -21,7 +21,7 @@ export interface LocalGroup {
   readonly createdBy: string;
   readonly groupMode: GroupMode;
   readonly tripCurrency: string | null;
-  /** 'icon:<n>', a photo path, or null for the letter. Read it with parseGroupLogo. */
+  /** 'icon:<n>:<colour>', 'letter:<colour>', a photo path, or null for the letter. Read it with parseGroupLogo. */
   readonly logo: string | null;
   readonly archivedAt: number | null;
   readonly createdAtMs: number;

@@ -216,6 +216,8 @@ export const id: Record<TranslationKey, string> = {
   groupNameError: "Masukkan nama maksimal 80 karakter.",
   groupIconLabel: "Ikon",
   groupIconOption: "Ikon {n}",
+  groupColorOption: "Warna {n}",
+  groupColorHint: "Geser logo untuk mengganti warnanya",
   groupUseLetter: "Pakai huruf pertama",
   groupPhotoSignIn: "Masuk untuk menambah foto. Ikon bisa dipakai tanpa akun.",
   groupPhotoDenied: "DiviTap tidak bisa membuka fotomu. Izinkan di pengaturan ponsel atau pilih ikon.",

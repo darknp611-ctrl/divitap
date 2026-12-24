@@ -216,6 +216,8 @@ export const de: Record<TranslationKey, string> = {
   groupNameError: "Gib einen Namen mit höchstens 80 Zeichen ein.",
   groupIconLabel: "Symbol",
   groupIconOption: "Symbol {n}",
+  groupColorOption: "Farbe {n}",
+  groupColorHint: "Logo wischen, um die Farbe zu ändern",
   groupUseLetter: "Anfangsbuchstaben verwenden",
   groupPhotoSignIn: "Melde dich an, um ein Foto hinzuzufügen. Symbole gehen auch ohne Konto.",
   groupPhotoDenied: "DiviTap kann deine Fotos nicht öffnen. Erlaube es in den Handy-Einstellungen oder wähle ein Symbol.",

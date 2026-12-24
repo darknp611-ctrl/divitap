@@ -29,6 +29,7 @@ import { QuickCaptureCard } from '../components/personal/QuickCaptureCard';
 import { SettleSheet } from '../components/personal/SettleSheet';
 import { SpendingReportSheet } from '../components/personal/SpendingReportSheet';
 import { money } from '../components/personal/money';
+import { plainSymbol } from '../utils/money';
 import { categoryTone } from '../utils/personalView';
 import { useBackToClose } from '../utils/useBackToClose';
 import type { AppDataSnapshot } from '../types/navigation';
@@ -329,8 +330,8 @@ export function PersonalSpacesScreen({
             <Amount
               amountMinor={debt ? Math.max(0, debt.closingMinor) : report.totalMinor}
               currency={spaceCurrency}
+              symbol={plainSymbol(spaceCurrency)}
               size="subtitle"
-              smallCurrency
               testID="personal-combined-total-amount"
             />
             <Text style={[type.labelSm, styles.donutLabel, { color: colors.textMuted }]}>{debt ? 'Outstanding' : 'Total'}</Text>
@@ -346,7 +347,7 @@ export function PersonalSpacesScreen({
                   <Text style={[type.bodySm, { color: colors.text }]}>{sh.category}</Text>
                 </View>
                 <View style={styles.legendName}>
-                  <Amount amountMinor={sh.amountMinor} currency={spaceCurrency} size="body" />
+                  <Amount amountMinor={sh.amountMinor} currency={spaceCurrency} symbol={plainSymbol(spaceCurrency)} size="body" />
                   <Text style={[type.monoSm, { color: colors.textMuted }]}>{`${sh.percent}%`}</Text>
                 </View>
               </View>
@@ -399,6 +400,7 @@ export function PersonalSpacesScreen({
                   <Amount
                     amountMinor={item.amountMinor}
                     currency={item.currency}
+                    symbol={plainSymbol(item.currency)}
                     direction={item.kind === 'income' ? 'owed' : 'owe'}
                     color={item.kind === 'income' ? undefined : colors.text}
                     label={inDebt ? (item.kind === 'income' ? 'Paid' : 'Charged') : item.kind === 'income' ? 'Earned' : 'Spent'}

@@ -5,8 +5,8 @@ import { getCurrentSession, getSupabaseClient } from './supabaseClient';
 
 export interface GroupChange {
   readonly name: string;
-  /** Unchanged, an app icon ('icon:<n>'), a new photo (JPEG as base64), or the letter. */
-  readonly picture: { readonly kind: 'keep' } | { readonly kind: 'icon'; readonly value: string } | { readonly kind: 'photo'; readonly base64: string } | { readonly kind: 'none' };
+  /** Unchanged, an icon or the letter in a colour (see groupMark), or a new photo (JPEG as base64). */
+  readonly picture: { readonly kind: 'keep' } | { readonly kind: 'mark'; readonly value: string } | { readonly kind: 'photo'; readonly base64: string };
 }
 
 /** Group id -> the photo on this phone and the storage path it came from. */
@@ -34,7 +34,7 @@ export async function saveGroupDetails(group: LocalGroup, change: GroupChange): 
     const old = Array.from({ length: 10 }, (_, i) => `${group.id}/g${i}.jpg`).filter((p) => !keep.includes(p));
     await files.remove(old).catch(() => undefined);
   } else if (change.picture.kind !== 'keep') {
-    logo = change.picture.kind === 'icon' ? change.picture.value : null;
+    logo = change.picture.value;
   }
   await updateLocalGroupDetails(group.id, { name: change.name, logo });
 }

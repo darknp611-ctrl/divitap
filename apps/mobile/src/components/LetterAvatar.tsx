@@ -20,8 +20,8 @@ export function toneForName(name: string): string {
 }
 
 /** `children` replaces the letter inside the same ring, as a group's icon does. */
-export function LetterAvatar({ name, size = 52, large = false, children }: { name: string; size?: number; large?: boolean; children?: (tone: string) => React.ReactNode }) {
-  const tone = toneForName(name.trim().toLowerCase());
+export function LetterAvatar({ name, size = 52, large = false, tone: chosen, children }: { name: string; size?: number; large?: boolean; tone?: string; children?: (tone: string) => React.ReactNode }) {
+  const tone = chosen ?? toneForName(name.trim().toLowerCase());
   return (
     <View
       style={{
