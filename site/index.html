@@ -16,8 +16,10 @@
   h1 { margin: 0 0 8px; font-size: 24px; line-height: 1.25; }
   p { margin: 0 0 16px; color: var(--muted); }
   a { display: block; padding: 14px; margin-bottom: 24px; border-radius: 16px; background: #56CFE1; color: #020617; font-weight: 700; text-align: center; text-decoration: none; }
-  a:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
-  code { display: block; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--code); color: var(--text); font: 700 18px/1.4 ui-monospace, monospace; text-align: center; overflow-wrap: anywhere; user-select: all; }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+  .row { display: flex; gap: 8px; }
+  button { flex: none; min-width: 84px; min-height: 48px; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); font: 700 16px/1 system-ui, sans-serif; cursor: pointer; }
+  code { flex: 1; min-width: 0; display: block; padding: 12px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--code); color: var(--text); font: 700 15px/1.5 ui-monospace, monospace; text-align: center; overflow-wrap: anywhere; user-select: all; }
   p:last-child { margin: 16px 0 0; }
   [hidden] { display: none; }
 </style>
@@ -29,7 +31,7 @@
     <p>DiviTap needs to be installed on this phone.</p>
     <a id="open" href="#">Open in DiviTap</a>
     <p>If the button does nothing, enter this code in DiviTap under Groups, Join a group:</p>
-    <code id="code"></code>
+    <div class="row"><code id="code"></code><button id="copy" type="button" aria-live="polite">Copy</button></div>
   </div>
   <div id="none">
     <h1>This invitation link is incomplete</h1>
@@ -47,6 +49,21 @@
     document.getElementById('code').textContent = code;
     document.getElementById('open').href = 'divitap://join/' + code;
   }
+  var copy = document.getElementById('copy');
+  copy.addEventListener('click', function () {
+    var code = document.getElementById('code');
+    function say(text) {
+      copy.textContent = text;
+      setTimeout(function () { copy.textContent = 'Copy'; }, 2000);
+    }
+    // Some in-app browsers refuse the clipboard: select the code instead, so it can be copied by hand.
+    function byHand() {
+      getSelection().selectAllChildren(code);
+      say(document.execCommand('copy') ? 'Copied' : 'Selected');
+    }
+    if (navigator.clipboard) navigator.clipboard.writeText(code.textContent).then(function () { say('Copied'); }, byHand);
+    else byHand();
+  });
   show();
   addEventListener('hashchange', show);
 </script>
