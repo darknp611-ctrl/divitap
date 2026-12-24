@@ -30,6 +30,7 @@ export const de: Record<TranslationKey, string> = {
   accountChangeEmail: "E-Mail ändern",
   accountNewEmail: "Neue E-Mail",
   accountCurrentPassword: "Aktuelles Passwort",
+  accountWrongPassword: "Das ist nicht dein aktuelles Passwort. Versuche es erneut.",
   accountChangePassword: "Passwort ändern",
   accountNewPassword: "Neues Passwort",
   accountEmailSent: "Fast fertig: Öffne den Link, den wir an {email} geschickt haben. Kommt auch ein Link an deine alte Adresse, öffne ihn ebenfalls.",

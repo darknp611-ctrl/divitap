@@ -30,6 +30,7 @@ export const hi: Record<TranslationKey, string> = {
   accountChangeEmail: "ईमेल बदलें",
   accountNewEmail: "नया ईमेल",
   accountCurrentPassword: "मौजूदा पासवर्ड",
+  accountWrongPassword: "यह आपका मौजूदा पासवर्ड नहीं है। फिर से कोशिश करें।",
   accountChangePassword: "पासवर्ड बदलें",
   accountNewPassword: "नया पासवर्ड",
   accountEmailSent: "बस थोड़ा बाकी है: {email} पर भेजा गया लिंक खोलें। अगर पुराने पते पर भी लिंक आए, तो उसे भी खोलें।",

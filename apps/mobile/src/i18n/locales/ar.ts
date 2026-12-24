@@ -30,6 +30,7 @@ export const ar: Record<TranslationKey, string> = {
   accountChangeEmail: "تغيير البريد الإلكتروني",
   accountNewEmail: "البريد الإلكتروني الجديد",
   accountCurrentPassword: "كلمة المرور الحالية",
+  accountWrongPassword: "هذه ليست كلمة مرورك الحالية. حاول مرة أخرى.",
   accountChangePassword: "تغيير كلمة المرور",
   accountNewPassword: "كلمة المرور الجديدة",
   accountEmailSent: "اقتربت من الانتهاء: افتح الرابط الذي أرسلناه إلى {email}. إذا وصل رابط إلى عنوانك القديم أيضًا، فافتحه كذلك.",

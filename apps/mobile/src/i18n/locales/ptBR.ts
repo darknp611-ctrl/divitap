@@ -30,6 +30,7 @@ export const ptBR: Record<TranslationKey, string> = {
   accountChangeEmail: "Alterar e-mail",
   accountNewEmail: "Novo e-mail",
   accountCurrentPassword: "Senha atual",
+  accountWrongPassword: "Essa não é sua senha atual. Tente novamente.",
   accountChangePassword: "Alterar senha",
   accountNewPassword: "Nova senha",
   accountEmailSent: "Quase pronto: abra o link que enviamos para {email}. Se também chegar um link no seu e-mail antigo, abra-o.",

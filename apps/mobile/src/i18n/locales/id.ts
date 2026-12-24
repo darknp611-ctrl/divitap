@@ -30,6 +30,7 @@ export const id: Record<TranslationKey, string> = {
   accountChangeEmail: "Ubah email",
   accountNewEmail: "Email baru",
   accountCurrentPassword: "Kata sandi saat ini",
+  accountWrongPassword: "Itu bukan kata sandi Anda saat ini. Coba lagi.",
   accountChangePassword: "Ubah kata sandi",
   accountNewPassword: "Kata sandi baru",
   accountEmailSent: "Hampir selesai: buka tautan yang kami kirim ke {email}. Jika ada tautan juga di alamat lamamu, buka juga.",
