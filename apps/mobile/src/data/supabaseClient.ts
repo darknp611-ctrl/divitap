@@ -184,6 +184,12 @@ export async function pushServerWrite(write: ServerWrite, item: OutboxMutation):
   }
   const table = sb.schema('divitap').from(write.table);
 
+  if (write.kind === 'personal') {
+    // Nothing matching means the row is already gone, which leaves nothing to change.
+    const { error } = await (write.fields ? table.update(write.fields) : table.delete()).eq(write.column, write.value);
+    return error ? classifySyncError(error.code, error.message) : { status: 'APPLIED', serverVersion: 1 };
+  }
+
   if (write.kind === 'insert') {
     const { error } = await table.insert(write.row);
     if (!error) return { status: 'APPLIED', serverVersion: Number(write.row.version ?? 1) };
@@ -333,14 +339,18 @@ export async function publishRemoteBalanceLink(params: {
   return !error;
 }
 
-/** Turns a shared balance link off on the server. Throws when that failed, so the app never claims it is off. */
-export async function revokeRemoteBalanceLink(id: string): Promise<void> {
-  const { error } = await requireClient()
+/** Puts today's balances behind a link that is already shared. False when the server no longer has a working one. */
+export async function refreshRemoteBalanceLink(id: string, params: { title: string; currency: string; summary: readonly unknown[] }): Promise<boolean> {
+  const { data, error } = await requireClient()
     .schema('divitap')
     .from('balance_share_links')
-    .update({ revoked_at: new Date().toISOString() })
-    .eq('id', id);
+    .update({ title: params.title, currency: params.currency, summary_json: params.summary as Json[] })
+    .eq('id', id)
+    .is('revoked_at', null)
+    .gt('expires_at', new Date().toISOString())
+    .select('id');
   if (error) throw error;
+  return data.length > 0;
 }
 
 export interface GroupInvitation {
@@ -482,7 +492,7 @@ export async function pullFromSupabase(): Promise<number> {
       rows.map((r) => ({
         id: String(r.id),
         version: Number(r.version),
-        values: [r.name as string, r.created_by as string, (r.group_mode as string) ?? 'standard', (r.trip_currency as string) ?? null, ms(r.archived_at as string), ms(r.created_at as string) ?? Date.now()],
+        values: [r.name as string, r.created_by as string, (r.group_mode as string) ?? 'standard', (r.trip_currency as string) ?? null, ms(r.archived_at as string), ms(r.created_at as string) ?? Date.now(), (r.logo as string) ?? null],
       }))
     );
   });

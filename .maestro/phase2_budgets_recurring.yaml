@@ -94,18 +94,13 @@ tags:
     element:
       id: "group-create-link-btn"
     direction: DOWN
+# Signed out there is no server to keep the link, so none may be shown.
+- assertVisible:
+    id: "balance-link-note"
 - tapOn:
     id: "group-create-link-btn"
-- scrollUntilVisible:
-    element:
-      id: "balance-link-revoke-0"
-    direction: DOWN
-- assertVisible:
+- assertNotVisible:
     id: "balance-link-item-0"
-- tapOn:
-    id: "balance-link-revoke-0"
-- tapOn: "Revoke.*"
-- assertVisible: "Revoked"
 - scrollUntilVisible:
     element:
       id: "group-recurring-item-0"

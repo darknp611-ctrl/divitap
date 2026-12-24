@@ -112,7 +112,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-emulator.ps1
 
 ### The Android build fails on Windows with a long path
 
-The project sets `CMAKE_OBJECT_PATH_MAX=160` and a short build staging directory to avoid the Windows `MAX_PATH` limit. Keep the repository path short if you can, and do not remove those settings.
+The project sets `CMAKE_OBJECT_PATH_MAX=240` and a short build staging directory to avoid the Windows `MAX_PATH` limit. Keep the repository path short if you can, and do not remove those settings.
 
 ### The emulator will not boot
 

@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
+  asRecurringRule,
   computeCategoryBreakdown,
-  computeMonthlySpendSeries,
+  csvFileName,
   detectSubscriptions,
-  generateReimbursementCsv,
-  generateReimbursementPdf,
-  type ReimbursementStatus,
+  monthFlows,
+  profileCsv,
+  profileReport,
+  stackMonths,
 } from '@divitap/core';
 import {
   Amount,
@@ -18,119 +20,113 @@ import {
   tokens,
   useTheme,
 } from '@divitap/ui';
+import { FlowTiles, MonthStacks } from '../components/charts/charts';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { t } from '../i18n';
+import { reportError } from '../observability';
 import type { AppDataSnapshot } from '../types/navigation';
 import { currentMonthKey } from '../utils/formatting';
+import { plainMoney } from '../utils/money';
+import { trailingMonthKeys } from '../utils/personalView';
+import { reportTheme } from '../utils/reportTheme';
+import { shareCsv } from '../utils/shareCsv';
+import { reportWords, shareReport } from '../utils/shareReport';
 
 export interface InsightsScreenProps {
   data: AppDataSnapshot;
+  /** Only this profile's values. Null: All Profiles, counted like the Personal page does. */
+  spaceId: string | null;
   onBack: () => void;
   /** Free plan: the monthly trend chart is a Premium feature; show an Upgrade card instead. */
   chartLocked?: boolean;
   onUpgrade?: () => void;
 }
 
-const REPORT_FILTERS: ReadonlyArray<'all' | ReimbursementStatus> = [
-  'all',
-  'awaiting_payment',
-  'reimbursed',
-];
+const REPORT_SPANS = [
+  { months: 1, key: 'repThisMonth' },
+  { months: 6, key: 'charts6' },
+  { months: 12, key: 'charts12' },
+] as const;
 
-function buildRecentMonthKeys(anchorMonthKey: string, count: number): string[] {
-  const [yStr, mStr] = anchorMonthKey.split('-');
-  let year = Number.parseInt(yStr, 10);
-  let month = Number.parseInt(mStr, 10);
-  if (!Number.isFinite(year) || !Number.isFinite(month)) {
-    return [anchorMonthKey];
-  }
-  const result: string[] = [];
-  for (let i = 0; i < count; i += 1) {
-    result.unshift(`${year}-${String(month).padStart(2, '0')}`);
-    month -= 1;
-    if (month < 1) {
-      month = 12;
-      year -= 1;
-    }
-  }
-  return result;
-}
-
-export function InsightsScreen({ data, onBack, chartLocked, onUpgrade }: InsightsScreenProps) {
+export function InsightsScreen({ data, spaceId, onBack, chartLocked, onUpgrade }: InsightsScreenProps) {
   const { colors } = useTheme();
   const [monthKey] = useState(() => currentMonthKey());
-  const defaultCurrency = data.personalSpaces[0]?.currency ?? data.homeCurrency;
+  const space = data.personalSpaces.find((s) => s.id === spaceId) ?? null;
+  const defaultCurrency = space?.currency ?? data.homeCurrency;
+  const entries = useMemo(() => {
+    const ids = new Set(space ? [space.id] : data.personalSpaces.filter((s) => s.kind !== 'debt').map((s) => s.id));
+    return data.personalEntries.filter((e) => ids.has(e.spaceId));
+  }, [data.personalEntries, data.personalSpaces, space]);
   const [selectedCurrency, setSelectedCurrency] = useState(defaultCurrency);
-  const [reportFilter, setReportFilter] = useState<'all' | ReimbursementStatus>('all');
-  const [exportPreview, setExportPreview] = useState<string | null>(null);
+  const [reportSpan, setReportSpan] = useState<1 | 6 | 12>(6);
+  const [reportNote, setReportNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  // In a debt profile what comes in is a payment towards it, not money earned.
+  const isDebt = space?.kind === 'debt';
 
   const currencies = useMemo(() => {
     const set = new Set<string>([defaultCurrency]);
-    for (const s of data.personalSpaces) set.add(s.currency.toUpperCase());
-    for (const e of data.personalEntries) set.add(e.currency.toUpperCase());
+    for (const e of entries) set.add(e.currency.toUpperCase());
     return Array.from(set);
-  }, [data.personalEntries, data.personalSpaces, defaultCurrency]);
+  }, [entries, defaultCurrency]);
+  const money = (minor: number) => plainMoney(minor, selectedCurrency);
 
-  const categoryBreakdown = useMemo(
-    () =>
-      computeCategoryBreakdown(
-        data.personalEntries,
-        data.ledgerEntries,
-        data.currentUserId,
-        monthKey,
-        selectedCurrency
-      ),
-    [data.currentUserId, data.ledgerEntries, data.personalEntries, monthKey, selectedCurrency]
-  );
+  const partsOf = (key: string) => computeCategoryBreakdown(entries, [], data.currentUserId, key, selectedCurrency);
+  const trendKeys = trailingMonthKeys(monthKey, 6);
+  const trend = stackMonths(trendKeys.map((key) => ({ monthKey: key, parts: partsOf(key) })));
+  const flows = monthFlows(entries, trendKeys, selectedCurrency);
 
-  const trendKeys = useMemo(() => buildRecentMonthKeys(monthKey, 4), [monthKey]);
+  // Recurring rules belong to groups and friends, not to one profile.
+  const subscriptions = useMemo(() => {
+    const ids = new Set(entries.map((e) => e.spaceId));
+    const personal = data.personalRecurring.filter((r) => r.kind === 'expense' && ids.has(r.spaceId)).map(asRecurringRule);
+    return detectSubscriptions(entries, space ? personal : [...personal, ...data.recurringRules]);
+  }, [data.personalRecurring, data.recurringRules, entries, space]);
 
-  const monthlySeries = useMemo(
-    () =>
-      computeMonthlySpendSeries(
-        data.personalEntries,
-        data.ledgerEntries,
-        data.currentUserId,
-        trendKeys,
-        selectedCurrency
-      ),
-    [data.currentUserId, data.ledgerEntries, data.personalEntries, selectedCurrency, trendKeys]
-  );
-
-  const maxTrendMinor = useMemo(
-    () => Math.max(1, ...monthlySeries.map((pt) => pt.totalMinor)),
-    [monthlySeries]
-  );
-
-  const subscriptions = useMemo(
-    () => detectSubscriptions(data.personalEntries, data.recurringRules),
-    [data.personalEntries, data.recurringRules]
-  );
-
-  const handleExportCsv = () => {
-    const result = generateReimbursementCsv(data.personalEntries, monthKey, reportFilter);
-    setExportPreview(
-      `CSV (${result.itemCount} item(s)):\n${result.csv.slice(0, 420)}`
-    );
+  const reportMonths = trailingMonthKeys(monthKey, reportSpan);
+  const profileName = space?.name ?? 'All Profiles';
+  /** Runs an export that returns false when there was nothing in it. */
+  const runExport = async (action: () => Promise<boolean>) => {
+    setBusy(true);
+    setReportNote(null);
+    try {
+      if (!(await action())) setReportNote(t(data.locale, 'repEmpty'));
+    } catch (err) {
+      reportError(err, 'export-profile-report');
+      setReportNote(t(data.locale, 'repFailed'));
+    } finally {
+      setBusy(false);
+    }
   };
-
-  const handleExportPdf = () => {
-    const result = generateReimbursementPdf(
-      data.personalEntries,
-      monthKey,
-      data.currentUserName
-    );
-    const headerLine = result.pdfContent.split('\n')[0] ?? '%PDF-1.4';
-    setExportPreview(
-      `${headerLine} • ${result.itemCount} item(s) • ${result.pdfContent.length} bytes`
-    );
-  };
+  const handleExportCsv = () =>
+    runExport(async () => {
+      const csv = profileCsv(entries, reportMonths, selectedCurrency);
+      if (csv !== null) await shareCsv(csvFileName(profileName, new Date()), csv);
+      return csv !== null;
+    });
+  const handleExportPdf = () =>
+    runExport(async () => {
+      const words = reportWords(data.locale);
+      const doc = profileReport({
+        ...words,
+        text: isDebt ? { ...words.text, earned: t(data.locale, 'chartsPaid'), spent: t(data.locale, 'repCharged'), left: t(data.locale, 'repDebtChange') } : words.text,
+        theme: reportTheme,
+        title: profileName,
+        currency: selectedCurrency,
+        money: (minor, currency) => `${minor < 0 ? '-' : ''}${plainMoney(minor, currency)}`,
+        entries,
+        months: reportMonths,
+        debt: isDebt,
+      });
+      if (doc !== null) await shareReport(csvFileName(profileName, new Date()).replace(/\.csv$/, '.pdf'), doc);
+      return doc !== null;
+    });
 
   return (
     <View style={styles.root} testID="insights-screen">
       <ScreenHeader
         title={t(data.locale, 'insightsTitle')}
-        subtitle={`${monthKey} • ${selectedCurrency}`}
+        subtitle={`${space?.name ?? 'All Profiles'} • ${monthKey}`}
         onBack={onBack}
       />
       <ScrollView contentContainerStyle={styles.container}>
@@ -148,42 +144,12 @@ export function InsightsScreen({ data, onBack, chartLocked, onUpgrade }: Insight
           </View>
         ) : null}
 
-        <Card testID="insights-category-card">
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            {t(data.locale, 'categoryChartTitle')} ({monthKey})
-          </Text>
-          {categoryBreakdown.length === 0 ? (
-            <EmptyState
-              title="No spend data this month"
-              description="Add a personal or shared expense to view category breakdown."
-              testID="insights-category-empty"
-            />
-          ) : (
-            <View style={styles.chartList}>
-              {categoryBreakdown.map((pt, idx) => (
-                <View key={pt.category} style={styles.barItem} testID={`insights-category-row-${idx}`}>
-                  <View style={styles.barHeader}>
-                    <Text style={[styles.barLabel, { color: colors.text }]}>
-                      {pt.category} ({pt.percentOfTotal}%)
-                    </Text>
-                    <Amount amountMinor={pt.amountMinor} currency={pt.currency} />
-                  </View>
-                  <View style={[styles.barTrack, { backgroundColor: colors.primarySoft }]}>
-                    <View
-                      style={[
-                        styles.barFill,
-                        {
-                          backgroundColor: colors.primaryFill,
-                          width: `${Math.max(4, pt.percentOfTotal)}%`,
-                        },
-                      ]}
-                    />
-                  </View>
-                </View>
-              ))}
-            </View>
-          )}
-        </Card>
+        {isDebt ? null : (
+          <Card testID="insights-flow-card">
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>{`${t(data.locale, 'trendTitle')} (${monthKey})`}</Text>
+            <FlowTiles flow={flows[flows.length - 1]} money={money} locale={data.locale} testID="insights-flow" />
+          </Card>
+        )}
 
         {chartLocked ? (
           <Card testID="insights-trend-locked-card">
@@ -206,35 +172,9 @@ export function InsightsScreen({ data, onBack, chartLocked, onUpgrade }: Insight
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
             {t(data.locale, 'monthlyTrendTitle')}
           </Text>
-          <View style={styles.trendColumns} testID="insights-trend-chart">
-            {monthlySeries.map((pt, idx) => {
-              const barHeight =
-                pt.totalMinor <= 0
-                  ? tokens.spacing.xs
-                  : Math.max(
-                      tokens.spacing.sm,
-                      Math.round((pt.totalMinor / maxTrendMinor) * (tokens.spacing.xxl * 2))
-                    );
-              return (
-                <View key={pt.monthKey} style={styles.trendCol} testID={`insights-trend-item-${idx}`}>
-                  <View style={styles.trendBarWrap}>
-                    <View
-                      style={[
-                        styles.trendBar,
-                        {
-                          height: barHeight,
-                          backgroundColor: pt.totalMinor > 0 ? colors.primary : colors.border,
-                        },
-                      ]}
-                    />
-                  </View>
-                  <Text style={[styles.caption, { color: colors.textMuted }]}>
-                    {pt.monthKey.slice(2)}
-                  </Text>
-                  <Amount amountMinor={pt.totalMinor} currency={pt.currency} />
-                </View>
-              );
-            })}
+          <Text style={[styles.caption, { color: colors.textMuted }]}>{t(data.locale, isDebt ? 'chartsTapMonth' : 'flowTapMonth')}</Text>
+          <View testID="insights-trend-chart">
+            <MonthStacks key={selectedCurrency} months={trend.months} flows={isDebt ? undefined : flows} money={money} locale={data.locale} testID="insights-trend-item" />
           </View>
         </Card>
         )}
@@ -265,40 +205,37 @@ export function InsightsScreen({ data, onBack, chartLocked, onUpgrade }: Insight
         </Card>
 
         <Card testID="insights-reports-card">
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            {t(data.locale, 'insightsTitle')} ({monthKey})
-          </Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>{t(data.locale, 'repTitle')}</Text>
+          <Text style={[styles.caption, styles.hint, { color: colors.textMuted }]}>{t(data.locale, 'repHintProfile')}</Text>
           <View style={styles.chipRow}>
-            {REPORT_FILTERS.map((f) => (
+            {REPORT_SPANS.map((r) => (
               <Chip
-                key={f}
-                label={f}
-                selected={reportFilter === f}
-                testID={`insights-report-filter-${f}`}
-                onPress={() => setReportFilter(f)}
+                key={r.months}
+                label={t(data.locale, r.key)}
+                tone="primary"
+                selected={reportSpan === r.months}
+                testID={`insights-report-span-${r.months}`}
+                onPress={() => setReportSpan(r.months)}
               />
             ))}
           </View>
           <View style={styles.btnStack}>
             <Button
-              label={t(data.locale, 'exportReimburseCsvBtn')}
-              variant="secondary"
-              testID="insights-export-csv-btn"
-              onPress={handleExportCsv}
+              label={t(data.locale, chartLocked ? 'repPdfLocked' : 'repPdf')}
+              disabled={busy}
+              testID="insights-export-pdf-btn"
+              onPress={() => (chartLocked ? onUpgrade?.() : void handleExportPdf())}
             />
             <Button
-              label={t(data.locale, 'exportReimbursePdfBtn')}
-              testID="insights-export-pdf-btn"
-              onPress={handleExportPdf}
+              label={t(data.locale, 'repCsv')}
+              variant="secondary"
+              disabled={busy}
+              testID="insights-export-csv-btn"
+              onPress={() => void handleExportCsv()}
             />
           </View>
-          {exportPreview ? (
-            <Text
-              style={[styles.preview, { color: colors.textMuted }]}
-              testID="insights-export-preview"
-            >
-              {exportPreview}
-            </Text>
+          {reportNote ? (
+            <Text style={[styles.preview, { color: colors.textMuted }]} accessibilityLiveRegion="polite" testID="insights-export-note">{reportNote}</Text>
           ) : null}
         </Card>
       </ScrollView>
@@ -325,53 +262,11 @@ const styles = StyleSheet.create({
     gap: tokens.spacing.sm,
     marginBottom: tokens.spacing.sm,
   },
-  chartList: {
-    gap: tokens.spacing.sm,
-  },
-  barItem: {
-    gap: tokens.spacing.xs,
-  },
-  barHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  barLabel: {
-    fontSize: tokens.typography.sizes.body,
-    fontWeight: tokens.typography.weights.medium,
-  },
-  barTrack: {
-    height: tokens.spacing.sm,
-    borderRadius: tokens.radius.sm,
-    overflow: 'hidden',
-  },
-  barFill: {
-    height: tokens.spacing.sm,
-    borderRadius: tokens.radius.sm,
-  },
-  trendColumns: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    gap: tokens.spacing.sm,
-  },
-  trendCol: {
-    flex: 1,
-    alignItems: 'center',
-    gap: tokens.spacing.xs,
-  },
-  trendBarWrap: {
-    height: tokens.spacing.xxl * 2,
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    width: '100%',
-  },
-  trendBar: {
-    width: tokens.spacing.xl,
-    borderRadius: tokens.radius.sm,
-  },
   caption: {
     fontSize: tokens.typography.sizes.caption,
+  },
+  hint: {
+    marginBottom: tokens.spacing.sm,
   },
   btnStack: {
     gap: tokens.spacing.sm,

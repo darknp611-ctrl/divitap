@@ -92,7 +92,12 @@ describe.each(['light', 'dark'] as const)('%s balance card', (scheme) => {
   const c = tokens.colors[scheme];
   const lit = scheme === 'dark' ? over(c.text, c.primaryFill, 0.28) : over(c.surface, c.primaryFill, 0.4);
 
-  it.each(['balancePositive', 'balanceNegative'] as const)('%s is readable where the number sits', (name) => {
-    for (const bg of [lit, c.primaryFill]) expect(ratio(c[name], bg)).toBeGreaterThanOrEqual(4.5);
+  it('balanceNegative is readable where the number sits', () => {
+    for (const bg of [lit, c.primaryFill]) expect(ratio(c.balanceNegative, bg)).toBeGreaterThanOrEqual(4.5);
+  });
+  it('balancePositive is the green the owner picked from pictures', () => {
+    // Below 3:1 (large text) in dark, and about 2.5:1 towards the card's middle: the owner accepted this for the look.
+    expect(c.balancePositive).toBe('#008A00');
+    expect(ratio(c.balancePositive, lit)).toBeGreaterThanOrEqual(scheme === 'dark' ? 2.8 : 3);
   });
 });

@@ -91,16 +91,17 @@ export async function isPersonalSyncOn(): Promise<boolean> {
 }
 
 /** Queues a personal profile or entry when personal sync is on. Sample rows always stay on the phone. */
-export async function queuePersonal(db: OutboxWriter, entityType: 'personal_space' | 'personal_entry', row: { readonly id: string }): Promise<void> {
+export async function queuePersonal(db: OutboxWriter, entityType: 'personal_space' | 'personal_entry' | 'personal_entry_update' | 'personal_space_delete', row: { readonly id: string }): Promise<void> {
   if (row.id.startsWith(DEMO_PREFIX) || !(await isPersonalSyncOn())) return;
-  await queueOutbox(db, entityType, row.id, row);
+  // Every edit is a change of its own; the rest happens once per row.
+  await queueOutbox(db, entityType, row.id, row, entityType === 'personal_entry_update' ? Date.now() : 0);
 }
 
 /** Forgets that personal sync was on: nothing personal stays queued, and a later start downloads from the beginning. */
 export async function clearPersonalSync(): Promise<void> {
   const db = await getLocalDb();
   await inTransaction(db, async () => {
-    await db.runAsync(`DELETE FROM sync_outbox WHERE entity_type IN ('personal_space', 'personal_entry')`);
+    await db.runAsync(`DELETE FROM sync_outbox WHERE entity_type LIKE 'personal_%'`);
     await db.runAsync(
       `DELETE FROM local_app_settings WHERE key IN ('personal_sync_user', 'pull_cursor_personal_spaces_v2', 'pull_cursor_personal_entries_v2')`
     );

@@ -47,9 +47,15 @@ export async function insertLedgerRow(db: Pick<SQLite.SQLiteDatabase, 'runAsync'
 }
 
 export async function appendLocalLedgerEntry(entry: LedgerEntry): Promise<void> {
-  assertAddsUp(entry);
+  await appendLocalLedgerEntries([entry]);
+}
+
+/** All of them or none: settling with a friend can touch several groups at once. */
+export async function appendLocalLedgerEntries(entries: readonly LedgerEntry[]): Promise<void> {
+  entries.forEach(assertAddsUp);
   const db = await getLocalDb();
   await inTransaction(db, async () => {
+    for (const entry of entries) {
     await insertLedgerRow(db, entry);
     await db.runAsync(
       `INSERT OR IGNORE INTO sync_outbox (
@@ -66,6 +72,7 @@ export async function appendLocalLedgerEntry(entry: LedgerEntry): Promise<void> 
         entry.createdAtMs,
       ]
     );
+    }
   });
 }
 

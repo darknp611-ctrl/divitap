@@ -178,3 +178,8 @@ export function convertMoney(
   }
   return createMoney(convertAmountMinor(money.amountMinor, exchangeRateMicros, money.currency, normalizedTarget), normalizedTarget);
 }
+
+/** "$10.00", but "Fr 10.00": only a symbol made of letters needs a space. */
+export function withSymbol(symbol: string, figure: string): string {
+  return /\p{L}$/u.test(symbol) ? `${symbol} ${figure}` : `${symbol}${figure}`;
+}

@@ -36,7 +36,6 @@ import {
 import { HeroCard } from '../components/HeroCard';
 import type { FlightRect } from '../components/CaptureFlight';
 import { ProfileBadge } from '../components/ProfileBadge';
-import { useCountUp } from '../components/useCountUp';
 import { t } from '../i18n';
 import { confirmDestructive } from '../utils/confirm';
 import { Icon, type IconName } from '../components/Icon';
@@ -312,9 +311,8 @@ export function HomeScreen({
     () => listUnconvertedCurrencies(activeLedger, data.homeCurrency),
     [activeLedger, data.homeCurrency]
   );
-  const netShown = useCountUp(Math.abs(netHome));
-  const owedShown = useCountUp(owedToYouMinor);
-  const oweShown = useCountUp(youOweMinor);
+  // Signed in, a change uploads by itself within seconds: the button would only flash and resize the card.
+  const syncStuck = data.pendingOutboxCount > 0 && (!data.authEmail || data.lastSync?.ok === false);
 
   const balanceColor = { positive: colors.balancePositive, negative: colors.balanceNegative, neutral: colors.onPrimary }[balanceTone(netHome)];
   const groupCount = data.groups.filter((g) => !g.archivedAt).length;
@@ -510,7 +508,7 @@ export function HomeScreen({
                 </Pressable>
               </View>
               <Text style={[type.displayLgMobile, { color: balanceColor }]} testID="home-net-balance-amount">
-                {`${netHome > 0 ? '+' : netHome < 0 ? '-' : ''}${money(netShown).replace(' ', '')}`}
+                {`${netHome > 0 ? '+' : netHome < 0 ? '-' : ''}${money(Math.abs(netHome)).replace(' ', '')}`}
               </Text>
               <View style={[styles.heroChip, styles.heroStatus, { backgroundColor: withAlpha(colors.onPrimary, 0.12) }]}>
                 <Icon name="trending-up" size={16} color={colors.onPrimary} />
@@ -529,7 +527,7 @@ export function HomeScreen({
                     <Text style={[type.labelLg, { color: colors.onOwed }]}>{t(data.locale, 'homeYouAreOwedLabel')}</Text>
                   </View>
                   <Text style={[type.headlineLg, { color: colors.onOwed }]} testID="home-owed-to-you-amount">
-                    {money(owedShown).replace(' ', '')}
+                    {money(owedToYouMinor).replace(' ', '')}
                   </Text>
                 </View>
                 <View style={[styles.tile, { backgroundColor: colors.owe }]}>
@@ -538,12 +536,12 @@ export function HomeScreen({
                     <Text style={[type.labelLg, { color: colors.onOwe }]}>{t(data.locale, 'homeYouOweLabel')}</Text>
                   </View>
                   <Text style={[type.headlineLg, { color: colors.onOwe }]} testID="home-you-owe-amount">
-                    {money(oweShown).replace(' ', '')}
+                    {money(youOweMinor).replace(' ', '')}
                   </Text>
                 </View>
               </View>
 
-              {data.pendingOutboxCount > 0 ? (
+              {syncStuck ? (
                 <View style={styles.syncRow}>
                   <Button
                     label={`${t(data.locale, 'homeSyncPendingBtn')} (${data.pendingOutboxCount})`}

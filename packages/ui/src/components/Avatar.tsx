@@ -39,10 +39,9 @@ export function Avatar({ name, size = 40, toneIndex, picture, testID }: AvatarPr
   ];
   const slot = paletteSlots[(toneIndex ?? hashName(name)) % paletteSlots.length];
 
-  return (
+  // The ring belongs to the initials; a picture fills the whole circle.
+  const initials = (
     <View
-      testID={testID}
-      accessibilityLabel={name}
       style={[
         styles.circle,
         {
@@ -54,11 +53,12 @@ export function Avatar({ name, size = 40, toneIndex, picture, testID }: AvatarPr
         },
       ]}
     >
-      <AvatarImage
-        picture={picture}
-        size={size - 2}
-        fallback={<Text style={[styles.initials, { color: slot.fg }]}>{getInitials(name)}</Text>}
-      />
+      <Text style={[styles.initials, { color: slot.fg }]}>{getInitials(name)}</Text>
+    </View>
+  );
+  return (
+    <View testID={testID} accessibilityLabel={name}>
+      <AvatarImage picture={picture} size={size} fallback={initials} />
     </View>
   );
 }

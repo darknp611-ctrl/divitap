@@ -1,4 +1,18 @@
-# Handoff (2026-12-23, branch `feat/google-profile-import`, draft PR #29)
+# Handoff (2026-12-23, branch `feat/groups-friends-settle-back`)
+- **Done in code (PR #30):** currency symbols; group name, icon and photo editing; Export CSV; balance link shown for 5 minutes and reused; slide to settle; searchable Settle Up; friend-only Add Expense and Settle Up; Android back closes what is open, then goes back, then Home, then exits. Hosted database is on migration 21. Plan: `docs/superpowers/plans/2026-12-23-groups-friends-settle-back.md`.
+- **Invite links:** `utils/inviteLink.ts` points to `site/index.html`, live on GitHub Pages from the `gh-pages` branch, which holds only that file and `.nojekyll`. After changing the page, put the new copy on that branch too. The code stays after `#`. Balance links are separate and stay off.
+- **Settlement notice:** posted by the phone itself after a sync (`settlementNews`, last 7 days, never on the first download). A closed app shows it only when opened again; real push needs Firebase from the owner and a new library.
+- **Captured payments:** `routeLocalCapture` is the only way to file one into a profile; with several profiles a personal payment waits under All Profiles.
+- **Group colours:** the number in `groups.logo` points into `groupColors` in `design/tokens.json`; add new colours at the end (ten at most) and never reorder. An older app shows such a group as its letter.
+- **Reports:** `packages/core/src/designedReports.ts` decides the layout, `ReportPdf.kt` only paints it (Android only; iOS shows an error). The PDF needs `chartView`; the CSV is free.
+- **Personal recurring payments** live only on the phone (`local_personal_recurring`) and are recorded at the next refresh after their date. The total of a normal profile is earned minus spent; debt profiles keep their own maths.
+- **Payments (settlements)** open in the detail sheet. Correcting one saves an undo and a new payment together. Disputing one works since migration 21.
+- **Hosted database is on migration 21** (applied 2026-12-24 with the owner's approval): payments can be disputed, and an edited personal entry reaches the owner's other phones.
+- **Known limit:** a profile deleted on one phone stays on another phone that already downloaded it.
+- **Rules to keep:** `LINK_BASE` in `BalanceLinkCard.tsx` stays `null` until the owner has a web address with a page behind it; settle several places only through `appendLocalLedgerEntries` (all or nothing); use `recordedId` when a person may be recorded by member id; a new inline menu needs `useBackToClose`.
+- **Not tried on a phone:** group photo upload, a balance link while signed in, the CSV share sheet, a slide with several currencies, `sync1` / `sync2` flows.
+
+# Handoff (2026-12-23, `feat/google-profile-import`, merged as PR #29)
 - **Done in code:** green/red overall balance and a shorter balance card; Item Box cards fly to a bin, Personal, or Groups (a split only once it is saved); Home activity shows the last 24 hours; Google sign-in; name and picture editing with a choice of who sees the picture; email and password changes; CSV import with a preview (all or nothing); Need Help placeholder; sample data removed. Plan: `docs/superpowers/plans/2026-12-23-google-profile-import.md`. Hosted database is on migration 19.
 - **Rules to keep:** a file import is one `import_batch` outbox item, never single rows; pictures only through `data/account.ts`, always JPEG, at most ten names per person; ignore auth links while `isGoogleSignInOpen()`; never sign out before exchanging an email-change link (it deletes the key the link needs).
 - **Phone:** all DiviTap flows pass on a Galaxy S24 Ultra, the design freeze comparison is clean, and the card flights, CSV import and a real Google sign-in work. The owner confirmed the gallery photo and Manage Account. **Not separately confirmed:** an email or password change completed end to end.

@@ -12,6 +12,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import {
   Alert,
   AppState,
+  BackHandler,
   Linking,
   Platform,
   SafeAreaView,
@@ -20,21 +21,23 @@ import {
   View,
 } from 'react-native';
 import {
-  DEFAULT_EXCHANGE_RATE_MICROS,
+  backAction,
   detectDeviceDefaultCurrency,
   LOCAL_PLACEHOLDER_USER_ID,
   parseAuthUrl,
-  parseExpenseCsv,
   resolveCurrentIdentity,
   resolveIdFields,
   resolveClaimedMembers,
   resolveLedgerEntry,
+  routeCapture,
+  settlementNews,
   type AuthLink,
   type CaptureRecord,
   type LedgerEntry,
   type RecurringRule,
 } from '@divitap/core';
 import { BlurTargetView } from 'expo-blur';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { BlurTargetContext, BottomSheetHost, DesignPlayground, SkeletonLoader, ThemeProvider, tokens, useTheme, type ThemeMode } from '@divitap/ui';
 import { t, type AppLocale } from './src/i18n';
 import { applyLayoutDirection } from './src/i18n/direction';
@@ -43,12 +46,17 @@ import { BottomNav } from './src/components/BottomNav';
 import { CaptureFlight, type Flight, type FlightRect } from './src/components/CaptureFlight';
 import {
   addLocalGroupMember,
+  appendLocalLedgerEntries,
   appendLocalLedgerEntry,
   appendLocalPersonalEntry,
   archiveLocalGroup,
+  deleteLocalPersonalSpace,
+  listLocalPersonalRecurring,
+  runDuePersonalRecurring,
+  unarchiveLocalGroup,
+  updateLocalPersonalEntry,
   claimLocalFriend,
   removeLocalFriend,
-  createLocalBalanceLink,
   createLocalFriend,
   createLocalGroup,
   createLocalPersonalSpace,
@@ -91,7 +99,6 @@ import {
   listLocalSupplementalCaptures,
   recordLocalConsent,
   removeLocalGroupMember,
-  revokeLocalBalanceLink,
   runDueRecurringRules,
   setLocalAllowlist,
   setFirstLaunchGuideDone,
@@ -119,7 +126,7 @@ import {
   signOut,
   subscribeUnexpectedSignOut,
   publishRemoteBalanceLink,
-  revokeRemoteBalanceLink,
+  refreshRemoteBalanceLink,
 } from './src/data/supabaseClient';
 import {
   getAccountLogin,
@@ -131,6 +138,8 @@ import {
   removeMyPictures,
   saveProfile,
 } from './src/data/account';
+import { openBalanceLink } from './src/data/balanceLink';
+import { getGroupPhotos, pullGroupPhotos, saveGroupDetails } from './src/data/groupPhotos';
 import { ImportScreen } from './src/screens/ImportScreen';
 import { SetPasswordScreen } from './src/screens/SetPasswordScreen';
 import { createSyncRunner } from './src/data/syncRunner';
@@ -141,6 +150,8 @@ import { divitapCapture } from './src/native/divitapCapture';
 import { AddExpenseScreen } from './src/screens/AddExpenseScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { PaywallScreen } from './src/screens/PaywallScreen';
+import { plainMoney } from './src/utils/money';
+import { joinCodeFrom } from './src/utils/joinLink';
 import { useEntitlements } from './src/entitlements/useEntitlements';
 import { gateMessage, isBlocked, type GateKey } from './src/entitlements/usage';
 import { CaptureHealthScreen } from './src/screens/CaptureHealthScreen';
@@ -156,7 +167,6 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { SettleUpScreen } from './src/screens/SettleUpScreen';
 import { WelcomeScreen } from './src/screens/WelcomeScreen';
 import type { AppDataSnapshot, LastSync, MainTab, Route } from './src/types/navigation';
-import { createUuidV4, currentMonthKey } from './src/utils/formatting';
 
 const LOCAL_USER_ID = LOCAL_PLACEHOLDER_USER_ID;
 const LOCAL_USER_NAME = 'You';
@@ -170,6 +180,7 @@ const INITIAL_SNAPSHOT: AppDataSnapshot = {
   pendingEmail: null,
   profile: NO_PROFILE,
   pictures: {},
+  groupPhotos: {},
   groups: [],
   groupMembers: [],
   formerMembers: [],
@@ -196,6 +207,7 @@ const INITIAL_SNAPSHOT: AppDataSnapshot = {
   debugLogs: [],
   budgets: [],
   recurringRules: [],
+  personalRecurring: [],
   merchantRules: [],
   balanceLinks: [],
   digestSettings: { enabled: false, hour: 20 },
@@ -242,7 +254,9 @@ function DiviTapAppShell() {
 
   const syncRunnerRef = useRef<ReturnType<typeof createSyncRunner> | null>(null);
 
-  const refreshAll = useCallback(async (opts?: { fromSync?: boolean }) => {
+  const knownEntryIdsRef = useRef<Set<string>>(new Set());
+
+  const refreshAll = useCallback(async (opts?: { fromSync?: boolean; news?: boolean }) => {
     try {
       const session = await getCurrentSession();
       const sessionUserId = session?.user?.id ?? null;
@@ -254,10 +268,12 @@ function DiviTapAppShell() {
       const userId = identity.userId;
       const authEmail = session?.user?.email ?? null;
       const homeCurrency = await getLocalHomeCurrency();
-      const defaultSpace = await getOrCreateDefaultPersonalSpace(userId, homeCurrency);
+      await getOrCreateDefaultPersonalSpace(userId, homeCurrency);
       await runDueRecurringRules(Date.now());
+      await runDuePersonalRecurring();
 
-      await applyPendingCaptureRoutes(userId, homeCurrency, defaultSpace.id);
+      const profiles = await listLocalPersonalSpaces();
+      await applyPendingCaptureRoutes(userId, homeCurrency, profiles.length === 1 ? profiles[0].id : null);
 
       const [
         rawGroups,
@@ -280,6 +296,7 @@ function DiviTapAppShell() {
         firstLaunchGuideDone,
         routedCaptureIds,
         pendingPayments,
+        personalRecurring,
       ] = await Promise.all([
         listLocalGroups(),
         listLocalGroupMembers(),
@@ -301,12 +318,14 @@ function DiviTapAppShell() {
         getFirstLaunchGuideDone(),
         listRoutedCaptureIds(),
         listPendingPayments(),
+        listLocalPersonalRecurring(),
       ]);
 
       const lastSync = await getAppSetting<LastSync>('last_sync');
       const personalSyncOn = await isPersonalSyncOn();
       const login = await getAccountLogin();
       const profile = sessionUserId ? await getMyProfile(sessionUserId) : NO_PROFILE;
+      const groupPhotos = await getGroupPhotos();
       const shared = sessionUserId ? await getSharedPictures(sessionUserId) : {};
 
       // The one place placeholder ids become the linked account's id; every screen reads this snapshot.
@@ -352,6 +371,28 @@ function DiviTapAppShell() {
         }
       }
 
+      if (opts?.news) {
+        const nameOf = (id: string) =>
+          [...groupMembers, ...formerMembers].find((m) => (m.userId ?? m.id) === id)?.displayName ?? friends.find((f) => f.id === id)?.displayName ?? t(locale, 'unknownMember');
+        for (const e of settlementNews(knownEntryIdsRef.current, ledgerEntries, userId, Date.now())) {
+          const gotPaid = e.splits.some((s) => s.participantId === userId);
+          // A third member can record it too: then the sentence must not say that the receiver did.
+          const text = gotPaid
+            ? t(locale, 'noticePaidYou')
+            : e.splits[0].participantId === e.createdBy
+              ? t(locale, 'noticeYouPaid')
+              : `${t(locale, 'settleIPaid')}: {amount}`;
+          divitapCapture.postSettlementNotice(
+            e.id,
+            t(locale, 'noticeTitle'),
+            text
+              .replace('{name}', () => nameOf(gotPaid ? e.payers[0].participantId : e.splits[0].participantId))
+              .replace('{amount}', () => plainMoney(e.amountMinor, e.currency))
+          );
+        }
+      }
+      knownEntryIdsRef.current = new Set(ledgerEntries.map((e) => e.id));
+
       setData({
         currentUserId: userId,
         identityState: identity.state,
@@ -360,6 +401,7 @@ function DiviTapAppShell() {
         ...login,
         profile,
         pictures: sessionUserId && profile.picture ? { ...shared, [sessionUserId]: profile.picture } : shared,
+        groupPhotos,
         groups,
         groupMembers,
         formerMembers,
@@ -388,6 +430,7 @@ function DiviTapAppShell() {
         debugLogs: divitapCapture.getDebugLogs(),
         budgets,
         recurringRules,
+        personalRecurring,
         merchantRules,
         balanceLinks,
         digestSettings,
@@ -437,12 +480,15 @@ function DiviTapAppShell() {
       run: async () => {
         let transient = 0;
         let error: string | null = null;
+        // The first download on a phone is history, not news.
+        const news = (await getAppSetting('last_sync')) !== null;
         try {
           transient += (await flushOutboxToSupabase()).transient;
           await pullFromSupabase();
           await pruneSyncedOutbox();
           // A missing picture must not make the whole sync look failed.
           await pullProfiles().catch((err: unknown) => reportError(err, 'pull-profiles'));
+          await pullGroupPhotos(await listLocalGroups()).catch((err: unknown) => reportError(err, 'pull-group-photos'));
         } catch (err) {
           transient += 1;
           // Server errors are plain objects ({ message, code }), not Error instances.
@@ -451,7 +497,7 @@ function DiviTapAppShell() {
         }
         const session = await getCurrentSession();
         if (session) await setAppSetting('last_sync', { atMs: Date.now(), ok: transient === 0, error });
-        await refreshAll({ fromSync: true });
+        await refreshAll({ fromSync: true, news });
         return { transient };
       },
     });
@@ -499,9 +545,10 @@ function DiviTapAppShell() {
         void handleAuthLink(authLink);
         return;
       }
-      const join = /^divitap:\/\/join\/([A-Za-z0-9-]+)/.exec(url ?? '');
+      const join = joinCodeFrom(url);
       if (join) {
-        setJoinCode(join[1]);
+        setJoinCode(join);
+        void setAppSetting('handled_join_link', url);
         setSelectedGroupId(null);
         setRouteStack([{ name: 'tabs', tab: 'groups' }]);
         return;
@@ -512,7 +559,12 @@ function DiviTapAppShell() {
         void refreshAll();
       }
     };
-    void Linking.getInitialURL().then(openCaptureUrl);
+    void (async () => {
+      const url = await Linking.getInitialURL();
+      // Android hands over the link an app was opened with again each time it restarts that app. The invite page numbers every tap.
+      if (joinCodeFrom(url) && url === (await getAppSetting<string>('handled_join_link'))) return;
+      openCaptureUrl(url);
+    })();
     const linkSub = Linking.addEventListener('url', ({ url }) => openCaptureUrl(url));
     return () => {
       unsubNative();
@@ -601,6 +653,28 @@ function DiviTapAppShell() {
     setRouteStack([{ name: 'tabs', tab }]);
   };
 
+  // Android's back button and gesture. Registered once, so an open sheet, which registers later, is asked first.
+  const backRef = useRef<() => boolean>(() => false);
+  backRef.current = () => {
+    const action = backAction({
+      depth: routeStack.length,
+      tab: currentRoute.name === 'tabs' ? currentRoute.tab : null,
+      detailOpen: currentRoute.name === 'tabs' && (currentRoute.tab === 'groups' ? selectedGroupId !== null : currentRoute.tab === 'friends' && selectedFriendId !== null),
+    });
+    if (action === 'exit') return false;
+    if (action === 'pop') goBack();
+    else if (action === 'home') selectTab('home');
+    else {
+      setSelectedGroupId(null);
+      setSelectedFriendId(null);
+    }
+    return true;
+  };
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => backRef.current());
+    return () => sub.remove();
+  }, []);
+
   const handleToggleTestPkg = (enabled: boolean) => {
     divitapCapture.setTestPackageAllowed(enabled);
     void refreshAll();
@@ -640,21 +714,9 @@ function DiviTapAppShell() {
   };
 
   const handleCapturePersonal = guard('capture-personal', async (capture: CaptureRecord) => {
-    const space = await getOrCreateDefaultPersonalSpace(data.currentUserId, capture.currency);
-    await appendLocalPersonalEntry({
-      id: createUuidV4(),
-      idempotencyKey: `personal-capture-${capture.id}`,
-      spaceId: space.id,
-      amountMinor: capture.amountMinor,
-      currency: capture.currency,
-      category: 'Captured',
-      merchant: capture.merchant,
-      monthKey: currentMonthKey(capture.createdAtMs),
-      isReimbursable: false,
-      reimbursementStatus: 'none',
-      isMonthClosing: false,
-      createdAtMs: Date.now(),
-    });
+    // With one profile there is nothing to choose. With several it waits under All Profiles.
+    const only = data.personalSpaces.length === 1 ? data.personalSpaces[0] : null;
+    if (only) await routeLocalCapture(capture.id, only.id, routeCapture({ ...capture, profileId: null, kind: undefined }, only.id));
     // Only now: a capture marked done without its record would be lost.
     await applyCaptureDecisionEverywhere(capture.id, 'PERSONAL');
     await afterSave('learn-merchant', () =>
@@ -750,75 +812,13 @@ function DiviTapAppShell() {
     await refreshAll();
   });
 
-  const handleImportCsv = guard('import-csv', async (
-    groupId: string,
-    csvText: string
-  ): Promise<{ imported: number; warnings: string[] }> => {
-    const parsed = parseExpenseCsv(csvText, data.homeCurrency);
-    const group = data.groups.find((g) => g.id === groupId);
-    const groupMembers = data.groupMembers.filter((m) => m.groupId === groupId);
-    const idByName = new Map<string, string>();
-    for (const m of groupMembers) idByName.set(m.displayName.trim().toLowerCase(), m.userId ?? m.id);
-    idByName.set(data.currentUserName.trim().toLowerCase(), data.currentUserId);
-    idByName.set('you', data.currentUserId);
-
-    for (const pName of parsed.participantNames) {
-      const key = pName.trim().toLowerCase();
-      if (!idByName.has(key)) {
-        const added = await addLocalGroupMember(groupId, pName);
-        idByName.set(key, added.userId ?? added.id);
-      }
-    }
-
-    const mapId = (name: string) => idByName.get(name.trim().toLowerCase()) ?? name;
-    const known = new Set(data.ledgerEntries.filter((e) => e.groupId === groupId).map((e) => e.idempotencyKey));
-    const warnings = [...parsed.warnings];
-    const seen = new Map<string, number>();
-    let imported = 0;
-    let repeated = 0;
-    let foreign = 0;
-    for (const exp of parsed.expenses) {
-      // The key is the row's content, not its position: sorting or extending the file must not import it twice.
-      // The server indexes this key, so it stays short and holds no names. `copy` keeps true repeats apart.
-      const content = [exp.dateIso, exp.description.slice(0, 200), exp.amountMinor, exp.currency].join('|');
-      const copy = (seen.get(content) ?? 0) + 1;
-      seen.set(content, copy);
-      const idempotencyKey = `csv-import-${groupId}-${content}-${copy}`;
-      if (known.has(idempotencyKey)) {
-        repeated += 1;
-        continue;
-      }
-      const isForeign = exp.currency !== (group?.tripCurrency ?? data.homeCurrency);
-      if (isForeign) foreign += 1;
-      await appendLocalLedgerEntry({
-        id: createUuidV4(),
-        idempotencyKey,
-        kind: 'EXPENSE',
-        groupId,
-        createdBy: data.currentUserId,
-        amountMinor: exp.amountMinor,
-        currency: exp.currency,
-        exchangeRateMicros: DEFAULT_EXCHANGE_RATE_MICROS,
-        // The file has no rate; without a base a foreign row shows as "not converted", never as 1:1.
-        baseCurrency: isForeign ? null : exp.currency,
-        splitType: 'exact',
-        payers: exp.payers.map((p) => ({ participantId: mapId(p.participantId), paidMinor: p.paidMinor })),
-        splits: exp.splits.map((x) => ({ participantId: mapId(x.participantId), shareMinor: x.shareMinor })),
-        description: exp.description,
-        version: 1,
-        createdAtMs: Date.parse(exp.dateIso) || Date.now(),
-      });
-      imported += 1;
-    }
-    if (repeated > 0) warnings.push(`${repeated} row(s) were already imported and were skipped.`);
-    if (foreign > 0) warnings.push(`${foreign} row(s) are in another currency and have no exchange rate, so totals leave them out.`);
-
-    await refreshAll();
-    return { imported, warnings };
-  });
-
   const handleAppendLedger = guard('append-ledger', async (entry: LedgerEntry) => {
     await appendLocalLedgerEntry(entry);
+    await refreshAll();
+  });
+
+  const handleSettle = guard('settle', async (entries: LedgerEntry[]) => {
+    await appendLocalLedgerEntries(entries);
     await refreshAll();
   });
 
@@ -993,6 +993,7 @@ function DiviTapAppShell() {
     if (currentRoute.name === 'insights') {
       return (
         <InsightsScreen
+          spaceId={currentRoute.spaceId}
           data={data}
           onBack={goBack}
           chartLocked={!entitlements.hasFeature('chartView')}
@@ -1043,7 +1044,10 @@ function DiviTapAppShell() {
           initialToId={currentRoute.toId}
           suggestedAmountMinor={currentRoute.suggestedAmountMinor}
           initialCurrency={currentRoute.currency}
-          onSaveSettlement={handleAppendLedger}
+          editTarget={currentRoute.editTarget}
+          onSave={handleSettle}
+          // A corrected payment has a new id, so its old page is left too.
+          onSaved={() => setRouteStack((prev) => prev.slice(0, Math.max(1, prev.length - (currentRoute.editTarget ? 2 : 1))))}
           onBack={goBack}
         />
       );
@@ -1090,6 +1094,8 @@ function DiviTapAppShell() {
           <GroupsScreen
             data={data}
             joinCode={joinCode}
+            onJoinClosed={() => setJoinCode(null)}
+            chartsLocked={!entitlements.hasFeature('chartView')}
             onJoined={async () => {
               setJoinCode(null);
               await refreshAll();
@@ -1124,32 +1130,26 @@ function DiviTapAppShell() {
               await archiveLocalGroup(groupId);
               await refreshAll();
             })}
-            onCreateBalanceLink={guard('onCreateBalanceLink', async (params) => {
-              const created = await createLocalBalanceLink(params);
-              if (data.authEmail) {
-                const published = await publishRemoteBalanceLink({
-                  id: created.id,
-                  shareToken: created.shareToken,
-                  ownerUserId: data.currentUserId,
-                  groupId: created.groupId,
-                  title: created.title,
-                  currency: created.currency,
-                  summary: [...params.summary],
-                }).catch(() => false);
-                // A link that is not on the server opens nothing, so it must not look shareable.
-                if (!published) {
-                  await revokeLocalBalanceLink(created.id);
-                  await refreshAll();
-                  throw new Error('Balance link was not published');
-                }
-              }
+            onUnarchiveGroup={guard('onUnarchiveGroup', async (groupId) => {
+              await unarchiveLocalGroup(groupId);
               await refreshAll();
             })}
-            onRevokeBalanceLink={guard('onRevokeBalanceLink', async (id) => {
-              // Server first: if that fails the link still works, and the app must not say it is off.
-              if (data.authEmail) await revokeRemoteBalanceLink(id);
-              await revokeLocalBalanceLink(id);
+            onCreateBalanceLink={guard('onCreateBalanceLink', async (params) => {
+              const link = await openBalanceLink(params, {
+                publish: (made) =>
+                  publishRemoteBalanceLink({
+                    id: made.id,
+                    shareToken: made.shareToken,
+                    ownerUserId: data.currentUserId,
+                    groupId: made.groupId,
+                    title: made.title,
+                    currency: made.currency,
+                    summary: [...params.summary],
+                  }),
+                refresh: refreshRemoteBalanceLink,
+              });
               await refreshAll();
+              return link.shareToken;
             })}
             onToggleRecurringRule={guard('onToggleRecurringRule', async (id, active) => {
               await toggleLocalRecurringRule(id, active);
@@ -1160,7 +1160,11 @@ function DiviTapAppShell() {
               await refreshAll();
               return count;
             })}
-            onImportCsv={handleImportCsv}
+            onEditGroup={async (group, change) => {
+              await saveGroupDetails(group, change);
+              await refreshAll();
+            }}
+            onSettle={handleSettle}
             onNavigate={navigate}
           />
         );
@@ -1170,6 +1174,7 @@ function DiviTapAppShell() {
             data={data}
             selectedFriendId={selectedFriendId}
             onSelectFriend={setSelectedFriendId}
+            onSettle={handleSettle}
             onAddFriend={guard('onAddFriend', async (displayName, placeholderEmail) => {
               await createLocalFriend({
                 ownerUserId: data.currentUserId,
@@ -1203,8 +1208,16 @@ function DiviTapAppShell() {
               await createLocalPersonalSpace(data.currentUserId, name, currency, kind);
               await refreshAll();
             })}
-            onRouteCapture={guard('onRouteCapture', async (captureId, spaceId, entry) => {
-              await routeLocalCapture(captureId, spaceId, entry);
+            onRouteCapture={guard('onRouteCapture', async (captureId, spaceId, entry, repeat) => {
+              await routeLocalCapture(captureId, spaceId, entry, repeat);
+              await refreshAll();
+            })}
+            onEditEntry={guard('onEditEntry', async (entry, repeat, rule) => {
+              await updateLocalPersonalEntry(entry, repeat, rule);
+              await refreshAll();
+            })}
+            onDeleteSpace={guard('onDeleteSpace', async (spaceId) => {
+              await deleteLocalPersonalSpace(spaceId);
               await refreshAll();
             })}
             onCapturePayment={guard('onCapturePayment', async (payment) => {
@@ -1215,7 +1228,7 @@ function DiviTapAppShell() {
               await routePendingPayment(pendingId, spaceId, entry);
               await refreshAll();
             })}
-            onOpenInsights={() => navigate({ name: 'insights' })}
+            onOpenInsights={(spaceId) => navigate({ name: 'insights', spaceId })}
           />
         );
       case 'settings':
@@ -1316,9 +1329,11 @@ export default function App() {
   // A font failure must not block the app: text falls back to the system font.
   if ((!fontsReady && !fontError) || savedMode === undefined) return null;
   return (
+    <GestureHandlerRootView style={styles.body}>
     <ThemeProvider initialMode={savedMode ?? 'dark'} onModeChange={(m) => void setAppSetting('theme_mode', m)}>
       <DiviTapAppShell />
     </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
 

@@ -15,6 +15,8 @@ const RANK: Record<OutboxEntityType, number> = {
   friend_update: 4,
   ledger_entry: 5,
   personal_entry: 5,
+  personal_entry_update: 6,
+  personal_space_delete: 7,
 };
 
 /** The row an update changes is identified like its insert. */
@@ -22,6 +24,8 @@ const BASE_TYPE: Partial<Record<OutboxEntityType, OutboxEntityType>> = {
   group_update: 'group',
   group_member_update: 'group_member',
   friend_update: 'friend',
+  personal_entry_update: 'personal_entry',
+  personal_space_delete: 'personal_space',
 };
 
 /** Identifies the server row an outbox item writes, e.g. `group:<id>`. */
@@ -53,6 +57,7 @@ export function outboxParentKeys(item: OutboxMutation): string[] {
     groupId?: string | null;
     friendLinkId?: string | null;
     targetEntryId?: string | null;
+    replacedById?: string | null;
     spaceId?: string | null;
   };
   switch (item.entityType) {
@@ -63,6 +68,8 @@ export function outboxParentKeys(item: OutboxMutation): string[] {
         p.groupId ? `group:${p.groupId}` : null,
         p.friendLinkId ? `friend:${p.friendLinkId}` : null,
         p.targetEntryId ? `ledger_entry:${p.targetEntryId}` : null,
+        // The server may refuse the correction; the old payment must then still count for everyone.
+        p.replacedById ? `ledger_entry:${p.replacedById}` : null,
       ].filter((k): k is string => k !== null);
     case 'personal_entry':
       return p.spaceId ? [`personal_space:${p.spaceId}`] : [];
@@ -77,6 +84,7 @@ export function outboxParentKeys(item: OutboxMutation): string[] {
     case 'group_update':
     case 'group_member_update':
     case 'friend_update':
+    case 'personal_entry_update':
       return [outboxEntityKey(item)];
     default:
       return [];

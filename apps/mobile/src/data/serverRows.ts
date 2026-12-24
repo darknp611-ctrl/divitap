@@ -11,6 +11,8 @@ import type { ImportBatchPayload, LocalFriend, LocalGroup, LocalGroupMember, Loc
 export type ServerWrite =
   | { readonly kind: 'insert'; readonly table: string; readonly row: Record<string, unknown> }
   | { readonly kind: 'update'; readonly table: string; readonly id: string; readonly fields: Record<string, unknown> }
+  /** The owner's own private rows: the last change wins, so there is no version to compare. */
+  | { readonly kind: 'personal'; readonly table: string; readonly column: 'id' | 'idempotency_key'; readonly value: string; readonly fields: Record<string, unknown> | null }
   | { readonly kind: 'rpc'; readonly fn: 'import_batch'; readonly args: Record<string, unknown> };
 
 export interface ServerRowContext {
@@ -139,8 +141,10 @@ export function toServerWrite(item: OutboxMutation, ctx: ServerRowContext): Serv
       return { kind: 'rpc', fn: 'import_batch', args: { payload } };
     }
     case 'group_update': {
-      const p = item.payload as { groupMode?: string; tripCurrency?: string | null; archivedAt?: number };
+      const p = item.payload as { name?: string; logo?: string | null; groupMode?: string; tripCurrency?: string | null; archivedAt?: number | null };
       return update('groups', item.entityId, {
+        name: p.name,
+        logo: p.logo,
         group_mode: p.groupMode,
         trip_currency: p.tripCurrency,
         archived_at: p.archivedAt === undefined ? undefined : iso(p.archivedAt),
@@ -167,6 +171,21 @@ export function toServerWrite(item: OutboxMutation, ctx: ServerRowContext): Serv
         row: { id: s.id, owner_user_id: sessionUserId, name: s.name, currency: s.currency, kind: s.kind ?? 'standard', created_at: iso(s.createdAtMs) },
       };
     }
+    case 'personal_entry_update': {
+      const e = item.payload as PersonalEntryRecord;
+      if (!ctx.personalSync) return null;
+      // By its key: an entry made from a capture has another id on the server.
+      return {
+        kind: 'personal',
+        table: 'personal_entries',
+        column: 'idempotency_key',
+        value: e.idempotencyKey,
+        fields: { amount_minor: e.amountMinor, merchant: e.merchant },
+      };
+    }
+    case 'personal_space_delete':
+      if (!ctx.personalSync) return null;
+      return { kind: 'personal', table: 'personal_spaces', column: 'id', value: item.entityId, fields: null };
     case 'personal_entry': {
       const e = item.payload as PersonalEntryRecord;
       if (!ctx.personalSync) return null;

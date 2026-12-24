@@ -233,6 +233,17 @@ class DiviTapCaptureModule : Module() {
       }
     }
 
+    Function("postSettlementNotice") { id: String, title: String, body: String ->
+      DiviTapNotificationListenerService.postSettlementNotice(context, id, title, body)
+    }
+
+    AsyncFunction("renderReportPdf") { docJson: String, fileUri: String ->
+      val out = java.io.File(requireNotNull(Uri.parse(fileUri).path)).canonicalFile
+      require(out.startsWith(context.cacheDir.canonicalFile)) { "Reports are written to the app's cache only" }
+      ReportPdf.write(docJson, out)
+      true
+    }
+
     Function("isDigestModeEnabled") {
       CaptureStore.get(context).isDigestModeEnabled()
     }

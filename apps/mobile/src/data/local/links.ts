@@ -61,6 +61,11 @@ export async function createLocalBalanceLink(params: {
   return link;
 }
 
+export async function updateLocalBalanceLink(id: string, link: { readonly title: string; readonly currency: string; readonly summaryJson: string }): Promise<void> {
+  const db = await getLocalDb();
+  await db.runAsync(`UPDATE local_balance_links SET title = ?, currency = ?, summary_json = ? WHERE id = ?`, [link.title, link.currency, link.summaryJson, id]);
+}
+
 export async function revokeLocalBalanceLink(id: string): Promise<void> {
   const db = await getLocalDb();
   await db.runAsync(`UPDATE local_balance_links SET revoked_at_ms = ? WHERE id = ?`, [

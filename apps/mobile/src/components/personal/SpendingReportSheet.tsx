@@ -1,6 +1,6 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { DebtBalance, SpendingReport } from '@divitap/core';
+import type { DebtBalance, MonthFlow, SpendingReport } from '@divitap/core';
 import { BottomSheet, tokens, type, useTheme } from '@divitap/ui';
 import { money } from './money';
 
@@ -12,6 +12,7 @@ export function SpendingReportSheet({
   profileLabel,
   currency,
   report,
+  flow,
   debt,
   colorFor,
 }: {
@@ -21,6 +22,7 @@ export function SpendingReportSheet({
   profileLabel: string;
   currency: string;
   report: SpendingReport;
+  flow: MonthFlow;
   debt: DebtBalance | null;
   colorFor: (category: string) => string;
 }) {
@@ -50,6 +52,7 @@ export function SpendingReportSheet({
                 tile('Closing balance', money(debt.closingMinor, currency), 'closing'),
               ]
             : [
+                ...(flow.earnedMinor > 0 ? [tile('Earned', money(flow.earnedMinor, currency), 'earned'), tile('Left over', money(flow.netMinor, currency), 'left')] : []),
                 tile('Total spent', money(report.totalMinor, currency), 'total'),
                 tile('Categories', String(report.categories.length), 'count'),
                 tile('Largest category', report.largestCategory ?? '—', 'largest'),

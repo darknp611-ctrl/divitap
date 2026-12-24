@@ -24,6 +24,8 @@ export interface InputProps {
   error?: string;
   helperText?: string;
   rightElement?: React.ReactNode;
+  onFocus?: () => void;
+  onBlur?: () => void;
   testID?: string;
 }
 
@@ -41,6 +43,8 @@ export function Input({
   error,
   helperText,
   rightElement,
+  onFocus,
+  onBlur,
   testID,
 }: InputProps) {
   const { colors } = useTheme();
@@ -66,7 +70,9 @@ export function Input({
           keyboardType={keyboardType}
           multiline={multiline}
           numberOfLines={numberOfLines}
+          onBlur={onBlur}
           onChangeText={onChangeText}
+          onFocus={onFocus}
           placeholder={placeholder}
           placeholderTextColor={colors.textMuted}
           secureTextEntry={secureTextEntry}
