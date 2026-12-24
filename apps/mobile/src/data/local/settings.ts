@@ -42,6 +42,15 @@ export async function listLocalConsents(): Promise<LocalConsentRecord[]> {
   }));
 }
 
+/** Whether the app asks for the fingerprint, face or phone PIN. */
+export async function isAppLockOn(): Promise<boolean> {
+  return (await getAppSetting<boolean>('app_lock')) === true;
+}
+
+export function setAppLock(on: boolean): Promise<void> {
+  return setAppSetting('app_lock', on);
+}
+
 export async function getLocalAllowlist(): Promise<string[]> {
   const db = await getLocalDb();
   const rows = await db.getAllAsync<{ value_json: string }>(

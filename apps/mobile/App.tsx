@@ -22,6 +22,7 @@ import {
   View,
 } from 'react-native';
 import {
+  personalRuleFor,
   backAction,
   detectDeviceDefaultCurrency,
   LOCAL_PLACEHOLDER_USER_ID,
@@ -45,6 +46,9 @@ import { applyLayoutDirection } from './src/i18n/direction';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { AppBackdrop } from './src/components/AppBackdrop';
 import { BottomNav } from './src/components/BottomNav';
+import { AppLock } from './src/components/AppLock';
+import { UndoBar, type UndoOffer } from './src/components/UndoBar';
+import { createUuidV4 } from './src/utils/formatting';
 import { CaptureFlight, type Flight, type FlightRect } from './src/components/CaptureFlight';
 import {
   addLocalGroupMember,
@@ -57,6 +61,9 @@ import {
   runDuePersonalRecurring,
   unarchiveLocalGroup,
   updateLocalPersonalEntry,
+  upsertLocalBudget,
+  deleteLocalBudget,
+  isAppLockOn,
   claimLocalFriend,
   removeLocalFriend,
   createLocalFriend,
@@ -67,6 +74,7 @@ import {
   addPendingPayment,
   routePendingPayment,
   routeLocalCapture,
+  unrouteLocalCapture,
   createLocalRecurringRule,
   deleteAndAnonymizeLocalData,
   exportAllLocalData,
@@ -240,6 +248,9 @@ function DiviTapAppShell() {
   const [selectedFriendId, setSelectedFriendId] = useState<string | null>(null);
   const [data, setData] = useState<AppDataSnapshot>(INITIAL_SNAPSHOT);
   const [flight, setFlight] = useState<Flight | null>(null);
+  const [undoOffer, setUndoOffer] = useState<UndoOffer | null>(null);
+  const offerUndo = (offer: Omit<UndoOffer, 'id'>) => setUndoOffer((prev) => ({ ...offer, id: (prev?.id ?? 0) + 1 }));
+  const closeUndo = useCallback((id: number) => setUndoOffer((prev) => (prev?.id === id ? null : prev)), []);
   /** The Item Box card being split, and where it was; it flies to Groups only once the split is saved. */
   const splitCard = useRef<{ captureId: string; from: FlightRect | null } | null>(null);
   const dataRef = useRef(data);
@@ -728,6 +739,13 @@ function DiviTapAppShell() {
     }
   };
 
+  /** Takes back what a capture became, then puts it in the Item box again. */
+  const undoCapture = guard('undo-capture', async (captureId: string, takeBack: () => Promise<void>) => {
+    await takeBack();
+    await applyCaptureDecisionEverywhere(captureId, 'UNREVIEWED');
+    await refreshAll();
+  });
+
   const handleCapturePersonal = guard('capture-personal', async (capture: CaptureRecord) => {
     // With one profile there is nothing to choose. With several it waits under All Profiles.
     const only = data.personalSpaces.length === 1 ? data.personalSpaces[0] : null;
@@ -738,6 +756,11 @@ function DiviTapAppShell() {
       learnLocalMerchantRule({ merchant: capture.merchant, category: 'Captured', defaultDecision: 'PERSONAL' })
     );
     await refreshAll();
+    offerUndo({
+      message: 'undoPersonal',
+      undo: () =>
+        void undoCapture(capture.id, () => unrouteLocalCapture(capture.id)).catch(() => undefined),
+    });
   });
 
   const handleCapturePerson = (capture: CaptureRecord) => {
@@ -772,6 +795,10 @@ function DiviTapAppShell() {
     })();
   };
 
+  /** One payment from the Trash: it is only gone for good when the time to undo is over. */
+  const handleCaptureDeleteOne = (captureId: string, onUndo: () => void) =>
+    offerUndo({ message: 'undoDeleted', undo: onUndo, commit: () => handleCaptureDelete([captureId]) });
+
   const handleCaptureRestore = (captureId: string) => {
     void (async () => {
       await applyCaptureDecisionEverywhere(captureId, 'UNREVIEWED');
@@ -782,6 +809,7 @@ function DiviTapAppShell() {
   const handleCaptureIgnore = async (captureId: string) => {
     await applyCaptureDecisionEverywhere(captureId, 'IGNORED');
     await refreshAll();
+    offerUndo({ message: 'undoTrash', undo: () => handleCaptureRestore(captureId) });
   };
 
   const flyCapture = (capture: CaptureRecord, from: FlightRect | null, target: Flight['target']) =>
@@ -820,10 +848,33 @@ function DiviTapAppShell() {
     if (capture && card?.from) void flyCapture(capture, card.from, 'groups');
     await refreshAll();
     if (capture && !card?.from) void flyCapture(capture, null, 'groups');
+    if (confirmedCaptureId) {
+      offerUndo({
+        message: 'undoShared',
+        // The money record only grows: a DELETE entry cancels the expense.
+        undo: () =>
+          void undoCapture(confirmedCaptureId, () =>
+            appendLocalLedgerEntry({
+              ...entry,
+              id: createUuidV4(),
+              idempotencyKey: createUuidV4(),
+              kind: 'DELETE',
+              targetEntryId: entry.id,
+              amountMinor: 0,
+              payers: [],
+              splits: [],
+              version: entry.version + 1,
+              createdAtMs: Date.now(),
+            })
+          ).catch(() => undefined),
+      });
+    }
   });
 
   const handleCreateRecurringRule = guard('save-recurring', async (rule: Omit<RecurringRule, 'id'>) => {
     await createLocalRecurringRule(rule);
+    // Undo would cancel the expense but leave its repeats.
+    setUndoOffer(null);
     await refreshAll();
   });
 
@@ -1090,6 +1141,7 @@ function DiviTapAppShell() {
             onCaptureIgnore={handleCaptureIgnore}
             onCaptureRestore={handleCaptureRestore}
             onCaptureDelete={handleCaptureDelete}
+            onCaptureDeleteOne={handleCaptureDeleteOne}
             onChangeHomeCurrency={guard('onChangeHomeCurrency', async (cur) => {
               await setLocalHomeCurrency(cur);
               divitapCapture.setFallbackCurrency(cur);
@@ -1236,6 +1288,21 @@ function DiviTapAppShell() {
               await deleteLocalPersonalSpace(spaceId);
               await refreshAll();
             })}
+            budgetActions={{
+              onSaveBudget: guard('onSaveBudget', async (budget) => {
+                await upsertLocalBudget(budget);
+                await refreshAll();
+              }),
+              onDeleteBudget: guard('onDeleteBudget', async (id) => {
+                await deleteLocalBudget(id);
+                await refreshAll();
+              }),
+              onMarkPaidBack: guard('onMarkPaidBack', async (entry) => {
+                const rule = personalRuleFor(entry, data.personalRecurring) ?? null;
+                await updateLocalPersonalEntry({ ...entry, reimbursementStatus: 'reimbursed' }, rule?.frequency ?? null, rule);
+                await refreshAll();
+              }),
+            }}
             onCapturePayment={guard('onCapturePayment', async (payment) => {
               await addPendingPayment(payment);
               await refreshAll();
@@ -1320,6 +1387,7 @@ function DiviTapAppShell() {
       {flight ? <CaptureFlight key={flight.capture.id} flight={flight} rules={data.merchantRules} /> : null}
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <BottomSheetHost />
+      {undoOffer ? <UndoBar key={undoOffer.id} offer={undoOffer} locale={data.locale} onClose={closeUndo} /> : null}
     </View>
   );
 }
@@ -1332,6 +1400,11 @@ export default function App() {
       .then((m) => setSavedMode(m === 'light' || m === 'dark' || m === 'system' ? m : null))
       .catch(() => setSavedMode(null));
   }, []);
+  // Read before anything is drawn, so a locked app never shows its content first.
+  const [lockOn, setLockOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    isAppLockOn().then(setLockOn, () => setLockOn(false));
+  }, []);
   const [fontsReady, fontError] = useFonts({
     Inter_500Medium,
     Inter_600SemiBold,
@@ -1343,13 +1416,15 @@ export default function App() {
     ...MaterialIcons.font,
   });
   // A font failure must not block the app: text falls back to the system font.
-  if ((!fontsReady && !fontError) || savedMode === undefined) return null;
+  if ((!fontsReady && !fontError) || savedMode === undefined || lockOn === null) return null;
   return (
     <GestureHandlerRootView style={styles.body}>
     <ThemeProvider initialMode={savedMode ?? 'dark'} onModeChange={(m) => void setAppSetting('theme_mode', m)}>
-      <ErrorBoundary>
-        <DiviTapAppShell />
-      </ErrorBoundary>
+      <AppLock initiallyOn={lockOn}>
+        <ErrorBoundary>
+          <DiviTapAppShell />
+        </ErrorBoundary>
+      </AppLock>
     </ThemeProvider>
     </GestureHandlerRootView>
   );

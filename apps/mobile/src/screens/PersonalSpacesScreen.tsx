@@ -30,6 +30,7 @@ import { Icon } from '../components/Icon';
 import { categoryShares } from '../utils/categoryShares';
 import { CaptureRoutingCard, type RoutableItem } from '../components/personal/CaptureRoutingCard';
 import { OutflowHero } from '../components/personal/OutflowHero';
+import { BudgetsSheet, type BudgetActions } from '../components/personal/BudgetsSheet';
 import { EditEntrySheet } from '../components/personal/EditEntrySheet';
 import { ProfilePills } from '../components/personal/ProfilePills';
 import { QuickCaptureCard } from '../components/personal/QuickCaptureCard';
@@ -59,6 +60,7 @@ export interface PersonalSpacesScreenProps {
   onRoutePending: (pendingId: string, spaceId: string, entry: PersonalEntryRecord) => Promise<void>;
   /** Null: All Profiles. */
   onOpenInsights: (spaceId: string | null) => void;
+  budgetActions: BudgetActions;
 }
 
 export function PersonalSpacesScreen({
@@ -71,6 +73,7 @@ export function PersonalSpacesScreen({
   onCapturePayment,
   onRoutePending,
   onOpenInsights,
+  budgetActions,
 }: PersonalSpacesScreenProps) {
   const { colors, categories } = useTheme();
   // null = All Profiles.
@@ -81,6 +84,7 @@ export function PersonalSpacesScreen({
   const [headBottom, setHeadBottom] = useState(0);
   const [settleOpen, setSettleOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [budgetsOpen, setBudgetsOpen] = useState(false);
   const [editing, setEditing] = useState<PersonalEntryRecord | null>(null);
   const [debtFeedback, setDebtFeedback] = useState<string | null>(null);
 
@@ -382,6 +386,17 @@ export function PersonalSpacesScreen({
           <Icon name="bar-chart" size={18} color={colors.primary} />
           <Text style={[type.labelLg, { color: colors.text }]}>{t(data.locale, 'openInsightsBtn')}</Text>
         </Pressable>
+        {activeSpace && !isDebt ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setBudgetsOpen(true)}
+            style={[styles.reportsBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            testID="personal-open-budgets-btn"
+          >
+            <Icon name="savings" size={18} color={colors.primary} />
+            <Text style={[type.labelLg, { color: colors.text }]}>{t(data.locale, 'budgetTitle')}</Text>
+          </Pressable>
+        ) : null}
       </View>
 
       {activeSpace ? null : <CaptureRoutingCard items={routableItems} spaces={data.personalSpaces} onConfirm={handleRoute} />}
@@ -447,6 +462,9 @@ export function PersonalSpacesScreen({
         </Pressable>
       ) : null}
 
+      {budgetsOpen && activeSpace && !isDebt ? (
+        <BudgetsSheet key={activeSpace.id} data={data} space={activeSpace} monthKey={monthKey} onClose={() => setBudgetsOpen(false)} {...budgetActions} />
+      ) : null}
       {editing ? (
         <EditEntrySheet
           key={editing.id}

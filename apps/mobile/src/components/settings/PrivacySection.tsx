@@ -3,12 +3,13 @@ import { Platform, Share, StyleSheet, Text, View } from 'react-native';
 import { Directory } from 'expo-file-system';
 import { Shield } from 'lucide-react-native';
 import { buildReportPacket, localDay } from '@divitap/core';
-import { BottomSheet, Button, tokens, type, useTheme } from '@divitap/ui';
+import { BottomSheet, Button, Toggle, tokens, type, useTheme } from '@divitap/ui';
 import appConfig from '../../../app.json';
 import { version } from '../../../package.json';
 import { getLastErrorId, getRecentLogs, reportError } from '../../observability';
 import { t } from '../../i18n';
 import type { AppDataSnapshot } from '../../types/navigation';
+import { useAppLock } from '../AppLock';
 import { SettingsSection } from '../SettingsSection';
 
 export interface PrivacySectionProps {
@@ -48,6 +49,16 @@ export function PrivacySection({ data, open, onToggle, onExportData, onDeleteAcc
   const [reportVisible, setReportVisible] = useState(false);
   const [helpVisible, setHelpVisible] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  const lock = useAppLock();
+  const [lockNote, setLockNote] = useState(false);
+  const handleLock = async (on: boolean) => {
+    try {
+      setLockNote((await lock.change(on)) === 'no-screen-lock');
+    } catch (err) {
+      reportError(err, 'app-lock');
+    }
+  };
 
   const handleExport = async () => {
     setStatusMsg(null);
@@ -102,6 +113,13 @@ export function PrivacySection({ data, open, onToggle, onExportData, onDeleteAcc
         open={open}
         onToggle={onToggle}
       >
+        <Toggle
+          label={t(data.locale, 'lockToggle')}
+          description={t(data.locale, lockNote ? 'lockNoPin' : 'lockHint')}
+          value={lock.on}
+          onValueChange={(on) => void handleLock(on)}
+          testID="settings-app-lock-toggle"
+        />
         <View style={styles.btnStack}>
           <Button
             label={t(data.locale, 'viewPrivacyPolicyBtn')}

@@ -177,7 +177,7 @@ async function insertRecurring(db: Writer, entry: PersonalEntryRecord, frequency
 }
 
 /**
- * Changes an entry's name or amount and whether it repeats. `rule` is the recurring payment it belongs to now;
+ * Changes an entry's name, its amount, whether someone pays it back and whether it repeats. `rule` is the recurring payment it belongs to now;
  * the ones still to come take the new name and amount, the ones already recorded stay as they are.
  */
 export async function updateLocalPersonalEntry(
@@ -187,7 +187,7 @@ export async function updateLocalPersonalEntry(
 ): Promise<void> {
   const db = await getLocalDb();
   await inTransaction(db, async () => {
-    await db.runAsync(`UPDATE local_personal_entries SET merchant = ?, amount_minor = ? WHERE id = ?`, [entry.merchant, entry.amountMinor, entry.id]);
+    await db.runAsync(`UPDATE local_personal_entries SET merchant = ?, amount_minor = ?, is_reimbursable = ?, reimbursement_status = ? WHERE id = ?`, [entry.merchant, entry.amountMinor, entry.isReimbursable ? 1 : 0, entry.reimbursementStatus, entry.id]);
     // Only the newest correction uploads: an older one retried later would undo it.
     await db.runAsync(`DELETE FROM sync_outbox WHERE entity_type = 'personal_entry_update' AND entity_id = ?`, [entry.id]);
     await queuePersonal(db, 'personal_entry_update', entry);
@@ -283,17 +283,20 @@ async function insertEntry(db: Writer, entry: PersonalEntryRecord): Promise<bool
   return res.changes > 0;
 }
 
-/** Profiles deleted here; the server may still hand them out until that deletion is uploaded. */
-async function deletedSpaceIds(): Promise<Set<string>> {
+/** Profiles deleted, or entries (by key) taken back, here; the server may still hand them out until that is uploaded. */
+async function removedHere(entityType: 'personal_space_delete' | 'personal_entry_delete'): Promise<Set<string>> {
   const db = await getLocalDb();
-  const rows = await db.getAllAsync<{ entity_id: string }>(`SELECT entity_id FROM sync_outbox WHERE entity_type = 'personal_space_delete'`);
+  const rows = await db.getAllAsync<{ entity_id: string }>(
+    `SELECT entity_id FROM sync_outbox WHERE entity_type = ? AND (entity_type = 'personal_space_delete' OR status <> 'SYNCED')`,
+    [entityType]
+  );
   return new Set(rows.map((r) => r.entity_id));
 }
 
 /** Adds downloaded profiles. One already here is never changed. */
 export async function applyPulledPersonalSpaces(spaces: readonly LocalPersonalSpace[]): Promise<void> {
   const db = await getLocalDb();
-  const deleted = await deletedSpaceIds();
+  const deleted = await removedHere('personal_space_delete');
   await inTransaction(db, async () => {
     for (const s of spaces) {
       if (deleted.has(s.id)) continue;
@@ -305,20 +308,21 @@ export async function applyPulledPersonalSpaces(spaces: readonly LocalPersonalSp
   });
 }
 
-/** Adds downloaded entries and brings over a changed name or amount. An entry whose profile was folded into the default one goes there. */
+/** Adds downloaded entries and brings over what was changed in one. An entry whose profile was folded into the default one goes there. */
 export async function applyPulledPersonalEntries(entries: readonly PersonalEntryRecord[], defaultSpaceId: string): Promise<void> {
   const known = new Set((await listLocalPersonalSpaces()).map((s) => s.id));
-  const deleted = await deletedSpaceIds();
+  const deleted = await removedHere('personal_space_delete');
+  const takenBack = await removedHere('personal_entry_delete');
   const db = await getLocalDb();
   await inTransaction(db, async () => {
     for (const e of entries) {
-      if (deleted.has(e.spaceId)) continue;
+      if (deleted.has(e.spaceId) || takenBack.has(e.idempotencyKey)) continue;
       if (await insertEntry(db, known.has(e.spaceId) ? e : { ...e, spaceId: defaultSpaceId })) continue;
       // A change made here that is still waiting to upload is newer than what was downloaded.
       await db.runAsync(
-        `UPDATE local_personal_entries SET merchant = ?, amount_minor = ? WHERE idempotency_key = ?
+        `UPDATE local_personal_entries SET merchant = ?, amount_minor = ?, is_reimbursable = ?, reimbursement_status = ? WHERE idempotency_key = ?
          AND id NOT IN (SELECT entity_id FROM sync_outbox WHERE entity_type = 'personal_entry_update' AND status <> 'SYNCED')`,
-        [e.merchant, e.amountMinor, e.idempotencyKey]
+        [e.merchant, e.amountMinor, e.isReimbursable ? 1 : 0, e.reimbursementStatus, e.idempotencyKey]
       );
     }
   });
@@ -403,6 +407,22 @@ export async function routeLocalCapture(
     `INSERT OR REPLACE INTO local_capture_routes (capture_id, space_id, routed_at_ms) VALUES (?, ?, ?)`,
     [captureId, spaceId, Date.now()]
   );
+}
+
+/** Takes a capture back out of its profile, so it can be filed again. Does nothing when it was not filed. */
+export async function unrouteLocalCapture(captureId: string): Promise<void> {
+  const db = await getLocalDb();
+  const key = `capture-route-${captureId}`;
+  await inTransaction(db, async () => {
+    await db.runAsync(`DELETE FROM local_capture_routes WHERE capture_id = ?`, [captureId]);
+    const row = await db.getFirstAsync<{ id: string }>(`SELECT id FROM local_personal_entries WHERE idempotency_key = ?`, [key]);
+    if (!row) return;
+    await db.runAsync(`DELETE FROM sync_outbox WHERE entity_type IN ('personal_entry', 'personal_entry_update') AND entity_id = ?`, [row.id]);
+    await db.runAsync(`DELETE FROM local_personal_recurring WHERE source_entry_id = ?`, [row.id]);
+    await db.runAsync(`DELETE FROM local_personal_entries WHERE id = ?`, [row.id]);
+    // Even if it never left: an upload may be on its way right now.
+    await queuePersonal(db, 'personal_entry_delete', { id: key });
+  });
 }
 
 export async function listRoutedCaptureIds(): Promise<string[]> {

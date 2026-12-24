@@ -61,6 +61,8 @@ export interface HomeScreenProps {
   /** Trash bin "Restore": puts an ignored capture back into the Item box. */
   onCaptureRestore: (captureId: string) => void;
   onCaptureDelete: (captureIds: string[]) => void;
+  /** Trash bin "Delete" on one row: can be undone for a few seconds. */
+  onCaptureDeleteOne: (captureId: string, onUndo: () => void) => void;
   /** One-tap split from the Route & Split sheet: saves the expense and marks the capture shared. */
   onSaveCaptureExpense: (entry: LedgerEntry, captureId: string) => Promise<void>;
   onChangeHomeCurrency: (currency: string) => void;
@@ -205,6 +207,7 @@ export function HomeScreen({
   onSplitOpened,
   onCaptureRestore,
   onCaptureDelete,
+  onCaptureDeleteOne,
   onSaveCaptureExpense,
   onChangeHomeCurrency,
   onNavigate,
@@ -227,7 +230,7 @@ export function HomeScreen({
   const [simulateOffline, setSimulateOffline] = useState(false);
   const [cardIndex, setCardIndex] = useState(0);
   const [simCaptures, setSimCaptures] = useState<CaptureRecord[]>([]);
-  // Trash "Delete" only hides the row on this device for now: captures have no hard-delete path yet.
+  // Rows deleted from the Trash, hidden at once; the row itself goes when the time to undo is over.
   const [hiddenTrashIds, setHiddenTrashIds] = useState<string[]>([]);
   const [toast, setToast] = useState<string | null>(null);
   const [leavingId, setLeavingId] = useState<string | null>(null);
@@ -972,7 +975,7 @@ export function HomeScreen({
                         accessibilityRole="button"
                         onPress={() => {
                           setHiddenTrashIds((prev) => [...prev, c.id]);
-                          onCaptureDelete([c.id]);
+                          onCaptureDeleteOne(c.id, () => setHiddenTrashIds((prev) => prev.filter((id) => id !== c.id)));
                         }}
                         style={[styles.capBtn, { backgroundColor: colors.error }]}
                         testID={`home-trash-delete-${idx}`}

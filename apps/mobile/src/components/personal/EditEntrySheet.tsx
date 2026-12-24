@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { localDay, type PersonalRecurring, type RecurrenceFrequency } from '@divitap/core';
-import { BottomSheet, Button, Input, tokens, type, useTheme } from '@divitap/ui';
+import { BottomSheet, Button, Input, Toggle, tokens, type, useTheme } from '@divitap/ui';
 import type { PersonalEntryRecord } from '../../data/localDb';
 import { t, type AppLocale } from '../../i18n';
 import { formatMinorPlain, parseMajorToMinor } from '../../utils/formatting';
@@ -21,6 +21,7 @@ export function EditEntrySheet({ entry, rule, locale, onSave, onClose }: {
   const [name, setName] = useState(entry.merchant);
   const [amountText, setAmountText] = useState(formatMinorPlain(entry.amountMinor, entry.currency, locale));
   const [repeat, setRepeat] = useState<RecurrenceFrequency | null>(rule?.frequency ?? null);
+  const [claim, setClaim] = useState(entry.isReimbursable);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -32,7 +33,17 @@ export function EditEntrySheet({ entry, rule, locale, onSave, onClose }: {
     }
     setBusy(true);
     try {
-      await onSave({ ...entry, merchant: name.trim() || entry.merchant, amountMinor }, repeat, rule);
+      await onSave(
+        {
+          ...entry,
+          merchant: name.trim() || entry.merchant,
+          amountMinor,
+          isReimbursable: claim,
+          reimbursementStatus: !claim ? 'none' : entry.isReimbursable ? entry.reimbursementStatus : 'awaiting_payment',
+        },
+        repeat,
+        rule
+      );
       onClose();
     } catch {
       // The app already said that saving failed; what was typed stays.
@@ -51,6 +62,9 @@ export function EditEntrySheet({ entry, rule, locale, onSave, onClose }: {
           {t(locale, 'repeatNext').replace('{date}', localDay(rule.nextDueMs))}
         </Text>
       ) : null}
+      {entry.kind === 'income' || entry.paidFrom ? null : (
+        <Toggle label={t(locale, 'claimToggle')} description={t(locale, 'claimHint')} value={claim} onValueChange={setClaim} testID="personal-edit-claim-toggle" />
+      )}
       {error ? <Text style={[type.bodySm, styles.note, { color: colors.negative }]} testID="personal-edit-error">{error}</Text> : null}
       <Button label={t(locale, 'entrySave')} disabled={busy} onPress={() => void save()} testID="personal-edit-save-btn" />
     </BottomSheet>

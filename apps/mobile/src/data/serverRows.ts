@@ -180,9 +180,12 @@ export function toServerWrite(item: OutboxMutation, ctx: ServerRowContext): Serv
         table: 'personal_entries',
         column: 'idempotency_key',
         value: e.idempotencyKey,
-        fields: { amount_minor: e.amountMinor, merchant: e.merchant },
+        fields: { amount_minor: e.amountMinor, merchant: e.merchant, is_reimbursable: e.isReimbursable, reimbursement_status: e.reimbursementStatus },
       };
     }
+    case 'personal_entry_delete':
+      if (!ctx.personalSync) return null;
+      return { kind: 'personal', table: 'personal_entries', column: 'idempotency_key', value: item.entityId, fields: null };
     case 'personal_space_delete':
       if (!ctx.personalSync) return null;
       return { kind: 'personal', table: 'personal_spaces', column: 'id', value: item.entityId, fields: null };

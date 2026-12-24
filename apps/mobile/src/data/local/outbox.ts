@@ -91,10 +91,10 @@ export async function isPersonalSyncOn(): Promise<boolean> {
 }
 
 /** Queues a personal profile or entry when personal sync is on. Sample rows always stay on the phone. */
-export async function queuePersonal(db: OutboxWriter, entityType: 'personal_space' | 'personal_entry' | 'personal_entry_update' | 'personal_space_delete', row: { readonly id: string }): Promise<void> {
+export async function queuePersonal(db: OutboxWriter, entityType: 'personal_space' | 'personal_entry' | 'personal_entry_update' | 'personal_entry_delete' | 'personal_space_delete', row: { readonly id: string }): Promise<void> {
   if (row.id.startsWith(DEMO_PREFIX) || !(await isPersonalSyncOn())) return;
-  // Every edit is a change of its own; the rest happens once per row.
-  await queueOutbox(db, entityType, row.id, row, entityType === 'personal_entry_update' ? Date.now() : 0);
+  // Every edit or removal is a change of its own; the rest happens once per row.
+  await queueOutbox(db, entityType, row.id, row, entityType === 'personal_entry_update' || entityType === 'personal_entry_delete' ? Date.now() : 0);
 }
 
 /** Forgets that personal sync was on: nothing personal stays queued, and a later start downloads from the beginning. */
