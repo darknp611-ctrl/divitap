@@ -149,7 +149,9 @@ export function readImportFile(text: string, fallbackCurrency: string): ImportFi
     const money = contributionsFromNets(amount, columns.map((c, i) => ({ name: c.name, netMinor: nets[i] })));
     if (money.reduced) reduced += 1;
     const category = (categoryAt >= 0 && cols[categoryAt]) || null;
-    const isPayment = category !== null && key(category) === 'payment' && money.payers.length === 1 && money.splits.length === 1;
+    // Settling a whole group at once is exported under an ordinary category, so its fixed description counts too.
+    const saysPayment = (category !== null && key(category) === 'payment') || key(description) === 'settle all balances';
+    const isPayment = saysPayment && money.payers.length === 1 && money.splits.length === 1;
     rows.push({
       line,
       kind: isPayment ? 'SETTLEMENT' : 'EXPENSE',
