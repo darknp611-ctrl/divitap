@@ -8,6 +8,7 @@ vi.mock('../keystore', () => ({ getOrCreateDatabaseKey: async () => 'ab'.repeat(
 vi.mock('expo-sqlite', () => ({
   openDatabaseAsync: async () => ({
     execAsync: async (sql: string) => void (statements.push(sql), raw.exec(sql)),
+    withTransactionAsync: async (task: () => Promise<void>) => task(),
     getFirstAsync: async (sql: string, p: SQLInputValue[] = []) => raw.prepare(sql).get(...p) ?? null,
   }),
 }));
@@ -33,7 +34,7 @@ describe('phone database versions', () => {
 
   it('brings a phone from before versions up to date and keeps its rows', async () => {
     await open();
-    raw.exec(`INSERT INTO local_groups (id, name, created_by, created_at_ms) VALUES ('g', 'Flat', 'me', 1); ALTER TABLE local_groups DROP COLUMN logo; PRAGMA user_version = 0`);
+    raw.exec(`INSERT INTO local_groups (id, name, created_by, created_at_ms) VALUES ('g', 'Flat', 'me', 1); ALTER TABLE local_groups DROP COLUMN logo; ALTER TABLE local_friends DROP COLUMN owner_name; ALTER TABLE local_friends DROP COLUMN friend_removed_at_ms; PRAGMA user_version = 0`);
     await open();
     expect(raw.prepare('SELECT name, logo FROM local_groups').get()).toEqual({ name: 'Flat', logo: null });
     expect(version()).toBeGreaterThan(0);

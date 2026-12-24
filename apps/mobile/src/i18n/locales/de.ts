@@ -496,4 +496,9 @@ export const de: Record<TranslationKey, string> = {
   lockPrompt: "DiviTap entsperren",
   lockTitle: "DiviTap ist gesperrt",
   lockOpen: "Entsperren",
+  friendLinkBtn: "Verbindungscode teilen",
+  friendLinkHint: "Die Person kann ihr eigenes DiviTap-Konto mit einem Code verbinden. Dann seht ihr beide alle Ausgaben zwischen euch, auch ältere.",
+  friendLinkMessage: "Verbinde dich mit mir auf DiviTap: Öffne {link} oder gib den Code {code} unter Gruppen > Gruppe beitreten ein. Er gilt einmal, 14 Tage lang.",
+  friendLinked: "Konto verbunden. Ausgaben zwischen euch kommen bei beiden an.",
+  friendLinkDone: "Ihr seid verbunden. Eure gemeinsamen Ausgaben findest du unter Freunde.",
 };

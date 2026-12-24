@@ -15,6 +15,7 @@ import {
   tokens,
   useTheme,
 } from '@divitap/ui';
+import { FriendLinkCode } from '../components/FriendLinkCode';
 import { HeroCard } from '../components/HeroCard';
 import { PageTitle } from '../components/PageTitle';
 import { BADGE_SIZE } from '../components/GroupBadge';
@@ -78,8 +79,8 @@ export function FriendsScreen({
     return ids;
   }, [data.currentUserId, data.groupMembers]);
 
-  // A friend is not linked to group members by account yet, so a member counts as the same person when the
-  // account matches or the name matches exactly. The ledger names the group, so a wrong match is visible.
+  // A member counts as the same person when the account matches or, for a friend who has not connected one,
+  // when the name matches exactly. The ledger names the group, so a wrong match is visible.
   const ledgerFor = useMemo(() => {
     const cache = new Map<string, PairwiseLedger & { readonly debts: OpenDebt[] }>();
     return (f: LocalFriend) => {
@@ -315,30 +316,33 @@ export function FriendsScreen({
                 <Text style={[styles.subtle, { color: colors.textMuted }]}>
                   {friend.placeholderEmail ?? 'No email linked'}
                 </Text>
-                <View style={styles.emailRow}>
-                  <View style={styles.flex}>
-                    <Input
-                      label=""
-                      value={contactEmail}
-                      onChangeText={setContactEmail}
-                      placeholder="Add or update email"
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                      testID="claim-friend-email-input"
+                {friend.ownerUserId === data.currentUserId ? (
+                  <View style={styles.emailRow}>
+                    <View style={styles.flex}>
+                      <Input
+                        label=""
+                        value={contactEmail}
+                        onChangeText={setContactEmail}
+                        placeholder="Add or update email"
+                        keyboardType="email-address"
+                        autoCapitalize="none"
+                        testID="claim-friend-email-input"
+                      />
+                    </View>
+                    <Button
+                      label="Save"
+                      disabled={busy || !contactEmail.trim()}
+                      testID="claim-friend-btn"
+                      onPress={() => {
+                        setBusy(true);
+                        void onClaimFriend(friend.id, contactEmail.trim())
+                          .then(() => setContactEmail(''))
+                          .finally(() => setBusy(false));
+                      }}
                     />
                   </View>
-                  <Button
-                    label="Save"
-                    disabled={busy || !contactEmail.trim()}
-                    testID="claim-friend-btn"
-                    onPress={() => {
-                      setBusy(true);
-                      void onClaimFriend(friend.id, contactEmail.trim())
-                        .then(() => setContactEmail(''))
-                        .finally(() => setBusy(false));
-                    }}
-                  />
-                </View>
+                ) : null}
+                <FriendLinkCode key={friend.id} friend={friend} locale={data.locale} signedIn={data.authEmail !== null} />
               </Card>
               <Button label="Remove Friend" variant="destructive" testID="friend-detail-remove-btn" onPress={handleRemove} />
             </>

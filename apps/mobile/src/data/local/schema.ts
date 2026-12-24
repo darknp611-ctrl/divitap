@@ -258,14 +258,25 @@ async function baseSchema(db: SQLite.SQLiteDatabase): Promise<void> {
 }
 
 /** Step n brings the database from version n to n + 1. Add new steps at the end; never change one that has shipped. */
-const STEPS: readonly ((db: SQLite.SQLiteDatabase) => Promise<void>)[] = [baseSchema];
+const STEPS: readonly ((db: SQLite.SQLiteDatabase) => Promise<void>)[] = [
+  baseSchema,
+  // The linked friend's side of a 1:1 row: the owner's name, and whether the friend took it off their own list.
+  (db) =>
+    db.execAsync(`
+      ALTER TABLE local_friends ADD COLUMN owner_name TEXT;
+      ALTER TABLE local_friends ADD COLUMN friend_removed_at_ms INTEGER;
+    `),
+];
 
 /** Runs only the steps this phone has not had yet, so a normal start does one quick read. */
 async function upgradeSchema(db: SQLite.SQLiteDatabase): Promise<void> {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   for (let v = row?.user_version ?? 0; v < STEPS.length; v++) {
-    await STEPS[v](db);
-    await db.execAsync(`PRAGMA user_version = ${v + 1}`);
+    // Together, so a phone that dies halfway never repeats a step that already changed the tables.
+    await db.withTransactionAsync(async () => {
+      await STEPS[v](db);
+      await db.execAsync(`PRAGMA user_version = ${v + 1}`);
+    });
   }
 }
 

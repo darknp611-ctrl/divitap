@@ -496,4 +496,9 @@ export const es: Record<TranslationKey, string> = {
   lockPrompt: "Desbloquear DiviTap",
   lockTitle: "DiviTap está bloqueado",
   lockOpen: "Desbloquear",
+  friendLinkBtn: "Compartir código de conexión",
+  friendLinkHint: "Puede conectar su propia cuenta de DiviTap con un código. Así ambos verán todos los gastos entre ustedes, también los antiguos.",
+  friendLinkMessage: "Conéctate conmigo en DiviTap: abre {link} o escribe el código {code} en Grupos > Unirse a un grupo. Funciona una vez, durante 14 días.",
+  friendLinked: "Cuenta conectada. Los gastos entre ustedes llegan a ambos.",
+  friendLinkDone: "Ya están conectados. Sus gastos compartidos están en Amigos.",
 };

@@ -46,6 +46,9 @@ export interface LocalFriend {
   readonly displayName: string;
   readonly placeholderEmail: string | null;
   readonly claimedAtMs: number | null;
+  /** The owner's name, for the friend who linked their account to this row. */
+  readonly ownerName?: string | null;
+  readonly friendRemovedAtMs?: number | null;
   readonly createdAtMs: number;
 }
 

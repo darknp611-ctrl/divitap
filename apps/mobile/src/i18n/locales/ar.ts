@@ -496,4 +496,9 @@ export const ar: Record<TranslationKey, string> = {
   lockPrompt: "فتح قفل DiviTap",
   lockTitle: "DiviTap مقفل",
   lockOpen: "فتح القفل",
+  friendLinkBtn: "مشاركة رمز الربط",
+  friendLinkHint: "يمكن لصديقك ربط حسابه في DiviTap برمز. عندها يرى كلاكما كل المصاريف بينكما، حتى القديمة.",
+  friendLinkMessage: "تواصل معي على DiviTap: افتح {link} أو أدخل الرمز {code} في المجموعات > الانضمام إلى مجموعة. يعمل مرة واحدة لمدة 14 يومًا.",
+  friendLinked: "تم ربط الحساب. تصل المصاريف بينكما إلى كليكما.",
+  friendLinkDone: "تم الربط. مصاريفكما المشتركة موجودة ضمن الأصدقاء.",
 };

@@ -496,4 +496,9 @@ export const hi: Record<TranslationKey, string> = {
   lockPrompt: "DiviTap अनलॉक करें",
   lockTitle: "DiviTap लॉक है",
   lockOpen: "अनलॉक करें",
+  friendLinkBtn: "कनेक्ट कोड शेयर करें",
+  friendLinkHint: "वे एक कोड से अपना DiviTap खाता जोड़ सकते हैं। फिर आप दोनों के बीच के सभी खर्च, पुराने भी, दोनों को दिखेंगे।",
+  friendLinkMessage: "DiviTap पर मुझसे जुड़ें: {link} खोलें या ग्रुप > ग्रुप से जुड़ें में कोड {code} डालें। यह 14 दिनों तक, एक बार काम करता है।",
+  friendLinked: "खाता जुड़ गया। आपसी खर्च दोनों तक पहुँचते हैं।",
+  friendLinkDone: "आप जुड़ गए हैं। आपके साझा खर्च दोस्त में हैं।",
 };

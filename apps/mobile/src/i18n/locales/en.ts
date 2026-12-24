@@ -502,4 +502,9 @@ export const en = {
   lockPrompt: "Unlock DiviTap",
   lockTitle: "DiviTap is locked",
   lockOpen: "Unlock",
+  friendLinkBtn: "Share connect code",
+  friendLinkHint: "They can connect their own DiviTap account with a code. Then you both see every 1:1 expense between you, old ones too.",
+  friendLinkMessage: "Connect with me on DiviTap: open {link} or enter the code {code} under Groups > Join a group. It works once, for 14 days.",
+  friendLinked: "Account connected. 1:1 expenses reach both of you.",
+  friendLinkDone: "You're connected. Your shared expenses are under Friends.",
 } as const;

@@ -209,8 +209,10 @@ export type Database = {
           claimed_at: string | null
           created_at: string
           display_name: string
+          friend_removed_at: string | null
           friend_user_id: string | null
           id: string
+          owner_name: string | null
           owner_user_id: string
           placeholder_email: string | null
           removed_at: string | null
@@ -222,8 +224,10 @@ export type Database = {
           claimed_at?: string | null
           created_at?: string
           display_name: string
+          friend_removed_at?: string | null
           friend_user_id?: string | null
           id: string
+          owner_name?: string | null
           owner_user_id: string
           placeholder_email?: string | null
           removed_at?: string | null
@@ -234,8 +238,10 @@ export type Database = {
           claimed_at?: string | null
           created_at?: string
           display_name?: string
+          friend_removed_at?: string | null
           friend_user_id?: string | null
           id?: string
+          owner_name?: string | null
           owner_user_id?: string
           placeholder_email?: string | null
           removed_at?: string | null
@@ -791,6 +797,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_friend_invite: { Args: { p_token: string }; Returns: string }
       accept_group_invite: { Args: { p_token: string }; Returns: string }
       accept_group_invite_by_id: {
         Args: { p_invite_id: string }
@@ -804,6 +811,7 @@ export type Database = {
       block_inviter: { Args: { p_invite_id: string }; Returns: undefined }
       can_see_avatar: { Args: { p_owner: string }; Returns: boolean }
       can_see_avatar_file: { Args: { p_name: string }; Returns: boolean }
+      create_friend_invite: { Args: { p_friend_id: string }; Returns: string }
       create_group_invite: {
         Args: {
           p_channel: string

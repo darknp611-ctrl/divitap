@@ -165,7 +165,8 @@ export async function backfillOutboxForAccount(userId: string): Promise<void> {
       };
       await queueOutbox(db, 'group_member', m.id, member);
     }
-    for (const f of friends) if (!inBatch.has(`friend:${f.id}`)) await queueOutbox(db, 'friend', f.id, f);
+    // A row that names this account as the friend belongs to the other person, and is on the server already.
+    for (const f of friends) if (f.friendUserId !== userId && !inBatch.has(`friend:${f.id}`)) await queueOutbox(db, 'friend', f.id, f);
     await db.runAsync(`INSERT OR REPLACE INTO local_app_settings (key, value_json) VALUES (?, 'true')`, [flag]);
   });
 }

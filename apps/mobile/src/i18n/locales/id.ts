@@ -496,4 +496,9 @@ export const id: Record<TranslationKey, string> = {
   lockPrompt: "Buka kunci DiviTap",
   lockTitle: "DiviTap terkunci",
   lockOpen: "Buka kunci",
+  friendLinkBtn: "Bagikan kode penghubung",
+  friendLinkHint: "Teman ini dapat menghubungkan akun DiviTap miliknya dengan kode. Lalu kalian berdua melihat semua pengeluaran bersama, termasuk yang lama.",
+  friendLinkMessage: "Terhubung denganku di DiviTap: buka {link} atau masukkan kode {code} di Grup > Gabung ke grup. Berlaku sekali, selama 14 hari.",
+  friendLinked: "Akun terhubung. Pengeluaran berdua sampai ke kalian berdua.",
+  friendLinkDone: "Kalian terhubung. Pengeluaran bersama ada di Teman.",
 };

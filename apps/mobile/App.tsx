@@ -25,6 +25,7 @@ import {
   personalRuleFor,
   backAction,
   detectDeviceDefaultCurrency,
+  entryForView,
   LOCAL_PLACEHOLDER_USER_ID,
   parseAuthUrl,
   resolveCurrentIdentity,
@@ -97,6 +98,7 @@ import {
   listLocalBalanceLinks,
   listLocalBudgets,
   listLocalConsents,
+  listFriendLinks,
   listLocalFriends,
   listFormerLocalGroupMembers,
   listLocalGroupMembers,
@@ -126,6 +128,7 @@ import {
 import {
   deleteAndAnonymizeRemoteAccount,
   flushOutboxToSupabase,
+  watchSharedEntries,
   pullFromSupabase,
   setPersonalSync,
   keepMineForConflict,
@@ -164,6 +167,7 @@ import { AuthScreen } from './src/screens/AuthScreen';
 import { PaywallScreen } from './src/screens/PaywallScreen';
 import { plainMoney } from './src/utils/money';
 import { joinCodeFrom } from './src/utils/joinLink';
+import { friendsForView } from './src/utils/linkedFriends';
 import { useEntitlements } from './src/entitlements/useEntitlements';
 import { gateMessage, isBlocked, type GateKey } from './src/entitlements/usage';
 import { CaptureHealthScreen } from './src/screens/CaptureHealthScreen';
@@ -347,14 +351,17 @@ function DiviTapAppShell() {
       const groups = resolveIdFields(rawGroups, ['createdBy'], alias);
       const groupMembers = resolveIdFields(rawGroupMembers, ['userId'], alias);
       const formerMembers = resolveIdFields(rawFormerMembers, ['userId'], alias);
-      const friends = resolveIdFields(rawFriends, ['ownerUserId'], alias);
+      const friends = friendsForView(resolveIdFields(rawFriends, ['ownerUserId'], alias), userId);
+      const friendLinks = new Map((await listFriendLinks()).map((l) => [l.id, l]));
       // A split written for a member counts for the account that claimed that member (Design 3).
       const userIdByMemberId = new Map(
         [...formerMembers, ...groupMembers].filter((m) => m.userId).map((m) => [m.id, m.userId as string] as const)
       );
-      const ledgerEntries = rawLedgerEntries.map((e) =>
-        resolveClaimedMembers(resolveLedgerEntry(e, alias), userIdByMemberId)
-      );
+      const ledgerEntries = rawLedgerEntries.map((raw) => {
+        const e = resolveClaimedMembers(resolveLedgerEntry(raw, alias), userIdByMemberId);
+        const link = e.friendLinkId ? friendLinks.get(e.friendLinkId) : undefined;
+        return link ? entryForView(e, link, userId) : e;
+      });
       const personalSpaces = resolveIdFields(rawPersonalSpaces, ['ownerUserId'], alias);
       const consents = resolveIdFields(rawConsents, ['userId'], alias);
       const recurringRules = resolveIdFields(rawRecurringRules, ['createdBy', 'payerId', 'participantIds'], alias);
@@ -388,7 +395,7 @@ function DiviTapAppShell() {
 
       if (opts?.news) {
         const nameOf = (id: string) =>
-          [...groupMembers, ...formerMembers].find((m) => (m.userId ?? m.id) === id)?.displayName ?? friends.find((f) => f.id === id)?.displayName ?? t(locale, 'unknownMember');
+          [...groupMembers, ...formerMembers].find((m) => (m.userId ?? m.id) === id)?.displayName ?? friends.find((f) => f.id === id || f.friendUserId === id)?.displayName ?? t(locale, 'unknownMember');
         for (const e of settlementNews(knownEntryIdsRef.current, ledgerEntries, userId, Date.now())) {
           const gotPaid = e.splits.some((s) => s.participantId === userId);
           // A third member can record it too: then the sentence must not say that the receiver did.
@@ -525,13 +532,22 @@ function DiviTapAppShell() {
 
   // While the app is open, fetch other members' changes every 30 s; otherwise they only arrive
   // when you reopen the app or change something yourself. Paused in the background.
-  // shortcut: polling, not Supabase Realtime; switch to Realtime if the request volume matters.
+  // The group or friend on screen is faster: see watchSharedEntries below.
   useEffect(() => {
     const id = setInterval(() => {
       if (AppState.currentState === 'active') void syncRunnerRef.current?.request();
     }, 30_000);
     return () => clearInterval(id);
   }, []);
+
+  const onTabs = currentRoute.name === 'tabs' ? currentRoute.tab : null;
+  const openGroupId = onTabs === 'groups' ? selectedGroupId : null;
+  const openFriendId = onTabs === 'friends' ? selectedFriendId : null;
+  useEffect(() => {
+    if (!data.authEmail || (!openGroupId && !openFriendId)) return;
+    const pull = () => void syncRunnerRef.current?.request(true);
+    return watchSharedEntries(openGroupId ? { groupId: openGroupId } : { friendId: openFriendId as string }, pull);
+  }, [data.authEmail, openGroupId, openFriendId]);
 
   // Back online: send what is waiting now, without the wait a failed sync left behind.
   useEffect(() => {
@@ -1252,7 +1268,8 @@ function DiviTapAppShell() {
               await refreshAll();
             })}
             onRemoveFriend={guard('onRemoveFriend', async (friendId) => {
-              await removeLocalFriend(friendId);
+              const theirs = data.friends.find((f) => f.id === friendId)?.ownerUserId !== data.currentUserId;
+              await removeLocalFriend(friendId, theirs ? 'friend' : 'owner');
               await refreshAll();
             })}
             onClaimFriend={guard('onClaimFriend', async (friendId, email) => {

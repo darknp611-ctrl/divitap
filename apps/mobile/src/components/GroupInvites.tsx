@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
+import { friendCode } from '@divitap/core';
 import { Button, Card, Input, ListItem, tokens, useTheme } from '@divitap/ui';
 import type { LocalGroup } from '../data/localDb';
 import {
+  acceptFriendInvite,
   acceptGroupInvite,
   createGroupInvite,
   declineGroupInvite,
@@ -191,7 +193,12 @@ export function JoinCard({
               style={styles.flex}
               disabled={busy || code.trim().length < 16}
               testID="join-code-btn"
-              onPress={() => void run(() => acceptGroupInvite({ code }), t(locale, 'joinDoneNoName'))}
+              onPress={() => {
+                const friend = friendCode(code);
+                void (friend
+                  ? run(() => acceptFriendInvite(friend), t(locale, 'friendLinkDone'))
+                  : run(() => acceptGroupInvite({ code }), t(locale, 'joinDoneNoName')));
+              }}
             />
           </View>
         </>

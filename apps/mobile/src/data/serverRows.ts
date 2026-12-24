@@ -20,7 +20,7 @@ export interface ServerRowContext {
   /** Your own member row carries this name, so other members don't see the offline default "You". */
   readonly sessionUserName: string;
   readonly alias: IdentityAlias | null;
-  /** friend_link_id -> the friend's real user id, so 1:1 entries reach the friend (counterparty_user_id). */
+  /** friend_link_id -> the other person's account, so 1:1 entries reach the friend (counterparty_user_id). */
   readonly friendUserIdById: ReadonlyMap<string, string | null>;
   /** Personal rows are sent only while their owner has turned personal sync on. */
   readonly personalSync?: boolean;
@@ -155,11 +155,12 @@ export function toServerWrite(item: OutboxMutation, ctx: ServerRowContext): Serv
       return update('group_members', item.entityId, { left_at: p.leftAtMs === undefined ? undefined : iso(p.leftAtMs) });
     }
     case 'friend_update': {
-      const p = item.payload as { placeholderEmail?: string | null; claimedAtMs?: number; removedAtMs?: number };
+      const p = item.payload as { placeholderEmail?: string | null; claimedAtMs?: number; removedAtMs?: number; friendRemovedAtMs?: number };
       return update('friends', item.entityId, {
         placeholder_email: p.placeholderEmail,
         claimed_at: p.claimedAtMs === undefined ? undefined : iso(p.claimedAtMs),
         removed_at: p.removedAtMs === undefined ? undefined : iso(p.removedAtMs),
+        friend_removed_at: p.friendRemovedAtMs === undefined ? undefined : iso(p.friendRemovedAtMs),
       });
     }
     case 'personal_space': {

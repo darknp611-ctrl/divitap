@@ -189,6 +189,43 @@ describe('upload', () => {
   });
 });
 
+describe('a friend with an account', () => {
+  const LINK = 'f0000000-0000-4000-8000-00000000000f';
+  const friendRow = (extra: Row = {}): Row => ({
+    id: LINK, owner_user_id: OTHER, friend_user_id: ME, display_name: 'Work friend', owner_name: 'Avery', version: 2,
+    created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-02-01T00:00:00.000Z', ...extra,
+  });
+  const lunch = {
+    id: 'e0000000-0000-4000-8000-00000000000e', idempotency_key: 'their-key', entry_kind: 'EXPENSE', friend_link_id: LINK, created_by: OTHER,
+    amount_minor: 500, currency: 'CAD', exchange_rate_micros: 1000000, payers_json: [{ participantId: OTHER, paidMinor: 500 }],
+    splits_json: [{ participantId: LINK, shareMinor: 500 }], description: 'Lunch', version: 1,
+    created_at: '2026-01-01T00:00:00.000Z', received_at: '2026-01-01T00:00:00.000Z',
+  };
+
+  it('downloads the entries from before the link, which the saved position would skip', async () => {
+    const { db, sync } = await phone();
+    await db.setAppSetting('pull_cursor_ledger_entries_v2', { at: '2026-03-01T00:00:00.000Z', id: LINK });
+    server.tables.friends = [friendRow()];
+    server.tables.ledger_entries = [lunch];
+    await sync.pullFromSupabase();
+    expect(await db.listFriendLinks()).toEqual([{ id: LINK, ownerUserId: OTHER, friendUserId: ME }]);
+    expect((await db.listLocalLedgerEntries()).map((e) => e.description)).toEqual(['Lunch']);
+  });
+
+  it('sends what I add with both accounts in it, and never uploads the other person\'s row as mine', async () => {
+    const { db, sync } = await phone();
+    server.tables.friends = [friendRow()];
+    await sync.pullFromSupabase();
+    await db.appendLocalLedgerEntry(createEntry({
+      id: 'd0000000-0000-4000-8000-000000000002', idempotencyKey: 'mine', groupId: null, friendLinkId: LINK, createdBy: ME, amountMinor: 300,
+      payers: [{ participantId: ME, paidMinor: 300 }], splits: [{ participantId: LINK, shareMinor: 300 }],
+    }));
+    expect(await sync.flushOutboxToSupabase()).toMatchObject({ pending: 0 });
+    expect(server.inserts.map((i) => i.table)).toEqual(['ledger_entries']);
+    expect(server.inserts[0].row).toMatchObject({ counterparty_user_id: OTHER, friend_link_id: LINK, splits_json: [{ participantId: OTHER, shareMinor: 300 }] });
+  });
+});
+
 describe('sign-out', () => {
   it('a sign-out that failed does not hide a session that ends later', async () => {
     const { sync } = await phone();

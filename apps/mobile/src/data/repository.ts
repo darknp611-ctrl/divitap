@@ -2,7 +2,9 @@
 // Screens never import supabaseClient or the SQLite modules directly; when a call
 // needs caching, offline queueing or a different backend, it changes here.
 export {
+  acceptFriendInvite,
   acceptGroupInvite,
+  createFriendInvite,
   createGroupInvite,
   declineGroupInvite,
   flushOutboxToSupabase,
