@@ -5,6 +5,7 @@ import { Shield } from 'lucide-react-native';
 import { buildReportPacket, localDay } from '@divitap/core';
 import { BottomSheet, Button, tokens, type, useTheme } from '@divitap/ui';
 import appConfig from '../../../app.json';
+import { version } from '../../../package.json';
 import { getLastErrorId, getRecentLogs, reportError } from '../../observability';
 import { t } from '../../i18n';
 import type { AppDataSnapshot } from '../../types/navigation';
@@ -30,7 +31,7 @@ function reportPacket(): string {
   const c = Platform.constants as { Brand?: string; Model?: string; Release?: string; osVersion?: string };
   return buildReportPacket({
     errorId: getLastErrorId() ?? undefined,
-    appVersion: appConfig.expo.version,
+    appVersion: version,
     build: String(appConfig.expo.android.versionCode),
     deviceModel: [c.Brand, c.Model].filter(Boolean).join(' ') || Platform.OS,
     osVersion: `${Platform.OS} ${c.Release ?? c.osVersion ?? String(Platform.Version)}`,

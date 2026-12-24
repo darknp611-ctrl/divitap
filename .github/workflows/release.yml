@@ -46,15 +46,8 @@ jobs:
         working-directory: apps/mobile
         env:
           CI: "1"
+          DIVITAP_VERSION_CODE: ${{ inputs.version_code }}
         run: npx expo prebuild --platform android --clean
-
-      - name: Set versionCode
-        working-directory: apps/mobile/android/app
-        env:
-          VERSION_CODE: ${{ inputs.version_code }}
-        run: |
-          [[ "$VERSION_CODE" =~ ^[0-9]+$ ]] || { echo "version_code must be a whole number"; exit 1; }
-          sed -i "s/versionCode [0-9]*/versionCode $VERSION_CODE/" build.gradle
 
       - name: Restore upload keystore
         env:

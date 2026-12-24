@@ -1,3 +1,4 @@
+import * as Network from 'expo-network';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
@@ -519,6 +520,16 @@ function DiviTapAppShell() {
       if (AppState.currentState === 'active') void syncRunnerRef.current?.request();
     }, 30_000);
     return () => clearInterval(id);
+  }, []);
+
+  // Back online: send what is waiting now, without the wait a failed sync left behind.
+  useEffect(() => {
+    let online = true;
+    const sub = Network.addNetworkStateListener(({ isConnected }) => {
+      if (isConnected && !online && AppState.currentState === 'active') void syncRunnerRef.current?.request(true);
+      online = isConnected !== false;
+    });
+    return () => sub.remove();
   }, []);
 
   useEffect(
