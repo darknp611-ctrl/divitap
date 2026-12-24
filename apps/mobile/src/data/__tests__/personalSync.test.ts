@@ -100,6 +100,16 @@ beforeEach(() => {
   server.failDelete = false;
 });
 
+describe('filing captures', () => {
+  it('a payment filed by an earlier version does not ask for its profile again', async () => {
+    const p = await phone();
+    await p.add('personal-capture-abc');
+    await p.add('capture-route-def', { id: 'capture-def' });
+    await p.add('typed by hand');
+    expect((await p.db.listRoutedCaptureIds()).sort()).toEqual(['abc', 'def']);
+  });
+});
+
 describe('personal sync', () => {
   it('is off by default: nothing personal is queued or uploaded', async () => {
     const p = await phone();

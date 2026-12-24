@@ -233,6 +233,10 @@ class DiviTapCaptureModule : Module() {
       }
     }
 
+    Function("postSettlementNotice") { id: String, title: String, body: String ->
+      DiviTapNotificationListenerService.postSettlementNotice(context, id, title, body)
+    }
+
     Function("isDigestModeEnabled") {
       CaptureStore.get(context).isDigestModeEnabled()
     }

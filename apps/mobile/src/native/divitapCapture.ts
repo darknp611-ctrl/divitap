@@ -53,6 +53,7 @@ interface DiviTapCaptureNative {
   scanTotalOnlyReceipt?(
     imageUri: string
   ): Promise<{ ok: boolean; id?: string; amountMinor?: number; currency?: string; merchant?: string; needsDetails?: boolean; reason?: string }>;
+  postSettlementNotice?(id: string, title: string, body: string): boolean;
   isDigestModeEnabled?(): boolean;
   setDigestModeEnabled?(enabled: boolean): boolean;
   scanReceiptTextTotalOnly?(
@@ -131,6 +132,10 @@ export const divitapCapture = {
   },
   setFallbackCurrency(currency: string): string {
     return nativeModule?.setFallbackCurrency ? nativeModule.setFallbackCurrency(currency) : currency;
+  },
+  /** A notification on this phone. False when notifications are not allowed. */
+  postSettlementNotice(id: string, title: string, body: string): boolean {
+    return nativeModule?.postSettlementNotice ? nativeModule.postSettlementNotice(id, title, body) : false;
   },
   getPendingInbox(): CaptureRecord[] {
     return nativeModule ? nativeModule.getPendingInbox() : [];

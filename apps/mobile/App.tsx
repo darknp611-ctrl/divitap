@@ -29,6 +29,8 @@ import {
   resolveIdFields,
   resolveClaimedMembers,
   resolveLedgerEntry,
+  routeCapture,
+  settlementNews,
   type AuthLink,
   type CaptureRecord,
   type LedgerEntry,
@@ -143,6 +145,8 @@ import { divitapCapture } from './src/native/divitapCapture';
 import { AddExpenseScreen } from './src/screens/AddExpenseScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { PaywallScreen } from './src/screens/PaywallScreen';
+import { plainMoney } from './src/utils/money';
+import { joinCodeFrom } from './src/utils/joinLink';
 import { useEntitlements } from './src/entitlements/useEntitlements';
 import { gateMessage, isBlocked, type GateKey } from './src/entitlements/usage';
 import { CaptureHealthScreen } from './src/screens/CaptureHealthScreen';
@@ -158,7 +162,6 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { SettleUpScreen } from './src/screens/SettleUpScreen';
 import { WelcomeScreen } from './src/screens/WelcomeScreen';
 import type { AppDataSnapshot, LastSync, MainTab, Route } from './src/types/navigation';
-import { createUuidV4, currentMonthKey } from './src/utils/formatting';
 
 const LOCAL_USER_ID = LOCAL_PLACEHOLDER_USER_ID;
 const LOCAL_USER_NAME = 'You';
@@ -245,7 +248,9 @@ function DiviTapAppShell() {
 
   const syncRunnerRef = useRef<ReturnType<typeof createSyncRunner> | null>(null);
 
-  const refreshAll = useCallback(async (opts?: { fromSync?: boolean }) => {
+  const knownEntryIdsRef = useRef<Set<string>>(new Set());
+
+  const refreshAll = useCallback(async (opts?: { fromSync?: boolean; news?: boolean }) => {
     try {
       const session = await getCurrentSession();
       const sessionUserId = session?.user?.id ?? null;
@@ -257,10 +262,11 @@ function DiviTapAppShell() {
       const userId = identity.userId;
       const authEmail = session?.user?.email ?? null;
       const homeCurrency = await getLocalHomeCurrency();
-      const defaultSpace = await getOrCreateDefaultPersonalSpace(userId, homeCurrency);
+      await getOrCreateDefaultPersonalSpace(userId, homeCurrency);
       await runDueRecurringRules(Date.now());
 
-      await applyPendingCaptureRoutes(userId, homeCurrency, defaultSpace.id);
+      const profiles = await listLocalPersonalSpaces();
+      await applyPendingCaptureRoutes(userId, homeCurrency, profiles.length === 1 ? profiles[0].id : null);
 
       const [
         rawGroups,
@@ -356,6 +362,28 @@ function DiviTapAppShell() {
         }
       }
 
+      if (opts?.news) {
+        const nameOf = (id: string) =>
+          [...groupMembers, ...formerMembers].find((m) => (m.userId ?? m.id) === id)?.displayName ?? friends.find((f) => f.id === id)?.displayName ?? t(locale, 'unknownMember');
+        for (const e of settlementNews(knownEntryIdsRef.current, ledgerEntries, userId, Date.now())) {
+          const gotPaid = e.splits.some((s) => s.participantId === userId);
+          // A third member can record it too: then the sentence must not say that the receiver did.
+          const text = gotPaid
+            ? t(locale, 'noticePaidYou')
+            : e.splits[0].participantId === e.createdBy
+              ? t(locale, 'noticeYouPaid')
+              : `${t(locale, 'settleIPaid')}: {amount}`;
+          divitapCapture.postSettlementNotice(
+            e.id,
+            t(locale, 'noticeTitle'),
+            text
+              .replace('{name}', () => nameOf(gotPaid ? e.payers[0].participantId : e.splits[0].participantId))
+              .replace('{amount}', () => plainMoney(e.amountMinor, e.currency))
+          );
+        }
+      }
+      knownEntryIdsRef.current = new Set(ledgerEntries.map((e) => e.id));
+
       setData({
         currentUserId: userId,
         identityState: identity.state,
@@ -442,6 +470,8 @@ function DiviTapAppShell() {
       run: async () => {
         let transient = 0;
         let error: string | null = null;
+        // The first download on a phone is history, not news.
+        const news = (await getAppSetting('last_sync')) !== null;
         try {
           transient += (await flushOutboxToSupabase()).transient;
           await pullFromSupabase();
@@ -457,7 +487,7 @@ function DiviTapAppShell() {
         }
         const session = await getCurrentSession();
         if (session) await setAppSetting('last_sync', { atMs: Date.now(), ok: transient === 0, error });
-        await refreshAll({ fromSync: true });
+        await refreshAll({ fromSync: true, news });
         return { transient };
       },
     });
@@ -505,9 +535,10 @@ function DiviTapAppShell() {
         void handleAuthLink(authLink);
         return;
       }
-      const join = /^divitap:\/\/join\/([A-Za-z0-9-]+)/.exec(url ?? '');
+      const join = joinCodeFrom(url);
       if (join) {
-        setJoinCode(join[1]);
+        setJoinCode(join);
+        void setAppSetting('handled_join_link', url);
         setSelectedGroupId(null);
         setRouteStack([{ name: 'tabs', tab: 'groups' }]);
         return;
@@ -518,7 +549,12 @@ function DiviTapAppShell() {
         void refreshAll();
       }
     };
-    void Linking.getInitialURL().then(openCaptureUrl);
+    void (async () => {
+      const url = await Linking.getInitialURL();
+      // Android hands over the link an app was opened with again each time it restarts that app. The invite page numbers every tap.
+      if (joinCodeFrom(url) && url === (await getAppSetting<string>('handled_join_link'))) return;
+      openCaptureUrl(url);
+    })();
     const linkSub = Linking.addEventListener('url', ({ url }) => openCaptureUrl(url));
     return () => {
       unsubNative();
@@ -668,21 +704,9 @@ function DiviTapAppShell() {
   };
 
   const handleCapturePersonal = guard('capture-personal', async (capture: CaptureRecord) => {
-    const space = await getOrCreateDefaultPersonalSpace(data.currentUserId, capture.currency);
-    await appendLocalPersonalEntry({
-      id: createUuidV4(),
-      idempotencyKey: `personal-capture-${capture.id}`,
-      spaceId: space.id,
-      amountMinor: capture.amountMinor,
-      currency: capture.currency,
-      category: 'Captured',
-      merchant: capture.merchant,
-      monthKey: currentMonthKey(capture.createdAtMs),
-      isReimbursable: false,
-      reimbursementStatus: 'none',
-      isMonthClosing: false,
-      createdAtMs: Date.now(),
-    });
+    // With one profile there is nothing to choose. With several it waits under All Profiles.
+    const only = data.personalSpaces.length === 1 ? data.personalSpaces[0] : null;
+    if (only) await routeLocalCapture(capture.id, only.id, routeCapture({ ...capture, profileId: null, kind: undefined }, only.id));
     // Only now: a capture marked done without its record would be lost.
     await applyCaptureDecisionEverywhere(capture.id, 'PERSONAL');
     await afterSave('learn-merchant', () =>
@@ -959,6 +983,7 @@ function DiviTapAppShell() {
     if (currentRoute.name === 'insights') {
       return (
         <InsightsScreen
+          spaceId={currentRoute.spaceId}
           data={data}
           onBack={goBack}
           chartLocked={!entitlements.hasFeature('chartView')}
@@ -1056,6 +1081,8 @@ function DiviTapAppShell() {
           <GroupsScreen
             data={data}
             joinCode={joinCode}
+            onJoinClosed={() => setJoinCode(null)}
+            chartsLocked={!entitlements.hasFeature('chartView')}
             onJoined={async () => {
               setJoinCode(null);
               await refreshAll();
@@ -1176,7 +1203,7 @@ function DiviTapAppShell() {
               await routePendingPayment(pendingId, spaceId, entry);
               await refreshAll();
             })}
-            onOpenInsights={() => navigate({ name: 'insights' })}
+            onOpenInsights={(spaceId) => navigate({ name: 'insights', spaceId })}
           />
         );
       case 'settings':

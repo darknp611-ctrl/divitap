@@ -95,7 +95,9 @@ describe.each(['light', 'dark'] as const)('%s balance card', (scheme) => {
   it('balanceNegative is readable where the number sits', () => {
     for (const bg of [lit, c.primaryFill]) expect(ratio(c.balanceNegative, bg)).toBeGreaterThanOrEqual(4.5);
   });
-  it('balancePositive stands out on its dark panel', () => {
-    expect(ratio(c.balancePositive, c.onPrimary)).toBeGreaterThanOrEqual(7);
+  it('balancePositive is the green the owner picked from pictures', () => {
+    // Below 3:1 (large text) in dark, and about 2.5:1 towards the card's middle: the owner accepted this for the look.
+    expect(c.balancePositive).toBe('#008A00');
+    expect(ratio(c.balancePositive, lit)).toBeGreaterThanOrEqual(scheme === 'dark' ? 2.8 : 3);
   });
 });

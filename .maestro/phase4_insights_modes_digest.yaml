@@ -33,20 +33,8 @@ tags:
 - hideKeyboard
 - tapOn:
     id: "personal-capture-btn"
-- scrollUntilVisible:
-    element:
-      id: "personal-route-select-0"
-    direction: DOWN
-- tapOn:
-    id: "personal-route-select-0"
-- tapOn:
-    id: "personal-route-option-0-0"
-- scrollUntilVisible:
-    element:
-      id: "personal-route-confirm-0"
-    direction: DOWN
-- tapOn:
-    id: "personal-route-confirm-0"
+- assertVisible:
+    id: "personal-capture-feedback"
 - scrollUntilVisible:
     element: "Cloud Plan"
     direction: DOWN

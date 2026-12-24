@@ -1,13 +1,16 @@
-import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { LedgerEntry } from '@divitap/core';
 import { recordedId, searchCurrencies, SUPPORTED_CURRENCIES } from '@divitap/core';
-import { Button, Card, Chip, Input, pickOne, SearchPick, tokens, useTheme, type FromTo } from '@divitap/ui';
+import { Button, pickOne, SearchPick, tokens, useTheme, type FromTo } from '@divitap/ui';
+import { AmountBox } from '../components/AmountBox';
+import { bento, bentoBox, BentoTile } from '../components/BentoTile';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { t } from '../i18n';
 import type { AppDataSnapshot } from '../types/navigation';
 import { createUuidV4, formatMinorPlain, parseMajorToMinor } from '../utils/formatting';
 import { CURRENCY_OPTIONS } from '../utils/money';
+import { useBackToClose } from '../utils/useBackToClose';
 
 export interface SettleUpScreenProps {
   data: AppDataSnapshot;
@@ -40,13 +43,12 @@ export function SettleUpScreen({
   const idOf = (person: string) =>
     recordedId(person, [...data.groupMembers, ...data.formerMembers].filter((m) => m.groupId === groupId), [initialFromId, initialToId]);
   const me = idOf(data.currentUserId);
-  const friend = friendId ? data.friends.find((f) => f.id === friendId) : undefined;
   const place = groupId ? data.groups.find((g) => g.id === groupId)?.name : undefined;
 
   const participants: Array<{ id: string; label: string }> = [{ id: me, label: data.authEmail ? `${data.currentUserName} (You)` : 'You' }];
   const others = groupId
     ? data.groupMembers.filter((m) => m.groupId === groupId).map((m) => ({ id: idOf(m.userId ?? m.id), label: m.displayName }))
-    : data.friends.map((f) => ({ id: f.id, label: f.displayName }));
+    : data.friends.filter((f) => !friendId || f.id === friendId).map((f) => ({ id: f.id, label: f.displayName }));
   for (const p of others) if (!participants.some((x) => x.id === p.id)) participants.push(p);
 
   const [pair, setPair] = useState<FromTo>(() => {
@@ -54,10 +56,17 @@ export function SettleUpScreen({
     const rest = participants.filter((p) => p.id !== from);
     return { from, to: initialToId ?? (rest.length === 1 ? rest[0].id : null) };
   });
-  const theyPaid = pair.from !== me;
-  const setTheyPaid = (next: boolean) => {
-    if (next !== theyPaid) setPair({ from: pair.to, to: pair.from });
+  const pickPerson = (side: 'from' | 'to', id: string) => {
+    if (id === pair[side]) return;
+    const next = pickOne(pair, side, id);
+    // Between two people the other box can only be the other person.
+    const other = participants.length === 2 ? participants.find((p) => p.id !== id)?.id ?? null : null;
+    setPair({ from: next.from ?? other, to: next.to ?? other });
   };
+  const [panel, setPanel] = useState<'currency' | 'from' | 'to' | null>(null);
+  const closePanel = useCallback(() => setPanel(null), []);
+  const togglePanel = (next: 'currency' | 'from' | 'to') => setPanel((now) => (now === next ? null : next));
+  useBackToClose(panel !== null, closePanel);
   const [amountText, setAmountText] = useState(
     suggestedAmountMinor && suggestedAmountMinor > 0 ? formatMinorPlain(suggestedAmountMinor, initialCurrency ?? data.homeCurrency) : ''
   );
@@ -119,65 +128,78 @@ export function SettleUpScreen({
         onBack={onBack}
       />
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <Card>
-          <Input
-            label="Amount"
-            value={amountText}
-            onChangeText={setAmountText}
-            placeholder="0.00"
-            keyboardType="decimal-pad"
-            testID="settle-amount-input"
-          />
-          <SearchPick
-            label="Currency"
-            placeholder={t(data.locale, 'pickSearch')}
-            emptyText={t(data.locale, 'pickNoMatch')}
-            selected={{ id: currency, label: currency }}
-            search={(q) => searchCurrencies(CURRENCIES, q).map((c) => ({ id: c.code, label: c.code }))}
-            onPick={setCurrency}
-            testID="settle-currency"
-          />
-          {friend ? (
-            <>
-              <Text style={[styles.label, { color: colors.textMuted }]}>{t(data.locale, 'settleWhichWay')}</Text>
-              <View style={styles.chipRow}>
-                <Chip
-                  label={t(data.locale, 'settleIPaid').replace('{name}', () => friend.displayName)}
-                  selected={!theyPaid}
-                  testID="settle-i-paid"
-                  onPress={() => setTheyPaid(false)}
-                />
-                <Chip
-                  label={t(data.locale, 'settlePaidMe').replace('{name}', () => friend.displayName)}
-                  selected={theyPaid}
-                  testID="settle-they-paid"
-                  onPress={() => setTheyPaid(true)}
-                />
-              </View>
-            </>
-          ) : (
-            (['from', 'to'] as const).map((side) => (
+        <View style={bento.grid}>
+          <View style={[styles.box, bentoBox(colors)]}>
+            <Text style={[styles.label, { color: colors.textMuted }]}>{t(data.locale, 'bentoAmount')}</Text>
+            <AmountBox currency={currency} value={amountText} onChangeText={setAmountText} label={t(data.locale, 'bentoAmount')} testID="settle-amount-input" />
+          </View>
+          <View style={bento.row}>
+            <BentoTile label={t(data.locale, 'bentoCurrency')} value={currency} onPress={() => togglePanel('currency')} testID="settle-bento-currency" />
+          </View>
+          {panel === 'currency' ? (
+            <View style={[styles.box, bentoBox(colors)]}>
               <SearchPick
-                key={side}
-                label={side === 'from' ? 'Who Paid' : 'Who Received'}
+                label={t(data.locale, 'bentoCurrency')}
                 placeholder={t(data.locale, 'pickSearch')}
                 emptyText={t(data.locale, 'pickNoMatch')}
-                selected={participants.find((p) => p.id === pair[side]) ?? null}
-                search={(q) => participants.filter((p) => p.label.toLowerCase().includes(q.trim().toLowerCase()))}
-                onPick={(id) => setPair((now) => pickOne(now, side, id))}
+                selected={{ id: currency, label: currency }}
+                search={(q) => searchCurrencies(CURRENCIES, q).map((c) => ({ id: c.code, label: c.code }))}
+                onPick={(code) => {
+                  setCurrency(code);
+                  closePanel();
+                }}
                 alwaysShow
-                testID={`settle-${side}`}
+                testID="settle-currency"
               />
-            ))
-          )}
-          <Input
-            label="Note"
-            value={note}
-            onChangeText={setNote}
-            placeholder="Cash, bank transfer, e-Transfer..."
-            testID="settle-note-input"
-          />
-        </Card>
+            </View>
+          ) : null}
+          <View style={bento.row}>
+            {(['from', 'to'] as const).map((side) => {
+              const person = participants.find((p) => p.id === pair[side]);
+              return (
+                <BentoTile
+                  key={side}
+                  label={t(data.locale, side === 'from' ? 'settleWhoPaid' : 'settleWhoReceived')}
+                  value={person ? (person.id === me ? 'You' : person.label) : t(data.locale, 'bentoChoose')}
+                  muted={!person}
+                  dot={Boolean(person) && side === 'from'}
+                  onPress={() => togglePanel(side)}
+                  testID={`settle-bento-${side}`}
+                />
+              );
+            })}
+          </View>
+          {panel === 'from' || panel === 'to' ? (
+            <View style={[styles.box, bentoBox(colors)]}>
+              <SearchPick
+                key={panel}
+                label={t(data.locale, panel === 'from' ? 'settleWhoPaid' : 'settleWhoReceived')}
+                placeholder={t(data.locale, 'pickSearch')}
+                emptyText={t(data.locale, 'pickNoMatch')}
+                selected={participants.find((p) => p.id === pair[panel]) ?? null}
+                search={(q) => participants.filter((p) => p.label.toLowerCase().includes(q.trim().toLowerCase()))}
+                onPick={(id) => {
+                  pickPerson(panel, id);
+                  closePanel();
+                }}
+                alwaysShow
+                testID={`settle-${panel}`}
+              />
+            </View>
+          ) : null}
+          <View style={[styles.box, bentoBox(colors)]}>
+            <Text style={[styles.label, { color: colors.textMuted }]}>{t(data.locale, 'settleNote')}</Text>
+            <TextInput
+              value={note}
+              onChangeText={setNote}
+              placeholder="Cash, bank transfer, e-Transfer..."
+              placeholderTextColor={colors.textMuted}
+              accessibilityLabel={t(data.locale, 'settleNote')}
+              style={[styles.note, { color: colors.text }]}
+              testID="settle-note-input"
+            />
+          </View>
+        </View>
 
         {errorMsg ? (
           <Text style={[styles.error, { color: colors.negative }]} testID="settle-error-text">
@@ -206,14 +228,15 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: tokens.typography.sizes.caption,
-    fontWeight: tokens.typography.weights.medium,
-    marginBottom: tokens.spacing.xs,
+    fontWeight: tokens.typography.weights.semibold,
   },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: tokens.spacing.sm,
-    marginBottom: tokens.spacing.md,
+  box: {
+    padding: tokens.spacing.md,
+    gap: tokens.spacing.xs,
+  },
+  note: {
+    fontSize: tokens.typography.sizes.body,
+    paddingVertical: tokens.spacing.xs,
   },
   error: {
     fontSize: tokens.typography.sizes.body,

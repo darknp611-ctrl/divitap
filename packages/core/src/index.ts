@@ -29,3 +29,4 @@ export * from './homeView';
 export * from './importPlan';
 export * from './account';
 export * from './groupView';
+export * from './groupCharts';

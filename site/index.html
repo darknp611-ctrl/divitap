@@ -47,10 +47,13 @@
     document.getElementById('none').hidden = ok;
     if (!ok) return;
     document.getElementById('code').textContent = code;
-    var app = 'divitap://join/' + code;
-    document.getElementById('open').href = app;
+    // The number tells the app a new tap from an old link that Android hands over again.
+    function app() { return 'divitap://join/' + code + '?t=' + Date.now(); }
+    var open = document.getElementById('open');
+    open.href = app();
+    open.onclick = function () { open.href = app(); };
     // Opens the app without a tap. Some browsers block this, or the app is missing: then the page simply stays.
-    if (/Android/i.test(navigator.userAgent)) location.href = app;
+    if (/Android/i.test(navigator.userAgent)) location.href = app();
   }
   var copy = document.getElementById('copy');
   copy.addEventListener('click', function () {

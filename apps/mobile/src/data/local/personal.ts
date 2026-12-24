@@ -255,7 +255,12 @@ export async function routeLocalCapture(
 
 export async function listRoutedCaptureIds(): Promise<string[]> {
   const db = await getLocalDb();
-  const rows = await db.getAllAsync<{ capture_id: string }>(`SELECT capture_id FROM local_capture_routes`);
+  // Earlier versions saved the entry without its route, so those payments asked for a profile a second time.
+  const rows = await db.getAllAsync<{ capture_id: string }>(
+    `SELECT capture_id FROM local_capture_routes
+     UNION SELECT substr(idempotency_key, 18) FROM local_personal_entries WHERE idempotency_key LIKE 'personal-capture-%'
+     UNION SELECT substr(idempotency_key, 15) FROM local_personal_entries WHERE idempotency_key LIKE 'capture-route-%'`
+  );
   return rows.map((r) => r.capture_id);
 }
 

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import {
+  canRouteTo,
   debtBalance,
   routeCapture,
   spendingReport,
@@ -45,7 +46,8 @@ export interface PersonalSpacesScreenProps {
   onRouteCapture: (captureId: string, spaceId: string, entry: PersonalEntryRecord) => Promise<void>;
   onCapturePayment: (payment: PendingPaymentRecord) => Promise<void>;
   onRoutePending: (pendingId: string, spaceId: string, entry: PersonalEntryRecord) => Promise<void>;
-  onOpenInsights: () => void;
+  /** Null: All Profiles. */
+  onOpenInsights: (spaceId: string | null) => void;
 }
 
 export function PersonalSpacesScreen({
@@ -63,6 +65,7 @@ export function PersonalSpacesScreen({
   const activeSpace = data.personalSpaces.find((s) => s.id === selectedSpaceId) ?? null;
   const [monthMenuOpen, setMonthMenuOpen] = useState(false);
   useBackToClose(monthMenuOpen, setMonthMenuOpen);
+  const [headBottom, setHeadBottom] = useState(0);
   const [settleOpen, setSettleOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [debtFeedback, setDebtFeedback] = useState<string | null>(null);
@@ -153,15 +156,24 @@ export function PersonalSpacesScreen({
     else await onRouteCapture(item.id, spaceId, entry);
   };
   const handleCapturePayment = async (p: { amountMinor: number; merchant: string; category: string; kind: PersonalEntryKind }) => {
+    const id = createUuidV4();
+    const createdAtMs = Date.now();
+    if (activeSpace && canRouteTo(activeSpace, { currency: spaceCurrency, kind: p.kind })) {
+      await onRouteCapture(id, activeSpace.id, {
+        ...routeCapture({ id, ...p, currency: spaceCurrency, createdAtMs, profileId: null }, activeSpace.id),
+        monthKey,
+      });
+      return;
+    }
     await onCapturePayment({
-      id: createUuidV4(),
+      id,
       amountMinor: p.amountMinor,
-      currency: data.homeCurrency,
+      currency: spaceCurrency,
       merchant: p.merchant,
       category: p.category,
       kind: p.kind,
       monthKey,
-      createdAtMs: Date.now(),
+      createdAtMs,
     });
   };
   const debtProgress = useMemo(() => {
@@ -207,7 +219,7 @@ export function PersonalSpacesScreen({
 
   return (
     <ScrollView contentContainerStyle={styles.container} testID="personal-spaces-screen">
-      <View style={styles.headRow}>
+      <View style={styles.headRow} onLayout={(e) => setHeadBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[type.headlineLg, { color: colors.text }]}>{t(data.locale, 'navPersonal')}</Text>
           <Text style={[type.bodySm, { color: colors.textMuted }]} numberOfLines={1}>Spending & shared costs</Text>
@@ -235,25 +247,6 @@ export function PersonalSpacesScreen({
           </Pressable>
         </View>
       </View>
-      {monthMenuOpen ? (
-        <View style={[styles.monthMenu, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]} testID="personal-month-menu">
-          {monthOptions.map((m) => (
-            <Pressable
-              key={m}
-              accessibilityRole="button"
-              accessibilityLabel={m}
-              onPress={() => {
-                setMonthKey(m);
-                setMonthMenuOpen(false);
-              }}
-              style={[styles.monthOption, m === monthKey && { backgroundColor: colors.primaryContainer }]}
-              testID={`personal-month-option-${m}`}
-            >
-              <Text style={[type.monoSm, { color: m === monthKey ? colors.primary : colors.text }]}>{m}</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
 
       <ProfilePills
         spaces={data.personalSpaces}
@@ -293,7 +286,7 @@ export function PersonalSpacesScreen({
         />
       )}
 
-      <QuickCaptureCard currency={data.homeCurrency} locale={data.locale} onCapture={handleCapturePayment} />
+      <QuickCaptureCard currency={spaceCurrency} profile={activeSpace} locale={data.locale} onCapture={handleCapturePayment} />
 
       <View
         style={[styles.hero, { backgroundColor: `${colors.surfaceLow.slice(0, 7)}d1`, borderColor: colors.border }]}
@@ -365,7 +358,7 @@ export function PersonalSpacesScreen({
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          onPress={onOpenInsights}
+          onPress={() => onOpenInsights(activeSpace?.id ?? null)}
           style={[styles.reportsBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
           testID="personal-open-insights-btn"
         >
@@ -374,7 +367,7 @@ export function PersonalSpacesScreen({
         </Pressable>
       </View>
 
-      <CaptureRoutingCard items={routableItems} spaces={data.personalSpaces} onConfirm={handleRoute} />
+      {activeSpace ? null : <CaptureRoutingCard items={routableItems} spaces={data.personalSpaces} onConfirm={handleRoute} />}
 
       <Card testID="personal-recent-card">
         <View style={styles.headRow}>
@@ -425,6 +418,28 @@ export function PersonalSpacesScreen({
         debt={debt}
         colorFor={shareColor}
       />
+      {monthMenuOpen ? (
+        <>
+        <Pressable accessibilityLabel="Close" onPress={() => setMonthMenuOpen(false)} style={[StyleSheet.absoluteFill, styles.menuBack]} testID="personal-month-menu-close" />
+        <View style={[styles.monthMenu, { top: headBottom + tokens.spacing.xs,  backgroundColor: colors.surfaceLow, borderColor: colors.border }]} testID="personal-month-menu">
+          {monthOptions.map((m) => (
+            <Pressable
+              key={m}
+              accessibilityRole="button"
+              accessibilityLabel={m}
+              onPress={() => {
+                setMonthKey(m);
+                setMonthMenuOpen(false);
+              }}
+              style={[styles.monthOption, m === monthKey && { backgroundColor: colors.primaryContainer }]}
+              testID={`personal-month-option-${m}`}
+            >
+              <Text style={[type.monoSm, { color: m === monthKey ? colors.primary : colors.text }]}>{m}</Text>
+            </Pressable>
+          ))}
+        </View>
+        </>
+      ) : null}
     </ScrollView>
   );
 }
@@ -442,7 +457,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   monthLabel: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs },
-  monthMenu: { borderWidth: 1, borderRadius: tokens.radius.md, padding: tokens.spacing.xs, alignSelf: 'flex-end' },
+  monthMenu: { borderWidth: 1, borderRadius: tokens.radius.md, padding: tokens.spacing.xs, position: 'absolute', right: tokens.spacing.lg, zIndex: 2, elevation: 8 },
+  menuBack: { zIndex: 1 },
   monthOption: { paddingHorizontal: tokens.spacing.md, paddingVertical: tokens.spacing.sm, borderRadius: tokens.radius.sm },
   hero: { borderRadius: tokens.radius.hero, borderWidth: 1, padding: tokens.spacing.md, gap: tokens.spacing.md },
   tagPill: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: tokens.radius.pill, borderWidth: 1 },

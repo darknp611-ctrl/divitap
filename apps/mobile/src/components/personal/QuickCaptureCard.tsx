@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { INCOME_CATEGORIES, type PersonalEntryKind } from '@divitap/core';
+import { canRouteTo, INCOME_CATEGORIES, type PersonalEntryKind } from '@divitap/core';
 import { BottomSheet, Button, Card, Chip, tokens, type, useTheme } from '@divitap/ui';
+import { t, type AppLocale } from '../../i18n';
 import { CATEGORIES, detectCategory, type CategoryKey } from '../../data/categories';
 import { parseMajorToMinor } from '../../utils/formatting';
 import { withAlpha } from '../../utils/color';
@@ -9,16 +10,17 @@ import { CategoryOrb } from '../CategoryOrb';
 import { Icon } from '../Icon';
 import { money } from './money';
 
-type Locale = Parameters<typeof parseMajorToMinor>[2];
-
-/** Capture Payment: an expense with an auto-detected category, or an earning with its source. Saves to the routing inbox with no profile. */
+/** Capture Payment: an expense with an auto-detected category, or an earning with its source. Goes into the open profile, or waits for one. */
 export function QuickCaptureCard({
   currency,
+  profile,
   locale,
   onCapture,
 }: {
   currency: string;
-  locale: Locale;
+  /** Null: All Profiles is open, so the payment waits until one is picked. */
+  profile: { readonly name: string; readonly currency: string; readonly kind?: string } | null;
+  locale: AppLocale;
   onCapture: (p: { amountMinor: number; merchant: string; category: string; kind: PersonalEntryKind }) => Promise<void>;
 }) {
   const { colors, categories } = useTheme();
@@ -50,7 +52,14 @@ export function QuickCaptureCard({
     setBusy(true);
     try {
       await onCapture({ amountMinor, merchant: name, category, kind });
-      setFeedback(`${earning ? 'Earning' : 'Expense'} captured: ${name}, ${money(amountMinor, currency)}. Pick its profile below.`);
+      const what = `${name}, ${money(amountMinor, currency)}`;
+      setFeedback(
+        !profile
+          ? `${earning ? 'Earning' : 'Expense'} captured: ${what}. Pick its profile below.`
+          : canRouteTo(profile, { currency, kind })
+            ? t(locale, 'captureSaved').replace('{name}', () => profile.name).replace('{what}', () => what)
+            : t(locale, 'captureOther')
+      );
       setAmountText('');
       setMerchant('');
       setManual(null);
@@ -64,7 +73,9 @@ export function QuickCaptureCard({
       <View style={styles.head}>
         <Text style={[type.titleMd, { color: colors.text }]}>Capture Payment</Text>
         <View style={[styles.chip, { backgroundColor: colors.primaryContainer }]}>
-          <Text style={[type.labelSm, { color: colors.primary }]}>Saves to inbox</Text>
+          <Text style={[type.labelSm, { color: colors.primary }]} numberOfLines={1}>
+            {profile ? t(locale, 'captureTo').replace('{name}', () => profile.name) : 'Saves to inbox'}
+          </Text>
         </View>
       </View>
       <View style={[styles.kinds, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]} accessibilityRole="tablist">
@@ -174,8 +185,8 @@ export function QuickCaptureCard({
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  chip: { paddingHorizontal: tokens.spacing.sm, paddingVertical: tokens.spacing.xs, borderRadius: tokens.radius.pill },
+  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: tokens.spacing.sm },
+  chip: { flexShrink: 1, paddingHorizontal: tokens.spacing.sm, paddingVertical: tokens.spacing.xs, borderRadius: tokens.radius.pill },
   kinds: { flexDirection: 'row', gap: tokens.spacing.xs, padding: tokens.spacing.xs, borderWidth: 1, borderRadius: tokens.radius.pill, marginTop: tokens.spacing.sm },
   kind: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: tokens.radius.pill },
   sources: { marginBottom: tokens.spacing.sm },

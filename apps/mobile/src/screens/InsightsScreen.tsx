@@ -2,10 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   computeCategoryBreakdown,
-  computeMonthlySpendSeries,
   detectSubscriptions,
   generateReimbursementCsv,
   generateReimbursementPdf,
+  stackMonths,
   type ReimbursementStatus,
 } from '@divitap/core';
 import {
@@ -18,13 +18,18 @@ import {
   tokens,
   useTheme,
 } from '@divitap/ui';
+import { CategoryRows, MonthStacks } from '../components/charts/charts';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { t } from '../i18n';
 import type { AppDataSnapshot } from '../types/navigation';
 import { currentMonthKey } from '../utils/formatting';
+import { plainMoney } from '../utils/money';
+import { trailingMonthKeys } from '../utils/personalView';
 
 export interface InsightsScreenProps {
   data: AppDataSnapshot;
+  /** Only this profile's values. Null: All Profiles, counted like the Personal page does. */
+  spaceId: string | null;
   onBack: () => void;
   /** Free plan: the monthly trend chart is a Premium feature; show an Upgrade card instead. */
   chartLocked?: boolean;
@@ -37,78 +42,38 @@ const REPORT_FILTERS: ReadonlyArray<'all' | ReimbursementStatus> = [
   'reimbursed',
 ];
 
-function buildRecentMonthKeys(anchorMonthKey: string, count: number): string[] {
-  const [yStr, mStr] = anchorMonthKey.split('-');
-  let year = Number.parseInt(yStr, 10);
-  let month = Number.parseInt(mStr, 10);
-  if (!Number.isFinite(year) || !Number.isFinite(month)) {
-    return [anchorMonthKey];
-  }
-  const result: string[] = [];
-  for (let i = 0; i < count; i += 1) {
-    result.unshift(`${year}-${String(month).padStart(2, '0')}`);
-    month -= 1;
-    if (month < 1) {
-      month = 12;
-      year -= 1;
-    }
-  }
-  return result;
-}
-
-export function InsightsScreen({ data, onBack, chartLocked, onUpgrade }: InsightsScreenProps) {
+export function InsightsScreen({ data, spaceId, onBack, chartLocked, onUpgrade }: InsightsScreenProps) {
   const { colors } = useTheme();
   const [monthKey] = useState(() => currentMonthKey());
-  const defaultCurrency = data.personalSpaces[0]?.currency ?? data.homeCurrency;
+  const space = data.personalSpaces.find((s) => s.id === spaceId) ?? null;
+  const defaultCurrency = space?.currency ?? data.homeCurrency;
+  const entries = useMemo(() => {
+    const ids = new Set(space ? [space.id] : data.personalSpaces.filter((s) => s.kind !== 'debt').map((s) => s.id));
+    return data.personalEntries.filter((e) => ids.has(e.spaceId));
+  }, [data.personalEntries, data.personalSpaces, space]);
   const [selectedCurrency, setSelectedCurrency] = useState(defaultCurrency);
   const [reportFilter, setReportFilter] = useState<'all' | ReimbursementStatus>('all');
   const [exportPreview, setExportPreview] = useState<string | null>(null);
 
   const currencies = useMemo(() => {
     const set = new Set<string>([defaultCurrency]);
-    for (const s of data.personalSpaces) set.add(s.currency.toUpperCase());
-    for (const e of data.personalEntries) set.add(e.currency.toUpperCase());
+    for (const e of entries) set.add(e.currency.toUpperCase());
     return Array.from(set);
-  }, [data.personalEntries, data.personalSpaces, defaultCurrency]);
+  }, [entries, defaultCurrency]);
+  const money = (minor: number) => plainMoney(minor, selectedCurrency);
 
-  const categoryBreakdown = useMemo(
-    () =>
-      computeCategoryBreakdown(
-        data.personalEntries,
-        data.ledgerEntries,
-        data.currentUserId,
-        monthKey,
-        selectedCurrency
-      ),
-    [data.currentUserId, data.ledgerEntries, data.personalEntries, monthKey, selectedCurrency]
-  );
+  const partsOf = (key: string) => computeCategoryBreakdown(entries, [], data.currentUserId, key, selectedCurrency);
+  const categoryBreakdown = partsOf(monthKey);
+  const trend = stackMonths(trailingMonthKeys(monthKey, 6).map((key) => ({ monthKey: key, parts: partsOf(key) })));
 
-  const trendKeys = useMemo(() => buildRecentMonthKeys(monthKey, 4), [monthKey]);
-
-  const monthlySeries = useMemo(
-    () =>
-      computeMonthlySpendSeries(
-        data.personalEntries,
-        data.ledgerEntries,
-        data.currentUserId,
-        trendKeys,
-        selectedCurrency
-      ),
-    [data.currentUserId, data.ledgerEntries, data.personalEntries, selectedCurrency, trendKeys]
-  );
-
-  const maxTrendMinor = useMemo(
-    () => Math.max(1, ...monthlySeries.map((pt) => pt.totalMinor)),
-    [monthlySeries]
-  );
-
+  // Recurring rules belong to groups and friends, not to one profile.
   const subscriptions = useMemo(
-    () => detectSubscriptions(data.personalEntries, data.recurringRules),
-    [data.personalEntries, data.recurringRules]
+    () => detectSubscriptions(entries, space ? [] : data.recurringRules),
+    [data.recurringRules, entries, space]
   );
 
   const handleExportCsv = () => {
-    const result = generateReimbursementCsv(data.personalEntries, monthKey, reportFilter);
+    const result = generateReimbursementCsv(entries, monthKey, reportFilter);
     setExportPreview(
       `CSV (${result.itemCount} item(s)):\n${result.csv.slice(0, 420)}`
     );
@@ -116,7 +81,7 @@ export function InsightsScreen({ data, onBack, chartLocked, onUpgrade }: Insight
 
   const handleExportPdf = () => {
     const result = generateReimbursementPdf(
-      data.personalEntries,
+      entries,
       monthKey,
       data.currentUserName
     );
@@ -130,7 +95,7 @@ export function InsightsScreen({ data, onBack, chartLocked, onUpgrade }: Insight
     <View style={styles.root} testID="insights-screen">
       <ScreenHeader
         title={t(data.locale, 'insightsTitle')}
-        subtitle={`${monthKey} • ${selectedCurrency}`}
+        subtitle={`${space?.name ?? 'All Profiles'} • ${monthKey}`}
         onBack={onBack}
       />
       <ScrollView contentContainerStyle={styles.container}>
@@ -155,33 +120,11 @@ export function InsightsScreen({ data, onBack, chartLocked, onUpgrade }: Insight
           {categoryBreakdown.length === 0 ? (
             <EmptyState
               title="No spend data this month"
-              description="Add a personal or shared expense to view category breakdown."
+              description="Add an expense to this profile to view category breakdown."
               testID="insights-category-empty"
             />
           ) : (
-            <View style={styles.chartList}>
-              {categoryBreakdown.map((pt, idx) => (
-                <View key={pt.category} style={styles.barItem} testID={`insights-category-row-${idx}`}>
-                  <View style={styles.barHeader}>
-                    <Text style={[styles.barLabel, { color: colors.text }]}>
-                      {pt.category} ({pt.percentOfTotal}%)
-                    </Text>
-                    <Amount amountMinor={pt.amountMinor} currency={pt.currency} />
-                  </View>
-                  <View style={[styles.barTrack, { backgroundColor: colors.primarySoft }]}>
-                    <View
-                      style={[
-                        styles.barFill,
-                        {
-                          backgroundColor: colors.primaryFill,
-                          width: `${Math.max(4, pt.percentOfTotal)}%`,
-                        },
-                      ]}
-                    />
-                  </View>
-                </View>
-              ))}
-            </View>
+            <CategoryRows parts={categoryBreakdown} money={money} testID="insights-category-row" />
           )}
         </Card>
 
@@ -206,35 +149,8 @@ export function InsightsScreen({ data, onBack, chartLocked, onUpgrade }: Insight
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
             {t(data.locale, 'monthlyTrendTitle')}
           </Text>
-          <View style={styles.trendColumns} testID="insights-trend-chart">
-            {monthlySeries.map((pt, idx) => {
-              const barHeight =
-                pt.totalMinor <= 0
-                  ? tokens.spacing.xs
-                  : Math.max(
-                      tokens.spacing.sm,
-                      Math.round((pt.totalMinor / maxTrendMinor) * (tokens.spacing.xxl * 2))
-                    );
-              return (
-                <View key={pt.monthKey} style={styles.trendCol} testID={`insights-trend-item-${idx}`}>
-                  <View style={styles.trendBarWrap}>
-                    <View
-                      style={[
-                        styles.trendBar,
-                        {
-                          height: barHeight,
-                          backgroundColor: pt.totalMinor > 0 ? colors.primary : colors.border,
-                        },
-                      ]}
-                    />
-                  </View>
-                  <Text style={[styles.caption, { color: colors.textMuted }]}>
-                    {pt.monthKey.slice(2)}
-                  </Text>
-                  <Amount amountMinor={pt.totalMinor} currency={pt.currency} />
-                </View>
-              );
-            })}
+          <View testID="insights-trend-chart">
+            <MonthStacks key={selectedCurrency} months={trend.months} money={money} locale={data.locale} testID="insights-trend-item" />
           </View>
         </Card>
         )}
@@ -324,51 +240,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: tokens.spacing.sm,
     marginBottom: tokens.spacing.sm,
-  },
-  chartList: {
-    gap: tokens.spacing.sm,
-  },
-  barItem: {
-    gap: tokens.spacing.xs,
-  },
-  barHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  barLabel: {
-    fontSize: tokens.typography.sizes.body,
-    fontWeight: tokens.typography.weights.medium,
-  },
-  barTrack: {
-    height: tokens.spacing.sm,
-    borderRadius: tokens.radius.sm,
-    overflow: 'hidden',
-  },
-  barFill: {
-    height: tokens.spacing.sm,
-    borderRadius: tokens.radius.sm,
-  },
-  trendColumns: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    gap: tokens.spacing.sm,
-  },
-  trendCol: {
-    flex: 1,
-    alignItems: 'center',
-    gap: tokens.spacing.xs,
-  },
-  trendBarWrap: {
-    height: tokens.spacing.xxl * 2,
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    width: '100%',
-  },
-  trendBar: {
-    width: tokens.spacing.xl,
-    borderRadius: tokens.radius.sm,
   },
   caption: {
     fontSize: tokens.typography.sizes.caption,

@@ -33,7 +33,8 @@ export type Route =
   | { name: 'setPassword' }
   | { name: 'captureOnboarding' }
   | { name: 'captureHealth' }
-  | { name: 'insights' }
+  /** Null: All Profiles. */
+  | { name: 'insights'; spaceId: string | null }
   | { name: 'paywall'; reason?: GateKey }
   | { name: 'playground' }
   | {

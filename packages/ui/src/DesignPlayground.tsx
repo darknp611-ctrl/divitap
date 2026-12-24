@@ -134,7 +134,7 @@ export function DesignPlayground({ onClose }: DesignPlaygroundProps) {
         <Card style={styles.section} testID="playground-profile-card">
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Balance colours, Google, pictures, fly-out</Text>
           <View style={[styles.balanceSample, { backgroundColor: colors.primaryFill }]}>
-            <Text style={[styles.title, { color: colors.balancePositive, backgroundColor: colors.onPrimary }]}>+$128.40</Text>
+            <Text style={[styles.title, { color: colors.balancePositive }]}>+$128.40</Text>
             <Text style={[styles.title, { color: colors.balanceNegative }]}>-$42.10</Text>
             <Text style={[styles.title, { color: colors.onPrimary }]}>$0.00</Text>
           </View>
