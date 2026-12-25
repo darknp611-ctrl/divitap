@@ -43,13 +43,14 @@ tags:
     element:
       id: "personal-charts-upgrade-btn"
     centerElement: true
-    direction: DOWN
+    direction: UP
 - assertVisible: "Upgrade to Premium to see the whole charts"
 - takeScreenshot: personal-charts-locked
 - scrollUntilVisible:
     element:
       id: "personal-open-insights-btn"
-    direction: UP
+    centerElement: true
+    direction: DOWN
 - tapOn:
     id: "personal-open-insights-btn"
 - assertVisible:
