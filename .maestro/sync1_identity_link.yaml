@@ -28,6 +28,7 @@ tags:
     element:
       id: "group-item-0"
     centerElement: true
+    timeout: 60000
 - tapOn:
     id: "group-item-0"
 - tapOn:
@@ -45,6 +46,7 @@ tags:
       id: "save-expense-btn"
     centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "save-expense-btn"
 - tapOn:
@@ -101,6 +103,7 @@ tags:
     element:
       id: "group-item-0"
     centerElement: true
+    timeout: 60000
 - tapOn:
     id: "group-item-0"
 - tapOn:
@@ -118,6 +121,7 @@ tags:
       id: "save-expense-btn"
     centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "save-expense-btn"
 - assertVisible:

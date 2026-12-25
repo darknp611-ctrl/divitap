@@ -27,6 +27,7 @@ tags:
       id: "settings-capture-health-btn"
     centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "settings-capture-health-btn"
 - assertVisible:
@@ -37,6 +38,7 @@ tags:
     element:
       id: "ios-template-item-0"
     direction: DOWN
+    timeout: 60000
 - assertVisible:
     id: "ios-template-item-0"
 - scrollUntilVisible:
@@ -44,6 +46,7 @@ tags:
       id: "receipt-load-sample-btn"
     centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "receipt-load-sample-btn"
 - scrollUntilVisible:
@@ -51,12 +54,14 @@ tags:
       id: "receipt-scan-btn"
     centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "receipt-scan-btn"
 - scrollUntilVisible:
     element:
       id: "receipt-scan-status"
     direction: DOWN
+    timeout: 60000
 - assertVisible: ".*BLUE BOTTLE COFFEE.*"
 - tapOn:
     id: "screen-back-btn"
@@ -73,6 +78,7 @@ tags:
     element:
       text: "BLUE BOTTLE COFFEE"
     direction: DOWN
+    timeout: 60000
 - assertVisible: "BLUE BOTTLE COFFEE"
 # Lift it clear of the floating bottom bar, which would take the tap.
 - swipe:

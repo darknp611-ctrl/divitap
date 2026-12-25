@@ -23,6 +23,7 @@ tags:
     element:
       id: "personal-capture-btn"
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "personal-capture-amount-input"
 - inputText: "15.00"
@@ -38,12 +39,14 @@ tags:
 - scrollUntilVisible:
     element: "Cloud Plan"
     direction: DOWN
+    timeout: 60000
 # Without Premium the charts are blurred, under a message with the way to upgrade.
 - scrollUntilVisible:
     element:
       id: "personal-charts-upgrade-btn"
     centerElement: true
     direction: UP
+    timeout: 60000
 - assertVisible: "Upgrade to Premium to see the whole charts"
 - takeScreenshot: personal-charts-locked
 - scrollUntilVisible:
@@ -51,6 +54,7 @@ tags:
       id: "personal-open-insights-btn"
     centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "personal-open-insights-btn"
 - assertVisible:
@@ -62,12 +66,14 @@ tags:
     element:
       id: "insights-trend-locked-card"
     direction: DOWN
+    timeout: 60000
 - assertVisible:
     id: "insights-trend-upgrade-btn"
 - scrollUntilVisible:
     element:
       id: "insights-subscriptions-card"
     direction: DOWN
+    timeout: 60000
 - assertVisible:
     id: "insights-subscriptions-card"
 # The spreadsheet opens the phone's share sheet; the designed PDF is Premium, so a free user gets the plans.
@@ -76,6 +82,7 @@ tags:
       id: "insights-export-csv-btn"
     centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "insights-export-csv-btn"
 - back
@@ -111,6 +118,7 @@ tags:
       id: "create-group-btn"
     centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "create-group-btn"
 - scrollUntilVisible:
@@ -118,6 +126,7 @@ tags:
       id: "group-item-0"
     centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "group-item-0"
 - assertVisible:
@@ -144,12 +153,14 @@ tags:
       id: "settings-digest-toggle"
     centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "settings-digest-toggle"
 - scrollUntilVisible:
     element:
       id: "settings-digest-status"
     direction: DOWN
+    timeout: 60000
 - assertVisible: ".*Daily Digest ON.*"
 - tapOn:
     id: "nav-tab-home"

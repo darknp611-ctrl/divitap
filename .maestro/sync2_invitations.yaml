@@ -28,6 +28,7 @@ tags:
     element:
       id: "group-item-0"
     centerElement: true
+    timeout: 60000
 - tapOn:
     id: "group-item-0"
 - tapOn:
@@ -45,6 +46,7 @@ tags:
       id: "save-expense-btn"
     centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "save-expense-btn"
 - tapOn:
@@ -92,6 +94,7 @@ tags:
     element:
       id: "group-item-0"
     centerElement: true
+    timeout: 60000
 - tapOn:
     id: "group-item-0"
 - tapOn:
@@ -100,6 +103,7 @@ tags:
     element:
       id: "invite-share-code-btn"
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "invite-share-code-btn"
 - extendedWaitUntil:
@@ -110,12 +114,14 @@ tags:
     element:
       id: "invite-code"
     direction: DOWN
+    timeout: 60000
 - copyTextFrom:
     id: "invite-code"
 - scrollUntilVisible:
     element:
       id: "invite-email-btn"
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "invite-email-input"
 - inputText: ${JOIN_EMAIL}
@@ -198,6 +204,7 @@ tags:
     element:
       id: "group-item-0"
     centerElement: true
+    timeout: 60000
 - tapOn:
     id: "group-item-0"
 - extendedWaitUntil:

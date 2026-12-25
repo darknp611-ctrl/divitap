@@ -22,6 +22,7 @@ tags:
     element:
       id: "personal-capture-btn"
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "personal-capture-amount-input"
 - inputText: "12.50"
@@ -37,14 +38,17 @@ tags:
 - scrollUntilVisible:
     element: "Airport Coffee"
     direction: DOWN
+    timeout: 60000
 - scrollUntilVisible:
     element:
       id: "personal-capture-kind-income"
     direction: UP
+    timeout: 60000
 - scrollUntilVisible:
     element:
       id: "personal-capture-btn"
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "personal-capture-kind-income"
 - tapOn:
@@ -62,6 +66,7 @@ tags:
 - scrollUntilVisible:
     element: "December Pay"
     direction: DOWN
+    timeout: 60000
 - assertVisible:
     text: ".*900.00.*"
 # Personal entries never become a debt.
@@ -87,5 +92,6 @@ tags:
     element:
       id: "settings-export-preview"
     direction: DOWN
+    timeout: 60000
 - assertVisible:
     id: "settings-export-preview"

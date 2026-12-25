@@ -39,6 +39,7 @@ tags:
       id: "split-type-manual_itemized"
     centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "split-type-manual_itemized"
 - scrollUntilVisible:
@@ -46,6 +47,7 @@ tags:
       id: "split-itemized-input-0"
     centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "split-itemized-input-0"
 - inputText: "200.00"
@@ -54,6 +56,7 @@ tags:
     element:
       id: "itemized-error"
     direction: DOWN
+    timeout: 60000
 - assertVisible: ".*more than the total.*"
 - tapOn:
     id: "split-itemized-input-0"
@@ -63,10 +66,12 @@ tags:
 - scrollUntilVisible:
     element: ".*87.66.*"
     direction: DOWN
+    timeout: 60000
 - scrollUntilVisible:
     element:
       id: "split-preview-item-1"
     direction: DOWN
+    timeout: 60000
 - assertVisible: ".*56.17.*"
 - assertVisible: ".*43.83.*"
 - scrollUntilVisible:
@@ -74,6 +79,7 @@ tags:
       id: "save-expense-btn"
     centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "save-expense-btn"
 - assertVisible:

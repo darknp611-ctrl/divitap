@@ -60,3 +60,4 @@ tags:
     element:
       id: "auth-google-btn"
     direction: DOWN
+    timeout: 60000

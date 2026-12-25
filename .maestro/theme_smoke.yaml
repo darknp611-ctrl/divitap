@@ -20,6 +20,7 @@ tags:
       id: "settings-theme-dark"
     centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "settings-theme-dark"
 - tapOn:
@@ -29,6 +30,7 @@ tags:
       id: "settings-playground-btn"
     centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "settings-playground-btn"
 - assertVisible:

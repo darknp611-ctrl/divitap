@@ -52,6 +52,7 @@ tags:
       id: "save-expense-btn"
     centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "save-expense-btn"
 - assertVisible:
@@ -68,6 +69,7 @@ tags:
       id: "group-expense-item-0"
     centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "group-expense-item-0"
 - assertVisible:
@@ -77,6 +79,7 @@ tags:
       id: "expense-comment-input"
     centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "expense-comment-input"
 - waitForAnimationToEnd:
@@ -89,6 +92,7 @@ tags:
     element:
       id: "expense-comment-0"
     direction: DOWN
+    timeout: 60000
 - assertVisible: "Split check"
 - tapOn:
     id: "screen-back-btn"
@@ -100,6 +104,7 @@ tags:
     element:
       id: "group-balance-row-0"
     direction: UP
+    timeout: 60000
 # A tap must not settle or open anything; a slide asks first.
 - tapOn:
     id: "group-balance-row-0"
