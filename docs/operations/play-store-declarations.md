@@ -5,7 +5,7 @@ This document records the exact declarations required for Google Play Console su
 ## 1. App Access & Core Purpose
 - **Category:** Finance (Personal & Shared Expense Tracking)
 - **Real-Money Movement:** **None.** DiviTap records expenses and settlements for informational tracking only; it does not initiate bank transfers, card charges, or peer-to-peer payments.
-- **Pricing:** Free, no ads. The app has a Plus screen and monthly free limits, but billing is not connected, so nothing can be bought. Update this before billing is switched on.
+- **Pricing:** Free, no ads, with an optional subscription (DiviTap Premium, monthly or yearly) sold through Google Play Billing. In Data safety, declare **Purchase history**: collected, not shared, for app functionality.
 
 ## 2. Notification access (no Play form; prominent disclosure)
 Play has no declaration form for `BIND_NOTIFICATION_LISTENER_SERVICE`. It falls under the

@@ -47,6 +47,7 @@ import {
   subscribeUnexpectedSignOut,
 } from '../data/supabaseClient';
 import { getAccountLogin, getMyProfile, getSharedPictures, NO_PROFILE, pullProfiles } from '../data/account';
+import { claimPremium } from '../data/playBilling';
 import { refreshServerTier } from '../data/serverTier';
 import { getGroupPhotos, pullGroupPhotos } from '../data/groupPhotos';
 import { createSyncRunner } from '../data/syncRunner';
@@ -311,7 +312,9 @@ export function useAppData({ currentRoute, selectedGroupId, selectedFriendId, se
           await pruneSyncedOutbox();
           // A missing picture must not make the whole sync look failed.
           await pullProfiles().catch((err: unknown) => reportError(err, 'pull-profiles'));
-          await refreshServerTier().catch((err: unknown) => reportError(err, 'refresh-tier'));
+          await refreshServerTier()
+            .then(claimPremium)
+            .catch((err: unknown) => reportError(err, 'refresh-tier'));
           await pullGroupPhotos(await listLocalGroups()).catch((err: unknown) => reportError(err, 'pull-group-photos'));
         } catch (err) {
           transient += 1;

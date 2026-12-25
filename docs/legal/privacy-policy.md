@@ -34,6 +34,7 @@ DiviTap is a free, privacy-first personal and shared expense app built on a loca
 - **Receipt scan** uses Google ML Kit text recognition, which runs on your phone; the receipt image is not uploaded. Per Google's ML Kit data disclosure, ML Kit may send Google anonymous device and performance information about its own use.
 - **Exchange rates:** when you ask for today's rate, your phone asks `api.frankfurter.dev`. It receives the two currency codes and, like any website, your IP address. No amounts or names are sent.
 - **Crash reports:** DiviTap includes the Sentry library, which stays off unless a release is built with a reporting address. If it is on, only the error type, a message with emails, numbers and links removed, and the place in the code are sent, never amounts, names or merchants. If you allow it in Android, Google Play shares anonymous crash and performance data (Android vitals) with us.
+- **Premium purchases:** Google Play takes the payment; DiviTap never sees your card. Google gives us a purchase code, the plan and its end date, which our server stores with your account to unlock Premium. Google receives a one-way code made from your account, not your name or email from us. Deleting your data in DiviTap does not cancel a subscription: cancel it in Google Play.
 - **App lock (optional):** Android checks your fingerprint, face or phone PIN and only tells DiviTap whether it matched. DiviTap never receives or stores them.
 
 ## 5. No Ads, No Tracking SDKs

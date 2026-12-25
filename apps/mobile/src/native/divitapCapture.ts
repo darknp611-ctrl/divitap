@@ -1,8 +1,18 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import type { CaptureRecord, NotificationDebugLogEntry, UserDecision } from '@divitap/core';
 
+/** A Google Play plan; `period` is ISO 8601 (P1M, P1Y) and `price` is already written in the buyer's currency. */
+export interface PlayPlan {
+  readonly offerToken: string;
+  readonly price: string;
+  readonly period: string;
+}
+
 interface DiviTapCaptureNative {
   isDebugBuild(): boolean;
+  getPremiumPlans?(): Promise<PlayPlan[]>;
+  buyPremium?(offerToken: string, userId: string): Promise<string | null>;
+  getOwnedPremium?(): Promise<string[]>;
   isNotificationAccessEnabled(): boolean;
   openNotificationAccessSettings(): boolean;
   openAppDetailsSettings?(): boolean;
@@ -75,6 +85,16 @@ const nativeModule = requireOptionalNativeModule<DiviTapCaptureNative>('DiviTapC
 export const divitapCapture = {
   isAvailable(): boolean {
     return nativeModule !== null;
+  },
+  async getPremiumPlans(): Promise<PlayPlan[]> {
+    return (await nativeModule?.getPremiumPlans?.()) ?? [];
+  },
+  /** The purchase, or null when the person closed Google's sheet. */
+  async buyPremium(offerToken: string, userId: string): Promise<string | null> {
+    return (await nativeModule?.buyPremium?.(offerToken, userId)) ?? null;
+  },
+  async getOwnedPremium(): Promise<string[]> {
+    return (await nativeModule?.getOwnedPremium?.()) ?? [];
   },
   isDebugBuild(): boolean {
     return nativeModule ? nativeModule.isDebugBuild() : false;

@@ -74,7 +74,8 @@ Merge #24, #17, #18, #20, #19, #22, #21, #23 into `feat/autonomous-run`, one at 
 
 ### TODO-W8-2 — Real store billing
 - **Workstream:** W8
-- **Why queued:** needs a paid Google Play Console account and an Apple Developer account, products set up in each store, and a billing library, none of which exist yet.
+- **Status (2026-12-25):** Google Play is built; follow [google-play-billing.md](google-play-billing.md). The rest of this entry is about Apple.
+- **Why queued:** needs an Apple Developer account and products in the store.
 - **Exact steps for user:** create the accounts and a "premium" subscription or one-time product in each store, then ask for the BillingProvider implementation (`packages/core/src/billing.ts` interface).
 - **Expected time:** 1-2 h plus store review time
 - **What the run did in the meantime:** release builds show "Billing not connected yet" and stay Free; debug builds use a mock purchase.
@@ -84,6 +85,6 @@ Merge #24, #17, #18, #20, #19, #22, #21, #23 into `feat/autonomous-run`, one at 
 - **Migration 22 on the live database:** done on 2026-12-24.
 - **Publish the balance page and the updated invite page:** they carry the public Supabase address and public key; after that `LINK_BASE` in `BalanceLinkCard.tsx` can be set.
 - **Crash reports:** `EXPO_PUBLIC_SENTRY_DSN`, plus the three upload secrets in `release.md`.
-- **Billing:** Play products and purchase checks on the server; the app already reads the `entitlements` table.
+- **Billing:** the app and server code are ready; the account steps are in [google-play-billing.md](google-play-billing.md).
 - **Parser updates:** a real signing key pair; every remote update is refused until then.
 - **Overlay permission:** `SYSTEM_ALERT_WINDOW` is only used by the optional quick banner; remove it if Play review objects.

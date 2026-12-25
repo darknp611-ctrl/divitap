@@ -36,6 +36,7 @@ Supabase migrations only go forward. A "rollback" is a **new** migration that un
 | 20 group_photos | Private `group-photos` bucket, four access rules, `can_use_group_photo()` | yes | Drop the four `group_photos_*` policies and the function; empty and remove the bucket through the Storage API. Groups fall back to their first letter |
 | 21 settlement_disputes_personal_edits | `check_ledger_target()` accepts disputes and deletes of payments; trigger on `personal_entries` | yes | Re-create the function from migration 17, drop `personal_entries_touch_received` |
 | 22 friend_links | `friend_invites`, two columns on `friends`, friend codes, wider read rule for 1:1 entries, Realtime on `ledger_entries` | partly | Re-create `ledger_select`, `ledger_insert`, `friends_insert`, `can_see_avatar` and `shared_avatars` from migrations 2, 12 and 19 (linked friends then stop seeing entries), drop the two functions and `friends_update_linked`, take the table out of `supabase_realtime`. Keep the columns: they hold who agreed to link |
+| 23 play_purchases | Google Play purchases and two server-only functions | yes | Drop the two functions, then the table. Plans already given stay until they end |
 
 ## Procedure for a migration
 1. Take a backup (`scripts/db-backup.ps1`) and note the time.

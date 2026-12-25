@@ -17,12 +17,16 @@ import com.divitap.capture.core.ParseResult
 import com.divitap.capture.core.SignedConfigManager
 import com.divitap.capture.core.UserDecision
 import com.divitap.capture.core.VerifyEnvelopeOutcome
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 class DiviTapCaptureModule : Module() {
   private val context
     get() = requireNotNull(appContext.reactContext)
+
+  private val billingClient = lazy { PlayBilling(context) }
+  private val billing by billingClient
 
   override fun definition() = ModuleDefinition {
     Name("DiviTapCapture")
@@ -41,6 +45,7 @@ class DiviTapCaptureModule : Module() {
 
     OnDestroy {
       CaptureEventBridge.listener = null
+      if (billingClient.isInitialized()) billing.close()
     }
 
     Function("isDebugBuild") {
@@ -236,6 +241,15 @@ class DiviTapCaptureModule : Module() {
     Function("postSettlementNotice") { id: String, title: String, body: String ->
       DiviTapNotificationListenerService.postSettlementNotice(context, id, title, body)
     }
+
+    AsyncFunction("getPremiumPlans") { promise: Promise -> billing.plans(promise) }
+
+    AsyncFunction("buyPremium") { offerToken: String, userId: String, promise: Promise ->
+      val activity = appContext.currentActivity
+      if (activity == null) promise.reject("BILLING", "The app is not on screen", null) else billing.buy(activity, offerToken, userId, promise)
+    }
+
+    AsyncFunction("getOwnedPremium") { promise: Promise -> billing.owned(promise) }
 
     AsyncFunction("renderReportPdf") { docJson: String, fileUri: String ->
       val out = java.io.File(requireNotNull(Uri.parse(fileUri).path)).canonicalFile

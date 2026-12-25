@@ -44,6 +44,10 @@ beforeEach(async () => {
 });
 
 describe('play-billing', () => {
+  it('makes the same account hash as the app (PlayBillingTest.kt)', async () => {
+    expect(await accountHash(ME)).toBe('b4323eba0c78382eab4a9124ca121e0f12d09670a25de03fbcac8857f09e3dd5');
+  });
+
   it('gives Premium for a paid purchase, and confirms it to Google only after saving it', async () => {
     const res = await post({ purchaseToken: 'tok' });
     expect([res.status, await res.json()]).toEqual([200, { tier: 'premium' }]);

@@ -50,8 +50,11 @@ tags:
 - assertVisible: "Upgrade to Premium to see the whole charts"
 - takeScreenshot: personal-charts-locked
 # Reports and budgets are under the blur too: a tap there does nothing.
-- assertNotVisible:
+- tapOn:
     id: "personal-open-insights-btn"
+    retryTapIfNoChange: false
+- assertNotVisible:
+    id: "insights-screen"
 - tapOn:
     id: "personal-charts-upgrade-btn"
 - assertVisible:

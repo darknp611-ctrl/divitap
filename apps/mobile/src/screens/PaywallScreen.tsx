@@ -1,12 +1,14 @@
-import React, { useContext, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useContext, useEffect, useState } from 'react';
+import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LIMITS, showAdSlot, type Feature, type Resource } from '@divitap/core';
-import { Banner, Button, Card, tokens, useTheme } from '@divitap/ui';
+import { Banner, Button, Card, Chip, tokens, useTheme } from '@divitap/ui';
 import { AdSlot } from '../components/AdSlot';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { featureName, gateMessage, resourceNoun, type GateKey } from '../entitlements/usage';
 import type { Entitlements } from '../entitlements/useEntitlements';
-import { LocaleContext, useT, type TranslationKey } from '../i18n';
+import { fillText, LocaleContext, useT, type TranslationKey } from '../i18n';
+import type { PlayPlan } from '../native/divitapCapture';
+import { reportError } from '../observability';
 
 export interface PaywallScreenProps {
   entitlements: Entitlements;
@@ -14,6 +16,8 @@ export interface PaywallScreenProps {
   reason?: GateKey;
   onClose: () => void;
 }
+
+const MANAGE_URL = 'https://play.google.com/store/account/subscriptions?sku=premium&package=com.divitap.app';
 
 const ROWS: readonly Resource[] = ['captureNotifications', 'manualEntries', 'personalProfiles'];
 const FEATURES: readonly Feature[] = ['chartView', 'receiptScan', 'advancedReport'];
@@ -25,11 +29,29 @@ export function PaywallScreen({ entitlements, reason, onClose }: PaywallScreenPr
   const [status, setStatus] = useState<{ ok: boolean; message: TranslationKey } | null>(null);
   const [busy, setBusy] = useState(false);
   const premium = entitlements.tier === 'premium';
+  const [plans, setPlans] = useState<readonly PlayPlan[]>([]);
+  const [picked, setPicked] = useState<string>();
+  const { plans: loadPlans } = entitlements;
+
+  useEffect(() => {
+    if (premium) return;
+    let live = true;
+    loadPlans()
+      .then((found) => {
+        if (!live) return;
+        setPlans(found);
+        setPicked((now) => (found.some((p) => p.offerToken === now) ? now : found[0]?.offerToken));
+      })
+      .catch((err: unknown) => reportError(err, 'load-plans'));
+    return () => {
+      live = false;
+    };
+  }, [loadPlans, premium]);
 
   const run = async (action: 'upgrade' | 'restore') => {
     setBusy(true);
     try {
-      setStatus(await entitlements[action]());
+      setStatus(await (action === 'upgrade' ? entitlements.upgrade(picked) : entitlements.restore()));
     } finally {
       setBusy(false);
     }
@@ -73,15 +95,42 @@ export function PaywallScreen({ entitlements, reason, onClose }: PaywallScreenPr
         ) : null}
 
         {premium ? (
-          <Banner tone="success" title={tr('uiYouAreOnDivitapPremium')} testID="paywall-premium-active" />
+          <>
+            <Banner tone="success" title={tr('uiYouAreOnDivitapPremium')} testID="paywall-premium-active" />
+            <Button
+              label={tr('billingManage')}
+              variant="secondary"
+              testID="paywall-manage-btn"
+              accessibilityLabel={tr('billingManage')}
+              onPress={() => void Linking.openURL(MANAGE_URL).catch((err: unknown) => reportError(err, 'manage-plan'))}
+            />
+          </>
         ) : (
-          <Button
-            label={tr('uiUpgrade')}
-            testID="paywall-upgrade-btn"
-            accessibilityLabel={tr('uiUpgradeToDivitapPremium')}
-            disabled={busy}
-            onPress={() => void run('upgrade')}
-          />
+          <>
+            {plans.length > 0 ? (
+              <View>
+                <View style={styles.plans}>
+                  {plans.map((p) => (
+                    <Chip
+                      key={p.offerToken}
+                      label={fillText(tr(p.period === 'P1Y' ? 'pricePerYear' : 'pricePerMonth'), [p.price])}
+                      selected={p.offerToken === picked}
+                      onPress={() => setPicked(p.offerToken)}
+                      testID={`paywall-plan-${p.period === 'P1Y' ? 'year' : 'month'}`}
+                    />
+                  ))}
+                </View>
+                <Text style={[styles.note, { color: colors.textMuted }]}>{tr('billingRenews')}</Text>
+              </View>
+            ) : null}
+            <Button
+              label={tr('uiUpgrade')}
+              testID="paywall-upgrade-btn"
+              accessibilityLabel={tr('uiUpgradeToDivitapPremium')}
+              disabled={busy}
+              onPress={() => void run('upgrade')}
+            />
+          </>
         )}
         <Button
           label={tr('uiRestorePurchases')}
@@ -115,6 +164,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   headRow: { borderTopWidth: 0 },
+  plans: { flexDirection: 'row', flexWrap: 'wrap', gap: tokens.spacing.sm },
   head: { fontWeight: tokens.typography.weights.semibold },
   cellLabel: { flex: 2, fontSize: tokens.typography.sizes.body },
   cell: { flex: 1, textAlign: 'center', fontSize: tokens.typography.sizes.body },
