@@ -81,7 +81,7 @@ Merge #24, #17, #18, #20, #19, #22, #21, #23 into `feat/autonomous-run`, one at 
 - **What happens after user completes:** swap the mock for the real provider; the paywall needs no change.
 
 ## Audit follow-ups (2026-12-24)
-- **Migration 22 on the live database:** turns on friend codes and live group updates.
+- **Migration 22 on the live database:** done on 2026-12-24.
 - **Publish the balance page and the updated invite page:** they carry the public Supabase address and public key; after that `LINK_BASE` in `BalanceLinkCard.tsx` can be set.
 - **Crash reports:** `EXPO_PUBLIC_SENTRY_DSN`, plus the three upload secrets in `release.md`.
 - **Billing:** Play products and purchase checks on the server; the app already reads the `entitlements` table.

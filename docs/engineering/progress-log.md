@@ -196,3 +196,4 @@
 - 2026-12-24 audit lists (branch `fix/audit-2026-12-24`): bug fixes, database versions, instant sync, Undo, budgets, app lock, friend linking (migration 22, not on the server yet), balance page (not published), file splits, accessibility, all screens translated in eight languages, stale reports archived, 48 MB of screenshots removed, tests for capture routing and the import screen.
 - 2026-12-24 Personal "Where it went" is blurred without Premium, with "Upgrade to Premium to see the whole charts" on top (`LockedCharts.tsx`); a solid cover where the phone cannot blur. Debt profiles stay open.
 - 2026-12-24 Emulator tests on GitHub: all 20 flows pass (17 offline, 3 with a local Supabase), run 51714362907.
+- 2026-12-24 Migration 22 applied to the live database with the owner's approval: row counts unchanged, friend code functions closed to signed-out callers, ledger rows announced for live updates.
