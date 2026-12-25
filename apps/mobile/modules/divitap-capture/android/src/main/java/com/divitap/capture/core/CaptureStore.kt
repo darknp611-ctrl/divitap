@@ -7,6 +7,8 @@ import android.database.sqlite.SQLiteOpenHelper
 import com.divitap.capture.BuildConfig
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
@@ -113,6 +115,22 @@ class CaptureStore(context: Context) : SQLiteOpenHelper(
   fun setDigestModeEnabled(enabled: Boolean): Boolean {
     prefs.edit().putBoolean(KEY_DIGEST_MODE_ENABLED, enabled).apply()
     return enabled
+  }
+
+  /** How many payments may alert per day on the person's plan; the app tells it. Later ones wait silently in the Item box. */
+  fun setDailyAlertLimit(limit: Int): Int {
+    prefs.edit().putInt(KEY_DAILY_ALERT_LIMIT, limit).apply()
+    return limit
+  }
+
+  /** True when this payment may alert today. The same payment alerting again does not use up another one. */
+  @Synchronized
+  fun takeAlertSlot(captureId: String, nowMs: Long = System.currentTimeMillis()): Boolean {
+    val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(nowMs))
+    val used = prefs.getStringSet(KEY_ALERTED_TODAY, null).orEmpty()
+    val next = nextAlertSlots(used, day, captureId, prefs.getInt(KEY_DAILY_ALERT_LIMIT, FREE_DAILY_ALERTS)) ?: return false
+    prefs.edit().putStringSet(KEY_ALERTED_TODAY, next).apply()
+    return true
   }
 
   fun getUserAllowlist(): Set<String> {
@@ -576,6 +594,17 @@ class CaptureStore(context: Context) : SQLiteOpenHelper(
     private const val KEY_FALLBACK_CURRENCY = "fallback_currency"
     private const val KEY_ROUTING_TARGETS = "routing_targets_json"
     private const val KEY_TARGET_USAGE = "target_usage_json"
+    private const val KEY_DAILY_ALERT_LIMIT = "daily_alert_limit"
+    private const val KEY_ALERTED_TODAY = "alerted_today"
+    /** Until the app has told the plan. Same number as LIMITS.free.captureNotifications in packages/core. */
+    private const val FREE_DAILY_ALERTS = 3
+
+    /** The day's alerted payments ("day|id") with this one added, or null when the day's alerts are used up. */
+    fun nextAlertSlots(used: Set<String>, day: String, captureId: String, limit: Int): Set<String>? {
+      val today = used.filter { it.startsWith("$day|") }.toSet()
+      val slot = "$day|$captureId"
+      return if (slot in today || today.size < limit) today + slot else null
+    }
 
     fun topMostUsedGroups(targets: List<RoutingTarget>, limit: Int = 2): List<RoutingTarget> {
       return targets.filter { it.kind == "group" }.take(limit)

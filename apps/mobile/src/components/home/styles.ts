@@ -70,5 +70,8 @@ export const styles = StyleSheet.create({
   closeBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   quickRow: { flexDirection: 'row', gap: 12 },
   quickTile: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 28, borderWidth: 1 },
+  quickTileContent: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  quickLock: { borderRadius: 28, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 8 },
+  quickLockText: { textAlign: 'center', flexShrink: 1 },
   quickIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 });

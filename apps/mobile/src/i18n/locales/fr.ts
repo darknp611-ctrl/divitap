@@ -350,7 +350,6 @@ export const fr: Record<TranslationKey, string> = {
   exportDataBtn: 'Exporter toutes les données (JSON)',
   deleteAccountBtn: 'Supprimer les données privées et anonymiser',
   captureHealthTitle: 'Santé de capture et diagnostics',
-  openCaptureHealthBtn: 'Santé de capture et scan de reçu',
   iosGuidedSetupTitle: 'Raccourcis iPhone, Widget et Bouton Action',
   iosTemplateWalletTitle: 'Automatisation Apple Wallet',
   iosTemplateWalletDesc:
@@ -824,7 +823,6 @@ export const fr: Record<TranslationKey, string> = {
   uiPremium: "Premium",
   uiNo: "Non",
   uiYes: "Oui",
-  uiLimitsCountPerCalendarMonthProfiles: "Les limites s'appliquent par mois civil (profils : au total). Une limite atteinte bloque seulement les nouveaux éléments ; rien n'est supprimé. Le scan de reçus et le rapport avancé arrivent bientôt.",
   uiYouAreOnDivitapPremium: "Vous avez DiviTap Premium.",
   uiRestorePurchases: "Restaurer les achats",
   ui01From2: "{0} : {1} depuis {2}",
@@ -961,7 +959,6 @@ export const fr: Record<TranslationKey, string> = {
   planReceipt: "Scan de reçus",
   planReport: "Rapport avancé",
   planPartOf: "{0} : inclus dans DiviTap Premium.",
-  planUsedMonth: "Vous avez utilisé vos {0} {1} du mois avec l'offre gratuite. Tout ce que vous avez ajouté reste.",
   planUsedTotal: "Vous avez utilisé vos {0} {1} avec l'offre gratuite. Tout ce que vous avez ajouté reste.",
   billingNotConnected: "Paiement pas encore disponible",
   billingNothing: "Aucun achat trouvé.",
@@ -969,4 +966,6 @@ export const fr: Record<TranslationKey, string> = {
   openFailTitle: "Vos données n'ont pas pu être ouvertes",
   openFailBody: "Rien n'a été supprimé. Fermez DiviTap puis rouvrez-le. Si cela se répète, n'effacez pas les données de l'appli ; utilisez d'abord Réglages > Signaler un bug.",
   personalChartsLocked: "Passez à Premium pour voir tous les graphiques",
+  planUsedToday: "Vous avez utilisé vos {0} {1} du jour avec l'offre gratuite. Tout ce que vous avez ajouté reste.",
+  planLimitsPerDay: "Les limites s'appliquent par jour (profils : au total). Les paiements au-delà du nombre quotidien attendent dans votre boîte d'éléments, sans notification. Les classer avec Personnel ou Partager compte comme une saisie manuelle. Rien de ce que vous avez ajouté n'est supprimé.",
 };

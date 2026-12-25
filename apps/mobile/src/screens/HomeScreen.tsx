@@ -43,8 +43,10 @@ export interface HomeScreenProps {
   onChangeHomeCurrency: (currency: string) => void;
   onNavigate: (route: Route) => void;
   onSyncNow: () => void;
-  /** Set when the Free plan's monthly captured-payment limit is used up; shows an Upgrade banner. */
-  captureLimitMessage?: string;
+  /** False (and opens the plans) when the day's entries are used up: Personal and Split then do nothing. */
+  mayFile: () => boolean;
+  /** The Free plan has no receipt scan: its tile in the + sheet is blurred. */
+  scanLocked: boolean;
 }
 
 export function HomeScreen({
@@ -64,7 +66,8 @@ export function HomeScreen({
   onChangeHomeCurrency,
   onNavigate,
   onSyncNow,
-  captureLimitMessage,
+  mayFile,
+  scanLocked,
 }: HomeScreenProps) {
   const tr = useT();
   const { colors, reduceMotion } = useTheme();
@@ -178,6 +181,7 @@ export function HomeScreen({
   // A copy of the card flies to its target, then the decision is applied. The card stays hidden until that is done.
   const decide = async (item: CaptureRecord, target: 'trash' | 'personal', apply: () => void | Promise<void>) => {
     if (leavingId) return;
+    if (target === 'personal' && !mayFile()) return;
     const from = reduceMotion ? null : await measureCard(item.id);
     setLeavingId(item.id);
     try {
@@ -196,6 +200,7 @@ export function HomeScreen({
   };
 
   const openSplit = async (item: CaptureRecord) => {
+    if (!mayFile()) return;
     onSplitOpened(item.id, await measureCard(item.id));
     setSplitTargetCapture(item);
   };
@@ -283,23 +288,6 @@ export function HomeScreen({
               />
             }
             testID="home-error-banner"
-          />
-        ) : null}
-
-        {captureLimitMessage ? (
-          <Banner
-            tone="info"
-            title={captureLimitMessage}
-            testID="home-capture-limit-banner"
-            action={
-              <Button
-                label={tr('uiUpgrade')}
-                variant="secondary"
-                testID="home-capture-limit-upgrade-btn"
-                accessibilityLabel={tr('uiUpgradeToDivitapPremium')}
-                onPress={() => onNavigate({ name: 'paywall', reason: 'captureNotifications' })}
-              />
-            }
           />
         ) : null}
 
@@ -559,7 +547,7 @@ export function HomeScreen({
         onPersonal={(cap) => void decide(cap, 'personal', () => onCapturePersonal(cap))}
         onClose={() => setSplitTargetCapture(null)}
       />
-      <QuickAddSheet visible={quickAddOpen} locale={data.locale} onNavigate={onNavigate} onClose={() => toggleQuickAdd(false)} />
+      <QuickAddSheet visible={quickAddOpen} scanLocked={scanLocked} locale={data.locale} onNavigate={onNavigate} onClose={() => toggleQuickAdd(false)} />
     </View>
   );
 }

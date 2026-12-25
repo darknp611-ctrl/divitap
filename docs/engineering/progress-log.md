@@ -197,3 +197,4 @@
 - 2026-12-24 Personal "Where it went" is blurred without Premium, with "Upgrade to Premium to see the whole charts" on top (`LockedCharts.tsx`); a solid cover where the phone cannot blur. Debt profiles stay open.
 - 2026-12-24 Emulator tests on GitHub: all 20 flows pass (17 offline, 3 with a local Supabase), run 51714362907.
 - 2026-12-24 Migration 22 applied to the live database with the owner's approval: row counts unchanged, friend code functions closed to signed-out callers, ledger rows announced for live updates.
+- 2026-12-25 Free plan per day: 3 payment alerts (Android counts them, later payments wait silently in the Item box) and 5 entries (typed, or filed from the Item box with Personal or Split); Premium 25 alerts. Receipt scan is Premium with its own page; reports and budgets are under the Personal blur; no upgrade button on Home.

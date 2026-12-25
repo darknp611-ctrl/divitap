@@ -57,6 +57,7 @@ interface DiviTapCaptureNative {
   renderReportPdf?(docJson: string, fileUri: string): Promise<boolean>;
   isDigestModeEnabled?(): boolean;
   setDigestModeEnabled?(enabled: boolean): boolean;
+  setDailyAlertLimit?(limit: number): number;
   scanReceiptTextTotalOnly?(
     rawText: string
   ): { ok: boolean; id?: string; amountMinor?: number; currency?: string; merchant?: string; needsDetails?: boolean; reason?: string };
@@ -198,6 +199,9 @@ export const divitapCapture = {
   },
   isDigestModeEnabled(): boolean {
     return nativeModule?.isDigestModeEnabled ? nativeModule.isDigestModeEnabled() : false;
+  },
+  setDailyAlertLimit(limit: number): void {
+    nativeModule?.setDailyAlertLimit?.(limit);
   },
   setDigestModeEnabled(enabled: boolean): boolean {
     return nativeModule?.setDigestModeEnabled ? nativeModule.setDigestModeEnabled(enabled) : false;

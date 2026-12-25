@@ -4,6 +4,7 @@
 - **Texts:** components use `useT()` with a key and `{0}` values; `packages/ui` words come from `UiTextContext`. Saved text stays English on purpose: category names, "Settlement payment", undo and dispute notes. English wording is what the Maestro flows look for.
 - **Local database:** a new column is a new entry in `STEPS` in `data/local/schema.ts`; never edit an old one.
 - **Premium:** Personal "Where it went" charts are blurred for free users (`components/personal/LockedCharts.tsx`); seen on the test emulator in dark mode.
+- **Plans:** Free is 3 payment alerts and 5 entries per day, Premium 25 alerts per day; receipt scan, charts, reports and budgets are Premium. Planned price: 2.99 a month, 30.49 a year. No store is connected yet; the owner is choosing how.
 - **Server:** migrations 1 to 22 are on the live database (22 on 2026-12-24: friend codes, live updates).
 - **Not tried on a phone:** friend linking, live updates, Undo bar, budgets, app lock, growing lists, large text, TalkBack, the translated screens.
 - **Owner only:** see `docs/operations/USER-TODO.md`, section "Audit follow-ups (2026-12-24)".

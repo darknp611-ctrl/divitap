@@ -65,7 +65,7 @@ export function PaywallScreen({ entitlements, reason, onClose }: PaywallScreenPr
               <Text style={[styles.cell, { color: colors.primary }]}>{tr('uiYes')}</Text>
             </View>
           ))}
-          <Text style={[styles.note, { color: colors.textMuted }]}>{tr('uiLimitsCountPerCalendarMonthProfiles')}</Text>
+          <Text style={[styles.note, { color: colors.textMuted }]}>{tr('planLimitsPerDay')}</Text>
         </Card>
 
         {status ? (

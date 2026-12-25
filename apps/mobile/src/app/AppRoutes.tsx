@@ -44,7 +44,7 @@ import { divitapCapture } from '../native/divitapCapture';
 import { AddExpenseScreen } from '../screens/AddExpenseScreen';
 import { AuthScreen } from '../screens/AuthScreen';
 import { PaywallScreen } from '../screens/PaywallScreen';
-import { gateMessage } from '../entitlements/usage';
+import { ReceiptScanScreen } from '../screens/ReceiptScanScreen';
 import { CaptureHealthScreen } from '../screens/CaptureHealthScreen';
 import { CaptureOnboardingScreen } from '../screens/CaptureOnboardingScreen';
 import { ExpenseDetailScreen } from '../screens/ExpenseDetailScreen';
@@ -214,10 +214,6 @@ export function AppRoutes(props: Navigation & AppData & AppActions) {
     return (
       <CaptureHealthScreen
         data={data}
-        onQueueParsedCapture={guard('onQueueParsedCapture', async (parsed) => {
-          await upsertLocalSupplementalCapture(parsed);
-          await refreshAll();
-        })}
         onToggleAllowlistPkg={guard('onToggleAllowlistPkg', async (pkg, enabled) => {
           const next = new Set(data.allowlist);
           if (enabled) next.add(pkg);
@@ -231,8 +227,20 @@ export function AppRoutes(props: Navigation & AppData & AppActions) {
           divitapCapture.clearDebugLogs();
           await refreshAll();
         })}
-        onRefreshCaptures={refreshAll}
         onOpenSystemSettings={() => divitapCapture.openNotificationAccessSettings()}
+        onBack={goBack}
+      />
+    );
+  }
+  if (currentRoute.name === 'receiptScan') {
+    return (
+      <ReceiptScanScreen
+        data={data}
+        onQueueParsedCapture={guard('onQueueParsedCapture', async (parsed) => {
+          await upsertLocalSupplementalCapture(parsed);
+          await refreshAll();
+        })}
+        onRefreshCaptures={refreshAll}
         onBack={goBack}
       />
     );
@@ -330,11 +338,8 @@ export function AppRoutes(props: Navigation & AppData & AppActions) {
           onSaveCaptureExpense={(entry, captureId) => handleSaveExpense(entry, captureId)}
           onNavigate={navigate}
           onSyncNow={() => void handleSyncNow()}
-          captureLimitMessage={
-            entitlements.canUse('captureNotifications').allowed
-              ? undefined
-              : gateMessage('captureNotifications', entitlements.tier, data.locale)
-          }
+          mayFile={() => !lockedOut('manualEntries')}
+          scanLocked={!entitlements.hasFeature('receiptScan')}
         />
       );
     case 'groups':
@@ -458,6 +463,8 @@ export function AppRoutes(props: Navigation & AppData & AppActions) {
             await refreshAll();
           })}
           onRouteCapture={guard('onRouteCapture', async (captureId, spaceId, entry, repeat) => {
+            // A payment typed on this page has an id that no capture has; a captured one was counted when it was filed.
+            if (!data.captures.some((c) => c.id === captureId) && lockedOut('manualEntries')) return;
             await routeLocalCapture(captureId, spaceId, entry, repeat);
             await refreshAll();
           })}
@@ -485,6 +492,7 @@ export function AppRoutes(props: Navigation & AppData & AppActions) {
             }),
           }}
           onCapturePayment={guard('onCapturePayment', async (payment) => {
+            if (lockedOut('manualEntries')) return;
             await addPendingPayment(payment);
             await refreshAll();
           })}

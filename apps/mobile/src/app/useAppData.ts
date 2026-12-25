@@ -27,6 +27,7 @@ import {
   listFriendLinks,
   listLocalFriends,
   listFormerLocalGroupMembers,
+  listBoxPersonal,
   listLocalGroupMembers,
   listLocalGroups,
   listLocalLedgerEntries,
@@ -139,6 +140,7 @@ export function useAppData({ currentRoute, selectedGroupId, selectedFriendId, se
       ]);
 
       const lastSync = await getAppSetting<LastSync>('last_sync');
+      const boxPersonalIds = await listBoxPersonal();
       const personalSyncOn = await isPersonalSyncOn();
       const login = await getAccountLogin();
       const profile = sessionUserId ? await getMyProfile(sessionUserId) : NO_PROFILE;
@@ -255,6 +257,7 @@ export function useAppData({ currentRoute, selectedGroupId, selectedFriendId, se
         balanceLinks,
         digestSettings,
         routedCaptureIds,
+        boxPersonalIds,
         pendingPayments,
       });
 

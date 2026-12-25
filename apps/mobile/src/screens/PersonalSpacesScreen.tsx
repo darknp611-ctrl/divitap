@@ -296,6 +296,26 @@ export function PersonalSpacesScreen({
         <Icon name="open-in-full" size={18} color={colors.primary} />
         <Text style={[type.labelLg, { color: colors.text }]}>{tr('uiTapChartForDetailedReport')}</Text>
       </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => onOpenInsights(activeSpace?.id ?? null)}
+        style={[styles.reportsBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+        testID="personal-open-insights-btn"
+      >
+        <Icon name="bar-chart" size={18} color={colors.primary} />
+        <Text style={[type.labelLg, { color: colors.text }]}>{t(data.locale, 'openInsightsBtn')}</Text>
+      </Pressable>
+      {activeSpace && !isDebt ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setBudgetsOpen(true)}
+          style={[styles.reportsBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+          testID="personal-open-budgets-btn"
+        >
+          <Icon name="savings" size={18} color={colors.primary} />
+          <Text style={[type.labelLg, { color: colors.text }]}>{t(data.locale, 'budgetTitle')}</Text>
+        </Pressable>
+      ) : null}
     </>
   );
 
@@ -383,26 +403,6 @@ export function PersonalSpacesScreen({
           </View>
         </View>
         {locked ? <LockedCharts onUpgrade={onUpgrade}>{charts}</LockedCharts> : charts}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => onOpenInsights(activeSpace?.id ?? null)}
-          style={[styles.reportsBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
-          testID="personal-open-insights-btn"
-        >
-          <Icon name="bar-chart" size={18} color={colors.primary} />
-          <Text style={[type.labelLg, { color: colors.text }]}>{t(data.locale, 'openInsightsBtn')}</Text>
-        </Pressable>
-        {activeSpace && !isDebt ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setBudgetsOpen(true)}
-            style={[styles.reportsBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
-            testID="personal-open-budgets-btn"
-          >
-            <Icon name="savings" size={18} color={colors.primary} />
-            <Text style={[type.labelLg, { color: colors.text }]}>{t(data.locale, 'budgetTitle')}</Text>
-          </Pressable>
-        ) : null}
       </View>
 
       {activeSpace ? null : <CaptureRoutingCard items={routableItems} spaces={data.personalSpaces} onConfirm={handleRoute} />}

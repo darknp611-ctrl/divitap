@@ -49,4 +49,5 @@ export const INITIAL_SNAPSHOT: AppDataSnapshot = {
   personalSyncOn: false,
   routedCaptureIds: [],
   pendingPayments: [],
+  boxPersonalIds: [],
 };

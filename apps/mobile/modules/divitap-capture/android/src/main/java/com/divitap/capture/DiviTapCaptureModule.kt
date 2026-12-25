@@ -252,6 +252,10 @@ class DiviTapCaptureModule : Module() {
       CaptureStore.get(context).setDigestModeEnabled(enabled)
     }
 
+    Function("setDailyAlertLimit") { limit: Int ->
+      CaptureStore.get(context).setDailyAlertLimit(limit)
+    }
+
     Function("scanReceiptTextTotalOnly") { rawText: String ->
       val now = System.currentTimeMillis()
       when (val res = NotificationParser.parseReceiptTotalOnly(rawText, now, fallbackCurrency = CaptureStore.get(context).getFallbackCurrency())) {

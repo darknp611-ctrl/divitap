@@ -349,7 +349,6 @@ export const en = {
   exportDataBtn: 'Export All Data (JSON)',
   deleteAccountBtn: 'Delete Private Data & Anonymize Account',
   captureHealthTitle: 'Capture Health & Diagnostics',
-  openCaptureHealthBtn: 'Capture Health & Receipt Scan',
   iosGuidedSetupTitle: 'iPhone Shortcuts, Widget & Action Button',
   iosTemplateWalletTitle: 'Wallet Tap-to-Pay Automation',
   iosTemplateWalletDesc:
@@ -823,7 +822,6 @@ export const en = {
   uiPremium: "Premium",
   uiNo: "No",
   uiYes: "Yes",
-  uiLimitsCountPerCalendarMonthProfiles: "Limits count per calendar month (profiles: in total). Reaching a limit only stops new items; nothing you already added is removed. Receipt scan and Advanced report are coming soon.",
   uiYouAreOnDivitapPremium: "You are on DiviTap Premium.",
   uiRestorePurchases: "Restore purchases",
   ui01From2: "{0}: {1} from {2}",
@@ -960,7 +958,6 @@ export const en = {
   planReceipt: "Receipt scan",
   planReport: "Advanced report",
   planPartOf: "{0} is part of DiviTap Premium.",
-  planUsedMonth: "You have used all {0} {1} this month on the Free plan. Everything you already added stays.",
   planUsedTotal: "You have used all {0} {1} on the Free plan. Everything you already added stays.",
   billingNotConnected: "Billing not connected yet",
   billingNothing: "No purchase found.",
@@ -968,4 +965,6 @@ export const en = {
   openFailTitle: "Your saved data could not be opened",
   openFailBody: "Nothing was deleted. Close DiviTap and open it again. If this keeps happening, do not clear the app data; use Settings > Report a bug first.",
   personalChartsLocked: "Upgrade to Premium to see the whole charts",
+  planUsedToday: "You have used all {0} {1} for today on the Free plan. Everything you already added stays.",
+  planLimitsPerDay: "Limits count per day (profiles: in total). More payments than the daily number still wait in your Item box, without a notification. Filing them with Personal or Split counts as a manual entry. Nothing you already added is removed.",
 } as const;

@@ -8,6 +8,7 @@ import { type UndoOffer } from '../components/UndoBar';
 import { createUuidV4 } from '../utils/formatting';
 import { type Flight, type FlightRect } from '../components/CaptureFlight';
 import {
+  addBoxPersonal,
   appendLocalLedgerEntries,
   appendLocalLedgerEntry,
   createLocalFriend,
@@ -50,8 +51,9 @@ export function useAppActions({ setRouteStack }: Navigation, { data, dataRef, re
   };
 
   const navigate = (route: Route) => {
-    // A new manual expense counts against the Free limit; confirming a capture or editing does not.
-    if (route.name === 'addExpense' && !route.captureId && !route.editTarget && lockedOut('manualEntries')) return;
+    // A new expense counts against the Free limit, from the Item box too; editing one does not.
+    if (route.name === 'addExpense' && !route.editTarget && lockedOut('manualEntries')) return;
+    if (route.name === 'receiptScan' && lockedOut('receiptScan')) return;
     setRouteStack((prev) => [...prev, route]);
   };
 
@@ -104,6 +106,7 @@ export function useAppActions({ setRouteStack }: Navigation, { data, dataRef, re
     // With one profile there is nothing to choose. With several it waits under All Profiles.
     const only = data.personalSpaces.length === 1 ? data.personalSpaces[0] : null;
     if (only) await routeLocalCapture(capture.id, only.id, routeCapture({ ...capture, profileId: null, kind: undefined }, only.id));
+    await addBoxPersonal(capture.id);
     // Only now: a capture marked done without its record would be lost.
     await applyCaptureDecisionEverywhere(capture.id, 'PERSONAL');
     await afterSave('learn-merchant', () =>

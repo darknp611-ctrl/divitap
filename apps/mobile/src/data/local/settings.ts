@@ -51,6 +51,15 @@ export function setAppLock(on: boolean): Promise<void> {
   return setAppSetting('app_lock', on);
 }
 
+/** Captures filed with Personal in the Item box, newest first. Only the latest are kept: they count for one day. */
+export async function listBoxPersonal(): Promise<string[]> {
+  return (await getAppSetting<string[]>('box_personal')) ?? [];
+}
+
+export async function addBoxPersonal(captureId: string): Promise<void> {
+  await setAppSetting('box_personal', [captureId, ...(await listBoxPersonal())].slice(0, 50));
+}
+
 export async function getLocalAllowlist(): Promise<string[]> {
   const db = await getLocalDb();
   const rows = await db.getAllAsync<{ value_json: string }>(

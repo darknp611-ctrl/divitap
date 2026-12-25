@@ -50,7 +50,7 @@ export function CaptureSection({ data, open, onToggle, onToggleAllowlistPkg, onT
           onPress={() => onNavigate({ name: 'captureOnboarding' })}
         />
         <Button
-          label={t(data.locale, 'openCaptureHealthBtn')}
+          label={t(data.locale, 'captureHealthTitle')}
           variant="secondary"
           testID="settings-capture-health-btn"
           onPress={() => onNavigate({ name: 'captureHealth' })}

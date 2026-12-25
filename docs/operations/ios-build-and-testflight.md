@@ -31,4 +31,4 @@ npx expo run:ios --configuration Release
 2. Open **Apple Shortcuts -> Automation -> + -> Transaction** (Wallet), choose a supported card, select **Run Immediately**, and bind **Record Payment in DiviTap** (`RecordDiviTapPaymentIntent`).
 3. Tap to pay with the iPhone locked and DiviTap closed; verify the payment lands in **Pending Inbox** as `UNREVIEWED` without creating any shared debt.
 4. Test **Action Button** / **Lock Screen Widget** quick capture and **Share Sheet** receipt image import (verify only total, currency, and merchant are stored).
-5. Inspect **Settings -> Capture Health & Receipt Scan** and record real capture rates per bank/card honestly before public App Store submission.
+5. Inspect **Settings -> Capture Health & Diagnostics** and record real capture rates per bank/card honestly before public App Store submission.

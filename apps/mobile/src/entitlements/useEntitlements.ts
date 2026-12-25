@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  LIMITS,
   canUse,
   createMockBilling,
   hasFeature,
@@ -13,8 +14,9 @@ import {
 import { getAppSetting, setAppSetting } from '../data/localDb';
 import { getServerTier } from '../data/serverTier';
 import type { TranslationKey } from '../i18n';
+import { divitapCapture } from '../native/divitapCapture';
 import type { AppDataSnapshot } from '../types/navigation';
-import { computeUsage, monthStartMs } from './usage';
+import { computeUsage, dayStartMs } from './usage';
 
 const TIER_KEY = 'tier';
 
@@ -40,11 +42,16 @@ const notConnected: BillingProvider = {
 };
 
 /**
- * Current tier + this month's usage. Release builds use the plan the server holds for the account (free without one).
+ * Current tier + today's usage. Release builds use the plan the server holds for the account (free without one).
  * Debug builds use the in-memory mock billing, with its tier kept in app settings.
  */
 export function useEntitlements(data: AppDataSnapshot, isDebugBuild: boolean): Entitlements {
-  const [tier, setTier] = useState<Tier>('free');
+  const [tier, setTierState] = useState<Tier>('free');
+  const setTier = useCallback((next: Tier) => {
+    setTierState(next);
+    // The alerts are posted while the app is closed, so Android has to know the plan's number.
+    divitapCapture.setDailyAlertLimit(LIMITS[next].captureNotifications ?? 1_000_000);
+  }, []);
   const billingRef = useRef<BillingProvider>(notConnected);
 
   useEffect(() => {
@@ -66,7 +73,7 @@ export function useEntitlements(data: AppDataSnapshot, isDebugBuild: boolean): E
     return () => {
       live = false;
     };
-  }, [isDebugBuild, data.currentUserId, data.lastSync]);
+  }, [isDebugBuild, data.currentUserId, data.lastSync, setTier]);
 
   const run = useCallback(
     async (action: 'purchasePremium' | 'restore'): Promise<PurchaseResult> => {
@@ -78,15 +85,15 @@ export function useEntitlements(data: AppDataSnapshot, isDebugBuild: boolean): E
         ? { ok: true, message: 'uiYouAreOnDivitapPremium' }
         : { ok: false, message: action === 'restore' ? 'billingNothing' : 'billingNotDone' };
     },
-    [isDebugBuild]
+    [isDebugBuild, setTier]
   );
 
-  // Part of the key below, so the count starts again when a month begins while the app is open.
-  const month = monthStartMs(Date.now());
-  const { ledgerEntries, personalEntries, personalSpaces, captures, currentUserId } = data;
+  // Part of the key below, so the count starts again when a day begins while the app is open.
+  const day = dayStartMs(Date.now());
+  const { ledgerEntries, personalEntries, personalSpaces, captures, currentUserId, pendingPayments, boxPersonalIds } = data;
   const usage = useMemo(
-    () => computeUsage({ ledgerEntries, personalEntries, personalSpaces, captures, currentUserId }, month),
-    [month, ledgerEntries, personalEntries, personalSpaces, captures, currentUserId]
+    () => computeUsage({ ledgerEntries, personalEntries, personalSpaces, captures, currentUserId, pendingPayments, boxPersonalIds }, day),
+    [day, ledgerEntries, personalEntries, personalSpaces, captures, currentUserId, pendingPayments, boxPersonalIds]
   );
 
   return useMemo(

@@ -49,6 +49,32 @@ tags:
     timeout: 60000
 - assertVisible: "Upgrade to Premium to see the whole charts"
 - takeScreenshot: personal-charts-locked
+# Reports and budgets are under the blur too: a tap there does nothing.
+- assertNotVisible:
+    id: "personal-open-insights-btn"
+- tapOn:
+    id: "personal-charts-upgrade-btn"
+- assertVisible:
+    id: "paywall-screen"
+- scrollUntilVisible:
+    element:
+      id: "paywall-close-btn"
+    direction: DOWN
+    timeout: 60000
+# Only a test build can switch to Premium without a store.
+- tapOn:
+    id: "paywall-upgrade-btn"
+- extendedWaitUntil:
+    visible:
+      id: "paywall-premium-active"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "paywall-close-btn"
+    direction: DOWN
+    timeout: 60000
+- tapOn:
+    id: "paywall-close-btn"
 - scrollUntilVisible:
     element:
       id: "personal-open-insights-btn"
@@ -61,14 +87,6 @@ tags:
     id: "insights-screen"
 - assertVisible:
     id: "insights-flow-card"
-# The trend chart is a Premium feature; a free user sees the locked card.
-- scrollUntilVisible:
-    element:
-      id: "insights-trend-locked-card"
-    direction: DOWN
-    timeout: 60000
-- assertVisible:
-    id: "insights-trend-upgrade-btn"
 - scrollUntilVisible:
     element:
       id: "insights-subscriptions-card"
@@ -76,7 +94,7 @@ tags:
     timeout: 60000
 - assertVisible:
     id: "insights-subscriptions-card"
-# The spreadsheet opens the phone's share sheet; the designed PDF is Premium, so a free user gets the plans.
+# The spreadsheet opens the phone's share sheet.
 - scrollUntilVisible:
     element:
       id: "insights-export-csv-btn"
