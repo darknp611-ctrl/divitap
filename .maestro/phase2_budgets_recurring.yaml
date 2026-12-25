@@ -83,6 +83,7 @@ tags:
 - scrollUntilVisible:
     element:
       id: "save-expense-btn"
+    centerElement: true
     direction: DOWN
 - tapOn:
     id: "save-expense-btn"

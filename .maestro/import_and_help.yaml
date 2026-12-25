@@ -21,11 +21,13 @@ tags:
     timeout: 40000
 - tapOn:
     id: "settings-privacy-card-header"
-# To the end of the page, so the floating bar does not cover the buttons.
-- swipe:
-    direction: UP
-- swipe:
-    direction: UP
+# To the middle of the screen, so the floating bar does not cover the button.
+- scrollUntilVisible:
+    element:
+      id: "settings-help-btn"
+    centerElement: true
+    direction: DOWN
+    timeout: 40000
 - assertVisible:
     id: "settings-help-btn"
 - assertNotVisible: "Load 3 months of sample data"

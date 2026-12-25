@@ -26,6 +26,7 @@ tags:
 - scrollUntilVisible:
     element:
       id: "settings-playground-btn"
+    centerElement: true
     direction: DOWN
 - tapOn:
     id: "settings-playground-btn"

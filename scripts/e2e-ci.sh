@@ -13,11 +13,22 @@ run() { # name, then the arguments of "maestro test"
   maestro test "$@" --format junit --output "$out/$name.xml" --test-output-dir "$out/$name" || failed=1
 }
 
+# Clearing a running app makes Android remove its window a moment later, which can kill the app that the next
+# flow has just started. So clear it here and wait, before the flow clears it again.
+fresh() {
+  adb shell am force-stop com.divitap.app
+  adb shell pm clear com.divitap.app > /dev/null
+  sleep 3
+}
+
 adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk || exit 1
 
 if [ "$suite" = sync ]; then
   adb reverse tcp:54321 tcp:54321
-  run sync .maestro/sync1_identity_link.yaml .maestro/sync2_invitations.yaml -e "JOIN_EMAIL=join-${GITHUB_RUN_ID:-local}@example.com"
+  for flow in .maestro/sync1_identity_link.yaml .maestro/sync2_invitations.yaml; do
+    fresh
+    run "$(basename "$flow" .yaml)" "$flow" -e "JOIN_EMAIL=join-${GITHUB_RUN_ID:-local}@example.com"
+  done
 else
   # Capture: a fresh app, notification access, one fake payment, then the check.
   run capture-prepare .maestro/capture_prepare.yaml
@@ -29,6 +40,10 @@ else
   adb shell "cmd notification post -t 'Google Wallet' divitap_e2e 'Paid \$24.50 at Sweetgreen with Visa *4242'"
   sleep 2
   run capture .maestro/capture_smoke.yaml
-  run offline .maestro --exclude-tags=capture,capture-prep,sync
+  for flow in .maestro/*.yaml; do
+    grep -qE '^  - (capture|capture-prep|sync)$' "$flow" && continue
+    fresh
+    run "$(basename "$flow" .yaml)" "$flow"
+  done
 fi
 exit $failed
