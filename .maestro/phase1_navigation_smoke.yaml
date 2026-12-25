@@ -30,6 +30,7 @@ tags:
 - scrollUntilVisible:
     element:
       id: "settings-onboarding-btn"
+    centerElement: true
     direction: DOWN
 - tapOn:
     id: "settings-onboarding-btn"

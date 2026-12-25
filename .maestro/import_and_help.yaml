@@ -17,6 +17,7 @@ tags:
 - scrollUntilVisible:
     element:
       id: "settings-privacy-card-header"
+    centerElement: true
     direction: DOWN
     timeout: 40000
 - tapOn:

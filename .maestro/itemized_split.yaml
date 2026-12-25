@@ -37,12 +37,14 @@ tags:
 - scrollUntilVisible:
     element:
       id: "split-type-manual_itemized"
+    centerElement: true
     direction: DOWN
 - tapOn:
     id: "split-type-manual_itemized"
 - scrollUntilVisible:
     element:
       id: "split-itemized-input-0"
+    centerElement: true
     direction: DOWN
 - tapOn:
     id: "split-itemized-input-0"
@@ -70,6 +72,7 @@ tags:
 - scrollUntilVisible:
     element:
       id: "save-expense-btn"
+    centerElement: true
     direction: DOWN
 - tapOn:
     id: "save-expense-btn"

@@ -18,6 +18,7 @@ tags:
 - scrollUntilVisible:
     element:
       id: "settings-theme-dark"
+    centerElement: true
     direction: DOWN
 - tapOn:
     id: "settings-theme-dark"

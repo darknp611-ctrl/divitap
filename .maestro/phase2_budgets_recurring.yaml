@@ -54,6 +54,7 @@ tags:
 - scrollUntilVisible:
     element:
       id: "expense-rate-input"
+    centerElement: true
     direction: DOWN
 - tapOn:
     id: "expense-rate-input"
@@ -69,6 +70,7 @@ tags:
 - scrollUntilVisible:
     element:
       id: "expense-description-input"
+    centerElement: true
     direction: DOWN
 - tapOn:
     id: "expense-description-input"
@@ -77,6 +79,7 @@ tags:
 - scrollUntilVisible:
     element:
       id: "recurring-freq-monthly"
+    centerElement: true
     direction: DOWN
 - tapOn:
     id: "recurring-freq-monthly"

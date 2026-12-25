@@ -25,6 +25,7 @@ tags:
 - scrollUntilVisible:
     element:
       id: "settings-capture-health-btn"
+    centerElement: true
     direction: DOWN
 - tapOn:
     id: "settings-capture-health-btn"
@@ -41,12 +42,14 @@ tags:
 - scrollUntilVisible:
     element:
       id: "receipt-load-sample-btn"
+    centerElement: true
     direction: DOWN
 - tapOn:
     id: "receipt-load-sample-btn"
 - scrollUntilVisible:
     element:
       id: "receipt-scan-btn"
+    centerElement: true
     direction: DOWN
 - tapOn:
     id: "receipt-scan-btn"

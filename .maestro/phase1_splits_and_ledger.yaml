@@ -50,6 +50,7 @@ tags:
 - scrollUntilVisible:
     element:
       id: "save-expense-btn"
+    centerElement: true
     direction: DOWN
 - tapOn:
     id: "save-expense-btn"
@@ -65,6 +66,7 @@ tags:
 - scrollUntilVisible:
     element:
       id: "group-expense-item-0"
+    centerElement: true
     direction: DOWN
 - tapOn:
     id: "group-expense-item-0"
@@ -73,6 +75,7 @@ tags:
 - scrollUntilVisible:
     element:
       id: "expense-comment-input"
+    centerElement: true
     direction: DOWN
 - tapOn:
     id: "expense-comment-input"

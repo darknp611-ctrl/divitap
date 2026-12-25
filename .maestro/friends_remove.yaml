@@ -29,6 +29,7 @@ appId: com.divitap.app
 - scrollUntilVisible:
     element:
       id: "friend-detail-remove-btn"
+    centerElement: true
 - tapOn:
     id: "friend-detail-remove-btn"
 - tapOn: "Remove"

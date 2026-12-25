@@ -78,6 +78,7 @@ tags:
 - scrollUntilVisible:
     element:
       id: "settings-export-btn"
+    centerElement: true
     direction: DOWN
     timeout: 60000
 - tapOn:

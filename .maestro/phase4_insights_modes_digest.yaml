@@ -38,6 +38,14 @@ tags:
 - scrollUntilVisible:
     element: "Cloud Plan"
     direction: DOWN
+# Without Premium the charts are blurred, under a message with the way to upgrade.
+- scrollUntilVisible:
+    element:
+      id: "personal-charts-upgrade-btn"
+    centerElement: true
+    direction: DOWN
+- assertVisible: "Upgrade to Premium to see the whole charts"
+- takeScreenshot: personal-charts-locked
 - scrollUntilVisible:
     element:
       id: "personal-open-insights-btn"
@@ -65,6 +73,7 @@ tags:
 - scrollUntilVisible:
     element:
       id: "insights-export-csv-btn"
+    centerElement: true
     direction: DOWN
 - tapOn:
     id: "insights-export-csv-btn"
@@ -99,12 +108,14 @@ tags:
 - scrollUntilVisible:
     element:
       id: "create-group-btn"
+    centerElement: true
     direction: DOWN
 - tapOn:
     id: "create-group-btn"
 - scrollUntilVisible:
     element:
       id: "group-item-0"
+    centerElement: true
     direction: DOWN
 - tapOn:
     id: "group-item-0"
@@ -130,6 +141,7 @@ tags:
 - scrollUntilVisible:
     element:
       id: "settings-digest-toggle"
+    centerElement: true
     direction: DOWN
 - tapOn:
     id: "settings-digest-toggle"
