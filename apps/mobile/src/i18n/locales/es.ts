@@ -961,4 +961,5 @@ export const es: Record<TranslationKey, string> = {
   billingNotDone: "La compra no se completó.",
   openFailTitle: "No se pudieron abrir tus datos guardados",
   openFailBody: "No se eliminó nada. Cierra DiviTap y ábrelo de nuevo. Si sigue pasando, no borres los datos de la app; usa primero Ajustes > Informar de un error.",
+  personalChartsLocked: "Pasa a Premium para ver los gráficos completos",
 };

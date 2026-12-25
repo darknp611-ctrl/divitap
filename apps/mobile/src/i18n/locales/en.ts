@@ -967,4 +967,5 @@ export const en = {
   billingNotDone: "Purchase was not completed.",
   openFailTitle: "Your saved data could not be opened",
   openFailBody: "Nothing was deleted. Close DiviTap and open it again. If this keeps happening, do not clear the app data; use Settings > Report a bug first.",
+  personalChartsLocked: "Upgrade to Premium to see the whole charts",
 } as const;

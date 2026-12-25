@@ -961,4 +961,5 @@ export const ptBR: Record<TranslationKey, string> = {
   billingNotDone: "A compra não foi concluída.",
   openFailTitle: "Não foi possível abrir seus dados salvos",
   openFailBody: "Nada foi excluído. Feche o DiviTap e abra de novo. Se continuar, não limpe os dados do app; use antes Ajustes > Relatar um bug.",
+  personalChartsLocked: "Assine o Premium para ver os gráficos completos",
 };

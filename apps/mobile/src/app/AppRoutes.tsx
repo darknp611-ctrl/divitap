@@ -493,6 +493,8 @@ export function AppRoutes(props: Navigation & AppData & AppActions) {
             await refreshAll();
           })}
           onOpenInsights={(spaceId) => navigate({ name: 'insights', spaceId })}
+          chartsLocked={!entitlements.hasFeature('chartView')}
+          onUpgrade={() => navigate({ name: 'paywall', reason: 'chartView' })}
         />
       );
     case 'settings':

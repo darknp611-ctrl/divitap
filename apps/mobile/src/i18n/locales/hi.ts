@@ -961,4 +961,5 @@ export const hi: Record<TranslationKey, string> = {
   billingNotDone: "खरीदारी पूरी नहीं हुई।",
   openFailTitle: "आपका सहेजा डेटा नहीं खुल सका",
   openFailBody: "कुछ भी नहीं हटाया गया। DiviTap बंद करके फिर खोलें। ऐसा बार-बार हो तो ऐप डेटा न मिटाएँ; पहले सेटिंग > बग की रिपोर्ट करें।",
+  personalChartsLocked: "पूरे चार्ट देखने के लिए Premium लें",
 };

@@ -961,4 +961,5 @@ export const id: Record<TranslationKey, string> = {
   billingNotDone: "Pembelian tidak selesai.",
   openFailTitle: "Data tersimpan Anda tidak bisa dibuka",
   openFailBody: "Tidak ada yang dihapus. Tutup DiviTap lalu buka lagi. Jika terus terjadi, jangan hapus data aplikasi; gunakan dulu Setelan > Laporkan bug.",
+  personalChartsLocked: "Tingkatkan ke Premium untuk melihat grafik lengkap",
 };

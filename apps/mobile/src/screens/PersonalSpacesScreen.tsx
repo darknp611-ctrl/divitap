@@ -25,6 +25,7 @@ import { CaptureRoutingCard, type RoutableItem } from '../components/personal/Ca
 import { OutflowHero } from '../components/personal/OutflowHero';
 import { BudgetsSheet, type BudgetActions } from '../components/personal/BudgetsSheet';
 import { EditEntrySheet } from '../components/personal/EditEntrySheet';
+import { LockedCharts } from '../components/personal/LockedCharts';
 import { ProfilePills } from '../components/personal/ProfilePills';
 import { QuickCaptureCard } from '../components/personal/QuickCaptureCard';
 import { repeatName } from '../components/personal/RepeatPicker';
@@ -53,6 +54,8 @@ export interface PersonalSpacesScreenProps {
   /** Null: All Profiles. */
   onOpenInsights: (spaceId: string | null) => void;
   budgetActions: BudgetActions;
+  chartsLocked: boolean;
+  onUpgrade: () => void;
 }
 
 export function PersonalSpacesScreen({
@@ -66,6 +69,8 @@ export function PersonalSpacesScreen({
   onRoutePending,
   onOpenInsights,
   budgetActions,
+  chartsLocked,
+  onUpgrade,
 }: PersonalSpacesScreenProps) {
   const tr = useT();
   const { colors, categories } = useTheme();
@@ -228,6 +233,72 @@ export function PersonalSpacesScreen({
     return arc;
   });
 
+  // A debt profile shows its pay-off here, not where the money went, so that stays open.
+  const locked = chartsLocked && !isDebt;
+  const charts = (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel={tr('uiOpenDetailedChartReport')} onPress={() => setReportOpen(true)} testID="personal-chart-open-btn">
+      <View style={styles.donutWrap} testID="personal-donut">
+        <Svg width={208} height={208} viewBox="0 0 200 200" accessibilityLabel={tr('uiSpendingByCategory0', shares.map((x) => `${x.category} ${x.percent}%`).join(', ') || tr('uiNoneYet'))}>
+          <Circle cx={100} cy={100} r={78} fill="none" stroke={colors.surfaceHigh} strokeWidth={20} />
+          {arcs.map((a) => (
+            <Circle
+              key={a.name}
+              cx={100}
+              cy={100}
+              r={78}
+              fill="none"
+              stroke={a.color}
+              strokeWidth={20}
+              strokeDasharray={`${a.dash} ${C}`}
+              strokeDashoffset={a.offset}
+              rotation={-90}
+              originX={100}
+              originY={100}
+            />
+          ))}
+        </Svg>
+        <View style={styles.donutCenter} pointerEvents="none" testID="personal-combined-total-row">
+          <Amount
+            amountMinor={debt ? Math.max(0, debt.closingMinor) : report.totalMinor}
+            currency={spaceCurrency}
+            symbol={plainSymbol(spaceCurrency)}
+            size="subtitle"
+            testID="personal-combined-total-amount"
+          />
+          <Text style={[type.labelSm, styles.donutLabel, { color: colors.textMuted }]}>{debt ? tr('uiOutstanding') : tr('uiTotal')}</Text>
+        </View>
+      </View>
+      </Pressable>
+      {!debt && flow.earnedMinor > 0 ? <FlowTiles flow={flow} money={(minor) => plainMoney(minor, spaceCurrency)} locale={data.locale} testID="personal-flow" /> : null}
+      {legendRows.length > 0 ? (
+        <View style={[styles.legend, { borderTopColor: colors.border }]}>
+          {legendRows.map((sh, idx) => (
+            <View key={sh.category} style={styles.legendRow} testID={`personal-legend-${idx}`}>
+              <View style={styles.legendName}>
+                <View style={[styles.dot, { backgroundColor: shareColor(sh.category) }]} />
+                <Text style={[type.bodySm, { color: colors.text }]}>{sh.category}</Text>
+              </View>
+              <View style={styles.legendName}>
+                <Amount amountMinor={sh.amountMinor} currency={spaceCurrency} symbol={plainSymbol(spaceCurrency)} size="body" />
+                <Text style={[type.monoSm, { color: colors.textMuted }]}>{`${sh.percent}%`}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setReportOpen(true)}
+        style={[styles.reportsBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+        testID="personal-chart-report-btn"
+      >
+        <Icon name="open-in-full" size={18} color={colors.primary} />
+        <Text style={[type.labelLg, { color: colors.text }]}>{tr('uiTapChartForDetailedReport')}</Text>
+      </Pressable>
+    </>
+  );
+
   return (
     <ScrollView contentContainerStyle={styles.container} testID="personal-spaces-screen">
       <View style={styles.headRow} onLayout={(e) => setHeadBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
@@ -311,65 +382,7 @@ export function PersonalSpacesScreen({
             <Text {...compactText} style={[type.monoSm, { color: colors.primary }]}>{debt ? tr('uiDebtProgress') : tr('ui0Categories', shares.length)}</Text>
           </View>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel={tr('uiOpenDetailedChartReport')} onPress={() => setReportOpen(true)} testID="personal-chart-open-btn">
-        <View style={styles.donutWrap} testID="personal-donut">
-          <Svg width={208} height={208} viewBox="0 0 200 200" accessibilityLabel={tr('uiSpendingByCategory0', shares.map((x) => `${x.category} ${x.percent}%`).join(', ') || tr('uiNoneYet'))}>
-            <Circle cx={100} cy={100} r={78} fill="none" stroke={colors.surfaceHigh} strokeWidth={20} />
-            {arcs.map((a) => (
-              <Circle
-                key={a.name}
-                cx={100}
-                cy={100}
-                r={78}
-                fill="none"
-                stroke={a.color}
-                strokeWidth={20}
-                strokeDasharray={`${a.dash} ${C}`}
-                strokeDashoffset={a.offset}
-                rotation={-90}
-                originX={100}
-                originY={100}
-              />
-            ))}
-          </Svg>
-          <View style={styles.donutCenter} pointerEvents="none" testID="personal-combined-total-row">
-            <Amount
-              amountMinor={debt ? Math.max(0, debt.closingMinor) : report.totalMinor}
-              currency={spaceCurrency}
-              symbol={plainSymbol(spaceCurrency)}
-              size="subtitle"
-              testID="personal-combined-total-amount"
-            />
-            <Text style={[type.labelSm, styles.donutLabel, { color: colors.textMuted }]}>{debt ? tr('uiOutstanding') : tr('uiTotal')}</Text>
-          </View>
-        </View>
-        </Pressable>
-        {!debt && flow.earnedMinor > 0 ? <FlowTiles flow={flow} money={(minor) => plainMoney(minor, spaceCurrency)} locale={data.locale} testID="personal-flow" /> : null}
-        {legendRows.length > 0 ? (
-          <View style={[styles.legend, { borderTopColor: colors.border }]}>
-            {legendRows.map((sh, idx) => (
-              <View key={sh.category} style={styles.legendRow} testID={`personal-legend-${idx}`}>
-                <View style={styles.legendName}>
-                  <View style={[styles.dot, { backgroundColor: shareColor(sh.category) }]} />
-                  <Text style={[type.bodySm, { color: colors.text }]}>{sh.category}</Text>
-                </View>
-                <View style={styles.legendName}>
-                  <Amount amountMinor={sh.amountMinor} currency={spaceCurrency} symbol={plainSymbol(spaceCurrency)} size="body" />
-                  <Text style={[type.monoSm, { color: colors.textMuted }]}>{`${sh.percent}%`}</Text>
-                </View>
-              </View>
-            ))}
-          </View>
-        ) : null}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setReportOpen(true)}
-          style={[styles.reportsBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
-          testID="personal-chart-report-btn"
-        >
-          <Icon name="open-in-full" size={18} color={colors.primary} />
-          <Text style={[type.labelLg, { color: colors.text }]}>{tr('uiTapChartForDetailedReport')}</Text>
-        </Pressable>
+        {locked ? <LockedCharts onUpgrade={onUpgrade}>{charts}</LockedCharts> : charts}
         <Pressable
           accessibilityRole="button"
           onPress={() => onOpenInsights(activeSpace?.id ?? null)}

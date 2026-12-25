@@ -961,4 +961,5 @@ export const ar: Record<TranslationKey, string> = {
   billingNotDone: "لم تكتمل عملية الشراء.",
   openFailTitle: "تعذر فتح بياناتك المحفوظة",
   openFailBody: "لم يُحذف شيء. أغلق DiviTap وافتحه من جديد. إن تكرر ذلك فلا تمسح بيانات التطبيق، واستخدم أولاً الإعدادات > الإبلاغ عن خطأ.",
+  personalChartsLocked: "قم بالترقية إلى Premium لرؤية الرسوم البيانية كاملة",
 };
