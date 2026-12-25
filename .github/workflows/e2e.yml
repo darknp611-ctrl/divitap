@@ -3,8 +3,7 @@ name: E2E (Maestro)
 # Nightly and manual, on Android emulators: "offline" runs every flow that works without a server, "sync" runs
 # sync1 and sync2 against a Supabase started from this repository's migrations. Two jobs, because the server's
 # address is built into the app.
-# Left to scripts/e2e.ps1: capture_prepare and capture_smoke (a posted notification between the two), and
-# smoke_settings (checks the emulator, not the app).
+# scripts/e2e-ci.sh runs the flows, with a posted fake payment between capture_prepare and capture_smoke.
 
 on:
   workflow_dispatch:
