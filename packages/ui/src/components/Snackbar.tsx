@@ -56,6 +56,7 @@ export function Snackbar({
           accessibilityRole="button"
           accessibilityLabel={actionLabel}
           onPress={onAction}
+          testID={testID ? `${testID}-action` : undefined}
           style={styles.actionBtn}
         >
           <Text style={[styles.actionLabel, { color: palette.actionFg }]}>{actionLabel}</Text>

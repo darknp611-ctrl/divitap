@@ -3,13 +3,13 @@
     "name": "DiviTap",
     "slug": "divitap",
     "scheme": "divitap",
-    "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.divitap.app",
+      "deploymentTarget": "17.0",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -20,9 +20,7 @@
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
-        "android.permission.WRITE_EXTERNAL_STORAGE",
-        "android.permission.USE_BIOMETRIC",
-        "android.permission.USE_FINGERPRINT"
+        "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#40D8EC",
@@ -31,9 +29,6 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false
-    },
-    "web": {
-      "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "./plugins/withDiviTapCapture",
@@ -60,13 +55,19 @@
           "backgroundColor": "#40D8EC",
           "dark": {
             "image": "./assets/splash-logo-dark.png",
-            "backgroundColor": "#40D8EC"
+            "backgroundColor": "#080D14"
           }
         }
       ],
       "expo-font",
       "@sentry/react-native/expo",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "DiviTap uses Face ID only to open the app when you turn on App lock."
+        }
+      ]
     ],
     "owner": "divitap",
     "extra": {

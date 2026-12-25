@@ -24,7 +24,7 @@ You may not copy, modify, reverse engineer (except where the law allows), resell
 Third-party components are licensed under their own terms. See [third-party/expo-license.txt](third-party/expo-license.txt) and THIRD_PARTY_NOTICES.md.
 
 ## 4. Ownership
-We keep all rights in the app, name, logo and design. You keep ownership of your data. See the [terms of service](terms-of-service.md).
+We keep all rights in the app, name, logo and design. You keep ownership of your data. See the [terms of service](terms-draft.md).
 
 ## 5. Updates
 The app may update automatically, including signed parser template updates.

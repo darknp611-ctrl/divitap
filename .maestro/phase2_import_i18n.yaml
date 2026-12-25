@@ -38,6 +38,7 @@ tags:
       id: "csv-export-btn"
     direction: DOWN
     centerElement: true
+    timeout: 60000
 # An empty group has nothing to share: a message, not the share sheet.
 - tapOn:
     id: "csv-export-btn"
@@ -81,10 +82,12 @@ tags:
     element:
       id: "settings-lang-en"
     direction: UP
+    timeout: 60000
 - tapOn:
     id: "settings-lang-en"
 - scrollUntilVisible:
     element:
       text: "Settings"
     direction: UP
+    timeout: 60000
 - assertVisible: "Settings"

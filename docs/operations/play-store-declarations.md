@@ -5,7 +5,7 @@ This document records the exact declarations required for Google Play Console su
 ## 1. App Access & Core Purpose
 - **Category:** Finance (Personal & Shared Expense Tracking)
 - **Real-Money Movement:** **None.** DiviTap records expenses and settlements for informational tracking only; it does not initiate bank transfers, card charges, or peer-to-peer payments.
-- **Pricing:** Free, no ads. The app has a Plus screen and monthly free limits, but billing is not connected, so nothing can be bought. Update this before billing is switched on.
+- **Pricing:** Free, no ads, with an optional subscription (DiviTap Premium, monthly or yearly) sold through Google Play Billing. In Data safety, declare **Purchase history**: collected, not shared, for app functionality.
 
 ## 2. Notification access (no Play form; prominent disclosure)
 Play has no declaration form for `BIND_NOTIFICATION_LISTENER_SERVICE`. It falls under the
@@ -23,7 +23,7 @@ in-app disclosure** before the system setting opens, and the use must match the 
   5. Release builds strip the shell test package (`BuildConfig.DEBUG` guard).
 
 ## 2b. Permissions in the release build
-Checked with `aapt2 dump permissions` on the release APK (2026-12-12):
+Checked with `aapt2 dump permissions` on the release APK (2026-12-12); the app lock row was added on 2026-12-24 and needs a new check on the next release build:
 | Permission | Why | Notes |
 | :--- | :--- | :--- |
 | `INTERNET`, `ACCESS_NETWORK_STATE` | Sync with the server when signed in | No ads or analytics |
@@ -33,7 +33,8 @@ Checked with `aapt2 dump permissions` on the release APK (2026-12-12):
 | `CAMERA` | Receipt total scan on request | Processed on the device |
 | `READ_EXTERNAL_STORAGE` (Android 12 and older) | Pick a receipt photo on older Android | Added by the image picker; newer Android uses the photo picker |
 | `VIBRATE` | Haptic feedback | |
-| Blocked | `RECORD_AUDIO`, `WRITE_EXTERNAL_STORAGE`, `USE_BIOMETRIC`, `USE_FINGERPRINT` | Blocked in `app.json` (biometrics came from a library and are unused) |
+| `USE_BIOMETRIC`, `USE_FINGERPRINT` | Optional app lock | Off by default; Android checks the fingerprint, face or phone PIN and only answers yes or no |
+| Blocked | `RECORD_AUDIO`, `WRITE_EXTERNAL_STORAGE` | Blocked in `app.json` |
 | Not requested | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | The app opens the battery settings list instead, because Play restricts this permission |
 
 ## 3. Data Safety form

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { tokens } from '../theme/tokens';
+import { compactText } from '../theme/typography';
 import { useTheme } from '../theme/ThemeProvider';
 
 export interface BottomTabItem {
@@ -55,13 +56,13 @@ export function BottomTabs({ tabs, activeId, onSelect, testID }: BottomTabsProps
               {tab.icon(fg)}
               {tab.badgeCount && tab.badgeCount > 0 ? (
                 <View style={[styles.badge, { backgroundColor: colors.accentFill }]}>
-                  <Text style={[styles.badgeText, { color: colors.onPrimary }]}>
+                  <Text {...compactText} style={[styles.badgeText, { color: colors.onPrimary }]}>
                     {tab.badgeCount > 99 ? '99+' : tab.badgeCount}
                   </Text>
                 </View>
               ) : null}
             </View>
-            <Text style={[styles.label, { color: fg }]} numberOfLines={1}>
+            <Text {...compactText} style={[styles.label, { color: fg }]} numberOfLines={1}>
               {tab.label}
             </Text>
           </Pressable>

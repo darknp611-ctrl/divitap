@@ -1,3 +1,4 @@
+import { localDay } from './day';
 import { memberSpend, monthKeyOf, spendMonths, stackMonths } from './groupCharts';
 import { activeSettlements, netByCurrency, resolveEffectiveExpenses, type LedgerEntry } from './ledger';
 import { isIncomeEntry, type PersonalEntryInput } from './personal';
@@ -47,8 +48,6 @@ interface ReportBase {
   readonly generated: string;
 }
 
-const dayOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
-
 /** `count` months, oldest first, ending with `last`. */
 function monthsUpTo(last: string, count: number): string[] {
   const [y, m] = last.split('-').map(Number);
@@ -64,7 +63,7 @@ export function groupReport(p: ReportBase & { readonly entries: readonly LedgerE
   const inCurrency = (e: LedgerEntry) => e.currency.trim().toUpperCase() === currency.toUpperCase();
   const counted = expenses.filter(inCurrency);
   const all = [...expenses, ...payments].sort((a, b) => b.createdAtMs - a.createdAtMs);
-  const w = new ReportWriter(theme, p.title, `${dayOf(all[all.length - 1].createdAtMs)} – ${dayOf(all[0].createdAtMs)}`);
+  const w = new ReportWriter(theme, p.title, `${localDay(all[all.length - 1].createdAtMs)} – ${localDay(all[0].createdAtMs)}`);
 
   if (counted.length > 0) {
     const total = counted.reduce((a, e) => a + e.amountMinor, 0);
@@ -111,10 +110,10 @@ export function groupReport(p: ReportBase & { readonly entries: readonly LedgerE
   const rows: TableRow[] = [];
   let month = '';
   for (const e of all) {
-    const key = dayOf(e.createdAtMs).slice(0, 7);
+    const key = localDay(e.createdAtMs).slice(0, 7);
     if (key !== month) {
       month = key;
-      const sum = counted.filter((x) => dayOf(x.createdAtMs).startsWith(key)).reduce((a, x) => a + x.amountMinor, 0);
+      const sum = counted.filter((x) => localDay(x.createdAtMs).startsWith(key)).reduce((a, x) => a + x.amountMinor, 0);
       rows.push({ head: p.monthName(key, 'long'), total: sum > 0 ? money(sum, currency) : '' });
     }
     const from = nameOf(e.payers[0]?.participantId ?? e.createdBy);
@@ -122,7 +121,7 @@ export function groupReport(p: ReportBase & { readonly entries: readonly LedgerE
     const category = e.category?.trim() || 'General';
     rows.push({
       cells: [
-        { t: dayOf(e.createdAtMs), c: theme.muted },
+        { t: localDay(e.createdAtMs), c: theme.muted },
         { t: payment ? text.paidTo.replace('{from}', () => from).replace('{to}', () => nameOf(e.splits[0]?.participantId ?? '')) : e.description },
         payment ? { t: text.payment, c: theme.good, dot: theme.good } : { t: category, dot: theme.colorOf(category) },
         { t: e.payers.length > 1 ? e.payers.map((x) => nameOf(x.participantId)).join(', ') : from },
@@ -207,7 +206,7 @@ export function profileReport(
     const income = isIncomeEntry(e);
     rows.push({
       cells: [
-        { t: dayOf(e.createdAtMs), c: theme.muted },
+        { t: localDay(e.createdAtMs), c: theme.muted },
         { t: e.merchant },
         { t: e.category, dot: income ? theme.paid : theme.colorOf(e.category) },
         { t: `${income ? '+' : '-'}${money(e.amountMinor, currency)}`, b: true, c: income ? theme.good : theme.ink },
@@ -227,7 +226,7 @@ export function profileCsv(entries: readonly PersonalEntryInput[], months: reado
   // Amounts are numbers of ours, so their minus sign must stay a minus sign; everything typed is made safe.
   const rows: string[][] = [
     ['Date', 'Type', 'Name', 'Category', 'Amount', 'Currency'],
-    ...list.map((e) => [dayOf(e.createdAtMs), isIncomeEntry(e) ? 'Earned' : 'Spent', escapeCsvCell(e.merchant), escapeCsvCell(e.category), money(e.amountMinor), cur]),
+    ...list.map((e) => [localDay(e.createdAtMs), isIncomeEntry(e) ? 'Earned' : 'Spent', escapeCsvCell(e.merchant), escapeCsvCell(e.category), money(e.amountMinor), cur]),
     [],
     ['Month', 'Earned', 'Spent', 'Left', 'Currency'],
     ...monthFlows(list, months, currency).map((f) => [f.monthKey, money(f.earnedMinor), money(f.spentMinor), money(f.netMinor), cur]),

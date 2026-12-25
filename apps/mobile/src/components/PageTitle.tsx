@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { tokens, useTheme } from '@divitap/ui';
+import { compactText, tokens, useTheme } from '@divitap/ui';
 
 export interface PageTitleProps {
   title: string;
@@ -23,7 +23,7 @@ export function PageTitle({ title, badge, right, testID }: PageTitleProps) {
             style={[styles.badge, { backgroundColor: colors.primarySoft, borderColor: colors.primaryFill }]}
             testID={testID}
           >
-            <Text style={[styles.badgeText, { color: colors.primary }]}>{badge}</Text>
+            <Text {...compactText} style={[styles.badgeText, { color: colors.primary }]}>{badge}</Text>
           </View>
         ) : null}
       </View>

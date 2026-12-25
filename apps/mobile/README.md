@@ -33,6 +33,7 @@ Never put a service-role key in the app.
 | Path | Responsibility |
 |---|---|
 | `App.tsx` | App shell and providers |
+| `src/app/` | App state and sync, links, actions, the back stack and the screen switch |
 | `src/screens/` | Screen-level UI and navigation targets |
 | `src/components/` | App-specific components not shared through `packages/ui` |
 | `src/data/` | Local database, repositories, sync orchestration |

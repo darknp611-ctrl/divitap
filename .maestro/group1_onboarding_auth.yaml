@@ -26,7 +26,15 @@ tags:
 - tapOn:
     id: "welcome-locale-chip"
 - assertVisible: "Créer un compte"
-# The chip now cycles through 8 languages, so restart fresh to get back to English.
+# The chip now cycles through 8 languages, so restart fresh to get back to English. The wait lets Android finish
+# removing the old window; otherwise it can close the app that was just started (see scripts/e2e-ci.sh).
+- stopApp
+- clearState
+- extendedWaitUntil:
+    visible:
+      id: "nothing-has-this-id"
+    timeout: 3000
+    optional: true
 - launchApp:
     clearState: true
 - extendedWaitUntil:

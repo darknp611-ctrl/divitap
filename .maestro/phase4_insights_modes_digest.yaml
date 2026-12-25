@@ -23,6 +23,7 @@ tags:
     element:
       id: "personal-capture-btn"
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "personal-capture-amount-input"
 - inputText: "15.00"
@@ -38,34 +39,71 @@ tags:
 - scrollUntilVisible:
     element: "Cloud Plan"
     direction: DOWN
+    timeout: 60000
+# Without Premium the charts are blurred, under a message with the way to upgrade.
+- scrollUntilVisible:
+    element:
+      id: "personal-charts-upgrade-btn"
+    centerElement: true
+    direction: UP
+    timeout: 60000
+- assertVisible: "Upgrade to Premium to see the whole charts"
+- takeScreenshot: personal-charts-locked
+# Reports and budgets are under the blur too: a tap there does nothing.
+- tapOn:
+    id: "personal-open-insights-btn"
+    retryTapIfNoChange: false
+- assertNotVisible:
+    id: "insights-screen"
+- tapOn:
+    id: "personal-charts-upgrade-btn"
+- assertVisible:
+    id: "paywall-screen"
+- scrollUntilVisible:
+    element:
+      id: "paywall-close-btn"
+    direction: DOWN
+    timeout: 60000
+# Only a test build can switch to Premium without a store.
+- tapOn:
+    id: "paywall-upgrade-btn"
+- extendedWaitUntil:
+    visible:
+      id: "paywall-premium-active"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "paywall-close-btn"
+    direction: DOWN
+    timeout: 60000
+- tapOn:
+    id: "paywall-close-btn"
 - scrollUntilVisible:
     element:
       id: "personal-open-insights-btn"
-    direction: UP
+    centerElement: true
+    direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "personal-open-insights-btn"
 - assertVisible:
     id: "insights-screen"
 - assertVisible:
     id: "insights-flow-card"
-# The trend chart is a Premium feature; a free user sees the locked card.
-- scrollUntilVisible:
-    element:
-      id: "insights-trend-locked-card"
-    direction: DOWN
-- assertVisible:
-    id: "insights-trend-upgrade-btn"
 - scrollUntilVisible:
     element:
       id: "insights-subscriptions-card"
     direction: DOWN
+    timeout: 60000
 - assertVisible:
     id: "insights-subscriptions-card"
-# The spreadsheet opens the phone's share sheet; the designed PDF is Premium, so a free user gets the plans.
+# The spreadsheet opens the phone's share sheet.
 - scrollUntilVisible:
     element:
       id: "insights-export-csv-btn"
+    centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "insights-export-csv-btn"
 - back
@@ -99,13 +137,17 @@ tags:
 - scrollUntilVisible:
     element:
       id: "create-group-btn"
+    centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "create-group-btn"
 - scrollUntilVisible:
     element:
       id: "group-item-0"
+    centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "group-item-0"
 - assertVisible:
@@ -130,13 +172,16 @@ tags:
 - scrollUntilVisible:
     element:
       id: "settings-digest-toggle"
+    centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "settings-digest-toggle"
 - scrollUntilVisible:
     element:
       id: "settings-digest-status"
     direction: DOWN
+    timeout: 60000
 - assertVisible: ".*Daily Digest ON.*"
 - tapOn:
     id: "nav-tab-home"

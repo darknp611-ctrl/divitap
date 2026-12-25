@@ -1,34 +1,14 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Check, Eye, EyeOff, ShieldCheck } from 'lucide-react-native';
-import {
-  Banner,
-  BottomSheet,
-  Button,
-  Card,
-  Chip,
-  GoogleButton,
-  Input,
-  SkeletonLoader,
-  Snackbar,
-  Toggle,
-  TopBar,
-  tokens,
-  useTheme,
-} from '@divitap/ui';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Eye, EyeOff, ShieldCheck } from 'lucide-react-native';
+import { Banner, BottomSheet, Button, Card, Chip, GoogleButton, Input, SkeletonLoader, Snackbar, Toggle, TopBar, useTheme } from '@divitap/ui';
 import { authErrorKey, checkPassword } from '@divitap/core';
-import {
-  getSupabaseConfig,
-  resendSignupEmail,
-  resetPasswordForEmail,
-  signInWithEmail,
-  signInWithGoogle,
-  signOut,
-  signUpWithEmail,
-} from '../data/repository';
+import { getSupabaseConfig, resendSignupEmail, resetPasswordForEmail, signInWithEmail, signInWithGoogle, signOut, signUpWithEmail } from '../data/repository';
 import { t, type AppLocale } from '../i18n';
 import { reportError } from '../observability';
 import { AccountEditor } from '../components/settings/AccountEditor';
+import { SignUpTerms } from '../components/auth/SignUpTerms';
+import { styles } from '../components/auth/styles';
 
 export type AuthMode = 'signin' | 'create' | 'forgot' | 'check-email';
 
@@ -505,74 +485,17 @@ export function AuthScreen({
             />
 
             {mode === 'create' ? (
-              <View style={styles.rulesWrap} testID="auth-password-rules">
-                <Text
-                  style={[
-                    styles.ruleText,
-                    { color: meetsLength ? colors.positive : colors.textMuted },
-                  ]}
-                >
-                  {meetsLength ? '✓ ' : '• '}
-                  {t(locale, 'authPasswordRuleLength')}
-                </Text>
-                <Text
-                  style={[
-                    styles.ruleText,
-                    { color: meetsComplexity ? colors.positive : colors.textMuted },
-                  ]}
-                >
-                  {meetsComplexity ? '✓ ' : '• '}
-                  {t(locale, 'authPasswordRuleComplexity')}
-                </Text>
-
-                <Pressable
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: acceptedTerms }}
-                  accessibilityLabel={t(locale, 'authConsentLabel')}
-                  onPress={() => {
-                    setAcceptedTerms((prev) => !prev);
-                    setConsentError(undefined);
-                  }}
-                  testID="auth-consent-checkbox"
-                  style={styles.consentRow}
-                >
-                  <View
-                    style={[
-                      styles.checkbox,
-                      {
-                        backgroundColor: acceptedTerms ? colors.primaryFill : colors.surface,
-                        borderColor: consentError
-                          ? colors.negative
-                          : acceptedTerms
-                          ? colors.primary
-                          : colors.border,
-                      },
-                    ]}
-                  >
-                    {acceptedTerms ? <Check color={colors.onPrimary} size={16} /> : null}
-                  </View>
-                  <Text style={[styles.consentCopy, { color: colors.text }]}>
-                    {t(locale, 'authConsentLabel')}
-                  </Text>
-                </Pressable>
-                {consentError ? (
-                  <Text style={[styles.errorText, { color: colors.negative }]}>{consentError}</Text>
-                ) : null}
-                <View style={styles.legalLinksRow}>
-                  <Button
-                    label={t(locale, 'authPrivacyLink')}
-                    variant="text"
-                    testID="auth-privacy-link-btn"
-                    onPress={() => setPolicyModalOpen('privacy')}
-                  />
-                  <Button
-                    label={t(locale, 'authTermsLink')}
-                    variant="text"
-                    testID="auth-terms-link-btn"
-                    onPress={() => setPolicyModalOpen('terms')}
-                  />
-                </View>
-              </View>
+              <SignUpTerms
+                locale={locale}
+                password={password}
+                acceptedTerms={acceptedTerms}
+                consentError={consentError}
+                onToggleTerms={() => {
+                  setAcceptedTerms((prev) => !prev);
+                  setConsentError(undefined);
+                }}
+                onOpenPolicy={setPolicyModalOpen}
+              />
             ) : (
               <View style={styles.forgotRow}>
                 <Button
@@ -687,107 +610,3 @@ export function AuthScreen({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
-  container: {
-    padding: tokens.spacing.md,
-    gap: tokens.spacing.md,
-  },
-  modeRow: {
-    flexDirection: 'row',
-    gap: tokens.spacing.sm,
-  },
-  card: {
-    gap: tokens.spacing.sm,
-  },
-  helperText: {
-    fontSize: tokens.typography.sizes.body,
-  },
-  statusLabel: {
-    fontSize: tokens.typography.sizes.body,
-    fontWeight: tokens.typography.weights.semibold,
-  },
-  eyeBtn: {
-    minWidth: 48,
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rulesWrap: {
-    gap: tokens.spacing.xs,
-    marginBottom: tokens.spacing.sm,
-  },
-  ruleText: {
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: tokens.typography.weights.medium,
-  },
-  consentRow: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.sm,
-    marginTop: tokens.spacing.sm,
-  },
-  checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: tokens.radius.sm,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  consentCopy: {
-    flex: 1,
-    fontSize: tokens.typography.sizes.caption,
-  },
-  errorText: {
-    fontSize: tokens.typography.sizes.caption,
-  },
-  legalLinksRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: tokens.spacing.sm,
-  },
-  forgotRow: {
-    alignItems: 'flex-end',
-  },
-  capturePromptCard: {
-    gap: tokens.spacing.sm,
-  },
-  promptHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.sm,
-  },
-  promptIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  promptTitle: {
-    flex: 1,
-    fontSize: tokens.typography.sizes.subtitle,
-    fontWeight: tokens.typography.weights.bold,
-  },
-  promptBody: {
-    fontSize: tokens.typography.sizes.body,
-  },
-  debugHeading: {
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: tokens.typography.weights.semibold,
-  },
-  debugRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: tokens.spacing.sm,
-  },
-  sheetBody: {
-    fontSize: tokens.typography.sizes.body,
-    lineHeight: 22,
-  },
-});

@@ -3,7 +3,8 @@ import { getOrCreateDatabaseKey } from '../keystore';
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
-async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
+/** Everything up to app version 0.1.0. Safe on a new phone and on one that already has some of it; never edit it again. */
+async function baseSchema(db: SQLite.SQLiteDatabase): Promise<void> {
   await db.execAsync(`
     CREATE TABLE IF NOT EXISTS local_groups (
       id TEXT PRIMARY KEY NOT NULL,
@@ -256,13 +257,36 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
   `);
 }
 
+/** Step n brings the database from version n to n + 1. Add new steps at the end; never change one that has shipped. */
+const STEPS: readonly ((db: SQLite.SQLiteDatabase) => Promise<void>)[] = [
+  baseSchema,
+  // The linked friend's side of a 1:1 row: the owner's name, and whether the friend took it off their own list.
+  (db) =>
+    db.execAsync(`
+      ALTER TABLE local_friends ADD COLUMN owner_name TEXT;
+      ALTER TABLE local_friends ADD COLUMN friend_removed_at_ms INTEGER;
+    `),
+];
+
+/** Runs only the steps this phone has not had yet, so a normal start does one quick read. */
+async function upgradeSchema(db: SQLite.SQLiteDatabase): Promise<void> {
+  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  for (let v = row?.user_version ?? 0; v < STEPS.length; v++) {
+    // Together, so a phone that dies halfway never repeats a step that already changed the tables.
+    await db.withTransactionAsync(async () => {
+      await STEPS[v](db);
+      await db.execAsync(`PRAGMA user_version = ${v + 1}`);
+    });
+  }
+}
+
 export async function getLocalDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
     dbPromise = (async () => {
       const key = await getOrCreateDatabaseKey();
       const db = await SQLite.openDatabaseAsync('divitap_local.db');
       await db.execAsync(`PRAGMA key = '${key}';`);
-      await initSchema(db);
+      await upgradeSchema(db);
       return db;
     })();
     // A failed open must not be remembered, or every later call fails until the app restarts.

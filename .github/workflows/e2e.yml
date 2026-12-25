@@ -1,7 +1,9 @@
-name: E2E (Maestro smoke)
+name: E2E (Maestro)
 
-# Nightly and manual. Runs the offline-capable smoke flows on an Android emulator.
-# Flows that need a local Supabase stay in scripts/e2e.ps1 until a backend job exists.
+# Nightly and manual, on Android emulators: "offline" runs every flow that works without a server, "sync" runs
+# sync1 and sync2 against a Supabase started from this repository's migrations. Two jobs, because the server's
+# address is built into the app.
+# scripts/e2e-ci.sh runs the flows, with a posted fake payment between capture_prepare and capture_smoke.
 
 on:
   workflow_dispatch:
@@ -14,7 +16,11 @@ permissions:
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [offline, sync]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,13 +32,21 @@ jobs:
           distribution: "temurin"
           java-version: "17"
       - run: npm ci
+      - name: Start a local Supabase with every migration
+        if: matrix.suite == 'sync'
+        run: |
+          npx supabase start --exclude studio,imgproxy,edge-runtime,logflare,vector,postgres-meta,mailpit
+          npx supabase status -o env > "$RUNNER_TEMP/supabase.env"
+          # The keys of a local Supabase are the same on every computer; they open nothing else.
+          { echo "EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321"; sed -n 's/^ANON_KEY="\(.*\)"$/EXPO_PUBLIC_SUPABASE_ANON_KEY=\1/p' "$RUNNER_TEMP/supabase.env"; } >> "$GITHUB_ENV"
       - name: Prebuild and build debug APK
         working-directory: apps/mobile
         env:
           CI: "1"
         run: |
           npx expo prebuild --platform android
-          cd android && ./gradlew assembleDebug --no-daemon
+          # Only the emulator's processor type, which saves most of the native build.
+          cd android && ./gradlew assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon
       - name: Install Maestro (fixed version, checksum verified)
         env:
           MAESTRO_VERSION: 2.13.0
@@ -42,17 +56,23 @@ jobs:
           echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | sha256sum --check
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
-      - name: Run smoke flows on emulator
+      # Without this the emulator may not use the processor's virtualisation, and does not start.
+      - name: Let the emulator use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run flows on emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 34
           arch: x86_64
-          script: |
-            adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
-            maestro test .maestro/theme_smoke.yaml .maestro/phase1_navigation_smoke.yaml --format junit --output test-results/e2e.xml
+          # The default screen is smaller than any phone the app supports.
+          profile: pixel_6
+          script: bash scripts/e2e-ci.sh ${{ matrix.suite }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: e2e-results
+          name: e2e-results-${{ matrix.suite }}
           path: test-results/
           retention-days: 7

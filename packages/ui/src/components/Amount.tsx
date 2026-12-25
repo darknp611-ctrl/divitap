@@ -1,4 +1,5 @@
 import React from 'react';
+import { useUiText } from '../theme/uiText';
 import { currencyExponent, formatMinorUnits, groupThousands, withSymbol } from '@divitap/core';
 import { StyleSheet, Text, View } from 'react-native';
 import { tokens } from '../theme/tokens';
@@ -30,10 +31,11 @@ export function Amount({
   testID,
 }: AmountProps) {
   const { colors } = useTheme();
+  const words = useUiText();
   const absMajor = groupThousands(formatMinorUnits(Math.abs(amountMinor), currencyExponent(currency)));
   const sign = direction === 'owed' ? '+' : direction === 'owe' ? '−' : '';
   const defaultLabel =
-    direction === 'owed' ? 'owed to you' : direction === 'owe' ? 'you owe' : '';
+    direction === 'owed' ? words.owedToYou : direction === 'owe' ? words.youOwe : '';
   const resolvedLabel = label ?? defaultLabel;
 
   const color =

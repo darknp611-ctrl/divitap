@@ -1,6 +1,7 @@
 import { nextGroupPhotoPath, parseGroupLogo } from '@divitap/core';
 import { readAsDataUri } from './account';
 import { getAppSetting, setAppSetting, updateLocalGroupDetails, type LocalGroup } from './localDb';
+import { dropPictures, pictureUri, storePicture } from './pictures';
 import { getCurrentSession, getSupabaseClient } from './supabaseClient';
 
 export interface GroupChange {
@@ -9,13 +10,16 @@ export interface GroupChange {
   readonly picture: { readonly kind: 'keep' } | { readonly kind: 'mark'; readonly value: string } | { readonly kind: 'photo'; readonly base64: string };
 }
 
-/** Group id -> the photo on this phone and the storage path it came from. */
-type SavedPhotos = Readonly<Record<string, { readonly path: string; readonly picture: string }>>;
+/** Group id -> the photo's file on this phone and the storage path it came from. */
+type SavedPhotos = Readonly<Record<string, { readonly path: string; readonly file?: string }>>;
 const KEY = 'group_photos';
 const saved = async (): Promise<SavedPhotos> => (await getAppSetting<SavedPhotos>(KEY)) ?? {};
 
 export async function getGroupPhotos(): Promise<Record<string, string>> {
-  return Object.fromEntries(Object.entries(await saved()).map(([id, p]) => [id, p.picture]));
+  return Object.fromEntries(Object.entries(await saved()).flatMap(([id, p]) => {
+    const uri = pictureUri(p.file);
+    return uri ? [[id, uri]] : [];
+  }));
 }
 
 /** A name or an icon works offline. A photo is uploaded first, so a failed upload changes nothing. */
@@ -28,7 +32,9 @@ export async function saveGroupDetails(group: LocalGroup, change: GroupChange): 
     const bytes = Uint8Array.from(atob(change.picture.base64), (c) => c.charCodeAt(0));
     const { error } = await files.upload(logo, bytes.buffer, { contentType: 'image/jpeg', upsert: true });
     if (error) throw error;
-    await setAppSetting(KEY, { ...(await saved()), [group.id]: { path: logo, picture: `data:image/jpeg;base64,${change.picture.base64}` } });
+    const before = await saved();
+    await setAppSetting(KEY, { ...before, [group.id]: { path: logo, file: storePicture(`data:image/jpeg;base64,${change.picture.base64}`) } });
+    dropPictures([before[group.id]?.file]);
     // The photo just replaced stays until the next change: other members still see it until this edit reaches them.
     const keep = [logo, group.logo];
     const old = Array.from({ length: 10 }, (_, i) => `${group.id}/g${i}.jpg`).filter((p) => !keep.includes(p));
@@ -51,7 +57,7 @@ export async function pullGroupPhotos(groups: readonly LocalGroup[]): Promise<vo
   for (const g of groups) {
     const logo = parseGroupLogo(g.id, g.logo);
     if (logo?.kind !== 'photo' || g.archivedAt !== null) continue;
-    if (before[g.id]?.path === logo.path) {
+    if (before[g.id]?.path === logo.path && pictureUri(before[g.id].file)) {
       next[g.id] = before[g.id];
       continue;
     }
@@ -61,8 +67,10 @@ export async function pullGroupPhotos(groups: readonly LocalGroup[]): Promise<vo
       failedAt.set(logo.path, Date.now());
       continue;
     }
-    // Always drawn as a JPEG, whatever the file says it is.
-    next[g.id] = { path: logo.path, picture: (await readAsDataUri(data)).replace(/^data:[^;,]*/, 'data:image/jpeg') };
+    // Saved as a .jpg, whatever the file says it is.
+    next[g.id] = { path: logo.path, file: storePicture(await readAsDataUri(data)) };
   }
   await setAppSetting(KEY, next);
+  const used = new Set(Object.values(next).map((p) => p.file));
+  dropPictures(Object.values(before).map((p) => p.file).filter((f) => !used.has(f)));
 }

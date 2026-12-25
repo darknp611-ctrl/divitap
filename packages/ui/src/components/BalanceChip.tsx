@@ -1,4 +1,5 @@
 import React from 'react';
+import { useUiText } from '../theme/uiText';
 import { currencyExponent, formatMinorUnits } from '@divitap/core';
 import { StyleSheet, Text, View } from 'react-native';
 import { tokens } from '../theme/tokens';
@@ -20,6 +21,7 @@ export function BalanceChip({
   testID,
 }: BalanceChipProps) {
   const { colors } = useTheme();
+  const words = useUiText();
   const resolvedDirection =
     direction ?? (amountMinor > 0 ? 'owed' : amountMinor < 0 ? 'owe' : 'settled');
 
@@ -27,10 +29,10 @@ export function BalanceChip({
   const sign = resolvedDirection === 'owed' ? '+' : resolvedDirection === 'owe' ? '−' : '';
   const defaultLabel =
     resolvedDirection === 'owed'
-      ? 'owes you'
+      ? words.owesYou
       : resolvedDirection === 'owe'
-      ? 'you owe'
-      : 'settled';
+      ? words.youOwe
+      : words.settled;
   const textLabel = label ?? defaultLabel;
 
   const palette =

@@ -4,6 +4,8 @@ name: Release bundle
 # Needs these repository secrets (see docs/operations/release.md):
 #   DIVITAP_UPLOAD_KEYSTORE_B64, DIVITAP_UPLOAD_STORE_PASSWORD, DIVITAP_UPLOAD_KEY_ALIAS, DIVITAP_UPLOAD_KEY_PASSWORD
 #   EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY
+# Optional: EXPO_PUBLIC_SENTRY_DSN (without it the app sends no crash reports), and SENTRY_AUTH_TOKEN, SENTRY_ORG and
+#   SENTRY_PROJECT (source maps go to Sentry, so crash reports name the real file and line)
 
 on:
   workflow_dispatch:
@@ -39,21 +41,14 @@ jobs:
         run: npm ci
 
       - name: Checks
-        run: npm run lint && npm run typecheck && npm test
+        run: npm run lint && npm run docs:check && npm run typecheck && npm test
 
       - name: Prebuild Android native project
         working-directory: apps/mobile
         env:
           CI: "1"
+          DIVITAP_VERSION_CODE: ${{ inputs.version_code }}
         run: npx expo prebuild --platform android --clean
-
-      - name: Set versionCode
-        working-directory: apps/mobile/android/app
-        env:
-          VERSION_CODE: ${{ inputs.version_code }}
-        run: |
-          [[ "$VERSION_CODE" =~ ^[0-9]+$ ]] || { echo "version_code must be a whole number"; exit 1; }
-          sed -i "s/versionCode [0-9]*/versionCode $VERSION_CODE/" build.gradle
 
       - name: Restore upload keystore
         env:
@@ -69,7 +64,13 @@ jobs:
           DIVITAP_UPLOAD_KEY_PASSWORD: ${{ secrets.DIVITAP_UPLOAD_KEY_PASSWORD }}
           EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
-        run: ./gradlew bundleRelease --no-daemon
+          EXPO_PUBLIC_SENTRY_DSN: ${{ secrets.EXPO_PUBLIC_SENTRY_DSN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
+          # Sentry's build step fails the whole build when it has no token to upload with.
+          SENTRY_DISABLE_AUTO_UPLOAD: ${{ secrets.SENTRY_AUTH_TOKEN == '' }}
+        run: ./gradlew :divitap-capture:testDebugUnitTest bundleRelease --no-daemon
 
       - name: Upload bundle
         uses: actions/upload-artifact@v4
@@ -78,3 +79,12 @@ jobs:
           path: apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14
+
+      # Only there when code shrinking is on. Google Play reads the copy inside the bundle; this one is for us.
+      - name: Keep the mapping file for Kotlin crash reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: divitap-release-mapping
+          path: apps/mobile/android/app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: ignore
+          retention-days: 90

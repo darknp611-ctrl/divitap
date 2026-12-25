@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
+import { friendCode } from '@divitap/core';
 import { Button, Card, Input, ListItem, tokens, useTheme } from '@divitap/ui';
 import type { LocalGroup } from '../data/localDb';
 import {
+  acceptFriendInvite,
   acceptGroupInvite,
   createGroupInvite,
   declineGroupInvite,
@@ -10,7 +12,7 @@ import {
   listMyInvitations,
   type GroupInvitation,
 } from '../data/repository';
-import { t, type AppLocale, type TranslationKey } from '../i18n';
+import { t, type AppLocale, type TranslationKey, useT } from '../i18n';
 import { inviteLink } from '../utils/inviteLink';
 
 const fill = (locale: AppLocale, key: TranslationKey, values: Record<string, string>) =>
@@ -123,6 +125,7 @@ export function JoinCard({
   /** Shows Cancel next to Join (sheet use). */
   onCancel?: () => void;
 }) {
+  const tr = useT();
   const { colors } = useTheme();
   const [code, setCode] = useState(initialCode ?? '');
   const [invitations, setInvitations] = useState<GroupInvitation[]>([]);
@@ -184,14 +187,19 @@ export function JoinCard({
           />
           <View style={styles.actions}>
             {onCancel ? (
-              <Button label="Cancel" variant="destructive" onPress={onCancel} testID="join-cancel-btn" />
+              <Button label={tr('authCancel')} variant="destructive" onPress={onCancel} testID="join-cancel-btn" />
             ) : null}
             <Button
               label={t(locale, 'joinBtn')}
               style={styles.flex}
               disabled={busy || code.trim().length < 16}
               testID="join-code-btn"
-              onPress={() => void run(() => acceptGroupInvite({ code }), t(locale, 'joinDoneNoName'))}
+              onPress={() => {
+                const friend = friendCode(code);
+                void (friend
+                  ? run(() => acceptFriendInvite(friend), t(locale, 'friendLinkDone'))
+                  : run(() => acceptGroupInvite({ code }), t(locale, 'joinDoneNoName')));
+              }}
             />
           </View>
         </>

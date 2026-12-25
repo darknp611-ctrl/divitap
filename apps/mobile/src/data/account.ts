@@ -8,6 +8,7 @@ import {
   type AvatarVisibility,
 } from '@divitap/core';
 import { getAppSetting, setAppSetting } from './localDb';
+import { dropPictures, pictureUri, storePicture } from './pictures';
 import { exchangeAuthCode, getCurrentSession, getSupabaseClient } from './supabaseClient';
 
 const CALLBACK = 'divitap://auth-callback';
@@ -22,8 +23,8 @@ export interface MyProfile {
 }
 export const NO_PROFILE: MyProfile = { avatar: null, picture: null, visibility: 'private', viewers: [] };
 
-/** Pictures other people let this account see, by user id. */
-type SharedPictures = Readonly<Record<string, { readonly avatar: string; readonly picture: string }>>;
+/** Pictures other people let this account see, by user id: a premade one as it is, a photo as a file. */
+type SharedPictures = Readonly<Record<string, { readonly avatar: string; readonly file?: string }>>;
 
 function requireClient() {
   const sb = getSupabaseClient();
@@ -118,8 +119,13 @@ export async function getMyProfile(userId: string): Promise<MyProfile> {
 
 export async function getSharedPictures(userId: string): Promise<Record<string, string>> {
   const saved = (await getAppSetting<SharedPictures>(sharedKey(userId))) ?? {};
-  return Object.fromEntries(Object.entries(saved).map(([id, p]) => [id, p.picture]));
+  return Object.fromEntries(Object.entries(saved).flatMap(([id, p]) => {
+    const picture = drawable(p);
+    return picture ? [[id, picture]] : [];
+  }));
 }
+
+const drawable = (p: SharedPictures[string]) => (parseAvatar(p.avatar)?.kind === 'preset' ? p.avatar : pictureUri(p.file));
 
 export function readAsDataUri(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -169,11 +175,18 @@ export async function pullProfiles(): Promise<void> {
   const before = (await getAppSetting<SharedPictures>(sharedKey(userId))) ?? {};
   const next: Record<string, SharedPictures[string]> = {};
   for (const s of shared) {
-    const picture = before[s.user_id]?.avatar === s.avatar ? before[s.user_id].picture : await loadPicture(s.avatar);
-    if (picture) next[s.user_id] = { avatar: s.avatar, picture };
+    const old = before[s.user_id];
+    if (old?.avatar === s.avatar && drawable(old)) {
+      next[s.user_id] = old;
+      continue;
+    }
+    const picture = await loadPicture(s.avatar);
+    if (picture) next[s.user_id] = picture === s.avatar ? { avatar: s.avatar } : { avatar: s.avatar, file: storePicture(picture) };
   }
   // Someone who stopped sharing is not in the list, so their saved picture goes too.
   await setAppSetting(sharedKey(userId), next);
+  const used = new Set(Object.values(next).map((p) => p.file));
+  dropPictures(Object.values(before).map((p) => p.file).filter((f) => !used.has(f)));
   lastPull = { userId, atMs: Date.now() };
 }
 

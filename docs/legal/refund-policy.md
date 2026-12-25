@@ -13,9 +13,9 @@ Placeholders: [COMPANY NAME], [CONTACT EMAIL], [COMPANY ADDRESS], [EFFECTIVE DAT
 # DiviTap Refund Policy (draft)
 
 ## Today
-DiviTap is free. There are no purchases, subscriptions or in-app payments, so there is nothing to refund.
+DiviTap is free to use. DiviTap Premium is an optional subscription, monthly or yearly, bought through Google Play. It renews until you cancel it in Google Play; after cancelling, Premium stays until the end of the time you paid for.
 
-## If paid features are added
+## Refunds
 - Purchases are handled by Google Play or the Apple App Store. Refunds follow their rules and are requested through them. We cannot issue refunds for store purchases ourselves.
 - Show the price, billing period and renewal terms before purchase.
 - Statutory consumer rights (for example a withdrawal period) apply and must not be limited by this policy. To be confirmed by counsel.

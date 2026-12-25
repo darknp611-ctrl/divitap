@@ -1,3 +1,4 @@
+import type { FriendLink } from '@divitap/core';
 import { createUuidV4 } from '../../utils/formatting';
 import { queueOutbox, updateWithOutbox } from './outbox';
 import { getLocalDb, inTransaction } from './schema';
@@ -246,6 +247,8 @@ export async function listLocalFriends(): Promise<LocalFriend[]> {
     display_name: string;
     placeholder_email: string | null;
     claimed_at_ms: number | null;
+    owner_name: string | null;
+    friend_removed_at_ms: number | null;
     created_at_ms: number;
   }>(`SELECT * FROM local_friends WHERE removed_at_ms IS NULL ORDER BY created_at_ms DESC`);
 
@@ -256,13 +259,28 @@ export async function listLocalFriends(): Promise<LocalFriend[]> {
     displayName: r.display_name,
     placeholderEmail: r.placeholder_email,
     claimedAtMs: r.claimed_at_ms,
+    ownerName: r.owner_name,
+    friendRemovedAtMs: r.friend_removed_at_ms,
     createdAtMs: r.created_at_ms,
   }));
 }
 
+/** Every 1:1 row that has two accounts, removed ones too: their old entries still name both people. */
+export async function listFriendLinks(): Promise<FriendLink[]> {
+  const db = await getLocalDb();
+  const rows = await db.getAllAsync<{ id: string; owner_user_id: string; friend_user_id: string }>(
+    `SELECT id, owner_user_id, friend_user_id FROM local_friends WHERE friend_user_id IS NOT NULL`
+  );
+  return rows.map((r) => ({ id: r.id, ownerUserId: r.owner_user_id, friendUserId: r.friend_user_id }));
+}
+
 /** Removes a friend from your lists (kept on record so past expenses stay intact). Settle the balance first. */
-export async function removeLocalFriend(friendId: string): Promise<void> {
+export async function removeLocalFriend(friendId: string, side: 'owner' | 'friend' = 'owner'): Promise<void> {
   const removedAtMs = Date.now();
+  if (side === 'friend') {
+    await updateWithOutbox('local_friends', 'friend_update', friendId, 'friend_removed_at_ms = ?', [removedAtMs], { friendRemovedAtMs: removedAtMs });
+    return;
+  }
   await updateWithOutbox('local_friends', 'friend_update', friendId, 'removed_at_ms = ?', [removedAtMs], { removedAtMs });
 }
 

@@ -28,6 +28,6 @@ Use a **scratch** target, never the live project.
 1. Take the drill steps against a new project.
 2. Point the app at it: change `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` in the EAS `production` environment and publish an update (`ota-updates.md`).
 3. Rotate secrets that touched the old project (`secrets-rotation.md`).
-4. Record the incident and the data gap in `docs/operations/DECISIONS.md`.
+4. Record the incident and the data gap in `docs/product/decisions.md`.
 
 Phones keep a local SQLite copy and re-sync, so after a restore they push recent rows back. The append-only ledger and idempotency keys should make that safe; check it during the drill.

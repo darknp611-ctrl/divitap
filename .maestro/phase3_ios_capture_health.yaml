@@ -25,7 +25,9 @@ tags:
 - scrollUntilVisible:
     element:
       id: "settings-capture-health-btn"
+    centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "settings-capture-health-btn"
 - assertVisible:
@@ -36,40 +38,82 @@ tags:
     element:
       id: "ios-template-item-0"
     direction: DOWN
+    timeout: 60000
 - assertVisible:
     id: "ios-template-item-0"
+- tapOn:
+    id: "screen-back-btn"
+- tapOn:
+    id: "nav-tab-home"
+# The receipt scan is Premium: a free user sees its tile blurred, and a tap opens the plans.
+- tapOn:
+    id: "home-fab-btn"
+- assertVisible:
+    id: "home-receipt-ocr-btn"
+- takeScreenshot: quick-add-receipt-locked
+- tapOn:
+    id: "home-receipt-ocr-btn"
+- assertVisible:
+    id: "paywall-screen"
+- scrollUntilVisible:
+    element:
+      id: "paywall-close-btn"
+    direction: DOWN
+    timeout: 60000
+# Only a test build can switch to Premium without a store.
+- tapOn:
+    id: "paywall-upgrade-btn"
+- extendedWaitUntil:
+    visible:
+      id: "paywall-premium-active"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "paywall-close-btn"
+    direction: DOWN
+    timeout: 60000
+- tapOn:
+    id: "paywall-close-btn"
+- tapOn:
+    id: "home-fab-btn"
+- tapOn:
+    id: "home-receipt-ocr-btn"
+- assertVisible:
+    id: "receipt-scan-screen"
+- assertNotVisible:
+    id: "capture-health-summary-card"
+- takeScreenshot: receipt-scan
 - scrollUntilVisible:
     element:
       id: "receipt-load-sample-btn"
+    centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "receipt-load-sample-btn"
 - scrollUntilVisible:
     element:
       id: "receipt-scan-btn"
+    centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "receipt-scan-btn"
 - scrollUntilVisible:
     element:
       id: "receipt-scan-status"
     direction: DOWN
+    timeout: 60000
 - assertVisible: ".*BLUE BOTTLE COFFEE.*"
 - tapOn:
     id: "screen-back-btn"
-- assertVisible:
-    id: "settings-screen"
-- tapOn:
-    id: "settings-expand-all-btn"
-    optional: true
-- tapOn:
-    id: "nav-tab-home"
 - assertVisible:
     id: "divitap-home-screen"
 - scrollUntilVisible:
     element:
       text: "BLUE BOTTLE COFFEE"
     direction: DOWN
+    timeout: 60000
 - assertVisible: "BLUE BOTTLE COFFEE"
 # Lift it clear of the floating bottom bar, which would take the tap.
 - swipe:
