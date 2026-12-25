@@ -68,10 +68,9 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
-          script: |
-            adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
-            adb reverse tcp:54321 tcp:54321
-            maestro test $(ls .maestro/*.yaml | grep ${{ matrix.suite == 'sync' && '-E' || '-vE' }} '/(sync1|sync2${{ matrix.suite == 'sync' && '' || '|capture|smoke_settings' }})') -e JOIN_EMAIL=join-${{ github.run_id }}@example.com --format junit --output test-results/e2e.xml
+          # The default screen is smaller than any phone the app supports.
+          profile: pixel_6
+          script: bash scripts/e2e-ci.sh ${{ matrix.suite }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
