@@ -25,7 +25,8 @@ adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk || 
 
 if [ "$suite" = sync ]; then
   adb reverse tcp:54321 tcp:54321
-  for flow in .maestro/sync1_identity_link.yaml .maestro/sync2_invitations.yaml; do
+  # group1 checks the sign-up page of a build that has a server address, which only this build has.
+  for flow in .maestro/group1_onboarding_auth.yaml .maestro/sync1_identity_link.yaml .maestro/sync2_invitations.yaml; do
     fresh
     run "$(basename "$flow" .yaml)" "$flow" -e "JOIN_EMAIL=join-${GITHUB_RUN_ID:-local}@example.com"
   done
@@ -41,7 +42,7 @@ else
   sleep 2
   run capture .maestro/capture_smoke.yaml
   for flow in .maestro/*.yaml; do
-    grep -qE '^  - (capture|capture-prep|sync)$' "$flow" && continue
+    grep -qE '^  - (capture|capture-prep|sync|group1)$' "$flow" && continue
     fresh
     run "$(basename "$flow" .yaml)" "$flow"
   done

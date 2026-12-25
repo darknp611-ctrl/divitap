@@ -99,7 +99,6 @@ tags:
 - scrollUntilVisible:
     element:
       id: "invite-share-code-btn"
-    centerElement: true
     direction: DOWN
 - tapOn:
     id: "invite-share-code-btn"

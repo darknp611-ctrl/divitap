@@ -3,7 +3,7 @@
 - **App structure:** `App.tsx` is only the shell; state is in `src/app/` (`useAppData`, `useAppActions`, `useAppLinks`, `useNavigationStack`, `AppRoutes`).
 - **Texts:** components use `useT()` with a key and `{0}` values; `packages/ui` words come from `UiTextContext`. Saved text stays English on purpose: category names, "Settlement payment", undo and dispute notes. English wording is what the Maestro flows look for.
 - **Local database:** a new column is a new entry in `STEPS` in `data/local/schema.ts`; never edit an old one.
-- **Premium:** Personal "Where it went" charts are blurred for free users (`components/personal/LockedCharts.tsx`); not seen on a phone yet.
+- **Premium:** Personal "Where it went" charts are blurred for free users (`components/personal/LockedCharts.tsx`); seen on the test emulator in dark mode.
 - **Server:** migration 22 (friend codes, live updates) is only in the repository. Until the owner has it applied, friend codes and live group updates do not work.
 - **Not tried on a phone:** friend linking, live updates, Undo bar, budgets, app lock, growing lists, large text, TalkBack, the translated screens.
 - **Owner only:** see `docs/operations/USER-TODO.md`, section "Audit follow-ups (2026-12-24)".
