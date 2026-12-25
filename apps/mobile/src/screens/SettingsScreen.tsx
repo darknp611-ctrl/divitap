@@ -3,7 +3,7 @@ import { LayoutAnimation, Platform, ScrollView, StyleSheet, Text, UIManager, Vie
 import { CircleDollarSign, Globe, Palette, Watch } from 'lucide-react-native';
 import { SUPPORTED_CURRENCIES, type OutboxMutation } from '@divitap/core';
 import { Banner, Button, Card, Chip, ListItem, Toggle, tokens, useTheme } from '@divitap/ui';
-import { LOCALES, t, type AppLocale } from '../i18n';
+import { LOCALES, t, type AppLocale, useT } from '../i18n';
 import type { ProfileChange } from '../data/repository';
 import type { AppDataSnapshot, Route } from '../types/navigation';
 import { SettingsSection } from '../components/SettingsSection';
@@ -62,6 +62,7 @@ export function SettingsScreen({
   onSaveProfile,
   onNavigate,
 }: SettingsScreenProps) {
+  const tr = useT();
   const { colors, mode, setMode, reduceMotion } = useTheme();
   const [openSections, setOpenSections] = useState<ReadonlySet<SectionId>>(new Set());
   const [editingProfile, setEditingProfile] = useState(false);
@@ -81,7 +82,7 @@ export function SettingsScreen({
     <ScrollView contentContainerStyle={styles.container} testID="settings-screen">
       <SettingsHeader
         title={t(data.locale, 'navSettings')}
-        signInLabel={signInShortcutLabel(!!data.authEmail, data.currentUserName, 'Sign in')}
+        signInLabel={signInShortcutLabel(!!data.authEmail, data.currentUserName, tr('welcomeSignInBtn'))}
         allOpen={allOpen}
         onSignIn={() => onNavigate({ name: 'auth' })}
         onToggleAll={() => update(toggleAllSections)}
@@ -109,9 +110,9 @@ export function SettingsScreen({
         captureOn={data.hasNotificationAccess}
         pendingOutbox={data.pendingOutboxCount}
         stats={[
-          { label: 'Groups', value: data.groups.length },
-          { label: 'Friends', value: data.friends.length },
-          { label: 'Personal entries', value: data.personalEntries.length },
+          { label: tr('navGroups'), value: data.groups.length },
+          { label: tr('navFriends'), value: data.friends.length },
+          { label: tr('uiPersonalEntries'), value: data.personalEntries.length },
         ]}
       />
 
@@ -127,15 +128,15 @@ export function SettingsScreen({
       <Card testID="settings-premium-card">
         <ListItem
           title="DiviTap Premium"
-          subtitle="Compare Free and Premium"
+          subtitle={tr('uiCompareFreeAndPremium')}
           testID="settings-premium-row"
           onPress={() => onNavigate({ name: 'paywall' })}
           right={
             <Button
-              label="View"
+              label={tr('uiView')}
               variant="secondary"
               testID="settings-premium-btn"
-              accessibilityLabel="Open DiviTap Premium"
+              accessibilityLabel={tr('uiOpenDivitapPremium')}
               onPress={() => onNavigate({ name: 'paywall' })}
             />
           }
@@ -155,10 +156,10 @@ export function SettingsScreen({
           bare
           testID="settings-digest-card"
           title={t(data.locale, 'digestModeTitle')}
-          subtitle="Quiet captures & watch quick actions"
+          subtitle={tr('uiQuietCapturesWatchQuickActions')}
           icon={Watch}
           tone="amber"
-          badge={data.digestSettings.enabled ? 'Digest' : 'Instant'}
+          badge={data.digestSettings.enabled ? tr('uiDigest') : tr('uiInstant')}
           {...sectionProps('digest')}
         >
           <Toggle
@@ -170,8 +171,8 @@ export function SettingsScreen({
           />
           <Text style={[styles.body, { color: colors.textMuted }]} testID="settings-digest-status">
             {data.digestSettings.enabled
-              ? `Daily Digest ON (${String(data.digestSettings.hour).padStart(2, '0')}:00 local batch)`
-              : 'Immediate capture prompts + Wear OS quick actions active'}
+              ? tr('uiDailyDigestOn000Local', String(data.digestSettings.hour).padStart(2, '0'))
+              : tr('uiImmediateCapturePromptsWearOsQuick')}
           </Text>
         </SettingsSection>
 
@@ -180,8 +181,8 @@ export function SettingsScreen({
         <SettingsSection
           bare
           testID="settings-theme-card"
-          title="Appearance"
-          subtitle="Theme mode & UI playground"
+          title={tr('uiAppearance')}
+          subtitle={tr('uiThemeModeUiPlayground')}
           icon={Palette}
           badge={mode}
           {...sectionProps('theme')}
@@ -229,7 +230,7 @@ export function SettingsScreen({
           bare
           testID="settings-language-card"
           title={t(data.locale, 'languageTitle')}
-          subtitle="Interface display language"
+          subtitle={tr('uiInterfaceDisplayLanguage')}
           icon={Globe}
           badge={LOCALES.find((l) => l.code === data.locale)?.label}
           {...sectionProps('language')}

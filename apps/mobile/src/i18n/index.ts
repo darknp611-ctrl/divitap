@@ -1,3 +1,4 @@
+import { createContext, useCallback, useContext } from 'react';
 import { ar } from './locales/ar';
 import { de } from './locales/de';
 import { en } from './locales/en';
@@ -59,4 +60,22 @@ export const TRANSLATIONS: Record<AppLocale, Record<TranslationKey, string>> = {
 
 export function t(locale: AppLocale, key: TranslationKey): string {
   return TRANSLATIONS[locale]?.[key] ?? en[key];
+}
+
+/** The app language for components, set once around the whole app. */
+export const LocaleContext = createContext<AppLocale>('en');
+
+/** Translated text in a component: `tr('uiBalanceWith0', name)` puts `name` in place of {0}. */
+export function useT() {
+  const locale = useContext(LocaleContext);
+  return useCallback(
+    (key: TranslationKey, ...values: ReadonlyArray<string | number>) => fillText(t(locale, key), values),
+    [locale]
+  );
+}
+
+export type Translate = ReturnType<typeof useT>;
+
+export function fillText(text: string, values: ReadonlyArray<string | number>): string {
+  return text.replace(/\{(\d+)\}/g, (whole, i: string) => (values[Number(i)] === undefined ? whole : String(values[Number(i)])));
 }

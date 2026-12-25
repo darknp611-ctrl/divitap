@@ -167,8 +167,9 @@ describe('archived groups', () => {
     await p.db.archiveLocalGroup(group.id);
     await p.db.unarchiveLocalGroup(group.id);
     expect((await p.db.listLocalGroups()).map((g) => g.archivedAt)).toEqual([null]);
-    const last = (await p.db.listAllOutbox()).filter((o) => o.entityType === 'group_update').at(-1);
-    expect(last?.payload).toMatchObject({ archivedAt: null });
+    // Oldest first, as they upload; two in the same millisecond keep the order they were queued in.
+    const updates = (await p.db.listAllOutbox()).filter((o) => o.entityType === 'group_update').sort((a, b) => a.createdAtMs - b.createdAtMs);
+    expect(updates.at(-1)?.payload).toMatchObject({ archivedAt: null });
   });
 });
 

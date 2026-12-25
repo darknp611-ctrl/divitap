@@ -11,6 +11,7 @@ import type { AppDataSnapshot } from '../../types/navigation';
 import { catColors, CategoryTile } from './parts';
 import { SIM_PREFIX } from './samples';
 import { styles } from './styles';
+import { useT } from '../../i18n';
 
 /** Where a captured payment goes: an equal split in one tap, the full split screen, or Personal. */
 export function SplitSheet({ capture, data, onSave, onCustom, onPersonal, onClose }: {
@@ -21,11 +22,12 @@ export function SplitSheet({ capture, data, onSave, onCustom, onPersonal, onClos
   onPersonal: (capture: CaptureRecord) => void;
   onClose: () => void;
 }) {
+  const tr = useT();
   const { colors, categories } = useTheme();
   return (
     <BottomSheet
       visible={capture !== null}
-      title="Route & Split Expense"
+      title={tr('uiRouteSplitExpense')}
       onClose={onClose}
       hideDone
       testID="home-split-choice-sheet"
@@ -87,7 +89,7 @@ export function SplitSheet({ capture, data, onSave, onCustom, onPersonal, onClos
             <Text style={[type.titleMd, { color: colors.text }]} numberOfLines={1}>
               {label}
             </Text>
-            <Text style={[type.bodySm, { color: colors.textMuted }]}>Equal</Text>
+            <Text style={[type.bodySm, { color: colors.textMuted }]}>{tr('uiEqual')}</Text>
           </Pressable>
         );
         const topGroups = groups.slice(0, 3);
@@ -106,7 +108,7 @@ export function SplitSheet({ capture, data, onSave, onCustom, onPersonal, onClos
               </View>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Close"
+                accessibilityLabel={tr('uiClose')}
                 onPress={onClose}
                 style={[styles.closeBtn, { backgroundColor: withAlpha(colors.background, 0.6) }]}
                 hitSlop={8}
@@ -120,8 +122,8 @@ export function SplitSheet({ capture, data, onSave, onCustom, onPersonal, onClos
             {oneTap && (groups.length > 0 || data.friends.length > 0) ? (
               <>
                 <View style={styles.routeLabelRow}>
-                  <Text style={[type.labelLg, { color: cat.onContainer }]}>One-tap equal split</Text>
-                  <Text style={[type.labelLg, { color: colors.textMuted }]}>Most used groups</Text>
+                  <Text style={[type.labelLg, { color: cat.onContainer }]}>{tr('uiOneTapEqualSplit')}</Text>
+                  <Text style={[type.labelLg, { color: colors.textMuted }]}>{tr('uiMostUsedGroups')}</Text>
                 </View>
                 <View style={styles.routeGrid}>
                   {topGroups.map((g, idx) => (
@@ -144,7 +146,7 @@ export function SplitSheet({ capture, data, onSave, onCustom, onPersonal, onClos
               style={[styles.customBtn, { backgroundColor: colors.primaryFill }]}
             >
               <Icon name="tune" size={20} color={colors.onPrimary} />
-              <Text style={[type.titleMd, { color: colors.onPrimary }]}>Custom Split (Exact / % / Itemized)</Text>
+              <Text style={[type.titleMd, { color: colors.onPrimary }]}>{tr('uiCustomSplitExactItemized')}</Text>
             </Pressable>
             <View style={styles.actionsRow}>
               <Pressable
@@ -156,7 +158,7 @@ export function SplitSheet({ capture, data, onSave, onCustom, onPersonal, onClos
                 }}
                 style={[styles.capBtn, styles.outlineBtn, { backgroundColor: withAlpha(colors.background, 0.6), borderColor: withAlpha(cat.fill, 0.3) }]}
               >
-                <Text style={[type.labelLg, { color: colors.text }]}>Personal Only</Text>
+                <Text style={[type.labelLg, { color: colors.text }]}>{tr('uiPersonalOnly')}</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -164,7 +166,7 @@ export function SplitSheet({ capture, data, onSave, onCustom, onPersonal, onClos
                 onPress={onClose}
                 style={[styles.capBtn, styles.outlineBtn, { backgroundColor: withAlpha(colors.background, 0.6), borderColor: withAlpha(cat.fill, 0.3) }]}
               >
-                <Text style={[type.labelLg, { color: colors.text }]}>Review Later</Text>
+                <Text style={[type.labelLg, { color: colors.text }]}>{tr('uiReviewLater')}</Text>
               </Pressable>
             </View>
           </View>

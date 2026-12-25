@@ -2,20 +2,21 @@ import React from 'react';
 import { View } from 'react-native';
 import { useTheme } from '@divitap/ui';
 import { Icon } from '../Icon';
+import { type Translate } from '../../i18n';
 import { type CategoryMatch } from '../../data/categories';
 
-export function sourceLabel(pkg: string): string {
+export function sourceLabel(pkg: string, tr: Translate): string {
   if (pkg.includes('walletnfcrel')) return 'Google Wallet';
   if (pkg.includes('spay')) return 'Samsung Wallet';
-  return 'Bank Alert';
+  return tr('sourceBankAlert');
 }
 
-export function agoLabel(ms: number): string {
+export function agoLabel(ms: number, tr: Translate): string {
   const min = Math.floor((Date.now() - ms) / 60_000);
-  if (min < 1) return 'Just now';
-  if (min < 60) return `${min}m ago`;
+  if (min < 1) return tr('agoNow');
+  if (min < 60) return tr('agoMinutes', min);
   const h = Math.floor(min / 60);
-  return h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
+  return h < 24 ? tr('agoHours', h) : tr('agoDays', Math.floor(h / 24));
 }
 
 /** Colours for a category from the design tokens, for the active theme. */

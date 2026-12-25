@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Bell } from 'lucide-react-native';
 import { DEFAULT_WALLET_ALLOWLIST } from '@divitap/core';
 import { Button, Toggle, tokens } from '@divitap/ui';
-import { t } from '../../i18n';
+import { t, useT } from '../../i18n';
 import type { AppDataSnapshot, Route } from '../../types/navigation';
 import { SettingsSection } from '../SettingsSection';
 
@@ -29,21 +29,22 @@ export interface CaptureSectionProps {
 
 /** Payment Capture: access state, permission screens and the allowlist of wallet/bank channels. */
 export function CaptureSection({ data, open, onToggle, onToggleAllowlistPkg, onToggleTestPkg, onNavigate }: CaptureSectionProps) {
+  const tr = useT();
   const allowSet = new Set(data.allowlist.length > 0 ? data.allowlist : Array.from(DEFAULT_WALLET_ALLOWLIST));
   const customAllowedPackages = Array.from(allowSet).filter((pkg) => !KNOWN_WALLET_APPS.some((k) => k.pkg === pkg));
   return (
     <SettingsSection
       testID="settings-capture-card"
-      title="Payment Capture"
-      subtitle={`Notification Access: ${data.hasNotificationAccess ? 'on' : 'off'} • ${KNOWN_WALLET_APPS.length} channels`}
+      title={tr('uiPaymentCapture')}
+      subtitle={tr('uiNotificationAccess01Channels', data.hasNotificationAccess ? tr('uiOn') : tr('uiOff'), KNOWN_WALLET_APPS.length)}
       icon={Bell}
-      badge={data.hasNotificationAccess ? 'On' : 'Off'}
+      badge={data.hasNotificationAccess ? tr('uiOnV2') : tr('uiOffV2')}
       open={open}
       onToggle={onToggle}
     >
       <View style={styles.btnStack}>
         <Button
-          label="Capture Privacy & Permissions"
+          label={tr('uiCapturePrivacyPermissions')}
           variant="secondary"
           testID="settings-onboarding-btn"
           onPress={() => onNavigate({ name: 'captureOnboarding' })}
@@ -70,7 +71,7 @@ export function CaptureSection({ data, open, onToggle, onToggleAllowlistPkg, onT
           <Toggle
             key={pkg}
             label={pkg}
-            description="Added from notification debug log"
+            description={tr('uiAddedFromNotificationDebugLog')}
             value={true}
             testID={`settings-custom-allowlist-${idx}`}
             onValueChange={(next) => void onToggleAllowlistPkg(pkg, next)}

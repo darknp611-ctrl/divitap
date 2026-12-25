@@ -1,4 +1,5 @@
 import React from 'react';
+import { useUiText } from '../theme/uiText';
 import { StyleSheet, View } from 'react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
@@ -15,9 +16,10 @@ export function SkeletonLoader({
   testID,
 }: SkeletonLoaderProps) {
   const { colors } = useTheme();
+  const words = useUiText();
 
   return (
-    <View testID={testID} accessibilityLabel="Loading" style={styles.wrap}>
+    <View testID={testID} accessibilityLabel={words.loading} style={styles.wrap}>
       {Array.from({ length: lines }).map((_, idx) => (
         <View
           key={idx}

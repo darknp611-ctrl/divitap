@@ -12,15 +12,15 @@ import {
 } from '@divitap/core';
 import { getAppSetting, setAppSetting } from '../data/localDb';
 import { getServerTier } from '../data/serverTier';
+import type { TranslationKey } from '../i18n';
 import type { AppDataSnapshot } from '../types/navigation';
 import { computeUsage, monthStartMs } from './usage';
 
-export const NOT_CONNECTED_MESSAGE = 'Billing not connected yet';
 const TIER_KEY = 'tier';
 
 export interface PurchaseResult {
   readonly ok: boolean;
-  readonly message: string;
+  readonly message: TranslationKey;
 }
 
 export interface Entitlements {
@@ -70,13 +70,13 @@ export function useEntitlements(data: AppDataSnapshot, isDebugBuild: boolean): E
 
   const run = useCallback(
     async (action: 'purchasePremium' | 'restore'): Promise<PurchaseResult> => {
-      if (!isDebugBuild) return { ok: false, message: NOT_CONNECTED_MESSAGE };
+      if (!isDebugBuild) return { ok: false, message: 'billingNotConnected' };
       const next = await billingRef.current[action]();
       setTier(next);
       await setAppSetting(TIER_KEY, next);
       return next === 'premium'
-        ? { ok: true, message: 'DiviTap Premium is on (test billing).' }
-        : { ok: false, message: action === 'restore' ? 'No purchase found.' : 'Purchase was not completed.' };
+        ? { ok: true, message: 'uiYouAreOnDivitapPremium' }
+        : { ok: false, message: action === 'restore' ? 'billingNothing' : 'billingNotDone' };
     },
     [isDebugBuild]
   );

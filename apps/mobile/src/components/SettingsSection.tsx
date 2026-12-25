@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChevronDown, ChevronUp, type LucideIcon } from 'lucide-react-native';
-import { Card, GradientSurface, tokens, useTheme } from '@divitap/ui';
+import { Card, GradientSurface, compactText, tokens, useTheme } from '@divitap/ui';
 
 export interface SettingsSectionProps {
   title: string;
@@ -59,7 +59,7 @@ export function SettingsSection({
       </View>
       {badge ? (
         <View style={[styles.badge, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}>
-          <Text style={[styles.badgeText, { color: colors.primary }]} numberOfLines={1}>
+          <Text {...compactText} style={[styles.badgeText, { color: colors.primary }]} numberOfLines={1}>
             {badge}
           </Text>
         </View>

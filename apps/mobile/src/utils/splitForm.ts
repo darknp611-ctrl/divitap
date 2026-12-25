@@ -1,6 +1,6 @@
 import { splitAdjustment, splitEqual, splitExact, splitItemized, splitPercent, splitShares, type SplitShare, type SplitType } from '@divitap/core';
 import { formatMinorPlain, parseMajorToMinor } from './formatting';
-import type { AppLocale } from '../i18n';
+import { fillText, t, type AppLocale, type TranslationKey } from '../i18n';
 
 /** What is typed for each person, per split mode. "equal" asks for nothing. */
 export type SplitTexts = Record<Exclude<SplitType, 'equal'>, Record<string, string>>;
@@ -12,6 +12,9 @@ export interface SplitResult {
   readonly restMinor?: number;
 }
 
+/** Modes where the parts must add up; anything else that fails is a typo in one box. */
+const SUM_ERROR: Partial<Record<SplitType, TranslationKey>> = { exact: 'splitErrExact', percent: 'splitErrPercent' };
+
 /** Turns what is typed on the Add expense screen into shares, or into the sentence that says what is wrong. */
 export function computeSplit({ amountText, currency, locale, splitType, participantIds, texts, nameOf }: {
   amountText: string;
@@ -22,12 +25,13 @@ export function computeSplit({ amountText, currency, locale, splitType, particip
   texts: SplitTexts;
   nameOf: (participantId: string) => string;
 }): SplitResult {
+  const say = (key: TranslationKey, ...values: string[]) => ({ shares: [], error: fillText(t(locale, key), values) });
   const parsedTotal = parseMajorToMinor(amountText, currency, locale);
   if (parsedTotal === null || parsedTotal <= 0) {
-    return { shares: [], error: 'Enter a valid positive total amount.' };
+    return say('splitErrTotal');
   }
   if (participantIds.length === 0) {
-    return { shares: [], error: 'Select at least one participant.' };
+    return say('splitErrPeople');
   }
 
   try {
@@ -74,25 +78,18 @@ export function computeSplit({ amountText, currency, locale, splitType, particip
           const text = (texts.manual_itemized[pid] ?? '').trim();
           const minor = text === '' ? 0 : parseMajorToMinor(text, currency, locale);
           if (minor === null || minor < 0) {
-            const name = nameOf(pid);
-            return { shares: [], error: `Check the amount for ${name}.` };
+            return say('splitErrName', nameOf(pid));
           }
           items[pid] = minor;
         }
         const itemsMinor = Object.values(items).reduce((sum, minor) => sum + minor, 0);
         if (itemsMinor > parsedTotal) {
-          return {
-            shares: [],
-            error: `Items add up to ${formatMinorPlain(itemsMinor, currency)} ${currency}, which is ${formatMinorPlain(itemsMinor - parsedTotal, currency)} more than the total.`,
-          };
+          return say('splitErrItems', formatMinorPlain(itemsMinor, currency), currency, formatMinorPlain(itemsMinor - parsedTotal, currency));
         }
         return { shares: splitItemized(parsedTotal, participantIds, items), error: null, restMinor: parsedTotal - itemsMinor };
       }
     }
-  } catch (err) {
-    return {
-      shares: [],
-      error: err instanceof Error ? err.message : 'Invalid split values',
-    };
+  } catch {
+    return say(SUM_ERROR[splitType] ?? 'splitErrOther');
   }
 }

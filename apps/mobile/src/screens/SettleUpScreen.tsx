@@ -6,7 +6,7 @@ import { Button, pickOne, SearchPick, tokens, useTheme, type FromTo } from '@div
 import { AmountBox } from '../components/AmountBox';
 import { bento, bentoBox, BentoTile } from '../components/BentoTile';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { t } from '../i18n';
+import { t, useT } from '../i18n';
 import type { AppDataSnapshot } from '../types/navigation';
 import { createUuidV4, formatMinorPlain, parseMajorToMinor } from '../utils/formatting';
 import { CURRENCY_OPTIONS } from '../utils/money';
@@ -45,13 +45,14 @@ export function SettleUpScreen({
   onSaved,
   onBack,
 }: SettleUpScreenProps) {
+  const tr = useT();
   const { colors } = useTheme();
   const idOf = (person: string) =>
     recordedId(person, [...data.groupMembers, ...data.formerMembers].filter((m) => m.groupId === groupId), [initialFromId, initialToId]);
   const me = idOf(data.currentUserId);
   const place = groupId ? data.groups.find((g) => g.id === groupId)?.name : undefined;
 
-  const participants: Array<{ id: string; label: string }> = [{ id: me, label: data.authEmail ? `${data.currentUserName} (You)` : 'You' }];
+  const participants: Array<{ id: string; label: string }> = [{ id: me, label: data.authEmail ? tr('ui0You', data.currentUserName) : tr('uiYou') }];
   const others = groupId
     ? data.groupMembers.filter((m) => m.groupId === groupId).map((m) => ({ id: idOf(m.userId ?? m.id), label: m.displayName }))
     : data.friends.filter((f) => !friendId || f.id === friendId).map((f) => ({ id: f.id, label: f.displayName }));
@@ -93,7 +94,7 @@ export function SettleUpScreen({
   const handleSave = async () => {
     const amountMinor = parseMajorToMinor(amountText, currency, data.locale);
     if (amountMinor === null || amountMinor <= 0) {
-      setErrorMsg('Enter a positive settlement amount (e.g. 12.50).');
+      setErrorMsg(tr('uiEnterAPositiveSettlementAmountE'));
       return;
     }
     if (!pair.from || !pair.to) {
@@ -101,7 +102,7 @@ export function SettleUpScreen({
       return;
     }
     if (pair.from === pair.to) {
-      setErrorMsg('Payer and recipient must be different people.');
+      setErrorMsg(tr('uiPayerAndRecipientMustBeDifferent'));
       return;
     }
     setErrorMsg(null);
@@ -138,8 +139,8 @@ export function SettleUpScreen({
   return (
     <View style={styles.root} testID="settle-up-screen">
       <ScreenHeader
-        title={editTarget ? t(data.locale, 'payFix') : 'Settle Up'}
-        subtitle={place ? t(data.locale, 'settleInPlace').replace('{place}', () => place) : 'Record-only partial or full settlement'}
+        title={editTarget ? t(data.locale, 'payFix') : tr('uiSettleUp')}
+        subtitle={place ? t(data.locale, 'settleInPlace').replace('{place}', () => place) : tr('uiRecordOnlyPartialOrFullSettlement')}
         onBack={onBack}
       />
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
@@ -175,7 +176,7 @@ export function SettleUpScreen({
                 <BentoTile
                   key={side}
                   label={t(data.locale, side === 'from' ? 'settleWhoPaid' : 'settleWhoReceived')}
-                  value={person ? (person.id === me ? 'You' : person.label) : t(data.locale, 'bentoChoose')}
+                  value={person ? (person.id === me ? tr('uiYou') : person.label) : t(data.locale, 'bentoChoose')}
                   muted={!person}
                   dot={Boolean(person) && side === 'from'}
                   onPress={() => togglePanel(side)}
@@ -207,7 +208,7 @@ export function SettleUpScreen({
             <TextInput
               value={note}
               onChangeText={setNote}
-              placeholder="Cash, bank transfer, e-Transfer..."
+              placeholder={tr('uiCashBankTransferETransfer')}
               placeholderTextColor={colors.textMuted}
               accessibilityLabel={t(data.locale, 'settleNote')}
               style={[styles.note, { color: colors.text }]}
@@ -223,7 +224,7 @@ export function SettleUpScreen({
         ) : null}
 
         <Button
-          label={editTarget ? t(data.locale, 'paySaveFix') : 'Record Settlement'}
+          label={editTarget ? t(data.locale, 'paySaveFix') : tr('uiRecordSettlement')}
           disabled={busy}
           testID="save-settlement-btn"
           onPress={() => void handleSave()}

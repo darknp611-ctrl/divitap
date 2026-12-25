@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
@@ -8,7 +8,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { Platform, SafeAreaView, StatusBar as RNStatusBar, StyleSheet, View } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { BlurTargetContext, BottomSheetHost, ThemeProvider, tokens, useTheme, type ThemeMode } from '@divitap/ui';
+import { BehindSheets, BlurTargetContext, BottomSheetHost, ThemeProvider, tokens, UiTextContext, useTheme, type ThemeMode, type UiText } from '@divitap/ui';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { AppBackdrop } from './src/components/AppBackdrop';
 import { BottomNav } from './src/components/BottomNav';
@@ -18,6 +18,7 @@ import { CaptureFlight } from './src/components/CaptureFlight';
 import { isAppLockOn, getAppSetting, setAppSetting } from './src/data/localDb';
 import { installGlobalErrorHandler } from './src/observability';
 import { installSentry } from './src/sentry';
+import { LocaleContext, t } from './src/i18n';
 import { AppRoutes } from './src/app/AppRoutes';
 import { useAppActions } from './src/app/useAppActions';
 import { useAppData } from './src/app/useAppData';
@@ -36,11 +37,29 @@ function DiviTapAppShell() {
   const { currentRoute, selectTab } = nav;
   const { data, bootReady } = appData;
   const { flight, undoOffer, closeUndo } = actions;
+  const locale = data.locale;
+  const uiText = useMemo<UiText>(
+    () => ({
+      owedToYou: t(locale, 'uiOwedToYou'),
+      youOwe: t(locale, 'uiYouOwe'),
+      owesYou: t(locale, 'uiOwesYou'),
+      settled: t(locale, 'uiSettled'),
+      closeSheet: t(locale, 'uiCloseSheet'),
+      close: t(locale, 'uiClose'),
+      loading: t(locale, 'uiLoading'),
+      add: t(locale, 'uiAdd'),
+    }),
+    [locale]
+  );
   const blurTarget = useRef<React.ComponentRef<typeof View>>(null);
 
   const showNav = bootReady && currentRoute.name === 'tabs';
+  // Around everything, because sheets are drawn by BottomSheetHost and not inside their screen.
   return (
+    <LocaleContext.Provider value={locale}>
+    <UiTextContext.Provider value={uiText}>
     <View style={[styles.body, { backgroundColor: colors.background }]}>
+      <BehindSheets style={styles.body}>
       <BlurTargetView ref={blurTarget} style={styles.body}>
         <AppBackdrop />
         <SafeAreaView style={[styles.safe, showNav && styles.underNav]}>
@@ -53,10 +72,13 @@ function DiviTapAppShell() {
         </BlurTargetContext.Provider>
       ) : null}
       {flight ? <CaptureFlight key={flight.capture.id} flight={flight} rules={data.merchantRules} /> : null}
+      </BehindSheets>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <BottomSheetHost />
       {undoOffer ? <UndoBar key={undoOffer.id} offer={undoOffer} locale={data.locale} onClose={closeUndo} /> : null}
     </View>
+    </UiTextContext.Provider>
+    </LocaleContext.Provider>
   );
 }
 

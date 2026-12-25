@@ -15,14 +15,14 @@ import {
   type SplitType,
 } from '@divitap/core';
 import { fetchRateMicros } from '../data/fxRates';
-import { Amount, Button, Card, Input, ListItem, useTheme } from '@divitap/ui';
+import { Amount, Button, Card, Input, ListItem, compactText, useTheme } from '@divitap/ui';
 import { CATEGORIES, categoryFromLabel, detectCategory } from '../data/categories';
 import { CategoryOrb } from '../components/CategoryOrb';
 import { AmountBox } from '../components/AmountBox';
 import { bento, bentoBox, BentoTile } from '../components/BentoTile';
 import { SlideIn } from '../components/SlideIn';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { t, type TranslationKey } from '../i18n';
+import { t, type TranslationKey, useT } from '../i18n';
 import { useBackToClose } from '../utils/useBackToClose';
 import type { AppDataSnapshot } from '../types/navigation';
 import { plainMoney } from '../utils/money';
@@ -76,6 +76,7 @@ export function AddExpenseScreen({
   onCreateRecurringRule,
   onBack,
 }: AddExpenseScreenProps) {
+  const tr = useT();
   const { colors, categories } = useTheme();
 
   const initialAmount = editTarget
@@ -136,7 +137,7 @@ export function AddExpenseScreen({
 
   const availableParticipants = useMemo(() => {
     const list: Array<{ id: string; label: string }> = [
-      { id: data.currentUserId, label: data.authEmail ? `${data.currentUserName} (You)` : 'You' },
+      { id: data.currentUserId, label: data.authEmail ? tr('ui0You', data.currentUserName) : tr('uiYou') },
     ];
     if (selectedGroupId) {
       for (const m of data.groupMembers.filter((gm) => gm.groupId === selectedGroupId)) {
@@ -166,6 +167,7 @@ export function AddExpenseScreen({
     }
     return list;
   }, [
+    tr,
     data.authEmail,
     data.currentUserId,
     data.currentUserName,
@@ -283,11 +285,11 @@ export function AddExpenseScreen({
     setRateBusy(false);
     if (currencyRef.current !== currency) return; // the answer is for a currency no longer selected
     if (micros === null) {
-      setRateNote('Could not get a rate. Check your connection or type one in.');
+      setRateNote(tr('uiCouldNotGetARateCheck'));
       return;
     }
     setRateText(formatRateMicros(micros));
-    setRateNote(`Today's reference rate: 1 ${currency} = ${formatRateMicros(micros)} ${rateTarget}`);
+    setRateNote(tr('uiTodaySReferenceRate10', currency, formatRateMicros(micros), rateTarget));
   };
 
   const parsedRateMicros = currency === rateTarget ? DEFAULT_EXCHANGE_RATE_MICROS : parseRateToMicros(rateText);
@@ -316,19 +318,19 @@ export function AddExpenseScreen({
   const handleSave = async () => {
     const totalMinor = parseMajorToMinor(amountText, currency, data.locale);
     if (totalMinor === null || totalMinor <= 0) {
-      setErrorMsg('Enter a positive amount first.');
+      setErrorMsg(tr('uiEnterAPositiveAmountFirst'));
       return;
     }
     if (!description.trim()) {
-      setErrorMsg('Enter a description.');
+      setErrorMsg(tr('uiEnterADescription'));
       return;
     }
     if (parsedRateMicros === null) {
-      setErrorMsg(`Enter the exchange rate: how much 1 ${currency} is in ${rateTarget} (e.g. 1.10).`);
+      setErrorMsg(tr('uiEnterTheExchangeRateHowMuch', currency, rateTarget));
       return;
     }
     if (splitComputation.error || splitComputation.shares.length === 0) {
-      setErrorMsg(splitComputation.error ?? 'Check split allocations.');
+      setErrorMsg(splitComputation.error ?? tr('uiCheckSplitAllocations'));
       return;
     }
     // The server only accepts people who are still in the group, so say it here instead of failing the upload later.
@@ -338,7 +340,7 @@ export function AddExpenseScreen({
       const left = [payerId, ...splitComputation.shares.map((s) => s.participantId)].find((pid) => !active.has(pid));
       if (left) {
         const name = availableParticipants.find((p) => p.id === left)?.label ?? t(data.locale, 'unknownMember');
-        setErrorMsg(`${name} has left this group. Take them out of this expense first, or leave it as it is.`);
+        setErrorMsg(tr('ui0HasLeftThisGroupTake', name));
         return;
       }
     }
@@ -397,7 +399,7 @@ export function AddExpenseScreen({
       }
       onBack();
     } catch {
-      setErrorMsg(savedRef.current ? 'The expense is saved, but repeating it is not set up. Try again.' : t(data.locale, 'saveFailedBody'));
+      setErrorMsg(savedRef.current ? tr('uiTheExpenseIsSavedButRepeating') : t(data.locale, 'saveFailedBody'));
     } finally {
       setBusy(false);
     }
@@ -407,9 +409,9 @@ export function AddExpenseScreen({
   const recurrenceLabel = t(data.locale, RECURRENCE_OPTIONS.find((o) => o.id === recurrence)?.labelKey ?? 'recurringOneTime');
   const previewStatus = splitComputation.error
     ? parseMajorToMinor(amountText, currency, data.locale) === null
-      ? 'Awaiting amount'
-      : 'Check split'
-    : 'Balanced';
+      ? tr('uiAwaitingAmount')
+      : tr('uiCheckSplit')
+    : tr('uiBalanced');
 
   const catMatch = useMemo(() => {
     for (const c of CATEGORIES) {
@@ -422,12 +424,12 @@ export function AddExpenseScreen({
   return (
     <View style={styles.root} testID="add-expense-screen">
       <ScreenHeader
-        title={editTarget ? 'Edit Expense' : captureId ? 'Confirm Captured Expense' : 'Add Expense'}
-        subtitle={captureId ? 'Review and confirm before sharing' : 'Amount first • 6 split modes'}
+        title={editTarget ? tr('uiEditExpense') : captureId ? tr('uiConfirmCapturedExpense') : tr('quickAddBtn')}
+        subtitle={captureId ? tr('uiReviewAndConfirmBeforeSharing') : tr('uiAmountFirst6SplitModes')}
         onBack={onBack}
         right={
           <View style={[styles.headerPill, { borderColor: colors.primary, backgroundColor: colors.primaryContainer }]}>
-            <Text style={[styles.pillText, { color: colors.primary }]}>{data.homeCurrency}</Text>
+            <Text {...compactText} style={[styles.pillText, { color: colors.primary }]}>{data.homeCurrency}</Text>
           </View>
         }
       />
@@ -435,16 +437,16 @@ export function AddExpenseScreen({
         <SlideIn index={0}>
         <Card style={styles.card}>
           <View style={styles.sectionHead}>
-            <Text style={[styles.cardLabel, { color: colors.text }]}>Total Amount</Text>
+            <Text style={[styles.cardLabel, { color: colors.text }]}>{tr('uiTotalAmount')}</Text>
             <View style={styles.inlineRow}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Currency ${currency}`}
+                accessibilityLabel={tr('uiCurrency0', currency)}
                 onPress={() => setShowCurrencies((v) => !v)}
                 style={[styles.currencyPill, { backgroundColor: colors.primaryFill }]}
                 testID="expense-currency-toggle"
               >
-                <Text style={[styles.pillText, { color: colors.onPrimary }]}>{currency}</Text>
+                <Text {...compactText} style={[styles.pillText, { color: colors.onPrimary }]}>{currency}</Text>
                 <ChevronDown color={colors.onPrimary} size={16} />
               </Pressable>
               <Pressable
@@ -452,7 +454,7 @@ export function AddExpenseScreen({
                 onPress={() => setShowCurrencies((v) => !v)}
                 style={[styles.smallPill, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
               >
-                <Text style={[styles.smallPillText, { color: colors.text }]}>All {CURRENCIES.length}</Text>
+                <Text {...compactText} style={[styles.smallPillText, { color: colors.text }]}>{tr('uiAll0', CURRENCIES.length)}</Text>
               </Pressable>
             </View>
           </View>
@@ -473,7 +475,7 @@ export function AddExpenseScreen({
             currency={currency}
             value={amountText}
             onChangeText={setAmountText}
-            label="Total amount"
+            label={tr('uiTotalAmountV2')}
             style={styles.amountGap}
             testID="expense-amount-input"
           />
@@ -491,18 +493,18 @@ export function AddExpenseScreen({
                 testID="expense-rate-input"
               />
               <Button
-                label={rateBusy ? 'Getting rate...' : "Get today's rate"}
+                label={rateBusy ? tr('uiGettingRate') : tr('uiGetTodaySRate')}
                 variant="ghost"
                 disabled={rateBusy}
                 onPress={() => void handleFetchRate()}
                 testID="expense-rate-fetch-btn"
               />
               <Text style={[styles.label, { color: colors.textMuted }]}>
-                {rateNote ?? 'Sends only the two currency codes to a public rates service.'}
+                {rateNote ?? tr('uiSendsOnlyTheTwoCurrencyCodes')}
               </Text>
               {convertedHomePreviewMinor !== null ? (
                 <ListItem
-                  title={`Converted (${rateTarget})`}
+                  title={tr('uiConverted0', rateTarget)}
                   testID="converted-amount-preview"
                   right={<Amount amountMinor={convertedHomePreviewMinor} currency={rateTarget} />}
                 />
@@ -524,9 +526,9 @@ export function AddExpenseScreen({
               // Follows the text until the user picks a category by hand.
               if (catAuto) setCategory(detectCategory(text).sub.label);
             }}
-            placeholder="What was this for? (Dinner, groceries, ride...)"
+            placeholder={tr('uiWhatWasThisForDinnerGroceries')}
             placeholderTextColor={colors.textMuted}
-            accessibilityLabel="Description"
+            accessibilityLabel={tr('uiDescription')}
             style={[styles.descInput, { color: colors.text }]}
             testID="expense-description-input"
           />
@@ -560,14 +562,14 @@ export function AddExpenseScreen({
           {nobodyYet ? (
             <View style={[styles.panel, bentoBox(colors)]}>
               <Input
-                label="Quick Add Friend to Split With"
+                label={tr('uiQuickAddFriendToSplitWith')}
                 value={quickFriendName}
                 onChangeText={setQuickFriendName}
-                placeholder="e.g. Sam"
+                placeholder={tr('uiEGSam')}
                 testID="expense-quick-friend-input"
               />
               <Button
-                label="Add Friend"
+                label={tr('uiAddFriend')}
                 variant="secondary"
                 disabled={busy || !quickFriendName.trim()}
                 testID="expense-quick-friend-btn"
@@ -590,8 +592,8 @@ export function AddExpenseScreen({
                         style={[styles.segmentItem, active && { backgroundColor: colors.primaryFill }]}
                         testID={`expense-share-tab-${key}`}
                       >
-                        <Text style={[styles.segmentText, { color: active ? colors.onPrimary : colors.textMuted }]}>
-                          {key === 'groups' ? 'Groups' : 'Friends (1:1)'}
+                        <Text {...compactText} style={[styles.segmentText, { color: active ? colors.onPrimary : colors.textMuted }]}>
+                          {key === 'groups' ? tr('navGroups') : tr('uiFriends11')}
                         </Text>
                       </Pressable>
                     );
@@ -631,7 +633,7 @@ export function AddExpenseScreen({
           <View style={bento.row}>
             <BentoTile
               label={t(data.locale, 'bentoPaidBy')}
-              value={payerId === data.currentUserId ? 'You' : availableParticipants.find((p) => p.id === payerId)?.label ?? t(data.locale, 'unknownMember')}
+              value={payerId === data.currentUserId ? tr('uiYou') : availableParticipants.find((p) => p.id === payerId)?.label ?? t(data.locale, 'unknownMember')}
               dot
               onPress={() => togglePanel('payer')}
               testID="expense-bento-payer"
@@ -684,7 +686,7 @@ export function AddExpenseScreen({
                       ]}
                       testID={`expense-participant-chip-${idx}`}
                     >
-                      <Text style={[styles.checkChipText, { color: on ? colors.primary : colors.textMuted }]}>
+                      <Text {...compactText} style={[styles.checkChipText, { color: on ? colors.primary : colors.textMuted }]}>
                         {on ? '✓ ' : ''}
                         {p.label}
                       </Text>
@@ -729,7 +731,7 @@ export function AddExpenseScreen({
 
         <Card style={styles.card} testID="split-preview-card">
           <SectionHead
-            title="Split Preview"
+            title={tr('uiSplitPreview')}
             note={previewStatus}
             noteTone={splitComputation.error ? colors.warning : colors.positive}
           />
@@ -756,7 +758,7 @@ export function AddExpenseScreen({
         ) : null}
 
         <Button
-          label={editTarget ? 'Save Revision' : 'Save Expense'}
+          label={editTarget ? tr('uiSaveRevision') : tr('uiSaveExpense')}
           disabled={busy}
           testID="save-expense-btn"
           onPress={() => void handleSave()}

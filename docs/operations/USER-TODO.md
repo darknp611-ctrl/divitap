@@ -3,7 +3,7 @@
 ### TODO-001 — RESOLVED: Settings HTML reference was missing (user supplied it)
 - **Workstream:** W3
 - **Why queued:** `design/reference/` has no `settings*.html` (only the Home change-log .docx, 9 HTML pages and ~50 screenshots).
-- **Exact steps for user:** put the Settings mockup at `design/reference/divitap_settings.html` (any `settings*.html` name works) and resume with `.claude/resume-prompt.md`.
+- **Exact steps for user:** put the Settings mockup at `design/reference/divitap_settings.html` (any `settings*.html` name works) and resume with `/resume`.
 - **Expected time:** 2 min
 - **What the run did in the meantime:** continued with W4 onward. Settings already has the profile card and theme picker from the earlier redesign.
 - **What happens after user completes:** W3 restyles Settings from the HTML.
@@ -38,7 +38,7 @@
 Merge #24, #17, #18, #20, #19, #22, #21, #23 into `feat/autonomous-run`, one at a time. They conflict on shared docs, `packages/core/src/index.ts` and `App.tsx`; keep both sides (this was already done on the local `w-test` branch). Then merge `feat/autonomous-run` into `main` and decide on PR #16.
 ### TODO-W7 — Legal drafts need lawyer review
 - **Workstream:** W7
-- **Why queued:** drafts in `docs/legal/` are templates, not legal advice. Existing `privacy-policy.md` and `terms.md` were kept; new fuller drafts are `privacy-policy-draft.md` and `terms-of-service.md`.
+- **Why queued:** drafts in `docs/legal/` are templates, not legal advice. Existing `privacy-policy.md` and `terms.md` were kept; new fuller drafts are `privacy-policy-draft.md` and `terms-draft.md`.
 - **Exact steps for user:** fill the placeholders (company, contact, governing law), then work through `docs/legal/lawyer-checklist.md` with counsel.
 - **Expected time:** 1 hour to fill, plus lawyer time
 ### TODO-W5-1 — Review then run supabase db push (migration 14)
@@ -79,3 +79,11 @@ Merge #24, #17, #18, #20, #19, #22, #21, #23 into `feat/autonomous-run`, one at 
 - **Expected time:** 1-2 h plus store review time
 - **What the run did in the meantime:** release builds show "Billing not connected yet" and stay Free; debug builds use a mock purchase.
 - **What happens after user completes:** swap the mock for the real provider; the paywall needs no change.
+
+## Audit follow-ups (2026-12-24)
+- **Migration 22 on the live database:** turns on friend codes and live group updates.
+- **Publish the balance page and the updated invite page:** they carry the public Supabase address and public key; after that `LINK_BASE` in `BalanceLinkCard.tsx` can be set.
+- **Crash reports:** `EXPO_PUBLIC_SENTRY_DSN`, plus the three upload secrets in `release.md`.
+- **Billing:** Play products and purchase checks on the server; the app already reads the `entitlements` table.
+- **Parser updates:** a real signing key pair; every remote update is refused until then.
+- **Overlay permission:** `SYSTEM_ALERT_WINDOW` is only used by the optional quick banner; remove it if Play review objects.

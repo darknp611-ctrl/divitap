@@ -1,3 +1,12 @@
+# Handoff (2026-12-24, branch `fix/audit-2026-12-24`, based on `feat/groups-friends-settle-back`)
+- **Done in code:** two audit lists worked through: sync and crash fixes, versioned local database, instant sync on reconnect and live group updates, Undo, budgets, app lock, friend account linking, balance link web page, file splits, growing lists, large text and screen reader fixes, every screen translated, repository clean-up.
+- **App structure:** `App.tsx` is only the shell; state is in `src/app/` (`useAppData`, `useAppActions`, `useAppLinks`, `useNavigationStack`, `AppRoutes`).
+- **Texts:** components use `useT()` with a key and `{0}` values; `packages/ui` words come from `UiTextContext`. Saved text stays English on purpose: category names, "Settlement payment", undo and dispute notes. English wording is what the Maestro flows look for.
+- **Local database:** a new column is a new entry in `STEPS` in `data/local/schema.ts`; never edit an old one.
+- **Server:** migration 22 (friend codes, live updates) is only in the repository. Until the owner has it applied, friend codes and live group updates do not work.
+- **Not tried on a phone:** friend linking, live updates, Undo bar, budgets, app lock, growing lists, large text, TalkBack, the translated screens.
+- **Owner only:** see `docs/operations/USER-TODO.md`, section "Audit follow-ups (2026-12-24)".
+
 # Handoff (2026-12-23, branch `feat/groups-friends-settle-back`)
 - **Done in code (PR #30):** currency symbols; group name, icon and photo editing; Export CSV; balance link shown for 5 minutes and reused; slide to settle; searchable Settle Up; friend-only Add Expense and Settle Up; Android back closes what is open, then goes back, then Home, then exits. Hosted database is on migration 21. Plan: `docs/superpowers/plans/2026-12-23-groups-friends-settle-back.md`.
 - **Invite links:** `utils/inviteLink.ts` points to `site/index.html`, live on GitHub Pages from the `gh-pages` branch, which holds only that file and `.nojekyll`. After changing the page, put the new copy on that branch too. The code stays after `#`. Balance links are separate and stay off.
@@ -72,7 +81,7 @@
 
 ## Update 2026-12-14
 - Branch `chore/repo-cleanup-audit`. Done: audit, archive move, license clarity, EAS preview channel, CI security/E2E workflows, error-report hook, `localDb` split.
-- Also done: repository layer + ESLint rule, generated Supabase types (`npm run types:db`, linked project), design handoff scaffold, per-file inventory (`docs/reports/file-inventory.md`), env docs now say `apps/mobile/.env.local`.
+- Also done: repository layer + ESLint rule, generated Supabase types (`npm run types:db`, linked project), design handoff scaffold, per-file inventory (`docs/archive/setup-2026-12/file-inventory.md`), env docs now say `apps/mobile/.env.local`.
 - Fixed: amounts use each currency's decimals (JPY 0, KWD 3) in Android alerts, reports, CSV import and receipts; Android parser no longer reads `$1,234.56` as `$1.23` (new `MinorUnits.kt`). Verified: 101 JS tests, 9 Kotlin unit tests. Not yet tried on a phone.
 - Next: create the real Ed25519 parser-config key pair (placeholder in `signedConfig.ts:36` and `SignedConfigManager.kt:21`); pick a crash vendor for `setErrorSink`; split `App.tsx` (1,081 lines); decide on `react-native-web`.
 - Uncommitted and not mine: `gate.md`, `apps/mobile/package.json` (web deps + my license line), `package-lock.json`.

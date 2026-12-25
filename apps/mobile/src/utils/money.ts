@@ -32,6 +32,9 @@ export function plainSymbol(code: string): string {
 export const plainMoney = (minor: number, code: string): string =>
   withSymbol(plainSymbol(code), groupThousands(formatMinorUnits(Math.abs(minor), currencyExponent(code))));
 
+/** Personal amounts. A minus sign means the balance is in your favour, such as an overpaid card. */
+export const personalMoney = (minor: number, code: string): string => `${minor < 0 ? '-' : ''}${plainMoney(minor, code)}`;
+
 /** "$ 64.20" style (symbol, space, figure), as drawn in the mockups. `sign` adds + or -. */
 export function formatMoney(amountMinor: number, currency: string, sign: 'none' | 'auto' = 'none'): string {
   const figure = groupThousands(formatMinorUnits(Math.abs(amountMinor), currencyExponent(currency)));

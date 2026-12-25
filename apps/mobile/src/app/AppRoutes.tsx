@@ -333,7 +333,7 @@ export function AppRoutes(props: Navigation & AppData & AppActions) {
           captureLimitMessage={
             entitlements.canUse('captureNotifications').allowed
               ? undefined
-              : gateMessage('captureNotifications', entitlements.tier)
+              : gateMessage('captureNotifications', entitlements.tier, data.locale)
           }
         />
       );

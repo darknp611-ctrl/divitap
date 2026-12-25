@@ -1,15 +1,17 @@
 import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { BottomSheet, tokens, useTheme } from '@divitap/ui';
+import { BottomSheet, compactText, tokens, useTheme } from '@divitap/ui';
 import { CATEGORIES } from '../../data/categories';
 import { Icon } from '../Icon';
 import { withAlpha } from '../../utils/color';
 import { styles } from './styles';
+import { useT } from '../../i18n';
 
 export function CategorySheet({ visible, onPick, onClose }: { visible: boolean; onPick: (label: string) => void; onClose: () => void }) {
+  const tr = useT();
   const { categories } = useTheme();
   return (
-    <BottomSheet visible={visible} title="Select Category" onClose={onClose} hideDone testID="expense-category-sheet">
+    <BottomSheet visible={visible} title={tr('uiSelectCategory')} onClose={onClose} hideDone testID="expense-category-sheet">
       <ScrollView style={{ maxHeight: 420 }}>
         {CATEGORIES.map((c) => {
           const tone = categories[c.key];
@@ -29,7 +31,7 @@ export function CategorySheet({ visible, onPick, onClose }: { visible: boolean; 
                     testID={`expense-category-pick-${sc.key}`}
                   >
                     <Icon name={sc.icon} size={16} color={tone.fill} />
-                    <Text style={[styles.pillLabel, { color: tone.fill }]}>{sc.label}</Text>
+                    <Text {...compactText} style={[styles.pillLabel, { color: tone.fill }]}>{sc.label}</Text>
                   </Pressable>
                 ))}
               </View>

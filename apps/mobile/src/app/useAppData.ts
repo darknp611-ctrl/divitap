@@ -2,7 +2,7 @@ import * as Network from 'expo-network';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState } from 'react-native';
 import { entryForView, resolveCurrentIdentity, resolveIdFields, resolveClaimedMembers, resolveLedgerEntry, settlementNews } from '@divitap/core';
-import { t } from '../i18n';
+import { localeFromDevice, t } from '../i18n';
 import {
   listLocalPersonalRecurring,
   runDuePersonalRecurring,
@@ -284,8 +284,8 @@ export function useAppData({ currentRoute, selectedGroupId, selectedFriendId, se
         setRouteStack([{ name: 'onboardingGuide' }]);
         // Never start over silently: the data may still be there with a key this phone can no longer read.
         Alert.alert(
-          'Your saved data could not be opened',
-          'Nothing was deleted. Close DiviTap and open it again. If this keeps happening, do not clear the app data; use Settings > Report a bug first.'
+          t(localeFromDevice(Intl.DateTimeFormat().resolvedOptions().locale), 'openFailTitle'),
+          t(localeFromDevice(Intl.DateTimeFormat().resolvedOptions().locale), 'openFailBody')
         );
       }
     } finally {

@@ -1,8 +1,8 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { suggestForMerchant, type CaptureRecord } from '@divitap/core';
-import { type, useTheme } from '@divitap/ui';
-import { t } from '../../i18n';
+import { compactText, type, useTheme } from '@divitap/ui';
+import { t, useT } from '../../i18n';
 import { Icon } from '../Icon';
 import { categoryFromLabel, detectCategory } from '../../data/categories';
 import { withAlpha } from '../../utils/color';
@@ -26,6 +26,7 @@ export function ItemBoxCard({ item, idx, data, width, focused, leaving, disabled
   onSplit: () => void;
   onIgnore: () => void;
 }) {
+  const tr = useT();
   const { colors, categories } = useTheme();
   const suggestion = suggestForMerchant(item.merchant, data.merchantRules);
   const match = suggestion
@@ -50,12 +51,12 @@ export function ItemBoxCard({ item, idx, data, width, focused, leaving, disabled
       <View style={styles.cardTop}>
         <View style={[styles.sourcePill, { backgroundColor: withAlpha(colors.background, 0.5) }]}>
           <Icon name="notifications-none" size={14} color={cat.onContainer} />
-          <Text style={[type.labelSm, { color: cat.onContainer }]} numberOfLines={1}>
-            {`${sourceLabel(item.sourcePackage)} • ${agoLabel(item.createdAtMs)}`}
+          <Text {...compactText} style={[type.labelSm, { color: cat.onContainer }]} numberOfLines={1}>
+            {`${sourceLabel(item.sourcePackage, tr)} • ${agoLabel(item.createdAtMs, tr)}`}
           </Text>
         </View>
         <View style={[styles.catPill, { backgroundColor: withAlpha(cat.fill, 0.2) }]}>
-          <Text style={[type.labelSm, { color: cat.onContainer }]} numberOfLines={1}>
+          <Text {...compactText} style={[type.labelSm, { color: cat.onContainer }]} numberOfLines={1}>
             {match.category.label}
           </Text>
         </View>
@@ -67,12 +68,9 @@ export function ItemBoxCard({ item, idx, data, width, focused, leaving, disabled
           <Text style={[type.headlineSm, { color: colors.text }]} numberOfLines={2} testID={`capture-merchant-${idx}`}>
             {item.merchant}
           </Text>
-          <Text style={[type.bodySm, { color: cat.onContainer }]} numberOfLines={2} testID={`capture-decision-${idx}`}>
-            {item.needsDetails ? `${t(data.locale, 'needsDetailsBadge')} • ` : ''}
-            {match.sub.label} • Auto-detected
-          </Text>
+          <Text style={[type.bodySm, { color: cat.onContainer }]} numberOfLines={2} testID={`capture-decision-${idx}`}>{tr('ui01AutoDetected', item.needsDetails ? `${t(data.locale, 'needsDetailsBadge')} • ` : '', match.sub.label)}</Text>
           {suggestion ? (
-            <Text style={[type.labelSm, { color: cat.onContainer }]} numberOfLines={1} testID={`capture-suggestion-${idx}`}>
+            <Text {...compactText} style={[type.labelSm, { color: cat.onContainer }]} numberOfLines={1} testID={`capture-suggestion-${idx}`}>
               {`${t(data.locale, 'suggestedLabel')}: ${suggestion.suggestedDecision} • ${suggestion.suggestedCategory}`}
             </Text>
           ) : null}

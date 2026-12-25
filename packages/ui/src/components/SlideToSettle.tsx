@@ -4,7 +4,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { Check } from 'lucide-react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { type } from '../theme/typography';
+import { compactText, type } from '../theme/typography';
 import { slideAccepted, slideOffset } from '../theme/slide';
 
 /** Touches that start this close to the row's left side are left to Android's back gesture. */
@@ -76,7 +76,7 @@ export function SlideToSettle({ label, disabled = false, onSlide, radius = token
           pointerEvents="none"
         >
           <Check color={colors.onOwedContainer} size={20} />
-          <Text style={[type.labelLg, { color: colors.onOwedContainer }]} numberOfLines={1}>
+          <Text {...compactText} style={[type.labelLg, { color: colors.onOwedContainer }]} numberOfLines={1}>
             {label}
           </Text>
         </Animated.View>

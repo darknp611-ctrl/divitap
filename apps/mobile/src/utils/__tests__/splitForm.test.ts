@@ -21,7 +21,7 @@ describe('the split on the Add expense screen', () => {
 
   it('says what is wrong instead of guessing', () => {
     expect(split('equal', '').error).toBe('Enter a valid positive total amount.');
-    expect(split('exact', '10', { exact: { a: '7', b: '2' } }).error).toBeTruthy();
+    expect(split('exact', '10', { exact: { a: '7', b: '2' } }).error).toBe('The amounts must add up to the total.');
     expect(split('manual_itemized', '10', { manual_itemized: { a: 'x' } }).error).toBe('Check the amount for A.');
     expect(split('manual_itemized', '10', { manual_itemized: { a: '12' } }).error).toContain('2.00 more than the total');
   });

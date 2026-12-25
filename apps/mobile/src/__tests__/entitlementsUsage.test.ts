@@ -65,9 +65,9 @@ describe('isBlocked / gateMessage', () => {
     expect(isBlocked('premium', usage, 'chartView')).toBe(false);
   });
   it('message quotes the real limit and promises existing data stays', () => {
-    const msg = gateMessage('manualEntries', 'free');
+    const msg = gateMessage('manualEntries', 'free', 'en');
     expect(msg).toContain(String(LIMITS.free.manualEntries));
     expect(msg).toContain('stays');
-    expect(gateMessage('receiptScan', 'free')).toContain('Premium');
+    expect(gateMessage('receiptScan', 'free', 'en')).toContain('Premium');
   });
 });

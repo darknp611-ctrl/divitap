@@ -7,6 +7,7 @@ import {
   type Tier,
   type Usage,
 } from '@divitap/core';
+import { fillText, t, type AppLocale, type TranslationKey } from '../i18n';
 import type { AppDataSnapshot } from '../types/navigation';
 
 export type GateKey = Resource | Feature;
@@ -59,23 +60,21 @@ export function isBlocked(tier: Tier, usage: Usage, key: GateKey): boolean {
   return isFeature(key) ? !hasFeature(tier, key) : !canUse(tier, key, usage).allowed;
 }
 
-const NOUN: Record<Resource, string> = {
-  captureNotifications: 'captured payments',
-  manualEntries: 'manual entries',
-  personalProfiles: 'personal profiles',
+const NOUN: Record<Resource, TranslationKey> = {
+  captureNotifications: 'planCaptures',
+  manualEntries: 'planEntries',
+  personalProfiles: 'planProfiles',
 };
-const FEATURE_NAME: Record<Feature, string> = {
-  chartView: 'Chart view',
-  receiptScan: 'Receipt scan',
-  advancedReport: 'Advanced report',
+const FEATURE_NAME: Record<Feature, TranslationKey> = {
+  chartView: 'planCharts',
+  receiptScan: 'planReceipt',
+  advancedReport: 'planReport',
 };
-export const featureName = (f: Feature): string => FEATURE_NAME[f];
-export const resourceNoun = (r: Resource): string => NOUN[r];
+export const featureName = (f: Feature): TranslationKey => FEATURE_NAME[f];
+export const resourceNoun = (r: Resource): TranslationKey => NOUN[r];
 
 /** The line shown on the paywall (and in lockout banners) for the action that was blocked. */
-export function gateMessage(key: GateKey, tier: Tier): string {
-  if (isFeature(key)) return `${FEATURE_NAME[key]} is part of DiviTap Premium.`;
-  const limit = LIMITS[tier][key];
-  const per = key === 'personalProfiles' ? '' : ' this month';
-  return `You have used all ${limit} ${NOUN[key]}${per} on the Free plan. Everything you already added stays.`;
+export function gateMessage(key: GateKey, tier: Tier, locale: AppLocale): string {
+  if (isFeature(key)) return fillText(t(locale, 'planPartOf'), [t(locale, FEATURE_NAME[key])]);
+  return fillText(t(locale, key === 'personalProfiles' ? 'planUsedTotal' : 'planUsedMonth'), [LIMITS[tier][key] ?? '', t(locale, NOUN[key])]);
 }

@@ -2,7 +2,7 @@ import React from 'react';
 import { Animated, Pressable, StyleSheet, Text } from 'react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { type } from '../theme/typography';
+import { compactText, type } from '../theme/typography';
 import { usePressScale } from './usePressScale';
 
 export interface ChipProps {
@@ -69,6 +69,7 @@ export function Chip({
       ]}
     >
       <Text
+        {...compactText}
         style={[
           styles.label,
           type.labelLg,

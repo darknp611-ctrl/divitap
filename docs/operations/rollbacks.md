@@ -1,4 +1,15 @@
-# Migration rollbacks
+# Rollbacks
+
+## By layer
+
+| Layer | How |
+|---|---|
+| Code | `git revert <merge-commit>` on a branch, open a PR. Never rewrite `main`. |
+| OTA (EAS Update) | Republish the previous update to the same branch (see [`ota-updates.md`](ota-updates.md)) or point the channel at an older update. Native changes cannot roll back by OTA; ship a new build. |
+| Supabase migration | Every migration needs a documented rollback file. Draft it, test it on a local database, then run it by hand after review. Never `db reset` on the hosted project. |
+| App data | The ledger is append-only: fix a wrong record with a new correcting record, never delete history. |
+
+## Migrations
 
 Supabase migrations only go forward. A "rollback" is a **new** migration that undoes the change. Rule: every new migration carries a rollback note in its header; this file covers the existing ones. Written from reading the files; the rollback statements below were **not** each executed. Back up first (`scripts/db-backup.ps1`).
 
@@ -26,7 +37,7 @@ Supabase migrations only go forward. A "rollback" is a **new** migration that un
 | 21 settlement_disputes_personal_edits | `check_ledger_target()` accepts disputes and deletes of payments; trigger on `personal_entries` | yes | Re-create the function from migration 17, drop `personal_entries_touch_received` |
 | 22 friend_links | `friend_invites`, two columns on `friends`, friend codes, wider read rule for 1:1 entries, Realtime on `ledger_entries` | partly | Re-create `ledger_select`, `ledger_insert`, `friends_insert`, `can_see_avatar` and `shared_avatars` from migrations 2, 12 and 19 (linked friends then stop seeing entries), drop the two functions and `friends_update_linked`, take the table out of `supabase_realtime`. Keep the columns: they hold who agreed to link |
 
-## Procedure
+## Procedure for a migration
 1. Take a backup (`scripts/db-backup.ps1`) and note the time.
 2. Reproduce the rollback on a scratch database (create it, apply migrations in order, apply the rollback, run `supabase/tests`).
 3. Only then apply to hosted, in a new numbered migration file, never by editing history.

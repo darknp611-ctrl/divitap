@@ -5,7 +5,6 @@ import {
   computeMonthlySpendSeries,
   detectSubscriptions,
   generateReimbursementCsv,
-  generateReimbursementPdf,
   type CaptureRecord,
   type LedgerEntry,
   type PersonalEntryInput,
@@ -166,20 +165,13 @@ describe('Phase 4 insights, subscriptions, and digest batching', () => {
   });
 });
 
-describe('Phase 4 employer reimbursement CSV and PDF reports', () => {
-  it('exports valid RFC-4180 CSV and PDF 1.4 documents for reimbursable items', () => {
+describe('Phase 4 employer reimbursement CSV report', () => {
+  it('exports a valid RFC-4180 CSV for reimbursable items', () => {
     const csvRes = generateReimbursementCsv(samplePersonal, '2026-12', 'awaiting_payment');
     expect(csvRes.itemCount).toBe(1);
     expect(csvRes.totalsByCurrency).toEqual({ USD: 1599 });
     expect(csvRes.csv).toContain('CloudHost Pro #13,Work,awaiting_payment,15.99,USD');
     expect(csvRes.csv).toContain('TOTAL REIMBURSABLE,,,15.99,USD');
-
-    const pdfRes = generateReimbursementPdf(samplePersonal, '2026-12', 'Alice Demo');
-    expect(pdfRes.itemCount).toBe(1);
-    expect(pdfRes.pdfContent.startsWith('%PDF-1.4\n')).toBe(true);
-    expect(pdfRes.pdfContent).toContain('DiviTap Employer Reimbursement Report - 2026-12');
-    expect(pdfRes.pdfContent).toContain('TOTAL \\(USD\\): 15.99 USD');
-    expect(pdfRes.pdfContent.trimEnd().endsWith('%%EOF')).toBe(true);
   });
 
   it('places the decimal point by currency: JPY has none, KWD has three', () => {
@@ -191,6 +183,5 @@ describe('Phase 4 employer reimbursement CSV and PDF reports', () => {
     const csv = generateReimbursementCsv(entries, base.monthKey).csv;
     expect(csv).toContain(',1200,JPY');
     expect(csv).toContain(',1.250,KWD');
-    expect(generateReimbursementPdf(entries, base.monthKey, 'A').pdfContent).toContain('TOTAL \\(JPY\\): 1200 JPY');
   });
 });

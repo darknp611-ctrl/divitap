@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { useTheme } from '@divitap/ui';
+import { compactText, useTheme } from '@divitap/ui';
 import type { GroupMode, LocalGroup } from '../../data/localDb';
 import { t, type AppLocale } from '../../i18n';
 import { plainSymbol } from '../../utils/money';
@@ -56,7 +56,7 @@ export function Pill({
           : { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
       ]}
     >
-      <Text style={[styles.pillText, { color: selected ? colors.onPrimary : colors.text }]} numberOfLines={1} adjustsFontSizeToFit={grow} minimumFontScale={0.75}>
+      <Text {...compactText} style={[styles.pillText, { color: selected ? colors.onPrimary : colors.text }]} numberOfLines={1} adjustsFontSizeToFit={grow} minimumFontScale={0.75}>
         {label}
       </Text>
     </Pressable>
@@ -67,7 +67,7 @@ export function Tag({ label, testID }: { label: string; testID?: string }) {
   const { colors } = useTheme();
   return (
     <View style={[styles.tag, { backgroundColor: colors.primarySoft, borderColor: colors.primaryFill }]} testID={testID}>
-      <Text style={[styles.tagText, { color: colors.primaryFill }]} numberOfLines={1}>
+      <Text {...compactText} style={[styles.tagText, { color: colors.primaryFill }]} numberOfLines={1}>
         {label}
       </Text>
     </View>

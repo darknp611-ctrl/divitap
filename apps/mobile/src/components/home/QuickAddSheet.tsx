@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { BottomSheet, type, useTheme } from '@divitap/ui';
-import { t } from '../../i18n';
+import { t, useT } from '../../i18n';
 import { Icon } from '../Icon';
 import { withAlpha } from '../../utils/color';
 import type { Route } from '../../types/navigation';
@@ -9,12 +9,13 @@ import type { AppLocale } from '../../i18n';
 import { styles } from './styles';
 
 export function QuickAddSheet({ visible, locale, onNavigate, onClose }: { visible: boolean; locale: AppLocale; onNavigate: (route: Route) => void; onClose: () => void }) {
+  const tr = useT();
   const { colors } = useTheme();
   return (
     <BottomSheet
       visible={visible}
       title={t(locale, 'quickAddBtn')}
-      subtitle="Choose how to log an expense"
+      subtitle={tr('uiChooseHowToLogAnExpense')}
       onClose={onClose}
       testID="home-quick-add-sheet"
     >
@@ -32,8 +33,8 @@ export function QuickAddSheet({ visible, locale, onNavigate, onClose }: { visibl
             <Icon name="edit-note" size={22} color={colors.onPrimary} />
           </View>
           <View style={styles.flex}>
-            <Text style={[type.titleMd, { color: colors.onPrimaryContainer }]}>Add expense</Text>
-            <Text style={[type.bodySm, { color: colors.onPrimaryContainer }]}>Manual</Text>
+            <Text style={[type.titleMd, { color: colors.onPrimaryContainer }]}>{tr('uiAddExpense')}</Text>
+            <Text style={[type.bodySm, { color: colors.onPrimaryContainer }]}>{tr('uiManual')}</Text>
           </View>
         </Pressable>
         <Pressable
@@ -49,8 +50,8 @@ export function QuickAddSheet({ visible, locale, onNavigate, onClose }: { visibl
             <Icon name="document-scanner" size={22} color={colors.onPending} />
           </View>
           <View style={styles.flex}>
-            <Text style={[type.titleMd, { color: colors.pending }]}>Scan receipt</Text>
-            <Text style={[type.bodySm, { color: colors.pending }]}>Camera</Text>
+            <Text style={[type.titleMd, { color: colors.pending }]}>{tr('uiScanReceipt')}</Text>
+            <Text style={[type.bodySm, { color: colors.pending }]}>{tr('uiCamera')}</Text>
           </View>
         </Pressable>
       </View>

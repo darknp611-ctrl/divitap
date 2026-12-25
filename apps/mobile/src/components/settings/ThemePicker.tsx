@@ -3,8 +3,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { tokens, type, useTheme, type ThemeMode } from '@divitap/ui';
 import { Icon } from '../Icon';
 import { withAlpha } from '../../utils/color';
+import { useT, type TranslationKey } from '../../i18n';
 
-const LABEL: Record<ThemeMode, string> = { light: 'Light', dark: 'Dark', system: 'System' };
+const LABEL: Record<ThemeMode, TranslationKey> = { light: 'uiLight', dark: 'uiDark', system: 'themeSystem' };
 
 /** A tiny drawing of the app in one scheme, painted with that scheme's own tokens. */
 function Swatch({ scheme }: { scheme: 'light' | 'dark' }) {
@@ -26,6 +27,7 @@ function Swatch({ scheme }: { scheme: 'light' | 'dark' }) {
 
 /** Three preview cards in place of text chips: what you pick is what you see. */
 export function ThemePicker({ mode, onChange }: { mode: ThemeMode; onChange: (m: ThemeMode) => void }) {
+  const tr = useT();
   const { colors } = useTheme();
   return (
     <View style={styles.row}>
@@ -36,7 +38,7 @@ export function ThemePicker({ mode, onChange }: { mode: ThemeMode; onChange: (m:
             key={m}
             accessibilityRole="radio"
             accessibilityState={{ selected: on }}
-            accessibilityLabel={`Theme: ${m}`}
+            accessibilityLabel={tr('uiTheme0', tr(LABEL[m]).toLowerCase())}
             onPress={() => onChange(m)}
             testID={`settings-theme-${m}`}
             style={({ pressed }) => [
@@ -64,7 +66,7 @@ export function ThemePicker({ mode, onChange }: { mode: ThemeMode; onChange: (m:
               )}
             </View>
             <View style={styles.label}>
-              <Text style={[type.labelLg, { color: colors.text }]}>{LABEL[m]}</Text>
+              <Text style={[type.labelLg, { color: colors.text }]}>{tr(LABEL[m])}</Text>
               <View style={[styles.check, { backgroundColor: on ? colors.primaryFill : withAlpha(colors.text, 0.08) }]}>
                 {on ? <Icon name="check" size={14} color={colors.onPrimary} /> : null}
               </View>

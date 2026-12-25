@@ -9,7 +9,7 @@ import {
 } from '@divitap/core';
 import { Button, Card, Chip, EmptyState, Input, ListItem, tokens, useTheme } from '@divitap/ui';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { t } from '../i18n';
+import { t, useT } from '../i18n';
 import { divitapCapture } from '../native/divitapCapture';
 import type { AppDataSnapshot } from '../types/navigation';
 import { formatMinorPlain } from '../utils/formatting';
@@ -44,6 +44,7 @@ export function CaptureHealthScreen({
   onOpenSystemSettings,
   onBack,
 }: CaptureHealthScreenProps) {
+  const tr = useT();
   const { colors } = useTheme();
   const [receiptText, setReceiptText] = useState('');
   const [scanStatus, setScanStatus] = useState<string | null>(null);
@@ -60,13 +61,13 @@ export function CaptureHealthScreen({
       if (source === 'camera') {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
         if (!perm.granted) {
-          setScanError('Camera permission is required to photograph a receipt.');
+          setScanError(tr('uiCameraPermissionIsRequiredToPhotograph'));
           return;
         }
       } else {
         const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (!perm.granted) {
-          setScanError('Photo library permission is required to select a receipt.');
+          setScanError(tr('uiPhotoLibraryPermissionIsRequiredTo'));
           return;
         }
       }
@@ -89,10 +90,10 @@ export function CaptureHealthScreen({
           )} — ${t(data.locale, 'receiptScanSuccess')}`
         );
       } else {
-        setScanError(`Could not extract receipt total (${res.reason ?? 'no total matched'}).`);
+        setScanError(tr('uiCouldNotExtractReceiptTotal0', res.reason ?? tr('uiNoTotalMatched')));
       }
     } catch (err) {
-      setScanError(err instanceof Error ? err.message : 'Receipt OCR failed.');
+      setScanError(err instanceof Error ? err.message : tr('uiReceiptOcrFailed'));
     } finally {
       setBusy(false);
     }
@@ -120,7 +121,7 @@ export function CaptureHealthScreen({
     setReceiptText('');
 
     if (!raw.trim()) {
-      setScanError('Paste or load receipt text first.');
+      setScanError(tr('uiPasteOrLoadReceiptTextFirst'));
       return;
     }
 
@@ -149,8 +150,8 @@ export function CaptureHealthScreen({
       if (!parsed.ok) {
         setScanError(
           parsed.reason === 'empty_text'
-            ? 'Paste or load receipt text first.'
-            : 'No positive receipt total found.'
+            ? tr('uiPasteOrLoadReceiptTextFirst')
+            : tr('uiNoPositiveReceiptTotalFound')
         );
         return;
       }
@@ -183,7 +184,7 @@ export function CaptureHealthScreen({
             {health.honestNote}
           </Text>
           <ListItem
-            title="Captured / Unreviewed / Confirmed"
+            title={tr('uiCapturedUnreviewedConfirmed')}
             testID="capture-health-counts-row"
             right={
               <Text style={[styles.metric, { color: colors.text }]}>
@@ -192,7 +193,7 @@ export function CaptureHealthScreen({
             }
           />
           <ListItem
-            title="Signed Parser Config Version"
+            title={tr('uiSignedParserConfigVersion')}
             testID="capture-health-config-row"
             right={
               <Text style={[styles.metric, { color: colors.text }]}>
@@ -201,7 +202,7 @@ export function CaptureHealthScreen({
             }
           />
           <ListItem
-            title="Channels (Android / iOS & Receipt)"
+            title={tr('uiChannelsAndroidIosReceipt')}
             right={
               <Text style={[styles.metric, { color: colors.text }]}>
                 {`${health.androidChannelCount} / ${health.iosChannelCount}`}
@@ -234,8 +235,8 @@ export function CaptureHealthScreen({
           <Button
             label={
               Platform.OS === 'ios'
-                ? 'Open Apple Shortcuts'
-                : 'Open System Capture Settings'
+                ? tr('uiOpenAppleShortcuts')
+                : tr('uiOpenSystemCaptureSettings')
             }
             variant="secondary"
             testID="capture-health-open-settings-btn"
@@ -267,10 +268,10 @@ export function CaptureHealthScreen({
           </View>
           <View style={styles.spacer} />
           <Input
-            label="Receipt / Share-Sheet Text (discarded immediately)"
+            label={tr('uiReceiptShareSheetTextDiscardedImmediately')}
             value={receiptText}
             onChangeText={setReceiptText}
-            placeholder="Paste receipt text or tap Load Sample Receipt"
+            placeholder={tr('uiPasteReceiptTextOrTapLoad')}
             multiline
             numberOfLines={4}
             testID="receipt-text-input"
@@ -321,7 +322,7 @@ export function CaptureHealthScreen({
           </View>
           {data.debugLogs.length === 0 ? (
             <EmptyState
-              title="No logged alerts yet"
+              title={tr('uiNoLoggedAlertsYet')}
               description={t(data.locale, 'debugLogEmpty')}
               testID="debug-log-empty"
             />

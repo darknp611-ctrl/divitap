@@ -2,13 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { LogIn, Plus, Search } from 'lucide-react-native';
 import { computeConvertedNetBalances, splitEqual, type LedgerEntry } from '@divitap/core';
-import { Amount, BottomSheet, Button, Card, EmptyState, Input, PillAction, useTheme } from '@divitap/ui';
+import { Amount, BottomSheet, Button, Card, EmptyState, Input, PillAction, compactText, useTheme } from '@divitap/ui';
 import { GroupBadge } from '../components/GroupBadge';
 import { JoinCard } from '../components/GroupInvites';
 import { createUuidV4, parseMajorToMinor } from '../utils/formatting';
 import type { GroupMode, LocalGroup } from '../data/localDb';
 import type { GroupChange } from '../data/repository';
-import { t } from '../i18n';
+import { t, useT } from '../i18n';
 import { PageTitle } from '../components/PageTitle';
 import { plainSymbol } from '../utils/money';
 import type { AppDataSnapshot, Route } from '../types/navigation';
@@ -61,6 +61,7 @@ export interface GroupsScreenProps {
 }
 
 export function GroupsScreen(props: GroupsScreenProps) {
+  const tr = useT();
   const { data, selectedGroupId, onSelectGroup, onCreateGroup, onQuickAddExpense, onNavigate, joinCode, onJoinClosed, onJoined } = props;
   const { colors } = useTheme();
   const compact = useWindowDimensions().width < 400;
@@ -135,11 +136,11 @@ export function GroupsScreen(props: GroupsScreenProps) {
     const cur = groupCurrency(quickGroup, data.homeCurrency);
     const total = parseMajorToMinor(quickAmount, cur, data.locale);
     if (!quickDesc.trim()) {
-      setQuickError('Enter a description.');
+      setQuickError(tr('uiEnterADescription'));
       return;
     }
     if (total === null || total <= 0) {
-      setQuickError('Enter a positive amount.');
+      setQuickError(tr('uiEnterAPositiveAmount'));
       return;
     }
     setBusy(true);
@@ -174,19 +175,19 @@ export function GroupsScreen(props: GroupsScreenProps) {
 
   const listSheets = (
     <>
-      <BottomSheet visible={createOpen} title="New Shared Group" onClose={() => setCreateOpen(false)} hideDone testID="create-group-card">
-        <Text style={[styles.subtle, { color: colors.textMuted }]}>Split bills for trips, households, or events</Text>
-        <Input label="Group Name" value={groupName} onChangeText={setGroupName} placeholder="e.g. Montreal Trip" testID="group-name-input" />
+      <BottomSheet visible={createOpen} title={tr('uiNewSharedGroup')} onClose={() => setCreateOpen(false)} hideDone testID="create-group-card">
+        <Text style={[styles.subtle, { color: colors.textMuted }]}>{tr('uiSplitBillsForTripsHouseholdsOr')}</Text>
+        <Input label={tr('uiGroupName')} value={groupName} onChangeText={setGroupName} placeholder={tr('uiEGMontrealTrip')} testID="group-name-input" />
         <Input
-          label="Initial Members (comma-separated)"
+          label={tr('uiInitialMembersCommaSeparated')}
           value={initialMembers}
           onChangeText={setInitialMembers}
-          placeholder="e.g. Sam, Maya"
+          placeholder={tr('uiEGSamMaya')}
           testID="group-members-input"
         />
         {data.friends.length > 0 ? (
           <View style={styles.quickRow}>
-            <Text style={[styles.subtle, { color: colors.textMuted }]}>Quick add:</Text>
+            <Text style={[styles.subtle, { color: colors.textMuted }]}>{tr('uiQuickAdd')}</Text>
             {data.friends.slice(0, 6).map((f, idx) => (
               <Pressable
                 key={f.id}
@@ -201,7 +202,7 @@ export function GroupsScreen(props: GroupsScreenProps) {
                 style={[styles.miniTag, { borderColor: colors.primaryFill, backgroundColor: colors.primarySoft }]}
                 testID={`create-group-quick-${idx}`}
               >
-                <Text style={[styles.miniTagText, { color: colors.primaryFill }]}>+ {f.displayName}</Text>
+                <Text {...compactText} style={[styles.miniTagText, { color: colors.primaryFill }]}>+ {f.displayName}</Text>
               </Pressable>
             ))}
           </View>
@@ -221,7 +222,7 @@ export function GroupsScreen(props: GroupsScreenProps) {
         </View>
         {newGroupMode === 'trip' ? (
           <Input
-            label="Trip Currency (ISO)"
+            label={tr('uiTripCurrencyIso')}
             value={newTripCurrency}
             onChangeText={setNewTripCurrency}
             placeholder="EUR"
@@ -229,9 +230,9 @@ export function GroupsScreen(props: GroupsScreenProps) {
           />
         ) : null}
         <View style={styles.sheetActions}>
-          <Button label="Cancel" variant="destructive" onPress={() => setCreateOpen(false)} testID="create-group-cancel-btn" />
+          <Button label={tr('authCancel')} variant="destructive" onPress={() => setCreateOpen(false)} testID="create-group-cancel-btn" />
           <Button
-            label="Create Group"
+            label={tr('uiCreateGroup')}
             style={styles.flex}
             disabled={busy || !groupName.trim()}
             testID="create-group-btn"
@@ -240,12 +241,10 @@ export function GroupsScreen(props: GroupsScreenProps) {
         </View>
       </BottomSheet>
 
-      <BottomSheet visible={joinOpen} title="Join a Group" onClose={closeJoin} hideDone testID="join-group-sheet">
+      <BottomSheet visible={joinOpen} title={tr('uiJoinAGroup')} onClose={closeJoin} hideDone testID="join-group-sheet">
         <View style={styles.sheetSubRow}>
-          <Text style={[styles.subtle, styles.flex, { color: colors.textMuted }]}>
-            Enter a 16-character invite code shared with you
-          </Text>
-          <Tag label="Invite" />
+          <Text style={[styles.subtle, styles.flex, { color: colors.textMuted }]}>{tr('uiEnterA16CharacterInviteCode')}</Text>
+          <Tag label={tr('uiInvite')} />
         </View>
         <JoinCard
           locale={data.locale}
@@ -257,15 +256,13 @@ export function GroupsScreen(props: GroupsScreenProps) {
         />
       </BottomSheet>
 
-      <BottomSheet visible={quickGroup !== null} title="Add Group Expense" onClose={closeQuick} hideDone testID="quick-group-expense-sheet">
+      <BottomSheet visible={quickGroup !== null} title={tr('uiAddGroupExpense')} onClose={closeQuick} hideDone testID="quick-group-expense-sheet">
         {quickGroup ? (
           <>
-            <Text style={[styles.subtle, { color: colors.textMuted }]}>
-              Split equally across {memberIdsOf(quickGroup.id).length} members in {quickGroup.name}
-            </Text>
-            <Input label="Description" value={quickDesc} onChangeText={setQuickDesc} placeholder="e.g. Internet Bill" testID="quick-expense-desc-input" />
+            <Text style={[styles.subtle, { color: colors.textMuted }]}>{tr('uiSplitEquallyAcross0MembersIn', memberIdsOf(quickGroup.id).length, quickGroup.name)}</Text>
+            <Input label={tr('uiDescription')} value={quickDesc} onChangeText={setQuickDesc} placeholder={tr('uiEGInternetBill')} testID="quick-expense-desc-input" />
             <Input
-              label={`Total Amount (${plainSymbol(groupCurrency(quickGroup, data.homeCurrency))})`}
+              label={tr('uiTotalAmount0', plainSymbol(groupCurrency(quickGroup, data.homeCurrency)))}
               value={quickAmount}
               onChangeText={setQuickAmount}
               placeholder="60.00"
@@ -274,9 +271,9 @@ export function GroupsScreen(props: GroupsScreenProps) {
             />
             {quickError ? <Text style={[styles.subtle, { color: colors.negative }]}>{quickError}</Text> : null}
             <View style={styles.sheetActions}>
-              <Button label="Cancel" variant="destructive" onPress={closeQuick} testID="quick-expense-cancel-btn" />
+              <Button label={tr('authCancel')} variant="destructive" onPress={closeQuick} testID="quick-expense-cancel-btn" />
               <Button
-                label="Save Expense"
+                label={tr('uiSaveExpense')}
                 style={styles.flex}
                 disabled={busy}
                 testID="quick-expense-save-btn"
@@ -323,14 +320,14 @@ export function GroupsScreen(props: GroupsScreenProps) {
                 accessibilityRole="button"
                 onPress={() => setJoinOpen(true)}
                 style={[styles.outlinePill, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                accessibilityLabel="Join a group"
+                accessibilityLabel={tr('joinTitle')}
                 testID="groups-join-open-btn"
               >
                 <LogIn color={colors.primary} size={16} />
-                {compact ? null : <Text style={[styles.outlinePillText, { color: colors.primary }]}>Join</Text>}
+                {compact ? null : <Text {...compactText} style={[styles.outlinePillText, { color: colors.primary }]}>{tr('joinBtn')}</Text>}
               </Pressable>
               <PillAction
-                label={compact ? 'New' : 'New Group'}
+                label={compact ? tr('uiNew') : tr('uiNewGroup')}
                 icon={(c) => <Plus color={c} size={18} />}
                 onPress={() => setCreateOpen(true)}
                 testID="groups-new-open-btn"
@@ -347,7 +344,7 @@ export function GroupsScreen(props: GroupsScreenProps) {
             <TextInput
               value={query}
               onChangeText={setQuery}
-              placeholder="Filter groups by name or member..."
+              placeholder={tr('uiFilterGroupsByNameOrMember')}
               placeholderTextColor={colors.textMuted}
               style={[styles.searchInput, { color: colors.text }]}
               autoCapitalize="none"
@@ -359,8 +356,8 @@ export function GroupsScreen(props: GroupsScreenProps) {
         {data.groups.length === 0 ? (
           <Card>
             <EmptyState
-              title="No groups yet"
-              description="Create a group for trips, households, or shared bills."
+              title={tr('uiNoGroupsYet')}
+              description={tr('uiCreateAGroupForTripsHouseholds')}
               testID="groups-empty-state"
             />
           </Card>
@@ -385,7 +382,7 @@ export function GroupsScreen(props: GroupsScreenProps) {
                       {g.name}
                     </Text>
                     <Text style={[styles.subtle, { color: colors.textMuted }]} numberOfLines={1}>
-                      {count} member{count === 1 ? '' : 's'} • {groupSubtitle(g, data.locale)}
+                      {count === 1 ? tr('ui1Member0', groupSubtitle(g, data.locale)) : tr('ui0Members1', count, groupSubtitle(g, data.locale))}
                     </Text>
                   </View>
                   <View style={styles.rowAmount}>
@@ -397,13 +394,13 @@ export function GroupsScreen(props: GroupsScreenProps) {
                       align="end"
                     />
                     <Text style={[styles.subtle, { color: colors.textMuted }]}>
-                      {myBal === 0 ? 'settled' : myBal > 0 ? 'you are owed' : 'you owe'}
+                      {myBal === 0 ? tr('uiSettled') : myBal > 0 ? tr('uiYouAreOwed') : tr('uiYouOwe')}
                     </Text>
                   </View>
                   {!g.archivedAt ? (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={`Add expense in ${g.name}`}
+                      accessibilityLabel={tr('uiAddExpenseIn0', g.name)}
                       hitSlop={8}
                       onPress={() =>
                         // The quick sheet saves at rate 1.0, so foreign-currency trips use the full screen.
@@ -422,7 +419,7 @@ export function GroupsScreen(props: GroupsScreenProps) {
             }}
             </GrowingRows>
             {visible.length === 0 ? (
-              <Text style={[styles.empty, { color: colors.textMuted }]}>No groups match "{query}".</Text>
+              <Text style={[styles.empty, { color: colors.textMuted }]}>{tr('uiNoGroupsMatch0', query)}</Text>
             ) : null}
           </View>
         )}

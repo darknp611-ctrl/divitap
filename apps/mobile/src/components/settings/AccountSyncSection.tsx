@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { User } from 'lucide-react-native';
 import type { OutboxMutation } from '@divitap/core';
 import { Button, Card, ListItem, Toggle, tokens, useTheme } from '@divitap/ui';
-import { t } from '../../i18n';
+import { t, useT } from '../../i18n';
 import { reportError } from '../../observability';
 import { confirmDestructive } from '../../utils/confirm';
 import type { AppDataSnapshot, Route } from '../../types/navigation';
@@ -30,6 +30,7 @@ export interface AccountSyncSectionProps {
 
 /** Account & Sync card (always open) plus the conflicts card when there are conflicts. */
 export function AccountSyncSection({ data, onSyncNow, onTogglePersonalSync, onResolveConflict, onRetryFailed, onNavigate }: AccountSyncSectionProps) {
+  const tr = useT();
   const { colors } = useTheme();
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -43,8 +44,8 @@ export function AccountSyncSection({ data, onSyncNow, onTogglePersonalSync, onRe
       reportError(err, 'personal-sync');
       setSyncError(
         on
-          ? 'Personal sync is still off. Check your connection and try again.'
-          : 'The copy was not deleted, so personal sync is still on. Check your connection and try again.'
+          ? tr('uiPersonalSyncIsStillOffCheck')
+          : tr('uiTheCopyWasNotDeletedSo')
       );
     } finally {
       setSyncBusy(false);
@@ -58,9 +59,9 @@ export function AccountSyncSection({ data, onSyncNow, onTogglePersonalSync, onRe
     }
     confirmDestructive(
       data.locale,
-      'Turn off personal sync?',
-      'This deletes the copy in your account for all your devices. Everything on this phone stays.',
-      'Turn off and delete',
+      tr('syncOffAsk'),
+      tr('syncOffBody'),
+      tr('syncOffGo'),
       () => void applyPersonalSync(false)
     );
   };
@@ -68,15 +69,13 @@ export function AccountSyncSection({ data, onSyncNow, onTogglePersonalSync, onRe
     <>
       <SettingsSection
         testID="settings-account-card"
-        title="Account & Sync"
-        subtitle={`${data.authEmail ? `Signed in: ${data.authEmail}` : 'Offline local-first mode'} • Outbox: ${data.pendingOutboxCount}`}
+        title={tr('uiAccountSync')}
+        subtitle={tr('ui0Outbox1', data.authEmail ? tr('uiSignedIn0', data.authEmail) : tr('uiOfflineLocalFirstMode'), data.pendingOutboxCount)}
         icon={User}
-        badge={data.authEmail ? 'Cloud' : 'Local'}
+        badge={data.authEmail ? tr('uiCloud') : tr('uiLocal')}
         open
       >
-        <Text style={[styles.body, { color: colors.textMuted }]}>
-          Pending outbox: {data.pendingOutboxCount} | Conflicts: {data.conflictOutboxCount}
-        </Text>
+        <Text style={[styles.body, { color: colors.textMuted }]}>{tr('uiPendingOutbox0Conflicts1', data.pendingOutboxCount, data.conflictOutboxCount)}</Text>
         {data.lastSync ? (
           <Text
             style={[styles.body, { color: data.lastSync.ok ? colors.textMuted : colors.negative }]}
@@ -105,20 +104,18 @@ export function AccountSyncSection({ data, onSyncNow, onTogglePersonalSync, onRe
         ))}
         {data.authEmail ? (
           <Toggle
-            label="Sync personal entries"
+            label={tr('uiSyncPersonalEntries')}
             description={
               syncBusy
-                ? 'Working...'
-                : 'Keeps a private copy of your profiles, expenses and earnings in your account, for your other devices. Friends and groups never see it.'
+                ? tr('uiWorking')
+                : tr('uiKeepsAPrivateCopyOfYour')
             }
             value={data.personalSyncOn}
             onValueChange={handlePersonalSync}
             testID="settings-personal-sync-toggle"
           />
         ) : (
-          <Text style={[styles.body, { color: colors.textMuted }]} testID="settings-personal-sync-hint">
-            Personal entries stay on this phone. Sign in if you want a private copy for your other devices.
-          </Text>
+          <Text style={[styles.body, { color: colors.textMuted }]} testID="settings-personal-sync-hint">{tr('uiPersonalEntriesStayOnThisPhone')}</Text>
         )}
         {syncError ? (
           <Text style={[styles.body, { color: colors.negative }]} testID="settings-personal-sync-error" accessibilityLiveRegion="polite">
@@ -128,14 +125,14 @@ export function AccountSyncSection({ data, onSyncNow, onTogglePersonalSync, onRe
         <View style={styles.btnRow}>
           <View style={styles.rowBtn}>
             <Button
-              label={data.authEmail ? 'Manage Account' : 'Sign In / Create'}
+              label={data.authEmail ? tr('uiManageAccount') : tr('uiSignInCreate')}
               variant="primary"
               testID="settings-auth-btn"
               onPress={() => onNavigate({ name: 'auth' })}
             />
           </View>
           <View style={styles.rowBtn}>
-            <Button label="Sync Outbox Now" variant="secondary" testID="settings-sync-btn" onPress={() => void onSyncNow()} />
+            <Button label={tr('uiSyncOutboxNow')} variant="secondary" testID="settings-sync-btn" onPress={() => void onSyncNow()} />
           </View>
         </View>
       </SettingsSection>

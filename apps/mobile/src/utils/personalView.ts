@@ -1,5 +1,3 @@
-import { localDay, type PersonalEntryInput } from '@divitap/core';
-
 /** Months back from `monthKey` (inclusive), oldest first: ('2026-12', 3) -> 2026-10, 2026-11, 2026-12. */
 export function trailingMonthKeys(monthKey: string, count: number): string[] {
   const [y, m] = monthKey.split('-').map(Number);
@@ -9,40 +7,6 @@ export function trailingMonthKeys(monthKey: string, count: number): string[] {
     out.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`);
   }
   return out;
-}
-
-export interface DayGroup<T> {
-  /** The phone's local day as YYYY-MM-DD. */
-  readonly dayKey: string;
-  readonly items: T[];
-}
-
-/** Newest day first; inside a day, newest entry first. Entries keep their original objects. */
-export function groupByDay<T extends Pick<PersonalEntryInput, 'createdAtMs'>>(entries: readonly T[]): DayGroup<T>[] {
-  const sorted = [...entries].sort((a, b) => b.createdAtMs - a.createdAtMs);
-  const groups: DayGroup<T>[] = [];
-  for (const e of sorted) {
-    const dayKey = localDay(e.createdAtMs);
-    const last = groups[groups.length - 1];
-    if (last && last.dayKey === dayKey) last.items.push(e);
-    else groups.push({ dayKey, items: [e] });
-  }
-  return groups;
-}
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-/** "Fri, Dec 18" from a YYYY-MM-DD key. Fixed English abbreviations keep tests and screenshots stable. */
-export function dayHeading(dayKey: string): string {
-  const [y, m, d] = dayKey.split('-').map(Number);
-  const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-  return `${WEEKDAYS[wd]}, ${MONTHS[m - 1]} ${d}`;
-}
-
-/** "Oct" from "2026-10". */
-export function shortMonth(monthKey: string): string {
-  return MONTHS[Number(monthKey.split('-')[1]) - 1] ?? monthKey;
 }
 
 type ToneKey = 'home' | 'transport' | 'food' | 'life' | 'entertainment' | 'utilities' | 'uncategorized' | 'mint' | 'indigo' | 'coral';

@@ -15,7 +15,7 @@ import {
   simplifyDebts,
   type OpenDebt,
 } from '@divitap/core';
-import { Amount, Avatar, BottomSheet, Button, Input, SlideToSettle, Snackbar, Toggle, tokens, useTheme } from '@divitap/ui';
+import { Amount, Avatar, BottomSheet, Button, Input, SlideToSettle, Snackbar, Toggle, compactText, tokens, useTheme } from '@divitap/ui';
 import { BalanceLinkCard } from '../components/BalanceLinkCard';
 import { GroupCharts, GroupChartsLocked } from '../components/charts/GroupCharts';
 import { GroupBadge } from '../components/GroupBadge';
@@ -23,7 +23,7 @@ import { GroupEditSheet } from '../components/GroupEditSheet';
 import { HeroCard } from '../components/HeroCard';
 import { InviteCard } from '../components/GroupInvites';
 import type { LocalGroup } from '../data/localDb';
-import { t } from '../i18n';
+import { t, useT, type TranslationKey } from '../i18n';
 import { confirmDestructive } from '../utils/confirm';
 import { SettleConfirm } from '../components/SettleConfirm';
 import { reportError } from '../observability';
@@ -38,12 +38,12 @@ import { GrowingScrollView } from '../components/GrowingList';
 import type { GroupsScreenProps } from './GroupsScreen';
 
 type DetailTab = 'expenses' | 'balances' | 'charts' | 'members' | 'settings';
-const DETAIL_TABS: ReadonlyArray<{ id: DetailTab; label: string }> = [
-  { id: 'expenses', label: 'Expenses' },
-  { id: 'balances', label: 'Balances' },
-  { id: 'charts', label: 'Charts' },
-  { id: 'members', label: 'Members' },
-  { id: 'settings', label: 'Settings' },
+const DETAIL_TABS: ReadonlyArray<{ id: DetailTab; label: TranslationKey }> = [
+  { id: 'expenses', label: 'chartsCount' },
+  { id: 'balances', label: 'repBalances' },
+  { id: 'charts', label: 'uiCharts' },
+  { id: 'members', label: 'uiMembers' },
+  { id: 'settings', label: 'navSettings' },
 ];
 
 /** One group: its balance on top, then expenses, balances, charts, members and settings. */
@@ -65,6 +65,7 @@ export function GroupDetail({
   onNavigate,
   chartsLocked,
 }: Omit<GroupsScreenProps, 'selectedGroupId'> & { selectedGroup: LocalGroup; signedIn: boolean }) {
+  const tr = useT();
   const { colors } = useTheme();
   const [detailTripCurrency, setDetailTripCurrency] = useState('');
   const [newMemberName, setNewMemberName] = useState('');
@@ -99,7 +100,7 @@ export function GroupDetail({
   for (const m of [...former, ...members]) nameMap.set(m.userId ?? m.id, m.displayName);
   nameMap.set(data.currentUserId, data.currentUserName);
   const nameOf = (id: string) =>
-    id === data.currentUserId ? 'You' : nameMap.get(id) ?? t(data.locale, 'unknownMember');
+    id === data.currentUserId ? tr('uiYou') : nameMap.get(id) ?? t(data.locale, 'unknownMember');
 
   const groupEntries = data.ledgerEntries.filter((e) => e.groupId === selectedGroup.id);
   const displayCurrency = groupCurrency(selectedGroup, data.homeCurrency);
@@ -188,7 +189,7 @@ export function GroupDetail({
         <View style={styles.detailHeader}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Back"
+            accessibilityLabel={tr('uiBack')}
             onPress={() => onSelectGroup(null)}
             style={[styles.backBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
             testID="group-detail-back-btn"
@@ -213,7 +214,7 @@ export function GroupDetail({
               </Pressable>
             </View>
             <Text style={[styles.subtle, { color: colors.textMuted }]} numberOfLines={1}>
-              {members.length} member{members.length === 1 ? '' : 's'} • {groupSubtitle(selectedGroup, data.locale)}
+              {members.length === 1 ? tr('ui1Member0', groupSubtitle(selectedGroup, data.locale)) : tr('ui0Members1', members.length, groupSubtitle(selectedGroup, data.locale))}
             </Text>
           </View>
           <Pressable
@@ -223,14 +224,14 @@ export function GroupDetail({
             testID="group-share-btn"
           >
             <Share2 color={colors.primaryFill} size={16} />
-            <Text style={[styles.outlinePillText, { color: colors.primaryFill }]}>Share</Text>
+            <Text {...compactText} style={[styles.outlinePillText, { color: colors.primaryFill }]}>{tr('uiShare')}</Text>
           </Pressable>
         </View>
 
         <HeroCard style={styles.hero} testID="group-balance-card">
           <View style={styles.heroTop}>
             <View style={styles.flex}>
-              <Text style={[styles.heroLabel, { color: colors.onHero }]}>Your Group Balance</Text>
+              <Text style={[styles.heroLabel, { color: colors.onHero }]}>{tr('uiYourGroupBalance')}</Text>
               <Amount
                 amountMinor={Math.abs(myBalance)}
                 currency={displayCurrency} symbol={plainSymbol(displayCurrency)}
@@ -241,10 +242,10 @@ export function GroupDetail({
               />
               <Text style={[styles.heroStatus, { color: colors.onHero }]}>
                 {myBalance === 0
-                  ? `All settled up in ${plainSymbol(displayCurrency)}`
+                  ? tr('uiAllSettledUpIn0', plainSymbol(displayCurrency))
                   : myBalance > 0
-                    ? 'You are owed in this group'
-                    : 'You owe in this group'}
+                    ? tr('uiYouAreOwedInThisGroup')
+                    : tr('uiYouOweInThisGroup')}
               </Text>
               {unconverted.length > 0 ? (
                 <Text style={[styles.heroStatus, { color: colors.onHero }]} testID="group-not-converted">
@@ -253,7 +254,7 @@ export function GroupDetail({
               ) : null}
             </View>
             <View style={[styles.spendChip, { backgroundColor: colors.background }]}>
-              <Text style={[styles.spendLabel, { color: colors.textMuted }]}>Total Group Spend ({plainSymbol(displayCurrency)})</Text>
+              <Text style={[styles.spendLabel, { color: colors.textMuted }]}>{tr('uiTotalGroupSpend0', plainSymbol(displayCurrency))}</Text>
               <Text style={[styles.spendValue, { color: colors.text }]}>
                 {plainMoney(totalGroupSpendMinor, displayCurrency)}
               </Text>
@@ -267,7 +268,7 @@ export function GroupDetail({
               testID="group-add-expense-btn"
             >
               <Plus color={colors.background} size={18} />
-              <Text style={[styles.heroBtnText, { color: colors.background }]}>Add Expense</Text>
+              <Text {...compactText} style={[styles.heroBtnText, { color: colors.background }]}>{tr('quickAddBtn')}</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -276,7 +277,7 @@ export function GroupDetail({
               testID="group-settle-up-btn"
             >
               <Check color={colors.text} size={18} />
-              <Text style={[styles.heroBtnText, { color: colors.text }]}>Settle Up</Text>
+              <Text {...compactText} style={[styles.heroBtnText, { color: colors.text }]}>{tr('uiSettleUp')}</Text>
             </Pressable>
           </View>
         </HeroCard>
@@ -293,8 +294,8 @@ export function GroupDetail({
                 style={[styles.segmentItem, active && { backgroundColor: colors.primaryFill }]}
                 testID={`group-tab-${id}`}
               >
-                <Text style={[styles.segmentText, { color: active ? colors.onPrimary : colors.textMuted }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-                  {label}
+                <Text {...compactText} style={[styles.segmentText, { color: active ? colors.onPrimary : colors.textMuted }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                  {tr(label)}
                 </Text>
               </Pressable>
             );
@@ -347,7 +348,7 @@ export function GroupDetail({
                         <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>
                           {p.name}
                         </Text>
-                        {totals.length === 0 ? <Text style={[styles.subtle, { color: colors.textMuted }]}>settled</Text> : null}
+                        {totals.length === 0 ? <Text style={[styles.subtle, { color: colors.textMuted }]}>{tr('uiSettled')}</Text> : null}
                       </View>
                       <View style={styles.rowAmount}>
                         {(totals.length > 0 ? totals : [{ currency: displayCurrency, theyOweMinor: 0 }]).map((x) => (
@@ -366,21 +367,21 @@ export function GroupDetail({
                 </SlideToSettle>
               );
             })}
-            {pairs.length === 0 ? <Text style={[styles.empty, { color: colors.textMuted }]}>{`All settled up in ${plainSymbol(displayCurrency)}.`}</Text> : null}
+            {pairs.length === 0 ? <Text style={[styles.empty, { color: colors.textMuted }]}>{tr('uiAllSettledUpIn0V2', plainSymbol(displayCurrency))}</Text> : null}
           </View>
         ) : null}
 
         {tab === 'members' ? (
           <View style={sectionCard} testID="group-members-card">
             <View style={styles.cardHead}>
-              <Text style={[styles.cardTitle, styles.flex, { color: colors.text }]}>Group Members</Text>
+              <Text style={[styles.cardTitle, styles.flex, { color: colors.text }]}>{tr('uiGroupMembers')}</Text>
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setInviteOpen(true)}
                 style={[styles.miniTag, styles.inviteBtn, { borderColor: colors.primaryFill, backgroundColor: colors.primarySoft }]}
                 testID="group-invite-open-btn"
               >
-                <Text style={[styles.miniTagText, { color: colors.primaryFill }]}>Invite Link</Text>
+                <Text {...compactText} style={[styles.miniTagText, { color: colors.primaryFill }]}>{tr('uiInviteLink')}</Text>
               </Pressable>
             </View>
             {members.map((m, idx) => {
@@ -396,10 +397,10 @@ export function GroupDetail({
                   <Avatar name={m.displayName} picture={m.userId ? data.pictures[m.userId] : null} />
                   <View style={styles.flex}>
                     <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>
-                      {isMe ? 'You' : m.displayName}
+                      {isMe ? tr('uiYou') : m.displayName}
                     </Text>
                     <Text style={[styles.subtle, { color: colors.textMuted }]}>
-                      {m.userId ? 'Member' : 'Placeholder member'}
+                      {m.userId ? tr('uiMember') : tr('uiPlaceholderMember')}
                     </Text>
                   </View>
                   <View style={styles.rowAmount}>
@@ -411,19 +412,19 @@ export function GroupDetail({
                       align="end"
                     />
                     <Text style={[styles.subtle, { color: colors.textMuted }]}>
-                      {bal === 0 ? 'settled' : bal > 0 ? 'gets back' : 'owes'}
+                      {bal === 0 ? tr('uiSettled') : bal > 0 ? tr('uiGetsBack') : tr('uiOwes')}
                     </Text>
                   </View>
                   {m.role !== 'owner' ? (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={`Remove ${m.displayName}`}
+                      accessibilityLabel={tr('uiRemove0', m.displayName)}
                       onPress={() =>
                         confirmDestructive(
                           data.locale,
-                          `Remove ${m.displayName}?`,
-                          'They leave this group and stop seeing it. Past expenses stay.',
-                          'Remove',
+                          tr('memberRemoveAsk', m.displayName),
+                          tr('memberRemoveBody'),
+                          tr('uiRemove'),
                           () => void onRemoveMember(m.id)
                         )
                       }
@@ -431,7 +432,7 @@ export function GroupDetail({
                       style={[styles.removeBtn, { borderColor: colors.negative }]}
                       testID={`group-remove-member-${idx}`}
                     >
-                      <Text style={[styles.removeText, { color: colors.negative }]}>Remove</Text>
+                      <Text style={[styles.removeText, { color: colors.negative }]}>{tr('uiRemove')}</Text>
                     </Pressable>
                   ) : null}
                 </View>
@@ -441,9 +442,9 @@ export function GroupDetail({
               <TextInput
                 value={newMemberName}
                 onChangeText={setNewMemberName}
-                placeholder="Add member name (e.g. Alex)"
+                placeholder={tr('uiAddMemberNameEGAlex')}
                 placeholderTextColor={colors.textMuted}
-                accessibilityLabel="Add member name"
+                accessibilityLabel={tr('uiAddMemberName')}
                 style={[styles.inlineInput, { color: colors.text, backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
                 testID="group-add-member-input"
               />
@@ -460,9 +461,7 @@ export function GroupDetail({
                 ]}
                 testID="group-add-member-btn"
               >
-                <Text style={[styles.pillText, { color: newMemberName.trim() ? colors.onPrimary : colors.textMuted }]}>
-                  Add
-                </Text>
+                <Text {...compactText} style={[styles.pillText, { color: newMemberName.trim() ? colors.onPrimary : colors.textMuted }]}>{tr('uiAdd')}</Text>
               </Pressable>
             </View>
           </View>
@@ -494,14 +493,14 @@ export function GroupDetail({
               {selectedGroup.groupMode === 'trip' ? (
                 <View style={styles.inlineForm}>
                   <Input
-                    label="Trip Currency (ISO)"
+                    label={tr('uiTripCurrencyIso')}
                     value={detailTripCurrency || selectedGroup.tripCurrency || data.homeCurrency}
                     onChangeText={setDetailTripCurrency}
                     placeholder="EUR"
                     testID="group-trip-currency-input"
                   />
                   <Button
-                    label="Apply Trip Currency"
+                    label={tr('uiApplyTripCurrency')}
                     variant="secondary"
                     testID="group-trip-currency-apply-btn"
                     onPress={() => {
@@ -511,19 +510,14 @@ export function GroupDetail({
                     }}
                   />
                   <View style={styles.summaryRow} testID="group-trip-summary">
-                    <Text style={[styles.subtle, styles.flex, { color: colors.textMuted }]}>
-                      Trip Spend Summary ({plainSymbol(displayCurrency)}) • {resolvedExpenses.length} expense(s)
-                    </Text>
+                    <Text style={[styles.subtle, styles.flex, { color: colors.textMuted }]}>{tr('uiTripSpendSummary01Expense', plainSymbol(displayCurrency), resolvedExpenses.length)}</Text>
                     <Amount amountMinor={totalGroupSpendMinor} currency={displayCurrency} symbol={plainSymbol(displayCurrency)} size="body" />
                   </View>
                 </View>
               ) : null}
               {selectedGroup.groupMode === 'household' ? (
                 <View style={[styles.summaryRow, styles.inlineForm]} testID="group-household-summary">
-                  <Text style={[styles.subtle, styles.flex, { color: colors.textMuted }]}>
-                    Household Utilities & Recurring • {activeRecurring} active recurring • {resolvedExpenses.length}{' '}
-                    expense(s)
-                  </Text>
+                  <Text style={[styles.subtle, styles.flex, { color: colors.textMuted }]}>{tr('uiHouseholdUtilitiesRecurring0ActiveRecurring', activeRecurring, resolvedExpenses.length)}</Text>
                   <Amount amountMinor={totalGroupSpendMinor} currency={displayCurrency} symbol={plainSymbol(displayCurrency)} size="body" />
                 </View>
               ) : null}
@@ -534,7 +528,7 @@ export function GroupDetail({
                 <Text style={[styles.cardTitle, styles.flex, { color: colors.text }]}>
                   {t(data.locale, 'balanceLinksTitle')}
                 </Text>
-                <Tag label="Public View" />
+                <Tag label={tr('uiPublicView')} />
               </View>
               <BalanceLinkCard
                 key={selectedGroup.id}
@@ -559,7 +553,7 @@ export function GroupDetail({
             <View style={sectionCard} testID="group-recurring-card">
               <Text style={[styles.cardTitle, { color: colors.text }]}>{t(data.locale, 'recurringRulesTitle')}</Text>
               {groupRecurring.length === 0 ? (
-                <Text style={[styles.subtle, { color: colors.textMuted }]}>No recurring rules for this group yet.</Text>
+                <Text style={[styles.subtle, { color: colors.textMuted }]}>{tr('uiNoRecurringRulesForThisGroup')}</Text>
               ) : (
                 groupRecurring.map((rule, idx) => (
                   <View key={rule.id} testID={`group-recurring-item-${idx}`}>
@@ -601,9 +595,9 @@ export function GroupDetail({
                 onPress={() =>
                   confirmDestructive(
                     data.locale,
-                    `Archive ${selectedGroup.name}?`,
-                    'It is archived for everyone in the group. Expenses and balances are kept.',
-                    'Archive',
+                    tr('groupArchiveAsk', selectedGroup.name),
+                    tr('groupArchiveBody'),
+                    tr('groupArchiveGo'),
                     () => {
                       void onArchiveGroup(selectedGroup.id);
                       onSelectGroup(null);
@@ -613,7 +607,7 @@ export function GroupDetail({
                 style={[styles.archiveBtn, { borderColor: colors.negative }]}
                 testID="archive-group-btn"
               >
-                <Text style={[styles.archiveText, { color: colors.negative }]}>Archive Group</Text>
+                <Text style={[styles.archiveText, { color: colors.negative }]}>{tr('uiArchiveGroup')}</Text>
               </Pressable>
             ) : selectedGroup.gone ? null : (
               <Button

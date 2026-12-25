@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LIMITS, showAdSlot, type Feature, type Resource } from '@divitap/core';
 import { Banner, Button, Card, tokens, useTheme } from '@divitap/ui';
@@ -6,6 +6,7 @@ import { AdSlot } from '../components/AdSlot';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { featureName, gateMessage, resourceNoun, type GateKey } from '../entitlements/usage';
 import type { Entitlements } from '../entitlements/useEntitlements';
+import { LocaleContext, useT, type TranslationKey } from '../i18n';
 
 export interface PaywallScreenProps {
   entitlements: Entitlements;
@@ -16,11 +17,12 @@ export interface PaywallScreenProps {
 
 const ROWS: readonly Resource[] = ['captureNotifications', 'manualEntries', 'personalProfiles'];
 const FEATURES: readonly Feature[] = ['chartView', 'receiptScan', 'advancedReport'];
-const limitText = (n: number | null) => (n === null ? 'Unlimited' : String(n));
 
 export function PaywallScreen({ entitlements, reason, onClose }: PaywallScreenProps) {
+  const tr = useT();
+  const locale = useContext(LocaleContext);
   const { colors } = useTheme();
-  const [status, setStatus] = useState<{ ok: boolean; message: string } | null>(null);
+  const [status, setStatus] = useState<{ ok: boolean; message: TranslationKey } | null>(null);
   const [busy, setBusy] = useState(false);
   const premium = entitlements.tier === 'premium';
 
@@ -39,64 +41,61 @@ export function PaywallScreen({ entitlements, reason, onClose }: PaywallScreenPr
         <ScreenHeader title="DiviTap Premium" onBack={onClose} />
 
         {reason && !premium ? (
-          <Banner tone="warning" title={gateMessage(reason, entitlements.tier)} testID="paywall-reason" />
+          <Banner tone="warning" title={gateMessage(reason, entitlements.tier, locale)} testID="paywall-reason" />
         ) : null}
         <AdSlot visible={showAdSlot(entitlements.tier, entitlements.usage)} />
 
         <Card testID="paywall-compare-card">
           <View style={[styles.row, styles.headRow]}>
             <Text style={[styles.cellLabel, styles.head, { color: colors.textMuted }]}> </Text>
-            <Text style={[styles.cell, styles.head, { color: colors.textMuted }]}>Free</Text>
-            <Text style={[styles.cell, styles.head, { color: colors.primary }]}>Premium</Text>
+            <Text style={[styles.cell, styles.head, { color: colors.textMuted }]}>{tr('uiFree')}</Text>
+            <Text style={[styles.cell, styles.head, { color: colors.primary }]}>{tr('uiPremium')}</Text>
           </View>
           {ROWS.map((r) => (
             <View key={r} style={[styles.row, { borderTopColor: colors.border }]} testID={`paywall-row-${r}`}>
-              <Text style={[styles.cellLabel, { color: colors.text }]}>{capitalize(resourceNoun(r))}</Text>
-              <Text style={[styles.cell, { color: colors.text }]}>{limitText(LIMITS.free[r])}</Text>
-              <Text style={[styles.cell, { color: colors.primary }]}>{limitText(LIMITS.premium[r])}</Text>
+              <Text style={[styles.cellLabel, { color: colors.text }]}>{capitalize(tr(resourceNoun(r)))}</Text>
+              <Text style={[styles.cell, { color: colors.text }]}>{LIMITS.free[r] ?? tr('planUnlimited')}</Text>
+              <Text style={[styles.cell, { color: colors.primary }]}>{LIMITS.premium[r] ?? tr('planUnlimited')}</Text>
             </View>
           ))}
           {FEATURES.map((f) => (
             <View key={f} style={[styles.row, { borderTopColor: colors.border }]} testID={`paywall-feature-${f}`}>
-              <Text style={[styles.cellLabel, { color: colors.text }]}>{featureName(f)}</Text>
-              <Text style={[styles.cell, { color: colors.textMuted }]}>No</Text>
-              <Text style={[styles.cell, { color: colors.primary }]}>Yes</Text>
+              <Text style={[styles.cellLabel, { color: colors.text }]}>{tr(featureName(f))}</Text>
+              <Text style={[styles.cell, { color: colors.textMuted }]}>{tr('uiNo')}</Text>
+              <Text style={[styles.cell, { color: colors.primary }]}>{tr('uiYes')}</Text>
             </View>
           ))}
-          <Text style={[styles.note, { color: colors.textMuted }]}>
-            Limits count per calendar month (profiles: in total). Reaching a limit only stops new items;
-            nothing you already added is removed. Receipt scan and Advanced report are coming soon.
-          </Text>
+          <Text style={[styles.note, { color: colors.textMuted }]}>{tr('uiLimitsCountPerCalendarMonthProfiles')}</Text>
         </Card>
 
         {status ? (
-          <Banner tone={status.ok ? 'success' : 'info'} title={status.message} testID="paywall-status" />
+          <Banner tone={status.ok ? 'success' : 'info'} title={tr(status.message)} testID="paywall-status" />
         ) : null}
 
         {premium ? (
-          <Banner tone="success" title="You are on DiviTap Premium." testID="paywall-premium-active" />
+          <Banner tone="success" title={tr('uiYouAreOnDivitapPremium')} testID="paywall-premium-active" />
         ) : (
           <Button
-            label="Upgrade"
+            label={tr('uiUpgrade')}
             testID="paywall-upgrade-btn"
-            accessibilityLabel="Upgrade to DiviTap Premium"
+            accessibilityLabel={tr('uiUpgradeToDivitapPremium')}
             disabled={busy}
             onPress={() => void run('upgrade')}
           />
         )}
         <Button
-          label="Restore purchases"
+          label={tr('uiRestorePurchases')}
           variant="secondary"
           testID="paywall-restore-btn"
-          accessibilityLabel="Restore purchases"
+          accessibilityLabel={tr('uiRestorePurchases')}
           disabled={busy}
           onPress={() => void run('restore')}
         />
         <Button
-          label="Close"
+          label={tr('uiClose')}
           variant="ghost"
           testID="paywall-close-btn"
-          accessibilityLabel="Close"
+          accessibilityLabel={tr('uiClose')}
           onPress={onClose}
         />
       </ScrollView>

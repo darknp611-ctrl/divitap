@@ -12,7 +12,7 @@ import {
   listMyInvitations,
   type GroupInvitation,
 } from '../data/repository';
-import { t, type AppLocale, type TranslationKey } from '../i18n';
+import { t, type AppLocale, type TranslationKey, useT } from '../i18n';
 import { inviteLink } from '../utils/inviteLink';
 
 const fill = (locale: AppLocale, key: TranslationKey, values: Record<string, string>) =>
@@ -125,6 +125,7 @@ export function JoinCard({
   /** Shows Cancel next to Join (sheet use). */
   onCancel?: () => void;
 }) {
+  const tr = useT();
   const { colors } = useTheme();
   const [code, setCode] = useState(initialCode ?? '');
   const [invitations, setInvitations] = useState<GroupInvitation[]>([]);
@@ -186,7 +187,7 @@ export function JoinCard({
           />
           <View style={styles.actions}>
             {onCancel ? (
-              <Button label="Cancel" variant="destructive" onPress={onCancel} testID="join-cancel-btn" />
+              <Button label={tr('authCancel')} variant="destructive" onPress={onCancel} testID="join-cancel-btn" />
             ) : null}
             <Button
               label={t(locale, 'joinBtn')}

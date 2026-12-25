@@ -4,7 +4,7 @@ import { resolveEffectiveExpenses, withinLast24h, type CaptureRecord, type Ledge
 import { Banner, Button, Card, Chip, EmptyState, SkeletonLoader, Toggle, type, useTheme } from '@divitap/ui';
 import type { FlightRect } from '../components/CaptureFlight';
 import { ProfileBadge } from '../components/ProfileBadge';
-import { t } from '../i18n';
+import { t, useT } from '../i18n';
 import { Icon } from '../components/Icon';
 import { categoryFromLabel } from '../data/categories';
 import { withAlpha } from '../utils/color';
@@ -66,6 +66,7 @@ export function HomeScreen({
   onSyncNow,
   captureLimitMessage,
 }: HomeScreenProps) {
+  const tr = useT();
   const { colors, reduceMotion } = useTheme();
   const { width: screenWidth } = useWindowDimensions();
   const showDeveloperTools = __DEV__ || data.isDebugBuild;
@@ -292,10 +293,10 @@ export function HomeScreen({
             testID="home-capture-limit-banner"
             action={
               <Button
-                label="Upgrade"
+                label={tr('uiUpgrade')}
                 variant="secondary"
                 testID="home-capture-limit-upgrade-btn"
-                accessibilityLabel="Upgrade to DiviTap Premium"
+                accessibilityLabel={tr('uiUpgradeToDivitapPremium')}
                 onPress={() => onNavigate({ name: 'paywall', reason: 'captureNotifications' })}
               />
             }
@@ -334,7 +335,7 @@ export function HomeScreen({
               <View style={styles.flex} />
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Trash bin"
+                accessibilityLabel={tr('uiTrashBin')}
                 onPress={() => setTrashOpen(true)}
                 testID="home-trash-btn"
                 style={[
@@ -436,11 +437,11 @@ export function HomeScreen({
                   const netEntry = paidByMe - myShare;
                   const rowColor = netEntry > 0 ? colors.owed : netEntry < 0 ? colors.owe : colors.textMuted;
                   const scope = entry.groupId
-                    ? data.groups.find((g) => g.id === entry.groupId)?.name ?? 'Group'
+                    ? data.groups.find((g) => g.id === entry.groupId)?.name ?? tr('bentoGroup')
                     : entry.friendLinkId
-                    ? data.friends.find((f) => f.id === entry.friendLinkId)?.displayName ?? 'Friend'
-                    : 'Direct';
-                  const payerNote = paidByMe > 0 ? 'You paid' : `Split ${entry.splitType ?? 'equal'}`;
+                    ? data.friends.find((f) => f.id === entry.friendLinkId)?.displayName ?? tr('scopeFriend')
+                    : tr('scopeDirect');
+                  const payerNote = paidByMe > 0 ? tr('uiYouPaid') : tr('uiSplit0', entry.splitType ?? 'equal');
                   const match = categoryFromLabel(entry.category, entry.description);
                   return (
                     <Pressable
@@ -457,7 +458,7 @@ export function HomeScreen({
                           {entry.description}
                         </Text>
                         <Text style={[type.bodyMd, { color: colors.textMuted }]} numberOfLines={1}>
-                          {`${scope} • ${payerNote}${resolved.isDisputed ? ' • Disputed' : ''}`}
+                          {`${scope} • ${payerNote}${resolved.isDisputed ? ` • ${tr('uiDisputed')}` : ''}`}
                         </Text>
                       </View>
                       <Text style={[type.titleMd, { color: rowColor }]}>
@@ -537,7 +538,7 @@ export function HomeScreen({
         locale={data.locale}
         onRestore={(id) => {
           onCaptureRestore(id);
-          showToast('Restored to Item box');
+          showToast(tr('uiRestoredToItemBox'));
         }}
         onDelete={(id) => {
           setHiddenTrashIds((prev) => [...prev, id]);
@@ -546,7 +547,7 @@ export function HomeScreen({
         onClear={(ids) => {
           setHiddenTrashIds((prev) => [...prev, ...ids]);
           onCaptureDelete(ids);
-          showToast('Trash emptied');
+          showToast(tr('uiTrashEmptied'));
         }}
         onClose={() => setTrashOpen(false)}
       />

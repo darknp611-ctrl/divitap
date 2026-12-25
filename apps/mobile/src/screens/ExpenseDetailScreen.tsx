@@ -3,8 +3,8 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { Flag, Pencil, SendHorizontal } from 'lucide-react-native';
 import { localDay, resolveRoot, type LedgerEntry } from '@divitap/core';
 import { LetterAvatar } from '../components/LetterAvatar';
-import { Amount, Button, tokens, useTheme } from '@divitap/ui';
-import { t } from '../i18n';
+import { Amount, Button, compactText, tokens, useTheme } from '@divitap/ui';
+import { t, useT, type TranslationKey } from '../i18n';
 import { ScreenHeader } from '../components/ScreenHeader';
 import type { AppDataSnapshot, Route } from '../types/navigation';
 import { createUuidV4, formatMinorPlain } from '../utils/formatting';
@@ -26,6 +26,7 @@ export function ExpenseDetailScreen({
   onNavigate,
   onBack,
 }: ExpenseDetailScreenProps) {
+  const tr = useT();
   const { colors } = useTheme();
   const [commentText, setCommentText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -34,7 +35,7 @@ export function ExpenseDetailScreen({
 
   // Splits hold participant ids: a member's account id (or member id) or a friend id.
   const nameOf = (participantId: string): string => {
-    if (participantId === data.currentUserId) return 'You';
+    if (participantId === data.currentUserId) return tr('uiYou');
     const member = data.groupMembers.find((m) => (m.userId ?? m.id) === participantId || m.id === participantId);
     if (member) return member.displayName;
     const former = data.formerMembers.find((m) => (m.userId ?? m.id) === participantId || m.id === participantId);
@@ -50,7 +51,7 @@ export function ExpenseDetailScreen({
   if (!resolved) {
     return (
       <View style={styles.root} testID="expense-detail-screen">
-        <ScreenHeader title="Expense Not Found" onBack={onBack} />
+        <ScreenHeader title={tr('uiExpenseNotFound')} onBack={onBack} />
       </View>
     );
   }
@@ -95,21 +96,21 @@ export function ExpenseDetailScreen({
   const rootEntry = history.find((h) => h.id === rootEntryId) ?? effective;
   const when = localDay(rootEntry.createdAtMs);
   const groupLabel = effective.groupId
-    ? `${data.groups.find((g) => g.id === effective.groupId)?.name ?? 'Group'} Group`
-    : 'Direct 1:1';
+    ? tr('ui0Group', data.groups.find((g) => g.id === effective.groupId)?.name ?? tr('bentoGroup'))
+    : tr('uiDirect11');
   const payerIds = new Set(effective.payers.map((p) => p.participantId));
   const firstPayer = effective.payers[0]?.participantId;
   const payerName = firstPayer ? nameOf(firstPayer) : '—';
-  const splitLabel = SPLIT_LABELS[effective.splitType ?? 'equal'] ?? 'Equal';
-  const status = `${resolved.isDeleted ? 'Deleted' : 'Active'}${resolved.isDisputed ? ' • Disputed' : ''}`;
+  const splitLabel = tr(SPLIT_LABELS[effective.splitType ?? 'equal'] ?? 'uiEqual');
+  const status = `${resolved.isDeleted ? tr('uiDeleted') : tr('uiActive')}${resolved.isDisputed ? ` • ${tr('uiDisputed')}` : ''}`;
 
   const comments = history.filter((h) => h.kind === 'COMMENT');
 
   const roleText = (participantId: string): string => {
-    if (payerIds.has(participantId)) return 'Covered upfront';
+    if (payerIds.has(participantId)) return tr('roleCovered');
     if (!firstPayer) return '';
-    if (participantId === data.currentUserId) return `You owe ${payerName}`;
-    return firstPayer === data.currentUserId ? 'Owes You' : `Owes ${payerName}`;
+    if (participantId === data.currentUserId) return tr('uiYouOwe0', payerName);
+    return firstPayer === data.currentUserId ? tr('roleOwesYou') : tr('roleOwes', payerName);
   };
 
   const InfoBox = ({ label, value, accent }: { label: string; value: string; accent?: boolean }) => (
@@ -123,16 +124,16 @@ export function ExpenseDetailScreen({
 
   return (
     <View style={styles.root} testID="expense-detail-screen">
-      <Pressable accessibilityRole="button" accessibilityLabel="Close expense" onPress={onBack} style={[styles.scrim, { backgroundColor: withAlpha(colors.background, 0.55) }]} testID="expense-detail-scrim" />
+      <Pressable accessibilityRole="button" accessibilityLabel={tr('uiCloseExpense')} onPress={onBack} style={[styles.scrim, { backgroundColor: withAlpha(colors.background, 0.55) }]} testID="expense-detail-scrim" />
       <View style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <View style={[styles.handle, { backgroundColor: withAlpha(colors.textMuted, 0.45) }]} />
-      <ScreenHeader title={isPayment ? w('settleTag') : 'Expense'} subtitle={status} onBack={onBack} />
+      <ScreenHeader title={isPayment ? w('settleTag') : tr('uiExpense')} subtitle={status} onBack={onBack} />
       <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
         <View style={styles.topRow}>
           <View style={styles.flex}>
             <View style={styles.tagRow}>
               <View style={[styles.tag, { backgroundColor: colors.primaryContainer, borderColor: colors.primary }]}>
-                <Text style={[styles.tagText, { color: colors.primary }]} numberOfLines={1}>
+                <Text {...compactText} style={[styles.tagText, { color: colors.primary }]} numberOfLines={1}>
                   {isPayment ? w('settleTag') : effective.category ?? 'General'}
                 </Text>
               </View>
@@ -146,13 +147,13 @@ export function ExpenseDetailScreen({
           </View>
           <View style={styles.totalCol}>
             <Amount amountMinor={effective.amountMinor} currency={effective.currency} size="display" color={colors.primary} />
-            <Text style={[styles.meta, { color: colors.textMuted }]}>{isPayment ? w('bentoAmount') : 'Total Bill'}</Text>
+            <Text style={[styles.meta, { color: colors.textMuted }]}>{isPayment ? w('bentoAmount') : tr('uiTotalBill')}</Text>
           </View>
         </View>
 
         <View style={styles.infoGrid}>
-          <InfoBox label="Added By" value={nameOf(rootEntry.createdBy)} />
-          <InfoBox label="When" value={when} />
+          <InfoBox label={tr('uiAddedBy')} value={nameOf(rootEntry.createdBy)} />
+          <InfoBox label={tr('uiWhen')} value={when} />
           {isPayment ? (
             <>
               <InfoBox label={w('settleWhoPaid')} value={payerName} accent />
@@ -160,15 +161,15 @@ export function ExpenseDetailScreen({
             </>
           ) : (
             <>
-              <InfoBox label="How Split" value={splitLabel} accent />
-              <InfoBox label="Paid By & Freq" value={`${payerName} • ${effective.recurringRuleId ? 'Recurring' : 'One-time'}`} />
+              <InfoBox label={tr('uiHowSplit')} value={splitLabel} accent />
+              <InfoBox label={tr('uiPaidByFreq')} value={`${payerName} • ${effective.recurringRuleId ? tr('uiRecurring') : tr('recurringOneTime')}`} />
             </>
           )}
         </View>
 
         {isPayment ? null : (
         <View style={[styles.panel, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}>
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Split Breakdown ({splitLabel})</Text>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>{tr('uiSplitBreakdown0', splitLabel)}</Text>
           {effective.splits.map((s, idx) => {
             const name = nameOf(s.participantId);
             const paid = effective.payers.find((p) => p.participantId === s.participantId)?.paidMinor;
@@ -184,7 +185,7 @@ export function ExpenseDetailScreen({
                     {name}
                     {paid ? (
                       <Text style={[styles.paidNote, { color: colors.positive }]}>
-                        {`  (Paid ${effective.currency} ${formatMinorPlain(paid, effective.currency)})`}
+                        {tr('uiPaid01', effective.currency, formatMinorPlain(paid, effective.currency))}
                       </Text>
                     ) : null}
                   </Text>
@@ -221,7 +222,7 @@ export function ExpenseDetailScreen({
               testID="expense-edit-btn"
             >
               <Pencil color={colors.text} size={15} strokeWidth={2} />
-              <Text style={[styles.quickText, { color: colors.text }]}>Edit</Text>
+              <Text style={[styles.quickText, { color: colors.text }]}>{tr('payEdit')}</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -237,16 +238,14 @@ export function ExpenseDetailScreen({
             >
               <Flag color={resolved.isDisputed ? colors.warning : colors.text} size={15} strokeWidth={2} />
               <Text style={[styles.quickText, { color: colors.text }]}>
-                {resolved.isDisputed ? 'Resolve Dispute' : 'Dispute'}
+                {resolved.isDisputed ? tr('payResolve') : tr('payDispute')}
               </Text>
             </Pressable>
           </View>
         ) : null}
 
         <View style={[styles.panel, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}>
-          <Text style={[styles.cardTitle, { color: colors.text }]}>
-            Comments{comments.length > 0 ? ` (${comments.length})` : ''}
-          </Text>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>{tr('uiComments0', comments.length > 0 ? ` (${comments.length})` : '')}</Text>
           {comments.map((c, idx) => (
             <View key={c.id} style={styles.commentRow} testID={`expense-comment-${idx}`}>
               <Text style={[styles.commentAuthor, { color: colors.primary }]}>{nameOf(c.createdBy)}</Text>
@@ -257,15 +256,15 @@ export function ExpenseDetailScreen({
             <TextInput
               value={commentText}
               onChangeText={setCommentText}
-              placeholder="Add a comment"
+              placeholder={tr('uiAddAComment')}
               placeholderTextColor={colors.textMuted}
-              accessibilityLabel="Add Comment"
+              accessibilityLabel={tr('uiAddComment')}
               style={[styles.commentInput, { color: colors.text }]}
               testID="expense-comment-input"
             />
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Post Comment"
+              accessibilityLabel={tr('uiPostComment')}
               disabled={busy || !commentText.trim()}
               onPress={() => void appendAction('COMMENT', commentText.trim())}
               style={[styles.sendBtn, { backgroundColor: commentText.trim() ? colors.primaryFill : colors.border }]}
@@ -285,17 +284,17 @@ export function ExpenseDetailScreen({
               onPress={() =>
                 isPayment
                   ? confirmDestructive(data.locale, w('payUndoAsk'), w('payUndoBody'), w('payUndo'), () => void appendAction('DELETE', `Undone: ${effective.description}`))
-                  : confirmDestructive(data.locale, 'Delete this expense?', 'It stops counting for everyone it is shared with. The history keeps a record.', 'Delete', () =>
+                  : confirmDestructive(data.locale, tr('expenseDeleteAsk'), tr('expenseDeleteBody'), tr('uiDelete'), () =>
                       void appendAction('DELETE', `Deleted: ${effective.description}`)
                     )
               }
               style={[styles.deleteBtn, { borderColor: colors.negative }]}
               testID="expense-delete-btn"
             >
-              <Text style={[styles.deleteText, { color: colors.negative }]}>{isPayment ? w('payUndo') : 'Delete'}</Text>
+              <Text style={[styles.deleteText, { color: colors.negative }]}>{isPayment ? w('payUndo') : tr('uiDelete')}</Text>
             </Pressable>
           ) : null}
-          <Button label="Done" style={styles.flex} onPress={onBack} testID="expense-done-btn" />
+          <Button label={tr('uiDone')} style={styles.flex} onPress={onBack} testID="expense-done-btn" />
         </View>
       </ScrollView>
       </View>
@@ -303,13 +302,13 @@ export function ExpenseDetailScreen({
   );
 }
 
-const SPLIT_LABELS: Record<string, string> = {
-  equal: 'Equal',
-  exact: 'Exact',
-  percent: 'Percent',
-  shares: 'Shares',
-  adjustment: 'Adjust',
-  manual_itemized: 'Itemized',
+const SPLIT_LABELS: Record<string, TranslationKey> = {
+  equal: 'uiEqual',
+  exact: 'uiExact',
+  percent: 'uiPercent',
+  shares: 'uiShares',
+  adjustment: 'uiAdjust',
+  manual_itemized: 'uiItemized',
 };
 
 const styles = StyleSheet.create({

@@ -4,14 +4,16 @@ import { BottomSheet, type, useTheme } from '@divitap/ui';
 import { Icon } from '../Icon';
 import { CURRENCY_OPTIONS } from '../../utils/money';
 import { styles } from './styles';
+import { useT } from '../../i18n';
 
 export function CurrencySheet({ visible, current, onPick, onClose }: { visible: boolean; current: string; onPick: (code: string) => void; onClose: () => void }) {
+  const tr = useT();
   const { colors } = useTheme();
   return (
     <BottomSheet
       visible={visible}
-      title="Display currency"
-      subtitle="Applies to balances and activity"
+      title={tr('uiDisplayCurrency')}
+      subtitle={tr('uiAppliesToBalancesAndActivity')}
       onClose={onClose}
       testID="home-currency-sheet"
     >

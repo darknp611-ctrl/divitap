@@ -2,19 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ArrowLeft, Check, Plus, Search } from 'lucide-react-native';
 import { computePairwiseLedger, openTotals, pairwiseOpenDebts, type LedgerEntry, type OpenDebt, type PairwiseLedger } from '@divitap/core';
-import {
-  Amount,
-  BottomSheet,
-  Button,
-  Card,
-  EmptyState,
-  Input,
-  ListItem,
-  PillAction,
-  SlideToSettle,
-  tokens,
-  useTheme,
-} from '@divitap/ui';
+import { Amount, BottomSheet, Button, Card, EmptyState, Input, ListItem, PillAction, SlideToSettle, compactText, tokens, useTheme } from '@divitap/ui';
 import { FriendLinkCode } from '../components/FriendLinkCode';
 import { GrowingRows, GrowingScrollView } from '../components/GrowingList';
 import { HeroCard } from '../components/HeroCard';
@@ -23,7 +11,7 @@ import { BADGE_SIZE } from '../components/GroupBadge';
 import { LetterAvatar } from '../components/LetterAvatar';
 import { SettleConfirm } from '../components/SettleConfirm';
 import { plainSymbol } from '../utils/money';
-import { t } from '../i18n';
+import { t, useT, type TranslationKey } from '../i18n';
 import type { AppDataSnapshot, Route } from '../types/navigation';
 import type { LocalFriend } from '../data/localDb';
 import { formatMinorPlain } from '../utils/formatting';
@@ -43,10 +31,10 @@ export interface FriendsScreenProps {
 const norm = (s: string) => s.trim().toLowerCase();
 
 /** "Settled", "owes you" or "you owe", for a balance seen from your side (positive: they owe you). */
-function balanceLabel(netMinor: number): string {
-  if (netMinor > 0) return 'owes you';
-  if (netMinor < 0) return 'you owe';
-  return 'settled';
+function balanceLabel(netMinor: number): TranslationKey {
+  if (netMinor > 0) return 'uiOwesYou';
+  if (netMinor < 0) return 'uiYouOwe';
+  return 'uiSettled';
 }
 
 export function FriendsScreen({
@@ -59,6 +47,7 @@ export function FriendsScreen({
   onSettle,
   onNavigate,
 }: FriendsScreenProps) {
+  const tr = useT();
   const { colors } = useTheme();
   const [query, setQuery] = useState('');
   const [addOpen, setAddOpen] = useState(false);
@@ -107,7 +96,7 @@ export function FriendsScreen({
   }, [data.currentUserId, data.groupMembers, data.homeCurrency, data.ledgerEntries, myIds]);
 
   const groupName = (groupId: string | null) =>
-    groupId ? data.groups.find((g) => g.id === groupId)?.name ?? 'Group' : 'Direct 1:1';
+    groupId ? data.groups.find((g) => g.id === groupId)?.name ?? tr('bentoGroup') : tr('uiDirect11');
 
   const handleAdd = async () => {
     if (!name.trim()) return;
@@ -137,13 +126,13 @@ export function FriendsScreen({
 
     const handleRemove = () => {
       if (net !== 0 || ledger.unconverted.length > 0) {
-        Alert.alert('Settle up first', `You and ${friend.displayName} still have a balance. Settle it before removing them.`);
+        Alert.alert(tr('uiSettleUpFirst'), tr('uiYouAnd0StillHaveA', friend.displayName));
         return;
       }
-      Alert.alert('Remove friend?', `${friend.displayName} will disappear from your friends. Past expenses stay in your history.`, [
-        { text: 'Cancel', style: 'cancel' },
+      Alert.alert(tr('uiRemoveFriend'), tr('ui0WillDisappearFromYourFriends', friend.displayName), [
+        { text: tr('authCancel'), style: 'cancel' },
         {
-          text: 'Remove',
+          text: tr('uiRemove'),
           style: 'destructive',
           onPress: () => void onRemoveFriend(friend.id).then(() => onSelectFriend(null)),
         },
@@ -156,7 +145,7 @@ export function FriendsScreen({
           <View style={styles.detailHeader}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Back"
+              accessibilityLabel={tr('uiBack')}
               onPress={() => onSelectFriend(null)}
               style={[styles.backBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
               testID="friend-detail-back-btn"
@@ -169,7 +158,7 @@ export function FriendsScreen({
                 {friend.displayName}
               </Text>
               <Text style={[styles.subtle, { color: colors.textMuted }]}>
-                {sharedGroups.size > 0 ? `Direct 1:1 · ${sharedGroups.size} shared ${sharedGroups.size === 1 ? 'group' : 'groups'}` : 'Direct 1:1'}
+                {sharedGroups.size === 1 ? tr('uiDirect111SharedGroup') : sharedGroups.size > 1 ? tr('uiDirect110SharedGroups', sharedGroups.size) : tr('uiDirect11')}
               </Text>
             </View>
           </View>
@@ -177,7 +166,7 @@ export function FriendsScreen({
           <HeroCard style={styles.hero} testID="friend-balance-card">
             <View style={styles.heroTop}>
               <View style={styles.flex}>
-                <Text style={[styles.heroLabel, { color: colors.onHero }]}>Balance with {friend.displayName}</Text>
+                <Text style={[styles.heroLabel, { color: colors.onHero }]}>{tr('uiBalanceWith0', friend.displayName)}</Text>
                 <Amount
                   amountMinor={Math.abs(net)}
                   currency={data.homeCurrency} symbol={plainSymbol(data.homeCurrency)}
@@ -188,23 +177,21 @@ export function FriendsScreen({
                 />
                 <Text style={[styles.heroStatus, { color: colors.onHero }]}>
                   {net === 0
-                    ? `All settled up in ${plainSymbol(data.homeCurrency)}`
+                    ? tr('uiAllSettledUpIn0', plainSymbol(data.homeCurrency))
                     : net > 0
-                      ? `${friend.displayName} owes you`
-                      : `You owe ${friend.displayName}`}
+                      ? tr('ui0OwesYou', friend.displayName)
+                      : tr('uiYouOwe0', friend.displayName)}
                 </Text>
               </View>
               <View style={[styles.entriesChip, { backgroundColor: colors.background }]}>
-                <Text style={[styles.entriesLabel, { color: colors.textMuted }]}>Shared entries</Text>
+                <Text style={[styles.entriesLabel, { color: colors.textMuted }]}>{tr('uiSharedEntries')}</Text>
                 <Text style={[styles.entriesValue, { color: colors.text }]}>
-                  {ledger.items.length} {ledger.items.length === 1 ? 'item' : 'items'}
+                  {ledger.items.length === 1 ? tr('ui1Item') : tr('ui0Items', ledger.items.length)}
                 </Text>
               </View>
             </View>
             {inGroups !== 0 ? (
-              <Text style={[styles.heroBreakdown, { color: colors.onHero }]} testID="friend-balance-breakdown">
-                Direct {formatMinorPlain(direct, data.homeCurrency)} · In groups {formatMinorPlain(inGroups, data.homeCurrency)}
-              </Text>
+              <Text style={[styles.heroBreakdown, { color: colors.onHero }]} testID="friend-balance-breakdown">{tr('uiDirect0InGroups1', formatMinorPlain(direct, data.homeCurrency), formatMinorPlain(inGroups, data.homeCurrency))}</Text>
             ) : null}
             <View style={styles.heroActions}>
               <Pressable
@@ -214,7 +201,7 @@ export function FriendsScreen({
                 testID="friend-detail-add-expense-btn"
               >
                 <Plus color={colors.background} size={18} />
-                <Text style={[styles.heroBtnText, { color: colors.background }]}>Add Expense</Text>
+                <Text {...compactText} style={[styles.heroBtnText, { color: colors.background }]}>{tr('quickAddBtn')}</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -237,7 +224,7 @@ export function FriendsScreen({
                 testID="friend-detail-settle-btn"
               >
                 <Check color={colors.text} size={18} />
-                <Text style={[styles.heroBtnText, { color: colors.text }]}>Settle Up</Text>
+                <Text {...compactText} style={[styles.heroBtnText, { color: colors.text }]}>{tr('uiSettleUp')}</Text>
               </Pressable>
             </View>
           </HeroCard>
@@ -254,8 +241,8 @@ export function FriendsScreen({
                   style={[styles.segmentItem, active && { backgroundColor: colors.primaryFill }]}
                   testID={`friend-tab-${key}`}
                 >
-                  <Text style={[styles.segmentText, { color: active ? colors.onPrimary : colors.textMuted }]}>
-                    {key === 'ledger' ? 'Shared Ledger' : 'Profile & Settings'}
+                  <Text {...compactText} style={[styles.segmentText, { color: active ? colors.onPrimary : colors.textMuted }]}>
+                    {key === 'ledger' ? tr('uiSharedLedger') : tr('uiProfileSettings')}
                   </Text>
                 </Pressable>
               );
@@ -264,17 +251,15 @@ export function FriendsScreen({
 
           {tab === 'ledger' ? (
             <Card testID="friend-shared-ledger">
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>Shared Ledger</Text>
-              <Text style={[styles.subtle, { color: colors.textMuted }]}>
-                Direct bills, shared groups and settlements in {plainSymbol(data.homeCurrency)}
-              </Text>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>{tr('uiSharedLedger')}</Text>
+              <Text style={[styles.subtle, { color: colors.textMuted }]}>{tr('uiDirectBillsSharedGroupsAndSettlements', plainSymbol(data.homeCurrency))}</Text>
               {ledger.unconverted.length > 0 ? (
                 <Text style={[styles.subtle, { color: colors.warning }]} testID="friend-not-converted">
                   {t(data.locale, 'balanceNotConverted').replace('{currencies}', ledger.unconverted.join(', '))}
                 </Text>
               ) : null}
               {ledger.items.length === 0 ? (
-                <Text style={[styles.empty, { color: colors.textMuted }]}>No expenses with {friend.displayName} yet.</Text>
+                <Text style={[styles.empty, { color: colors.textMuted }]}>{tr('uiNoExpensesWith0Yet', friend.displayName)}</Text>
               ) : (
                 <GrowingRows rows={ledger.items}>
                   {(item, idx) => {
@@ -284,18 +269,18 @@ export function FriendsScreen({
                     item.deltaMinor === null
                       ? t(data.locale, 'balanceNotConverted').replace('{currencies}', item.currency)
                       : delta > 0
-                        ? `${friend.displayName} owes you ${formatMinorPlain(delta, data.homeCurrency)}`
+                        ? tr('ui0OwesYou1', friend.displayName, formatMinorPlain(delta, data.homeCurrency))
                         : delta < 0
-                          ? `You owe ${formatMinorPlain(-delta, data.homeCurrency)}`
-                          : 'Even';
+                          ? tr('uiYouOwe0', formatMinorPlain(-delta, data.homeCurrency))
+                          : tr('uiEven');
                   const shares =
                     item.kind === 'SETTLEMENT'
-                      ? 'Settlement'
-                      : `You ${formatMinorPlain(item.myShareMinor, item.currency)} · ${friend.displayName} ${formatMinorPlain(item.theirShareMinor, item.currency)}`;
+                      ? tr('uiSettlement')
+                      : tr('uiYou012', formatMinorPlain(item.myShareMinor, item.currency), friend.displayName, formatMinorPlain(item.theirShareMinor, item.currency));
                   return (
                     <ListItem
                       key={item.rootId}
-                      title={item.description || (item.kind === 'SETTLEMENT' ? 'Settlement' : 'Expense')}
+                      title={item.description || (item.kind === 'SETTLEMENT' ? tr('uiSettlement') : tr('uiExpense'))}
                       subtitle={`${date} · ${groupName(item.groupId)}\n${shares}\n${who}`}
                       testID={`friend-expense-item-${idx}`}
                       right={
@@ -315,9 +300,9 @@ export function FriendsScreen({
           ) : (
             <>
               <Card testID="claim-placeholder-card">
-                <Text style={[styles.sectionTitle, { color: colors.text }]}>Contact Details</Text>
+                <Text style={[styles.sectionTitle, { color: colors.text }]}>{tr('uiContactDetails')}</Text>
                 <Text style={[styles.subtle, { color: colors.textMuted }]}>
-                  {friend.placeholderEmail ?? 'No email linked'}
+                  {friend.placeholderEmail ?? tr('uiNoEmailLinked')}
                 </Text>
                 {friend.ownerUserId === data.currentUserId ? (
                   <View style={styles.emailRow}>
@@ -326,14 +311,14 @@ export function FriendsScreen({
                         label=""
                         value={contactEmail}
                         onChangeText={setContactEmail}
-                        placeholder="Add or update email"
+                        placeholder={tr('uiAddOrUpdateEmail')}
                         keyboardType="email-address"
                         autoCapitalize="none"
                         testID="claim-friend-email-input"
                       />
                     </View>
                     <Button
-                      label="Save"
+                      label={tr('profileSaveBtn')}
                       disabled={busy || !contactEmail.trim()}
                       testID="claim-friend-btn"
                       onPress={() => {
@@ -347,7 +332,7 @@ export function FriendsScreen({
                 ) : null}
                 <FriendLinkCode key={friend.id} friend={friend} locale={data.locale} signedIn={data.authEmail !== null} />
               </Card>
-              <Button label="Remove Friend" variant="destructive" testID="friend-detail-remove-btn" onPress={handleRemove} />
+              <Button label={tr('uiRemoveFriendV2')} variant="destructive" testID="friend-detail-remove-btn" onPress={handleRemove} />
             </>
           )}
         </GrowingScrollView>
@@ -365,10 +350,10 @@ export function FriendsScreen({
       <GrowingScrollView contentContainerStyle={styles.container} testID="friends-screen">
         <PageTitle
           title={t(data.locale, 'navFriends')}
-          badge={data.friends.length > 0 ? `${data.friends.length} ${data.friends.length === 1 ? 'friend' : 'friends'}` : undefined}
+          badge={data.friends.length > 0 ? (data.friends.length === 1 ? tr('ui1Friend') : tr('ui0Friends', data.friends.length)) : undefined}
           testID="friends-count-badge"
           right={
-            <PillAction label="Add Friend" icon={(c) => <Plus color={c} size={18} />} onPress={() => setAddOpen(true)} testID="friends-add-open-btn" />
+            <PillAction label={tr('uiAddFriend')} icon={(c) => <Plus color={c} size={18} />} onPress={() => setAddOpen(true)} testID="friends-add-open-btn" />
           }
         />
 
@@ -378,7 +363,7 @@ export function FriendsScreen({
             <TextInput
               value={query}
               onChangeText={setQuery}
-              placeholder="Filter friends by name or email..."
+              placeholder={tr('uiFilterFriendsByNameOrEmail')}
               placeholderTextColor={colors.textMuted}
               style={[styles.searchInput, { color: colors.text }]}
               autoCapitalize="none"
@@ -390,8 +375,8 @@ export function FriendsScreen({
         {data.friends.length === 0 ? (
           <Card>
             <EmptyState
-              title="No friends added yet"
-              description="Add a friend (even without an account) to track 1:1 expenses."
+              title={tr('uiNoFriendsAddedYet')}
+              description={tr('uiAddAFriendEvenWithoutAn')}
               testID="friends-empty-state"
             />
           </Card>
@@ -421,7 +406,7 @@ export function FriendsScreen({
                     <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>
                       {f.displayName}
                     </Text>
-                    <Text style={[styles.subtle, { color: colors.textMuted }]}>Direct 1:1</Text>
+                    <Text style={[styles.subtle, { color: colors.textMuted }]}>{tr('uiDirect11')}</Text>
                   </View>
                   <View style={styles.rowAmount}>
                     <Amount
@@ -431,11 +416,11 @@ export function FriendsScreen({
                       size="body"
                       align="end"
                     />
-                    <Text style={[styles.rowStatus, { color: colors.textMuted }]}>{balanceLabel(net)}</Text>
+                    <Text style={[styles.rowStatus, { color: colors.textMuted }]}>{tr(balanceLabel(net))}</Text>
                   </View>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`Add expense with ${f.displayName}`}
+                    accessibilityLabel={tr('uiAddExpenseWith0', f.displayName)}
                     hitSlop={8}
                     onPress={() => onNavigate({ name: 'addExpense', defaultFriendId: f.id })}
                     style={[styles.quickAdd, { backgroundColor: colors.primaryContainer, borderColor: colors.primary }]}
@@ -450,7 +435,7 @@ export function FriendsScreen({
               }}
             </GrowingRows>
             {visible.length === 0 ? (
-              <Text style={[styles.empty, { color: colors.textMuted }]}>No friends match "{query}".</Text>
+              <Text style={[styles.empty, { color: colors.textMuted }]}>{tr('uiNoFriendsMatch0', query)}</Text>
             ) : null}
           </View>
         )}
@@ -481,13 +466,11 @@ export function FriendsScreen({
         />
       ) : null}
 
-      <BottomSheet visible={addOpen} title="Add Friend" onClose={() => setAddOpen(false)} hideDone testID="add-friend-sheet">
-        <Text style={[styles.subtle, { color: colors.textMuted }]}>
-          Track 1:1 expenses and direct settlements in {plainSymbol(data.homeCurrency)}
-        </Text>
-        <Input label="Name" value={name} onChangeText={setName} placeholder="e.g. Jordan" testID="friend-name-input" />
+      <BottomSheet visible={addOpen} title={tr('uiAddFriend')} onClose={() => setAddOpen(false)} hideDone testID="add-friend-sheet">
+        <Text style={[styles.subtle, { color: colors.textMuted }]}>{tr('uiTrack11ExpensesAndDirect', plainSymbol(data.homeCurrency))}</Text>
+        <Input label={tr('profileNameLabel')} value={name} onChangeText={setName} placeholder={tr('uiEGJordan')} testID="friend-name-input" />
         <Input
-          label="Email (optional)"
+          label={tr('uiEmailOptional')}
           value={email}
           onChangeText={setEmail}
           placeholder="jordan@example.com"
@@ -496,9 +479,9 @@ export function FriendsScreen({
           testID="friend-email-input"
         />
         <View style={styles.sheetActions}>
-          <Button label="Cancel" variant="destructive" onPress={() => setAddOpen(false)} testID="add-friend-cancel-btn" />
+          <Button label={tr('authCancel')} variant="destructive" onPress={() => setAddOpen(false)} testID="add-friend-cancel-btn" />
           <Button
-            label="Add Friend"
+            label={tr('uiAddFriend')}
             disabled={busy || !name.trim()}
             style={styles.flex}
             testID="add-friend-btn"

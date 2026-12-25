@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { useTheme } from '@divitap/ui';
+import { compactText, useTheme } from '@divitap/ui';
 import { styles } from './styles';
 
 /** Compact selectable pill used across this screen (the shared Chip is 48 tall). */
@@ -31,7 +31,7 @@ export function Pill({
           : { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
       ]}
     >
-      <Text style={[styles.pillLabel, { color: fg }]}>{label}</Text>
+      <Text {...compactText} style={[styles.pillLabel, { color: fg }]}>{label}</Text>
     </Pressable>
   );
 }

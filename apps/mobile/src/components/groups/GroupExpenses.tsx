@@ -4,7 +4,7 @@ import { ChevronRight } from 'lucide-react-native';
 import { expenseSide, formatMinorDecimal, matchesDay, matchesSearch, type DayFilter, type LedgerEntry, localDay } from '@divitap/core';
 import { Amount, useTheme } from '@divitap/ui';
 import { ANY_DAY, ExpenseFilterSheet, ExpenseSearchBox, ExpenseTool } from '../ExpenseFinder';
-import { t, type AppLocale } from '../../i18n';
+import { t, type AppLocale, useT } from '../../i18n';
 import { plainMoney, plainSymbol } from '../../utils/money';
 import { useBackToClose } from '../../utils/useBackToClose';
 import { Tag } from './parts';
@@ -37,6 +37,7 @@ export function GroupExpenses({ groupId, history, activeRecurring, myIds, nameOf
   locale: AppLocale;
   onOpen: (rootId: string) => void;
 }) {
+  const tr = useT();
   const { colors } = useTheme();
   const kept = keptView?.groupId === groupId ? keptView : null;
   const [filter, setFilter] = useState<DayFilter>(kept?.filter ?? ANY_DAY);
@@ -79,11 +80,11 @@ export function GroupExpenses({ groupId, history, activeRecurring, myIds, nameOf
     <View style={[styles.panel, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]} testID="group-expenses-card">
       <View style={styles.cardHead}>
         <View style={styles.flex}>
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Group Expenses</Text>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>{tr('uiGroupExpenses')}</Text>
           <Text style={[styles.subtle, { color: colors.textMuted }]} testID="group-expenses-count">
             {narrowed
               ? t(locale, 'expenseShown').replace('{n}', String(shown.length)).replace('{total}', String(rows.length))
-              : `${activeRecurring} active recurring • ${expenseCount} expense(s)`}
+              : tr('ui0ActiveRecurring1ExpenseS', activeRecurring, expenseCount)}
           </Text>
         </View>
         {rows.length > 0 ? (
@@ -94,7 +95,7 @@ export function GroupExpenses({ groupId, history, activeRecurring, myIds, nameOf
         ) : null}
       </View>
       {searchOpen ? <ExpenseSearchBox value={query} onChange={setQuery} onClose={closeSearch} locale={locale} /> : null}
-      {rows.length === 0 ? <Text style={[styles.empty, { color: colors.textMuted }]}>No expenses in this group yet.</Text> : null}
+      {rows.length === 0 ? <Text style={[styles.empty, { color: colors.textMuted }]}>{tr('uiNoExpensesInThisGroupYet')}</Text> : null}
       {rows.length > 0 && shown.length === 0 ? (
         <Text style={[styles.empty, { color: colors.textMuted }]} testID="group-expenses-no-match">{t(locale, 'expenseNoMatch')}</Text>
       ) : null}
@@ -114,7 +115,7 @@ export function GroupExpenses({ groupId, history, activeRecurring, myIds, nameOf
                   <Text style={[styles.rowName, styles.shrink, { color: colors.text }]} numberOfLines={1}>{payment}</Text>
                   <Tag label={t(locale, 'settleTag')} />
                 </View>
-                <Text style={[styles.subtle, { color: colors.textMuted }]} numberOfLines={1}>{date} • {e.description}{row.disputed ? ' • Disputed' : ''}</Text>
+                <Text style={[styles.subtle, { color: colors.textMuted }]} numberOfLines={1}>{date} • {e.description}{row.disputed ? ` • ${tr('uiDisputed')}` : ''}</Text>
               </View>
               <Amount amountMinor={e.amountMinor} currency={e.currency} symbol={plainSymbol(e.currency)} size="body" align="end" color={colors.primaryFill} />
               <ChevronRight color={colors.textMuted} size={16} />
@@ -137,10 +138,7 @@ export function GroupExpenses({ groupId, history, activeRecurring, myIds, nameOf
                 </Text>
                 {e.category && e.category !== 'General' ? <Tag label={e.category} /> : null}
               </View>
-              <Text style={[styles.subtle, { color: colors.textMuted }]} numberOfLines={1}>
-                Paid by {paidBy} • {date}
-                {row.disputed ? ' • Disputed' : ''}
-              </Text>
+              <Text style={[styles.subtle, { color: colors.textMuted }]} numberOfLines={1}>{tr('uiPaidBy012', paidBy, date, row.disputed ? ` • ${tr('uiDisputed')}` : '')}</Text>
             </View>
             <Amount
               amountMinor={e.amountMinor}

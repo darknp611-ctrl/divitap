@@ -18,4 +18,4 @@ Everything runs free today. Plan limits change often: **check current pricing** 
 3. EAS plan, only if builds or updates get blocked.
 4. Everything else: when its meter says so.
 
-Decision log: record each purchase and the meter that triggered it in `DECISIONS.md`. W5 spent nothing and bought nothing.
+Decision log: record each purchase and the meter that triggered it in `docs/product/decisions.md`. W5 spent nothing and bought nothing.

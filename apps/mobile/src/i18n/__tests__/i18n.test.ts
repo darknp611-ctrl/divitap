@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { LOCALES, localeFromDevice, nextLocale, t, TRANSLATIONS } from '../index';
+import { fillText, LOCALES, localeFromDevice, nextLocale, t, TRANSLATIONS } from '../index';
 
-const placeholders = (s: string) => (s.match(/\{[a-zA-Z]+\}/g) ?? []).sort();
+const placeholders = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
 
 describe('localization', () => {
   const enKeys = Object.keys(TRANSLATIONS.en).sort();
@@ -13,6 +13,11 @@ describe('localization', () => {
       expect(table[key].trim(), `${code}.${key}`).not.toBe('');
       expect(placeholders(table[key]), `${code}.${key}`).toEqual(placeholders(TRANSLATIONS.en[key]));
     }
+  });
+
+  it('fills in values as they are typed, even when a name looks like a placeholder', () => {
+    expect(fillText('{0} owes {1}', ['{1}$&', 5])).toBe('{1}$& owes 5');
+    expect(fillText('{0} {1}', ['a'])).toBe('a {1}');
   });
 
   it('looks up text and picks the language from the phone', () => {

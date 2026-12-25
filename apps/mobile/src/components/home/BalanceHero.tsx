@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { balanceTone, computeConvertedNetBalances, listUnconvertedCurrencies, type LedgerEntry } from '@divitap/core';
 import { Button, type, useTheme } from '@divitap/ui';
 import { HeroCard } from '../HeroCard';
-import { t } from '../../i18n';
+import { t, useT } from '../../i18n';
 import { Icon } from '../Icon';
 import { withAlpha } from '../../utils/color';
 import { formatMoney } from '../../utils/money';
@@ -17,6 +17,7 @@ export function BalanceHero({ data, ledger: activeLedger, onSyncNow, onOpenCurre
   onSyncNow: () => void;
   onOpenCurrency: () => void;
 }) {
+  const tr = useT();
   const { colors } = useTheme();
   const { netHome, owedToYouMinor, youOweMinor } = useMemo(() => {
     const scopeBuckets = new Map<string, LedgerEntry[]>();
@@ -53,9 +54,9 @@ export function BalanceHero({ data, ledger: activeLedger, onSyncNow, onOpenCurre
   const groupCount = data.groups.filter((g) => !g.archivedAt).length;
   const netStatus =
     netHome > 0
-      ? `Net positive across ${groupCount} group${groupCount === 1 ? '' : 's'}`
+      ? groupCount === 1 ? tr('uiNetPositiveAcross1Group') : tr('uiNetPositiveAcross0Groups', groupCount)
       : netHome < 0
-      ? `Net negative across ${groupCount} group${groupCount === 1 ? '' : 's'}`
+      ? groupCount === 1 ? tr('uiNetNegativeAcross1Group') : tr('uiNetNegativeAcross0Groups', groupCount)
       : t(data.locale, 'homeAllSettledLabel');
   const money = (minor: number) => formatMoney(minor, data.homeCurrency);
 
@@ -65,7 +66,7 @@ export function BalanceHero({ data, ledger: activeLedger, onSyncNow, onOpenCurre
         <Text style={[type.titleMd, { color: colors.onPrimary }]}>{t(data.locale, 'homeBalanceOverallLabel')}</Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Display currency"
+          accessibilityLabel={tr('uiDisplayCurrency')}
           onPress={onOpenCurrency}
           testID="home-currency-btn"
           style={[styles.heroChip, { backgroundColor: withAlpha(colors.onPrimary, 0.12) }]}
