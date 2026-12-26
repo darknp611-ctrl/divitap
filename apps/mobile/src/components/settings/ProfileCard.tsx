@@ -5,6 +5,7 @@ import { HeroCard } from '../HeroCard';
 import { Icon } from '../Icon';
 import { ProfileBadge } from '../ProfileBadge';
 import { withAlpha } from '../../utils/color';
+import { useT } from '../../i18n';
 
 export interface ProfileCardProps {
   name: string;
@@ -21,6 +22,7 @@ export interface ProfileCardProps {
 
 /** Top of Settings: who this device belongs to, whether it syncs, and what it holds. */
 export function ProfileCard({ name, email, picture, onEdit, editLabel, captureOn, pendingOutbox, stats }: ProfileCardProps) {
+  const tr = useT();
   const { colors } = useTheme();
   const chip = (text: string, id?: string) => (
     <View style={[styles.chip, { backgroundColor: withAlpha(colors.onPrimary, 0.14) }]} testID={id}>
@@ -36,7 +38,7 @@ export function ProfileCard({ name, email, picture, onEdit, editLabel, captureOn
             {name}
           </Text>
           <Text style={[type.bodySm, { color: colors.onPrimary, opacity: 0.8 }]} numberOfLines={1}>
-            {email ?? 'Local-first: your data stays on this device'}
+            {email ?? tr('uiLocalFirstYourDataStaysOn')}
           </Text>
         </View>
         {onEdit ? (
@@ -53,9 +55,9 @@ export function ProfileCard({ name, email, picture, onEdit, editLabel, captureOn
         ) : null}
       </View>
       <View style={styles.chips}>
-        {chip(email ? 'Cloud sync on' : 'Local only', 'settings-profile-sync-chip')}
-        {chip(captureOn ? 'Capture on' : 'Capture off')}
-        {pendingOutbox > 0 ? chip(`${pendingOutbox} waiting to sync`) : null}
+        {chip(email ? tr('chipSyncOn') : tr('chipLocalOnly'), 'settings-profile-sync-chip')}
+        {chip(captureOn ? tr('chipCaptureOn') : tr('chipCaptureOff'))}
+        {pendingOutbox > 0 ? chip(tr('chipWaiting', pendingOutbox)) : null}
       </View>
       <View style={styles.stats}>
         {stats.map((s) => (

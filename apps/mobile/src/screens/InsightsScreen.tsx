@@ -22,7 +22,7 @@ import {
 } from '@divitap/ui';
 import { FlowTiles, MonthStacks } from '../components/charts/charts';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { t } from '../i18n';
+import { t, useT } from '../i18n';
 import { reportError } from '../observability';
 import type { AppDataSnapshot } from '../types/navigation';
 import { currentMonthKey } from '../utils/formatting';
@@ -49,6 +49,7 @@ const REPORT_SPANS = [
 ] as const;
 
 export function InsightsScreen({ data, spaceId, onBack, chartLocked, onUpgrade }: InsightsScreenProps) {
+  const tr = useT();
   const { colors } = useTheme();
   const [monthKey] = useState(() => currentMonthKey());
   const space = data.personalSpaces.find((s) => s.id === spaceId) ?? null;
@@ -84,7 +85,7 @@ export function InsightsScreen({ data, spaceId, onBack, chartLocked, onUpgrade }
   }, [data.personalRecurring, data.recurringRules, entries, space]);
 
   const reportMonths = trailingMonthKeys(monthKey, reportSpan);
-  const profileName = space?.name ?? 'All Profiles';
+  const profileName = space?.name ?? tr('uiAllProfiles');
   /** Runs an export that returns false when there was nothing in it. */
   const runExport = async (action: () => Promise<boolean>) => {
     setBusy(true);
@@ -126,7 +127,7 @@ export function InsightsScreen({ data, spaceId, onBack, chartLocked, onUpgrade }
     <View style={styles.root} testID="insights-screen">
       <ScreenHeader
         title={t(data.locale, 'insightsTitle')}
-        subtitle={`${space?.name ?? 'All Profiles'} • ${monthKey}`}
+        subtitle={`${space?.name ?? tr('uiAllProfiles')} • ${monthKey}`}
         onBack={onBack}
       />
       <ScrollView contentContainerStyle={styles.container}>
@@ -156,14 +157,12 @@ export function InsightsScreen({ data, spaceId, onBack, chartLocked, onUpgrade }
             <Text style={[styles.sectionTitle, { color: colors.text }]}>
               {t(data.locale, 'monthlyTrendTitle')}
             </Text>
-            <Text style={[styles.caption, { color: colors.textMuted }]}>
-              Chart view is part of DiviTap Premium.
-            </Text>
+            <Text style={[styles.caption, { color: colors.textMuted }]}>{tr('uiChartViewIsPartOfDivitap')}</Text>
             <Button
-              label="Upgrade"
+              label={tr('uiUpgrade')}
               variant="secondary"
               testID="insights-trend-upgrade-btn"
-              accessibilityLabel="Upgrade to DiviTap Premium"
+              accessibilityLabel={tr('uiUpgradeToDivitapPremium')}
               onPress={() => onUpgrade?.()}
             />
           </Card>
@@ -185,8 +184,8 @@ export function InsightsScreen({ data, spaceId, onBack, chartLocked, onUpgrade }
           </Text>
           {subscriptions.length === 0 ? (
             <EmptyState
-              title="No recurring subscriptions detected"
-              description="Active recurring rules or repeated merchant charges appear here."
+              title={tr('uiNoRecurringSubscriptionsDetected')}
+              description={tr('uiActiveRecurringRulesOrRepeatedMerchant')}
               testID="insights-subscriptions-empty"
             />
           ) : (
@@ -195,7 +194,7 @@ export function InsightsScreen({ data, spaceId, onBack, chartLocked, onUpgrade }
                 key={`${sub.normalizedMerchant}-${sub.currency}`}
                 title={sub.displayName}
                 subtitle={`${sub.cadence} • ${
-                  sub.source === 'recurring_rule' ? 'Recurring rule' : `${sub.occurrences}x detected`
+                  sub.source === 'recurring_rule' ? tr('uiRecurringRule') : tr('ui0xDetected', sub.occurrences)
                 }`}
                 testID={`insights-subscription-item-${idx}`}
                 right={<Amount amountMinor={sub.monthlyEquivalentMinor} currency={sub.currency} />}

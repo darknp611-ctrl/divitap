@@ -1,3 +1,4 @@
+import { localDay } from './day';
 import { activeSettlements, netByCurrency, resolveEffectiveExpenses, type LedgerEntry } from './ledger';
 import { escapeCsvCell, formatMinorDecimal } from './reports';
 
@@ -6,9 +7,6 @@ const DAY_MS = 86_400_000;
 const LINK_LIFE_MS = 30 * DAY_MS;
 export const LINK_VISIBLE_MS = 5 * 60_000;
 export const GROUP_ICON_COUNT = 12;
-
-const localDay = (ms: number, offsetMinutes = new Date(ms).getTimezoneOffset()) =>
-  new Date(ms - offsetMinutes * 60_000).toISOString().slice(0, 10);
 
 /** Expenses and settlements of one group, then who gets back or owes what. Null when there is no active expense. */
 export function groupExpensesCsv(

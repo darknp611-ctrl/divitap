@@ -46,6 +46,7 @@ function query(table: string) {
       after = /gt\."?([^",]+)/.exec(filter)?.[1] ?? '';
       return q;
     },
+    gt: () => q,
     order: () => q,
     limit: async () => ({ data: rows().filter((r) => String(r.received_at) > after), error: null }),
     then: (done: (v: unknown) => void) => done({ data: rows(), error: null }),
@@ -166,8 +167,9 @@ describe('archived groups', () => {
     await p.db.archiveLocalGroup(group.id);
     await p.db.unarchiveLocalGroup(group.id);
     expect((await p.db.listLocalGroups()).map((g) => g.archivedAt)).toEqual([null]);
-    const last = (await p.db.listAllOutbox()).filter((o) => o.entityType === 'group_update').at(-1);
-    expect(last?.payload).toMatchObject({ archivedAt: null });
+    // Oldest first, as they upload; two in the same millisecond keep the order they were queued in.
+    const updates = (await p.db.listAllOutbox()).filter((o) => o.entityType === 'group_update').sort((a, b) => a.createdAtMs - b.createdAtMs);
+    expect(updates.at(-1)?.payload).toMatchObject({ archivedAt: null });
   });
 });
 
@@ -273,6 +275,33 @@ describe('personal sync', () => {
     expect(await p.db.listLocalPersonalRecurring()).toEqual([]);
     // The captured payment stays filed instead of asking for a profile again.
     expect(await p.db.listRoutedCaptureIds()).toContain('t1');
+  });
+
+  it('a filed payment can be taken back and filed again, before or after it was uploaded', async () => {
+    const p = await phone();
+    await p.sync.setPersonalSync(true);
+    await p.add('k1');
+    const like = (await p.db.listLocalPersonalEntries())[0];
+    const file = () => p.db.routeLocalCapture('cap1', p.space.id, { ...like, id: 'capture-cap1', idempotencyKey: 'capture-route-cap1' }, 'monthly');
+    const keys = async () => [(await p.db.listLocalPersonalEntries()).map((e) => e.idempotencyKey).sort(), server.entries.map((e) => e.idempotency_key).sort()];
+    await file();
+    await p.db.unrouteLocalCapture('cap1');
+    await p.sync.flushOutboxToSupabase();
+    expect(await keys()).toEqual([['k1'], ['k1']]);
+    await file();
+    await p.sync.flushOutboxToSupabase();
+    expect(await keys()).toEqual([['capture-route-cap1', 'k1'], ['capture-route-cap1', 'k1']]);
+    await p.db.unrouteLocalCapture('cap1');
+    // Still on the server at this point: a download must not bring it back.
+    await p.sync.pullFromSupabase();
+    await p.sync.flushOutboxToSupabase();
+    expect(await keys()).toEqual([['k1'], ['k1']]);
+    expect(await p.db.listLocalPersonalRecurring()).toEqual([]);
+    expect(await p.db.listRoutedCaptureIds()).not.toContain('cap1');
+    await p.db.unrouteLocalCapture('cap1');
+    await file();
+    await p.sync.flushOutboxToSupabase();
+    expect(await keys()).toEqual([['capture-route-cap1', 'k1'], ['capture-route-cap1', 'k1']]);
   });
 
   it('a corrected entry reaches the other phone, and a correction still waiting here is kept', async () => {

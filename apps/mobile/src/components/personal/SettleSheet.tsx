@@ -3,8 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { PAID_FROM_METHODS, settleFull, settlePartial, type DebtBalance, type DebtPaymentInput, type PaidFrom } from '@divitap/core';
 import { BottomSheet, Button, Chip, Input, tokens, type, useTheme } from '@divitap/ui';
 import { parseMajorToMinor } from '../../utils/formatting';
-import { plainSymbol } from '../../utils/money';
-import { money } from './money';
+import { plainSymbol, personalMoney as money } from '../../utils/money';
+import { useT } from '../../i18n';
 
 type Locale = Parameters<typeof parseMajorToMinor>[2];
 
@@ -24,6 +24,7 @@ export function SettleSheet({
   onClose: () => void;
   onPay: (payment: DebtPaymentInput) => Promise<void>;
 }) {
+  const tr = useT();
   const { colors } = useTheme();
   const [amountText, setAmountText] = useState('');
   const [paidFrom, setPaidFrom] = useState<PaidFrom>('Cash');
@@ -35,7 +36,7 @@ export function SettleSheet({
     if (full) result = settleFull(balance, paidFrom);
     else {
       const minor = parseMajorToMinor(amountText, balance.currency, locale);
-      result = minor === null ? ({ ok: false, error: 'Enter a positive settlement amount.' } as const) : settlePartial(balance, minor, balance.currency, paidFrom);
+      result = minor === null ? ({ ok: false, error: tr('uiEnterAPositiveSettlementAmount') } as const) : settlePartial(balance, minor, balance.currency, paidFrom);
     }
     if (!result.ok) {
       setError(result.error);
@@ -53,9 +54,9 @@ export function SettleSheet({
   };
 
   return (
-    <BottomSheet visible={visible} title="Settle Debt Balance" subtitle={`Outstanding (${monthKey}): ${money(balance.closingMinor, balance.currency)}`} onClose={onClose} hideDone testID="personal-settle-sheet">
-      <Input label={`Amount (${plainSymbol(balance.currency)})`} value={amountText} onChangeText={setAmountText} placeholder="0.00" keyboardType="decimal-pad" testID="personal-debt-amount-input" />
-      <Text style={[type.labelSm, { color: colors.textMuted }]}>Paid from</Text>
+    <BottomSheet visible={visible} title={tr('uiSettleDebtBalance')} subtitle={tr('uiOutstanding01', monthKey, money(balance.closingMinor, balance.currency))} onClose={onClose} hideDone testID="personal-settle-sheet">
+      <Input label={tr('uiAmount0', plainSymbol(balance.currency))} value={amountText} onChangeText={setAmountText} placeholder="0.00" keyboardType="decimal-pad" testID="personal-debt-amount-input" />
+      <Text style={[type.labelSm, { color: colors.textMuted }]}>{tr('uiPaidFrom')}</Text>
       <View style={styles.chips}>
         {PAID_FROM_METHODS.map((m) => (
           <Chip key={m} label={m} selected={paidFrom === m} testID={`personal-debt-paid-from-${m.split(' ')[0].toLowerCase()}`} onPress={() => setPaidFrom(m)} />
@@ -64,10 +65,10 @@ export function SettleSheet({
       {error ? <Text style={{ color: colors.negative }} testID="personal-debt-error">{error}</Text> : null}
       <View style={styles.actions}>
         <View style={styles.flex}>
-          <Button label="Settle Full" disabled={busy} testID="personal-debt-settle-full-btn" onPress={() => void submit(true)} />
+          <Button label={tr('uiSettleFull')} disabled={busy} testID="personal-debt-settle-full-btn" onPress={() => void submit(true)} />
         </View>
         <View style={styles.flex}>
-          <Button label="Settle Partial" variant="secondary" disabled={busy} testID="personal-debt-settle-partial-btn" onPress={() => void submit(false)} />
+          <Button label={tr('uiSettlePartial')} variant="secondary" disabled={busy} testID="personal-debt-settle-partial-btn" onPress={() => void submit(false)} />
         </View>
       </View>
     </BottomSheet>

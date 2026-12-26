@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { MemberSpend, MonthFlow, MonthStack, SpendPart } from '@divitap/core';
-import { tokens, type, useTheme } from '@divitap/ui';
+import { compactText, tokens, type, useTheme } from '@divitap/ui';
 import { t, type AppLocale } from '../../i18n';
 import { withAlpha } from '../../utils/color';
 import { categoryTone } from '../../utils/personalView';
@@ -145,7 +145,7 @@ export function MonthStacks({ months, flows, titleOf, money, locale, testID }: {
                   ))}
                 </Animated.View>
               </View>
-              <Text style={[type.labelSm, { color: on ? colors.text : colors.textMuted }]} numberOfLines={1}>
+              <Text {...compactText} style={[type.labelSm, { color: on ? colors.text : colors.textMuted }]} numberOfLines={1}>
                 {titleOf?.(m.monthKey, 'short') ?? monthName(m.monthKey, locale, months.length > 6 ? 'narrow' : 'short')}
               </Text>
             </Pressable>
@@ -232,7 +232,7 @@ export function WeekHeat({ days, money, locale }: { days: readonly number[]; mon
                 { backgroundColor: withAlpha(colors.chartSecondary, 0.08 + 0.92 * (minor / Math.max(1, days[top]))), borderColor: i === shown ? colors.text : colors.border },
               ]}
             />
-            <Text style={[type.labelSm, { color: i === shown ? colors.text : colors.textMuted }]} numberOfLines={1}>{dayName(i, 'short')}</Text>
+            <Text {...compactText} style={[type.labelSm, { color: i === shown ? colors.text : colors.textMuted }]} numberOfLines={1}>{dayName(i, 'short')}</Text>
           </Pressable>
         ))}
       </View>

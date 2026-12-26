@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ArrowLeft } from 'lucide-react-native';
 import { tokens, type, useTheme } from '@divitap/ui';
+import { useT } from '../i18n';
 
 export interface ScreenHeaderProps {
   title: string;
@@ -12,6 +13,7 @@ export interface ScreenHeaderProps {
 }
 
 export function ScreenHeader({ title, subtitle, onBack, right, testID }: ScreenHeaderProps) {
+  const tr = useT();
   const { colors } = useTheme();
 
   return (
@@ -19,7 +21,7 @@ export function ScreenHeader({ title, subtitle, onBack, right, testID }: ScreenH
       {onBack ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel={tr('uiBack')}
           onPress={onBack}
           testID="screen-back-btn"
           style={({ pressed }) => [

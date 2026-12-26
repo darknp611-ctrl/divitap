@@ -12,6 +12,7 @@ export type OutboxEntityType =
   | 'group_member_update'
   | 'friend_update'
   | 'personal_entry_update'
+  | 'personal_entry_delete'
   | 'personal_space_delete';
 
 export type OutboxStatus = 'PENDING' | 'IN_FLIGHT' | 'SYNCED' | 'CONFLICT' | 'FAILED';

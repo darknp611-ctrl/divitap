@@ -6,6 +6,13 @@ const {
   withGradleProperties,
   withInfoPlist,
 } = require('@expo/config-plugins');
+/** Changes the generated file or stops the build: a silent miss would only show up as a broken release. */
+function replaceOrThrow(contents, pattern, replacement, what) {
+  const next = contents.replace(pattern, replacement);
+  if (next === contents) throw new Error(`withDiviTapCapture: could not set ${what}; Expo's build.gradle template has changed.`);
+  return next;
+}
+
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -214,7 +221,8 @@ function withDiviTapCapture(config) {
     if (!contents.includes('DIVITAP_UPLOAD_STORE_FILE')) {
       // Release signing: reads the upload key from gradle properties or env, never from git.
       // Without an upload key the release build uses the debug key, but only when -PallowDebugSignedRelease=true (guard below).
-      contents = contents.replace(
+      contents = replaceOrThrow(
+        contents,
         'signingConfigs {',
         `signingConfigs {
         release {
@@ -225,11 +233,14 @@ function withDiviTapCapture(config) {
                 keyAlias findProperty('DIVITAP_UPLOAD_KEY_ALIAS') ?: System.getenv('DIVITAP_UPLOAD_KEY_ALIAS')
                 keyPassword findProperty('DIVITAP_UPLOAD_KEY_PASSWORD') ?: System.getenv('DIVITAP_UPLOAD_KEY_PASSWORD')
             }
-        }`
+        }`,
+        'the release signing key'
       );
-      contents = contents.replace(
-        /(release \{\s*\/\/ Caution![^]*?)signingConfig signingConfigs\.debug/,
-        '$1signingConfig((findProperty(\'DIVITAP_UPLOAD_STORE_FILE\') ?: System.getenv(\'DIVITAP_UPLOAD_STORE_FILE\')) ? signingConfigs.release : signingConfigs.debug)'
+      contents = replaceOrThrow(
+        contents,
+        /(buildTypes \{[^]*?release \{[^]*?)signingConfig signingConfigs\.debug/,
+        '$1signingConfig((findProperty(\'DIVITAP_UPLOAD_STORE_FILE\') ?: System.getenv(\'DIVITAP_UPLOAD_STORE_FILE\')) ? signingConfigs.release : signingConfigs.debug)',
+        'release signing'
       );
     }
     if (!contents.includes('allowDebugSignedRelease')) {
@@ -248,9 +259,11 @@ gradle.taskGraph.whenReady { graph ->
 `;
     }
     if (!contents.includes('testInstrumentationRunner')) {
-      contents = contents.replace(
-        'versionName "0.1.0"',
-        'versionName "0.1.0"\n        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"'
+      contents = replaceOrThrow(
+        contents,
+        /versionName .*/,
+        '$&\n        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"',
+        'the instrumentation test runner'
       );
     }
     if (!contents.includes('androidx.test.uiautomator:uiautomator')) {

@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { canRouteTo, INCOME_CATEGORIES, type PersonalEntryKind, type RecurrenceFrequency } from '@divitap/core';
-import { BottomSheet, Button, Card, Chip, tokens, type, useTheme } from '@divitap/ui';
-import { t, type AppLocale } from '../../i18n';
+import { BottomSheet, Button, Card, Chip, compactText, tokens, type, useTheme } from '@divitap/ui';
+import { t, type AppLocale, useT } from '../../i18n';
 import { CATEGORIES, detectCategory, type CategoryKey } from '../../data/categories';
 import { parseMajorToMinor } from '../../utils/formatting';
 import { withAlpha } from '../../utils/color';
 import { CategoryOrb } from '../CategoryOrb';
 import { Icon } from '../Icon';
-import { money } from './money';
+import { personalMoney as money } from '../../utils/money';
 import { RepeatPicker } from './RepeatPicker';
 
 /** Capture Payment: an expense with an auto-detected category, or an earning with its source. Goes into the open profile, or waits for one. */
@@ -24,6 +24,7 @@ export function QuickCaptureCard({
   locale: AppLocale;
   onCapture: (p: { amountMinor: number; merchant: string; category: string; kind: PersonalEntryKind; repeat: RecurrenceFrequency | null }) => Promise<void>;
 }) {
+  const tr = useT();
   const { colors, categories } = useTheme();
   const [kind, setKind] = useState<PersonalEntryKind>('expense');
   const [source, setSource] = useState<string>(INCOME_CATEGORIES[0]);
@@ -43,12 +44,12 @@ export function QuickCaptureCard({
   const isGeneral = cat.key === 'uncategorized';
   const label = isGeneral ? 'General' : `${cat.label} · ${sub.label}`;
   const earning = kind === 'income';
-  const detectedNote = manual ? 'Manual selection' : merchant.trim() ? 'Auto-detected' : 'Auto-detect ready';
+  const detectedNote = manual ? tr('uiManualSelection') : merchant.trim() ? tr('uiAutoDetected') : tr('uiAutoDetectReady');
 
   const save = async () => {
     const amountMinor = parseMajorToMinor(amountText, currency, locale);
     if (amountMinor === null || amountMinor <= 0) {
-      setFeedback('Enter a positive amount (e.g. 18.50).');
+      setFeedback(tr('uiEnterAPositiveAmountEG'));
       return;
     }
     const category = earning ? source : sub.label;
@@ -59,7 +60,7 @@ export function QuickCaptureCard({
       const what = `${name}, ${money(amountMinor, currency)}`;
       setFeedback(
         !profile
-          ? `${earning ? 'Earning' : 'Expense'} captured: ${what}. Pick its profile below.`
+          ? tr('ui0Captured1PickItsProfile', earning ? tr('uiEarning') : tr('uiExpense'), what)
           : canRouteTo(profile, { currency, kind })
             ? t(locale, 'captureSaved').replace('{name}', () => profile.name).replace('{what}', () => what)
             : t(locale, 'captureOther')
@@ -76,10 +77,10 @@ export function QuickCaptureCard({
   return (
     <Card testID="personal-capture-card">
       <View style={styles.head}>
-        <Text style={[type.titleMd, { color: colors.text }]}>Capture Payment</Text>
+        <Text style={[type.titleMd, { color: colors.text }]}>{tr('uiCapturePayment')}</Text>
         <View style={[styles.chip, { backgroundColor: colors.primaryContainer }]}>
           <Text style={[type.labelSm, { color: colors.primary }]} numberOfLines={1}>
-            {profile ? t(locale, 'captureTo').replace('{name}', () => profile.name) : 'Saves to inbox'}
+            {profile ? t(locale, 'captureTo').replace('{name}', () => profile.name) : tr('uiSavesToInbox')}
           </Text>
         </View>
       </View>
@@ -100,7 +101,7 @@ export function QuickCaptureCard({
               testID={`personal-capture-kind-${k}`}
             >
               <Text style={[type.labelLg, { color: on ? (k === 'income' ? colors.onOwed : colors.onPrimary) : colors.textMuted }]}>
-                {k === 'income' ? 'Earning' : 'Expense'}
+                {k === 'income' ? tr('uiEarning') : tr('uiExpense')}
               </Text>
             </Pressable>
           );
@@ -113,7 +114,7 @@ export function QuickCaptureCard({
           placeholder="0.00"
           placeholderTextColor={colors.textMuted}
           keyboardType="decimal-pad"
-          accessibilityLabel={`Amount (${currency})`}
+          accessibilityLabel={tr('uiAmount0', currency)}
           style={[styles.amount, type.titleMd, { color: colors.text }]}
           testID="personal-capture-amount-input"
         />
@@ -132,9 +133,9 @@ export function QuickCaptureCard({
             setMerchant(v);
             if (!v.trim()) setManual(null);
           }}
-          placeholder={earning ? 'From, or a note...' : 'Merchant or note...'}
+          placeholder={earning ? tr('uiFromOrANote') : tr('uiMerchantOrNote')}
           placeholderTextColor={colors.textMuted}
-          accessibilityLabel={earning ? 'From, or a note' : 'Merchant or note'}
+          accessibilityLabel={earning ? tr('uiFromOrANoteV2') : tr('uiMerchantOrNoteV2')}
           style={[styles.merchant, type.bodyMd, { color: colors.text }]}
           testID="personal-capture-merchant-input"
         />
@@ -147,16 +148,16 @@ export function QuickCaptureCard({
         </View>
       ) : (
       <View style={styles.detected}>
-        <Text style={[type.labelLg, { color: colors.text }]} testID="personal-detected-category">{isGeneral ? 'General (Auto)' : label}</Text>
+        <Text style={[type.labelLg, { color: colors.text }]} testID="personal-detected-category">{isGeneral ? tr('uiGeneralAuto') : label}</Text>
         <Text style={[type.labelSm, { color: colors.textMuted }]} testID="personal-detected-source">{detectedNote}</Text>
       </View>
       )}
       {canRepeat ? <RepeatPicker value={repeat} onChange={setRepeat} locale={locale} testID="personal-capture-repeat" /> : null}
-      <Button label={earning ? 'Capture Earning' : 'Capture Payment'} disabled={busy} icon={<Icon name="inbox" size={18} color={colors.onPrimary} />} testID="personal-capture-btn" onPress={() => void save()} />
-      <Text style={[type.bodySm, { color: colors.textMuted }]}>Only you see this. It never changes a group balance or a debt.</Text>
+      <Button label={earning ? tr('uiCaptureEarning') : tr('uiCapturePayment')} disabled={busy} icon={<Icon name="inbox" size={18} color={colors.onPrimary} />} testID="personal-capture-btn" onPress={() => void save()} />
+      <Text style={[type.bodySm, { color: colors.textMuted }]}>{tr('uiOnlyYouSeeThisItNever')}</Text>
       {feedback ? <Text style={[type.bodySm, { color: colors.primary }]} testID="personal-capture-feedback">{feedback}</Text> : null}
 
-      <BottomSheet visible={pickerOpen} title="Category" subtitle="Auto-detected from description, or pick one" onClose={() => setPickerOpen(false)} hideDone testID="personal-category-sheet">
+      <BottomSheet visible={pickerOpen} title={tr('repCategory')} subtitle={tr('uiAutoDetectedFromDescriptionOrPick')} onClose={() => setPickerOpen(false)} hideDone testID="personal-category-sheet">
         <ScrollView style={styles.sheetScroll}>
           {CATEGORIES.map((c) => {
             const tone = categories[c.key];
@@ -177,7 +178,7 @@ export function QuickCaptureCard({
                       testID={`personal-category-pick-${s.key}`}
                     >
                       <Icon name={s.icon} size={16} color={tone.fill} />
-                      <Text style={[type.labelSm, { color: tone.fill }]}>{s.label}</Text>
+                      <Text {...compactText} style={[type.labelSm, { color: tone.fill }]}>{s.label}</Text>
                     </Pressable>
                   ))}
                 </View>

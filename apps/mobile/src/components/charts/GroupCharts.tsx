@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { memberSpend, monthKeyOf, monthWeeks, spendMonths, stackMonths, weekdaySpend, type LedgerEntry } from '@divitap/core';
 import { Button, tokens, type, useTheme } from '@divitap/ui';
-import { t, type AppLocale } from '../../i18n';
+import { t, type AppLocale, useT } from '../../i18n';
 import { plainMoney, plainSymbol } from '../../utils/money';
 import { trailingMonthKeys } from '../../utils/personalView';
 import { useBackToClose } from '../../utils/useBackToClose';
@@ -17,6 +17,7 @@ export function GroupCharts({ expenses, currency, nameOf, locale }: {
   nameOf: (id: string) => string;
   locale: AppLocale;
 }) {
+  const tr = useT();
   const { colors } = useTheme();
   /** The last 6 or 12 months, or one month such as '2026-10'. */
   const [span, setSpan] = useState<6 | 12 | string>(6);
@@ -127,7 +128,7 @@ export function GroupCharts({ expenses, currency, nameOf, locale }: {
       {partialNote}
       {menuOpen ? (
         <>
-          <Pressable accessibilityLabel="Close" onPress={() => setMenuOpen(false)} style={[StyleSheet.absoluteFill, styles.menuBack]} testID="group-charts-menu-close" />
+          <Pressable accessibilityLabel={tr('uiClose')} onPress={() => setMenuOpen(false)} style={[StyleSheet.absoluteFill, styles.menuBack]} testID="group-charts-menu-close" />
           <View style={[styles.menu, { top: barBottom + tokens.spacing.xs, backgroundColor: colors.surfaceLow, borderColor: colors.border }]} testID="group-charts-month-menu">
             <ScrollView nestedScrollEnabled style={styles.menuScroll}>
               {view.choices.map((m) => (

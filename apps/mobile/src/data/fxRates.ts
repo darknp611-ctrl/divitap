@@ -1,6 +1,6 @@
 import { rateToMicros } from '@divitap/core';
 
-const RATES_URL = 'https://api.frankfurter.dev/v1/latest';
+const RATES_URL = 'https://api.frankfurter.dev/v2/rates';
 
 /**
  * Today's reference rate (home currency per 1 foreign unit) as integer micros, or null when it cannot be had.
@@ -16,10 +16,10 @@ export async function fetchRateMicros(
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetchImpl(`${RATES_URL}?base=${foreign}&symbols=${home}`, { signal: ctrl.signal });
+    const res = await fetchImpl(`${RATES_URL}?base=${foreign}&quotes=${home}`, { signal: ctrl.signal });
     if (!res.ok) return null;
-    const body = (await res.json()) as { rates?: Record<string, unknown> };
-    const rate = body.rates?.[home];
+    const body = (await res.json()) as readonly { quote?: unknown; rate?: unknown }[];
+    const rate = body.find((r) => r.quote === home)?.rate;
     return typeof rate === 'number' ? rateToMicros(rate) : null;
   } catch {
     return null;

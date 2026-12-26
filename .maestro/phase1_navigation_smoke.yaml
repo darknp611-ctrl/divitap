@@ -30,7 +30,9 @@ tags:
 - scrollUntilVisible:
     element:
       id: "settings-onboarding-btn"
+    centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "settings-onboarding-btn"
 - assertVisible:

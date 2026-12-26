@@ -34,6 +34,7 @@ export type Route =
   | { name: 'setPassword' }
   | { name: 'captureOnboarding' }
   | { name: 'captureHealth' }
+  | { name: 'receiptScan' }
   /** Null: All Profiles. */
   | { name: 'insights'; spaceId: string | null }
   | { name: 'paywall'; reason?: GateKey }
@@ -123,4 +124,6 @@ export interface AppDataSnapshot {
   readonly routedCaptureIds: readonly string[];
   /** Hand-captured payments waiting for a profile (Personal "Captured Payments"). */
   readonly pendingPayments: readonly PendingPaymentRecord[];
+  /** Captures filed with Personal in the Item box (not from their alert); they count toward the day's entries. */
+  readonly boxPersonalIds: readonly string[];
 }

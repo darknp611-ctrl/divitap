@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { tokens, useTheme } from '@divitap/ui';
+import { compactText, tokens, useTheme } from '@divitap/ui';
+import { useT } from '../../i18n';
 
 export interface SettingsHeaderProps {
   title: string;
@@ -23,13 +24,14 @@ function Pill({ label, onPress, testID }: { label: string; onPress: () => void; 
         { backgroundColor: colors.primarySoft, borderColor: colors.border, opacity: pressed ? 0.8 : 1 },
       ]}
     >
-      <Text style={[styles.pillText, { color: colors.primary }]}>{label}</Text>
+      <Text {...compactText} style={[styles.pillText, { color: colors.primary }]}>{label}</Text>
     </Pressable>
   );
 }
 
 /** Screen title with the Sign in shortcut and the Expand All / Collapse All switch. */
 export function SettingsHeader({ title, signInLabel, allOpen, onSignIn, onToggleAll }: SettingsHeaderProps) {
+  const tr = useT();
   const { colors } = useTheme();
   return (
     <View style={styles.row}>
@@ -39,7 +41,7 @@ export function SettingsHeader({ title, signInLabel, allOpen, onSignIn, onToggle
       <View style={styles.actions}>
         <Pill label={signInLabel} onPress={onSignIn} testID="settings-signin-btn" />
         <Pill
-          label={allOpen ? 'Collapse All' : 'Expand All'}
+          label={allOpen ? tr('uiCollapseAll') : tr('uiExpandAll')}
           onPress={onToggleAll}
           testID={allOpen ? 'settings-collapse-all-btn' : 'settings-expand-all-btn'}
         />

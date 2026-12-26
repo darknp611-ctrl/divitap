@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { tokens, type, useTheme } from '@divitap/ui';
 import { HeroCard } from '../HeroCard';
 import { withAlpha } from '../../utils/color';
-import { money } from './money';
+import { personalMoney as money } from '../../utils/money';
+import { useT } from '../../i18n';
 
 export interface OutflowHeroProps {
   subtitle: string;
@@ -27,6 +28,7 @@ export interface OutflowHeroProps {
 }
 
 export function OutflowHero(p: OutflowHeroProps) {
+  const tr = useT();
   const { colors } = useTheme();
   const allRouted = p.rightCount === 0;
   const rightTone = p.rightCount !== undefined ? (allRouted ? colors.owed : colors.pending) : colors.owe;
@@ -39,7 +41,7 @@ export function OutflowHero(p: OutflowHeroProps) {
         </View>
         {p.broughtForwardMinor !== undefined ? (
           <View style={[styles.chip, { backgroundColor: withAlpha(colors.onPrimary, 0.12) }]} testID="personal-debt-brought-forward">
-            <Text style={[type.monoSm, { color: colors.onPrimary }]}>{`Brought forward: ${money(p.broughtForwardMinor, p.currency)}`}</Text>
+            <Text style={[type.monoSm, { color: colors.onPrimary }]}>{tr('uiBroughtForward0', money(p.broughtForwardMinor, p.currency))}</Text>
           </View>
         ) : null}
       </View>
@@ -58,7 +60,7 @@ export function OutflowHero(p: OutflowHeroProps) {
           </View>
         ) : null}
         <View style={[styles.box, { backgroundColor: withAlpha(colors.onPrimary, 0.12), borderColor: rightTone, borderWidth: 2 }]} testID="personal-outflow-right">
-          <Text style={[type.labelSm, { color: withAlpha(colors.onPrimary, 0.75) }]}>{allRouted ? 'All Routed' : p.rightLabel}</Text>
+          <Text style={[type.labelSm, { color: withAlpha(colors.onPrimary, 0.75) }]}>{allRouted ? tr('uiAllRoutedV2') : p.rightLabel}</Text>
           <Text style={[type.titleMd, { color: colors.onPrimary }]} testID="personal-to-route-count">
             {p.rightCount !== undefined ? (allRouted ? '✓' : String(p.rightCount)) : money(p.rightMinor ?? 0, p.currency)}
           </Text>
@@ -67,12 +69,12 @@ export function OutflowHero(p: OutflowHeroProps) {
       {p.onSettle && (p.settleMinor ?? 0) > 0 ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Settle Balance (${money(p.settleMinor ?? 0, p.currency)})`}
+          accessibilityLabel={tr('uiSettleBalance0', money(p.settleMinor ?? 0, p.currency))}
           onPress={p.onSettle}
           testID="personal-debt-settle-btn"
           style={[styles.settle, { backgroundColor: colors.onPrimary }]}
         >
-          <Text style={[type.labelLg, { color: colors.primaryFill }]}>{`Settle Balance (${money(p.settleMinor ?? 0, p.currency)})`}</Text>
+          <Text style={[type.labelLg, { color: colors.primaryFill }]}>{tr('uiSettleBalance0', money(p.settleMinor ?? 0, p.currency))}</Text>
         </Pressable>
       ) : null}
       {p.feedback ? (

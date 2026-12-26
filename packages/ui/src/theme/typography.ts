@@ -19,6 +19,12 @@ const s = (
   letterSpacingEm = 0,
 ): TextStyle => ({ fontSize: size, lineHeight, fontFamily, letterSpacing: size * letterSpacingEm });
 
+/**
+ * For text inside a pill, tab, chip or badge of a fixed size: it still grows with the phone's text size, up to 1.3 times,
+ * so the label is not cut off. Everything else grows without a limit.
+ */
+export const compactText = { maxFontSizeMultiplier: 1.3 } as const;
+
 export const type = {
   displayLg: s(40, 44, fontFamilies.display800, -0.03),
   displayLgMobile: s(32, 36, fontFamilies.display800, -0.03),

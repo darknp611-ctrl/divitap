@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currencySymbol, formatMoney, plainMoney, plainSymbol } from '../money';
-import { money } from '../../components/personal/money';
+import { currencySymbol, formatMoney, personalMoney as money, plainMoney, plainSymbol } from '../money';
 import { detectCategory } from '../../data/categories';
 
 describe('formatMoney', () => {

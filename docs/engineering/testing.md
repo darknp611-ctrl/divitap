@@ -12,7 +12,7 @@
    - Verifies Kotlin `NotificationListenerService` capture, allowlist filtering, parser, dedup, and quick actions (including killed-app / headless delivery) on the `divitap_test` emulator.
 5. **Maestro E2E Flows (`scripts/e2e.ps1`)**:
    - Runs `.maestro/` flows against `divitap_test` (API 34 Google APIs) and saves JUnit/artifact results to `test-results/`.
-   - **CI note:** GitHub Actions runs lint, typecheck, unit tests, DB tests, and builds/uploads `divitap-debug-apk` on every push; full Maestro emulator E2E runs locally via `scripts/e2e.ps1` to avoid slow nested-virtualization CI flakes.
+   - **CI note:** GitHub Actions runs lint, typecheck, unit tests, DB tests, and builds/uploads `divitap-debug-apk` on every push; the nightly `e2e.yml` runs the Maestro flows on an emulator, the sync flows against a local Supabase; they can also run locally via `scripts/e2e.ps1` to avoid slow nested-virtualization CI flakes.
 6. **Security Checks**:
    - Verify no secrets in git, no service-role key in `apps/mobile`, and no raw notification text stored in logs or database.
 

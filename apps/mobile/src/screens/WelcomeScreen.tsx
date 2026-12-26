@@ -1,7 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, Chip, Logo, tokens, useTheme, type ThemeMode } from '@divitap/ui';
-import { nextLocale, t, type AppLocale } from '../i18n';
+import { nextLocale, t, type AppLocale, useT } from '../i18n';
 
 export interface WelcomeScreenProps {
   locale: AppLocale;
@@ -28,6 +28,7 @@ export function WelcomeScreen({
   onChangeThemeMode,
   onOpenPlayground,
 }: WelcomeScreenProps) {
+  const tr = useT();
   const { colors } = useTheme();
   const showDebug = __DEV__ || isDebugBuild;
 
@@ -92,14 +93,14 @@ export function WelcomeScreen({
           </Text>
           <View style={styles.debugRow}>
             <Chip
-              label="Light"
+              label={tr('uiLight')}
               tone="primary"
               selected={themeMode === 'light'}
               testID="welcome-debug-theme-light"
               onPress={() => onChangeThemeMode('light')}
             />
             <Chip
-              label="Dark"
+              label={tr('uiDark')}
               tone="primary"
               selected={themeMode === 'dark'}
               testID="welcome-debug-theme-dark"

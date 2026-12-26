@@ -4,6 +4,7 @@ import { canRouteTo, type PersonalEntryKind } from '@divitap/core';
 import { Amount, Button, Card, Chip, tokens, type, useTheme } from '@divitap/ui';
 import type { LocalPersonalSpace } from '../../data/localDb';
 import { plainSymbol } from '../../utils/money';
+import { useT } from '../../i18n';
 
 export interface RoutableItem {
   readonly id: string;
@@ -28,6 +29,7 @@ export function CaptureRoutingCard({
   spaces: readonly LocalPersonalSpace[];
   onConfirm: (item: RoutableItem, spaceId: string) => Promise<void>;
 }) {
+  const tr = useT();
   const { colors } = useTheme();
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [openId, setOpenId] = useState<string | null>(null);
@@ -37,12 +39,12 @@ export function CaptureRoutingCard({
     <Card testID="personal-routing-card">
       <View style={styles.head}>
         <View style={styles.flex}>
-          <Text style={[type.titleMd, { color: colors.text }]}>Captured Payments</Text>
-          <Text style={[type.bodySm, { color: colors.textMuted }]}>Each one waits here until you pick its profile</Text>
+          <Text style={[type.titleMd, { color: colors.text }]}>{tr('uiCapturedPayments')}</Text>
+          <Text style={[type.bodySm, { color: colors.textMuted }]}>{tr('uiEachOneWaitsHereUntilYou')}</Text>
         </View>
         <View style={[styles.chip, { backgroundColor: items.length === 0 ? colors.primaryContainer : colors.pendingContainer }]}>
           <Text style={[type.labelSm, { color: items.length === 0 ? colors.primary : colors.pending }]} testID="personal-review-count">
-            {items.length === 0 ? 'All routed' : `${items.length} to route`}
+            {items.length === 0 ? tr('uiAllRouted') : tr('ui0ToRoute', items.length)}
           </Text>
         </View>
       </View>
@@ -62,10 +64,10 @@ export function CaptureRoutingCard({
                 symbol={plainSymbol(c.currency)}
                 direction={c.kind === 'income' ? 'owed' : 'owe'}
                 color={c.kind === 'income' ? undefined : colors.text}
-                label={c.kind === 'income' ? 'Earned' : 'Spent'}
+                label={c.kind === 'income' ? tr('flowEarned') : tr('flowSpent')}
               />
             </View>
-            <Button label={chosen ? chosen.name : 'Choose profile'} variant="secondary" testID={`personal-route-select-${i}`} onPress={() => setOpenId(openId === c.id ? null : c.id)} />
+            <Button label={chosen ? chosen.name : tr('uiChooseProfile')} variant="secondary" testID={`personal-route-select-${i}`} onPress={() => setOpenId(openId === c.id ? null : c.id)} />
             {openId === c.id ? (
               <View style={styles.chips}>
                 {spaces.filter((sp) => canRouteTo(sp, c)).map((s, j) => (
@@ -83,7 +85,7 @@ export function CaptureRoutingCard({
               </View>
             ) : null}
             <Button
-              label="Confirm"
+              label={tr('uiConfirm')}
               disabled={!spaceId || busyId === c.id}
               testID={`personal-route-confirm-${i}`}
               onPress={async () => {

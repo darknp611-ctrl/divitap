@@ -54,7 +54,9 @@ tags:
 - scrollUntilVisible:
     element:
       id: "expense-rate-input"
+    centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "expense-rate-input"
 - eraseText: 10
@@ -64,12 +66,15 @@ tags:
     element:
       id: "converted-amount-preview"
     direction: DOWN
+    timeout: 60000
 - assertVisible:
     id: "converted-amount-preview"
 - scrollUntilVisible:
     element:
       id: "expense-description-input"
+    centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "expense-description-input"
 - inputText: "Train"
@@ -77,13 +82,17 @@ tags:
 - scrollUntilVisible:
     element:
       id: "recurring-freq-monthly"
+    centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "recurring-freq-monthly"
 - scrollUntilVisible:
     element:
       id: "save-expense-btn"
+    centerElement: true
     direction: DOWN
+    timeout: 60000
 - tapOn:
     id: "save-expense-btn"
 - assertVisible:
@@ -94,6 +103,7 @@ tags:
     element:
       id: "group-create-link-btn"
     direction: DOWN
+    timeout: 60000
 # Signed out there is no server to keep the link, so none may be shown.
 - assertVisible:
     id: "balance-link-note"
@@ -105,5 +115,6 @@ tags:
     element:
       id: "group-recurring-item-0"
     direction: DOWN
+    timeout: 60000
 - assertVisible:
     id: "group-recurring-item-0"

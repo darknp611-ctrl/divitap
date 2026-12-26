@@ -1,6 +1,6 @@
 /**
  * Free vs Premium tiers. Pure logic: no storage, no billing, no UI.
- * Limits are counted per calendar month by the caller (it passes the month's usage in).
+ * Captures and manual entries are counted per day by the caller (it passes the day's usage in); profiles in total.
  * Hitting a limit blocks NEW actions only; existing data is never deleted or hidden.
  */
 export type Tier = 'free' | 'premium';

@@ -5,7 +5,7 @@ import { getLocalDb, inTransaction } from './schema';
 const PULLED_COLUMNS = {
   local_groups: ['name', 'created_by', 'group_mode', 'trip_currency', 'archived_at', 'created_at_ms', 'logo'],
   local_group_members: ['group_id', 'user_id', 'display_name', 'role', 'left_at_ms', 'joined_at_ms'],
-  local_friends: ['owner_user_id', 'friend_user_id', 'display_name', 'placeholder_email', 'claimed_at_ms', 'created_at_ms', 'removed_at_ms'],
+  local_friends: ['owner_user_id', 'friend_user_id', 'display_name', 'placeholder_email', 'claimed_at_ms', 'created_at_ms', 'removed_at_ms', 'owner_name', 'friend_removed_at_ms'],
 } as const;
 const UPDATE_TYPE = {
   local_groups: 'group_update',

@@ -22,6 +22,8 @@ android {
 dependencies {
   implementation 'androidx.core:core-ktx:1.15.0'
   implementation 'com.google.mlkit:text-recognition:16.0.1'
+  // Google Play's own subscription library; Play accepts version 9 for updates until August 2028.
+  implementation 'com.android.billingclient:billing:9.2.1'
   testImplementation 'junit:junit:4.13.2'
   // The org.json inside android.jar only throws in unit tests.
   testImplementation 'org.json:json:20240303'

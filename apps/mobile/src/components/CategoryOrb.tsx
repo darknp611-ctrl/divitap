@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { tokens, useTheme } from '@divitap/ui';
 import { Icon, type IconName } from './Icon';
+import { useT } from '../i18n';
 
 /** Round category button: its icon and colour follow the detected category and pop when they change. */
 export function CategoryOrb({
@@ -17,6 +18,7 @@ export function CategoryOrb({
   onPress: () => void;
   testID?: string;
 }) {
+  const tr = useT();
   const { colors, reduceMotion } = useTheme();
   const pop = useRef(new Animated.Value(1)).current;
 
@@ -29,7 +31,7 @@ export function CategoryOrb({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Category: ${label}. Tap to change.`}
+      accessibilityLabel={tr('uiCategory0TapToChange', label)}
       onPress={onPress}
       testID={testID}
     >

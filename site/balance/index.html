@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src __SUPABASE_URL__; base-uri 'none'; form-action 'none'">
+<title>Shared balance on DiviTap</title>
+<style>
+  :root { color-scheme: light dark; --bg: #EAF6F9; --card: #FFFFFF; --text: #0B1F26; --muted: #456069; --line: #C9E3E9; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #080D14; --card: #121A24; --text: #F2F7FA; --muted: #A9B9C6; --line: #2C3B4A; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  main { width: 100%; max-width: 440px; padding: 24px; background: var(--card); border: 1px solid var(--line); border-radius: 24px; }
+  h1 { margin: 0 0 8px; font-size: 24px; line-height: 1.25; overflow-wrap: anywhere; }
+  p { margin: 0; color: var(--muted); }
+  ul { list-style: none; margin: 16px 0; padding: 0; }
+  li { display: flex; gap: 16px; justify-content: space-between; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--line); }
+  li span { min-width: 0; overflow-wrap: anywhere; }
+  li b { flex: none; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title" aria-live="polite">Opening the balance</h1>
+  <p id="note"></p>
+  <ul id="rows"></ul>
+  <p id="foot"></p>
+</main>
+<noscript>This page needs JavaScript to show the balance.</noscript>
+<script>
+  // The code sits after #, which browsers never send to the web server. It goes only to DiviTap's database.
+  var API = '__SUPABASE_URL__';
+  var KEY = '__SUPABASE_ANON_KEY__';
+  function put(id, text) { document.getElementById(id).textContent = text; }
+  // Names come from other people, so everything is written as text, never as HTML.
+  function show(title, note, rows, foot) {
+    put('title', title);
+    put('note', note);
+    put('foot', foot || '');
+    document.getElementById('rows').replaceChildren.apply(document.getElementById('rows'), rows.map(function (r) {
+      var li = document.createElement('li');
+      li.appendChild(document.createElement('span')).textContent = r[0];
+      li.appendChild(document.createElement('b')).textContent = r[1];
+      return li;
+    }));
+  }
+  function money(minor, currency) {
+    var f = new Intl.NumberFormat(undefined, { style: 'currency', currency: currency });
+    return f.format(minor / Math.pow(10, f.resolvedOptions().maximumFractionDigits));
+  }
+  function load() {
+    var token = location.hash.slice(1);
+    var gone = function () { show('This link does not work any more', 'Ask the person who sent it to share it again.', []); };
+    if (!/^jvr_[0-9a-f]{32}$/.test(token)) return gone();
+    show('Opening the balance', '', []);
+    fetch(API + '/rest/v1/rpc/get_readonly_balance_link', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Profile': 'divitap', apikey: KEY },
+      body: JSON.stringify({ p_token: token })
+    }).then(function (r) {
+      if (!r.ok) throw new Error(String(r.status));
+      return r.json();
+    }).then(function (found) {
+      if (!found.length) return gone();
+      var b = found[0];
+      var rows = b.summary_json.map(function (x) { return [x.fromName + ' owes ' + x.toName, money(x.amountMinor, b.currency)]; });
+      show(b.title, rows.length ? 'Who owes whom' : 'Everyone is settled up.', rows, 'As of the last time this link was shared. Only people with the link can see it.');
+    }).catch(function () {
+      show('The balance could not be opened', 'Check your connection, then reload this page.', []);
+    });
+  }
+  load();
+  addEventListener('hashchange', load);
+</script>
+</body>
+</html>

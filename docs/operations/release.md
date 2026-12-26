@@ -39,3 +39,7 @@ Phones still on the old version keep running it until they install the new build
 - Testing: new personal developer accounts must run a closed test with enough opted-in testers for the required period before they can apply for production. Check the current numbers in Play Console, recruit testers early, and upload the first `bundleRelease` to the closed track, not production.
 - Before submitting: host the two pages from step 2 and fill in the support email in both.
 - Target API: React Native 0.88 targets API 36.
+
+## Readable crash reports (optional)
+The app sends crash reports only if a build has `EXPO_PUBLIC_SENTRY_DSN`. To make their code positions readable, also add the repository
+secrets `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT`; without the token the upload step is skipped.

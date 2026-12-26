@@ -86,7 +86,7 @@ export function ThemeProvider({
       lowPower,
       glass: glassMode({ platform: Platform.OS, apiLevel: Platform.OS === 'android' ? Platform.Version : 0, lowPower, reduceTransparency }),
     }),
-    [lowPower, mode, reduceMotion, reduceTransparency, scheme]
+    [lowPower, mode, setMode, reduceMotion, reduceTransparency, scheme]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

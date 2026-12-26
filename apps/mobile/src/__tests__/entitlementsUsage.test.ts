@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { LIMITS, type CaptureRecord, type LedgerEntry } from '@divitap/core';
-import { computeUsage, gateMessage, isBlocked, monthStartMs } from '../entitlements/usage';
+import { computeUsage, gateMessage, isBlocked, dayStartMs } from '../entitlements/usage';
 
 const NOW = new Date(2026, 11, 20, 12).getTime();
-const LAST_MONTH = new Date(2026, 10, 28).getTime();
+const YESTERDAY = new Date(2026, 11, 19, 23, 59).getTime();
 const ME = 'u1';
 
 const ledger = (o: Partial<LedgerEntry>): LedgerEntry =>
@@ -24,33 +24,52 @@ const ledger = (o: Partial<LedgerEntry>): LedgerEntry =>
   }) as LedgerEntry;
 const personal = (idempotencyKey: string, createdAtMs = NOW) =>
   ({ id: idempotencyKey, idempotencyKey, createdAtMs }) as never;
-const capture = (createdAtMs: number) => ({ id: String(createdAtMs), createdAtMs }) as CaptureRecord;
+const capture = (id: string, createdAtMs = NOW, decision = 'UNREVIEWED') => ({ id, createdAtMs, updatedAtMs: createdAtMs, decision }) as CaptureRecord;
 
 describe('computeUsage', () => {
-  it('counts only this month, only manual entries, and all profiles', () => {
+  it('counts only today, only manual entries, and all profiles', () => {
     const usage = computeUsage(
       {
         currentUserId: ME,
         ledgerEntries: [
           ledger({ id: '1' }),
-          ledger({ id: '2', createdAtMs: LAST_MONTH }),
+          ledger({ id: '2', createdAtMs: YESTERDAY }),
           ledger({ id: '3', idempotencyKey: 'capture-route-a' }),
           ledger({ id: '4', targetEntryId: '1' }),
           ledger({ id: '5', createdBy: 'other' }),
           ledger({ id: '6', kind: 'SETTLEMENT' as never }),
           ledger({ id: '7', recurringRuleId: 'r' }),
         ],
-        personalEntries: [personal('a'), personal('personal-capture-9'), personal('b', LAST_MONTH)],
+        personalEntries: [personal('a'), personal('personal-capture-9'), personal('recurring:r:2026-12-20'), personal('b', YESTERDAY)],
         personalSpaces: [{}, {}, {}] as never,
-        captures: [capture(NOW), capture(NOW - 1000), capture(LAST_MONTH)],
+        captures: [capture('9'), capture('10'), capture('11', YESTERDAY)],
+        pendingPayments: [],
+        boxPersonalIds: [],
       },
       NOW
     );
     expect(usage).toEqual({ manualEntries: 2, personalProfiles: 3, captureNotifications: 2 });
   });
 
-  it('month starts on the 1st at local midnight', () => {
-    expect(monthStartMs(NOW)).toBe(new Date(2026, 11, 1).getTime());
+  it('counts what is typed on the Personal page and filed from the Item box, once each', () => {
+    const usage = computeUsage(
+      {
+        currentUserId: ME,
+        ledgerEntries: [ledger({ id: 'split-from-the-box' })],
+        // Typed with a profile open (no capture has its id), filed from the box, filed from the alert.
+        personalEntries: [personal('capture-route-typed'), personal('capture-route-box'), personal('capture-route-alert')],
+        personalSpaces: [],
+        captures: [capture('box', NOW, 'PERSONAL'), capture('alert', NOW, 'PERSONAL'), capture('undone'), capture('old', YESTERDAY, 'PERSONAL')],
+        pendingPayments: [{ createdAtMs: NOW }, { createdAtMs: YESTERDAY }] as never,
+        boxPersonalIds: ['box', 'undone', 'old'],
+      },
+      NOW
+    );
+    expect(usage.manualEntries).toBe(4);
+  });
+
+  it('the day starts at local midnight', () => {
+    expect(dayStartMs(NOW)).toBe(new Date(2026, 11, 20).getTime());
   });
 });
 
@@ -65,9 +84,9 @@ describe('isBlocked / gateMessage', () => {
     expect(isBlocked('premium', usage, 'chartView')).toBe(false);
   });
   it('message quotes the real limit and promises existing data stays', () => {
-    const msg = gateMessage('manualEntries', 'free');
+    const msg = gateMessage('manualEntries', 'free', 'en');
     expect(msg).toContain(String(LIMITS.free.manualEntries));
     expect(msg).toContain('stays');
-    expect(gateMessage('receiptScan', 'free')).toContain('Premium');
+    expect(gateMessage('receiptScan', 'free', 'en')).toContain('Premium');
   });
 });

@@ -2,6 +2,7 @@ export * from './theme/tokens';
 export * from './theme/ThemeProvider';
 export * from './theme/typography';
 export * from './theme/visualMode';
+export * from './theme/uiText';
 export * from './components/Amount';
 export * from './components/Avatar';
 export * from './components/BalanceChip';

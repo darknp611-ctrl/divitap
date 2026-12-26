@@ -108,7 +108,8 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
         // A repeat of a payment that is still waiting (bank + wallet, or the same test twice) shows its
         // alert again instead of staying silent; setOnlyAlertOnce keeps a visible alert from buzzing twice.
         val stillWaiting = record.decision == com.divitap.capture.core.UserDecision.UNREVIEWED
-        if (!wasDuplicate || stillWaiting) {
+        // Past the plan's alerts for today the payment only waits in the Item box.
+        if ((!wasDuplicate || stillWaiting) && store.takeAlertSlot(record.id)) {
           if (store.isDigestModeEnabled()) {
             if (!wasDuplicate) postDailyDigestSummary(applicationContext, store.countUnreviewed())
           } else if (CaptureBanner.canShow(applicationContext)) {

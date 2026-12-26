@@ -1,5 +1,6 @@
 import type * as SQLite from 'expo-sqlite';
-import { type LedgerEntry } from '@divitap/core';
+import { entryForStore, type LedgerEntry } from '@divitap/core';
+import { listFriendLinks } from './groups';
 import { getLocalDb, inTransaction } from './schema';
 
 /** The server refuses an entry that does not add up, and a refused row can never be repaired here. */
@@ -54,8 +55,11 @@ export async function appendLocalLedgerEntry(entry: LedgerEntry): Promise<void> 
 export async function appendLocalLedgerEntries(entries: readonly LedgerEntry[]): Promise<void> {
   entries.forEach(assertAddsUp);
   const db = await getLocalDb();
+  const links = entries.some((e) => e.friendLinkId) ? new Map((await listFriendLinks()).map((l) => [l.id, l])) : null;
   await inTransaction(db, async () => {
-    for (const entry of entries) {
+    for (const written of entries) {
+      const link = written.friendLinkId ? links?.get(written.friendLinkId) : undefined;
+      const entry = link ? entryForStore(written, link) : written;
     await insertLedgerRow(db, entry);
     await db.runAsync(
       `INSERT OR IGNORE INTO sync_outbox (

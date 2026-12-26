@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { BackHandler, Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useUiText } from '../theme/uiText';
+import { BackHandler, Keyboard, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { type } from '../theme/typography';
@@ -32,13 +33,28 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 
-/** Renders open bottom sheets over the whole app. Put it once, as the last child of the app's root view. */
+/** What a screen reader must skip while something covers it. */
+const covered = (on: boolean) => ({ importantForAccessibility: on ? 'no-hide-descendants' : 'auto', accessibilityElementsHidden: on }) as const;
+
+/** Wraps everything a sheet can cover, so a screen reader stays inside the open sheet. */
+export function BehindSheets({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  const open = useSyncExternalStore(subscribe, () => sheets.length > 0);
+  return (
+    <View style={style} {...covered(open)}>
+      {children}
+    </View>
+  );
+}
+
+/** Renders open bottom sheets over the whole app. Put it once, after BehindSheets in the app's root view. */
 export function BottomSheetHost() {
   const list = useSyncExternalStore(subscribe, () => sheets);
   return (
     <>
-      {list.map((s) => (
-        <React.Fragment key={s.id}>{s.node}</React.Fragment>
+      {list.map((s, i) => (
+        <View key={s.id} style={styles.layer} pointerEvents="box-none" {...covered(i < list.length - 1)}>
+          {s.node}
+        </View>
       ))}
     </>
   );
@@ -46,6 +62,7 @@ export function BottomSheetHost() {
 
 function SheetLayer({ title, subtitle, onClose, children, hideDone, testID }: Omit<BottomSheetProps, 'visible'>) {
   const { colors } = useTheme();
+  const words = useUiText();
   const layerRef = useRef<React.ComponentRef<typeof View>>(null);
   const [lift, setLift] = useState(0);
 
@@ -70,7 +87,7 @@ function SheetLayer({ title, subtitle, onClose, children, hideDone, testID }: Om
 
   return (
     <View ref={layerRef} style={styles.backdrop} accessibilityViewIsModal>
-      <Pressable accessibilityRole="button" accessibilityLabel="Close sheet" style={styles.scrim} onPress={onClose} />
+      <Pressable accessibilityRole="button" accessibilityLabel={words.closeSheet} style={styles.scrim} onPress={onClose} />
       <View
         testID={testID}
         style={[
@@ -89,7 +106,7 @@ function SheetLayer({ title, subtitle, onClose, children, hideDone, testID }: Om
           {hideDone ? null : (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Close"
+              accessibilityLabel={words.close}
               testID="sheet-close-btn"
               hitSlop={8}
               onPress={onClose}
@@ -116,6 +133,7 @@ export function BottomSheet({ visible, title, subtitle, onClose, children, hideD
 }
 
 const styles = StyleSheet.create({
+  layer: { ...StyleSheet.absoluteFill, zIndex: 1000, elevation: 1000 },
   backdrop: {
     position: 'absolute',
     top: 0,

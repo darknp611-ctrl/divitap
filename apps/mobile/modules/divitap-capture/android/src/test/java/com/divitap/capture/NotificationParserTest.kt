@@ -302,4 +302,15 @@ class NotificationParserTest {
     val letterM = CaptureStore.findMatchingTargets("m", multiTargets)
     assertEquals(listOf("Montreal Trip", "Mexico 2026", "Maya", "Homs"), letterM.map { it.name })
   }
+
+  @Test
+  fun alertsStopAtTheDailyLimitAndStartAgainTheNextDay() {
+    var used = emptySet<String>()
+    for (id in listOf("a", "b", "c")) used = CaptureStore.nextAlertSlots(used, "2026-12-25", id, limit = 3)!!
+    assertNull(CaptureStore.nextAlertSlots(used, "2026-12-25", "d", limit = 3))
+    // The bank's repeat of a payment that already alerted, a Premium plan, and the next day.
+    assertEquals(used, CaptureStore.nextAlertSlots(used, "2026-12-25", "b", limit = 3))
+    assertEquals(4, CaptureStore.nextAlertSlots(used, "2026-12-25", "d", limit = 25)!!.size)
+    assertEquals(setOf("2026-12-26|d"), CaptureStore.nextAlertSlots(used, "2026-12-26", "d", limit = 3))
+  }
 }

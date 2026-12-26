@@ -2,7 +2,7 @@ import React from 'react';
 import { Animated, Pressable, StyleSheet, Text } from 'react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { type } from '../theme/typography';
+import { compactText, type } from '../theme/typography';
 import { usePressScale } from './usePressScale';
 
 export interface PillActionProps {
@@ -29,7 +29,7 @@ export function PillAction({ label, icon, onPress, testID }: PillActionProps) {
         style={[styles.pill, { backgroundColor: colors.primaryFill, shadowColor: colors.primaryFill }]}
       >
         {icon(colors.onPrimary)}
-        <Text style={[type.labelLg, { color: colors.onPrimary }]} numberOfLines={1}>
+        <Text {...compactText} style={[type.labelLg, { color: colors.onPrimary }]} numberOfLines={1}>
           {label}
         </Text>
       </Pressable>

@@ -16,7 +16,7 @@ Run quarterly and before launch. Needs about 2 hours. Goal: prove you can meet R
 2. Start the clock. Create the scratch project or local stack.
 3. Restore (`backup-restore.md`), re-apply grants, run all `supabase/tests/*.sql` against it.
 4. Point a **preview** build at it (EAS `preview` environment variables), sign in, open a group, add an expense, see it sync.
-5. Stop the clock; compare with RTO. Record: date, backup age, time, what broke, what to fix. Append to `docs/operations/DECISIONS.md`.
+5. Stop the clock; compare with RTO. Record: date, backup age, time, what broke, what to fix. Append to `docs/product/decisions.md`.
 6. Delete the scratch project/database.
 
 Status: never run. W5 drafted this runbook only.

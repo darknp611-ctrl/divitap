@@ -25,6 +25,7 @@ DiviTap is a free, privacy-first personal and shared expense app built on a loca
 
 ## 3. What other people see
 - **Group members** see the group's name, its photo or icon, its members' names, and its expenses and settlements. Your name in a group is the name you entered when you created your account, or the start of your email address if you did not enter one.
+- **Linked friends:** if a friend and you link accounts with a friend code, the expenses and settlements between the two of you, and your names, are visible to both of you. Expenses you keep with an unlinked friend stay in your own account.
 - **Your profile picture** is visible only to you unless you change **Who can see your picture** in your profile to your friends and groups, or to people you choose. You can stop sharing or remove it at any time. People who could see it stop getting it the next time their app syncs; we cannot take back a screenshot.
 - **Invitations:** when you invite someone by email, their email address is stored on our server only to show them the invitation. It is deleted when they accept or decline, when you delete your account, or within a day after the invitation expires (14 days). A record that an invitation was sent, used only for daily sending limits, is deleted after 2 days. DiviTap never tells you whether an address has an account, and never reads your contacts.
 - **Phone number (optional, not yet available):** a verified phone number would let people invite you by number. It is never shown to other members.
@@ -33,6 +34,8 @@ DiviTap is a free, privacy-first personal and shared expense app built on a loca
 - **Receipt scan** uses Google ML Kit text recognition, which runs on your phone; the receipt image is not uploaded. Per Google's ML Kit data disclosure, ML Kit may send Google anonymous device and performance information about its own use.
 - **Exchange rates:** when you ask for today's rate, your phone asks `api.frankfurter.dev`. It receives the two currency codes and, like any website, your IP address. No amounts or names are sent.
 - **Crash reports:** DiviTap includes the Sentry library, which stays off unless a release is built with a reporting address. If it is on, only the error type, a message with emails, numbers and links removed, and the place in the code are sent, never amounts, names or merchants. If you allow it in Android, Google Play shares anonymous crash and performance data (Android vitals) with us.
+- **Premium purchases:** Google Play takes the payment; DiviTap never sees your card. Google gives us a purchase code, the plan and its end date, which our server stores with your account to unlock Premium. Google receives a one-way code made from your account, not your name or email from us. Deleting your data in DiviTap does not cancel a subscription: cancel it in Google Play.
+- **App lock (optional):** Android checks your fingerprint, face or phone PIN and only tells DiviTap whether it matched. DiviTap never receives or stores them.
 
 ## 5. No Ads, No Tracking SDKs
 - DiviTap contains **no third-party advertising SDKs, behavioral analytics SDKs, or cross-app trackers**.

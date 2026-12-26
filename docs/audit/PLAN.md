@@ -1,6 +1,6 @@
 # Plan — this pass
 
-Scope decision: see `.claude/DECISIONS.md` DEC-1. This pass does a real device audit, fixes
+Scope decision: see `docs/archive/autonomous-run-2026-12-20/scope-decision.md` DEC-1. This pass does a real device audit, fixes
 the SEV-3 bugs that are safe to fix without touching shared Settings layout risk, and ships a
 verified debug APK. It does **not** apply live Supabase migrations, wire a live Sentry DSN, or
 merge/build a release APK — those are one-way/user-facing and wait for your go-ahead.

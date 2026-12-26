@@ -2,7 +2,7 @@
 
 Device: Samsung SM-S928W (Galaxy S24 Ultra), Android 17, 1440×3120 @600dpi.
 App: `com.divitap.app` versionName 0.1.0, debug build already installed (local data: 1 group, 1 friend, 3 pending outbox items).
-Screenshots: `docs/audit/screens/before/`.
+Screenshots: removed 2026-12-24 to keep the repository small; still in git history under `docs/audit/screens/before/`.
 
 | # | Screen / state | Screenshot | Visual issues | Functional issues | Severity |
 |---|---|---|---|---|---|

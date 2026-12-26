@@ -11,7 +11,6 @@ import {
   convertAmountMinor,
   generateDueRecurringInstances,
   generateReimbursementCsv,
-  generateReimbursementPdf,
   listUnconvertedCurrencies,
   MAX_REJECTIONS,
   parseTotalOnlyReceiptText,
@@ -166,11 +165,6 @@ describe('receipts (M-13)', () => {
 
 describe('reports (M-16, L-02)', () => {
   const item = (i: number, merchant = 'Taxi'): PersonalEntryInput => ({ id: `p${i}`, idempotencyKey: `p${i}`, spaceId: 's', amountMinor: 1_000, currency: 'USD', category: 'Travel', merchant, monthKey: '2026-12', isReimbursable: true, reimbursementStatus: 'none', isMonthClosing: false, createdAtMs: 1_000 });
-  it('totals every item, also those that do not fit on the page', () => {
-    const { pdfContent } = generateReimbursementPdf(Array.from({ length: 40 }, (_, i) => item(i)), '2026-12', 'Sam');
-    expect(pdfContent).toContain('400.00 USD');
-    expect(pdfContent).toContain('5 more items not shown');
-  });
   it('a merchant name cannot become a spreadsheet formula', () => {
     expect(generateReimbursementCsv([item(1, '=1+1')], '2026-12').csv).toContain("'=1+1");
   });

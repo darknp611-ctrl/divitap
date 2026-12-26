@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChevronDown } from 'lucide-react-native';
-import { tokens, useTheme } from '@divitap/ui';
+import { compactText, tokens, useTheme } from '@divitap/ui';
 
 /** One box of a bento grid: a small label over a bold value. With `onPress` it opens a choice. */
 export function BentoTile({ label, value, chip, dot, muted, onPress, testID }: {
@@ -28,7 +28,7 @@ export function BentoTile({ label, value, chip, dot, muted, onPress, testID }: {
         <Text style={[styles.label, { color: colors.textMuted }]} numberOfLines={1}>{label}</Text>
         {chip ? (
           <View style={[styles.chip, { backgroundColor: colors.positiveSoft }]}>
-            <Text style={[styles.chipText, { color: colors.positive }]} numberOfLines={1}>{chip}</Text>
+            <Text {...compactText} style={[styles.chipText, { color: colors.positive }]} numberOfLines={1}>{chip}</Text>
           </View>
         ) : onPress ? (
           <ChevronDown color={colors.textMuted} size={16} />

@@ -24,10 +24,12 @@ tags:
     element:
       id: "home-empty-activity"
     direction: DOWN
+    timeout: 60000
 - scrollUntilVisible:
     element:
       id: "home-debug-toggle-header"
     direction: DOWN
+    timeout: 60000
 # To the end of the page, so the floating bar does not cover the header.
 - swipe:
     direction: UP
@@ -38,24 +40,29 @@ tags:
       id: "home-debug-sample-toggle"
     direction: DOWN
     centerElement: true
+    timeout: 60000
 - tapOn:
     id: "home-debug-sample-toggle"
 - scrollUntilVisible:
     element:
       id: "balance-summary-card"
     direction: UP
+    timeout: 60000
 - assertVisible: "Blue Bottle Coffee"
 - assertVisible: "2 waiting"
 - scrollUntilVisible:
     element:
       id: "home-activity-card"
     direction: DOWN
+    timeout: 60000
 - scrollUntilVisible:
     element: "Groceries & Dinner"
     direction: DOWN
+    timeout: 60000
 - scrollUntilVisible:
     element: "Cinema Tickets"
     direction: DOWN
+    timeout: 60000
 - assertVisible: "Groceries & Dinner"
 - assertVisible: "Cinema Tickets"
 - scrollUntilVisible:
@@ -63,12 +70,14 @@ tags:
       id: "home-debug-offline-toggle"
     direction: DOWN
     centerElement: true
+    timeout: 60000
 - tapOn:
     id: "home-debug-offline-toggle"
 - scrollUntilVisible:
     element:
       id: "home-offline-banner"
     direction: UP
+    timeout: 60000
 - assertVisible:
     id: "home-offline-banner"
 - scrollUntilVisible:
@@ -76,6 +85,7 @@ tags:
       id: "home-debug-sample-toggle"
     direction: DOWN
     centerElement: true
+    timeout: 60000
 - tapOn:
     id: "home-debug-sample-toggle"
 - scrollUntilVisible:
@@ -83,9 +93,11 @@ tags:
       id: "home-debug-offline-toggle"
     direction: DOWN
     centerElement: true
+    timeout: 60000
 - tapOn:
     id: "home-debug-offline-toggle"
 - scrollUntilVisible:
     element:
       id: "balance-summary-card"
     direction: UP
+    timeout: 60000

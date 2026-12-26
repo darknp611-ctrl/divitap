@@ -44,6 +44,11 @@ export async function upsertLocalBudget(budget: Omit<BudgetRule, 'id'> & { id?: 
   return record;
 }
 
+export async function deleteLocalBudget(id: string): Promise<void> {
+  const db = await getLocalDb();
+  await db.runAsync(`DELETE FROM local_budgets WHERE id = ?`, [id]);
+}
+
 export async function listLocalRecurringRules(): Promise<RecurringRule[]> {
   const db = await getLocalDb();
   const rows = await db.getAllAsync<{

@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { SpaceKind } from '@divitap/core';
-import { Button, Card, Input, Toggle, tokens, type, useTheme } from '@divitap/ui';
+import { Button, Card, Input, Toggle, compactText, tokens, type, useTheme } from '@divitap/ui';
 import { Icon } from '../Icon';
 import type { LocalPersonalSpace } from '../../data/localDb';
+import { useT } from '../../i18n';
 
 /** Profile pills (All Profiles first) with a + button that opens the Create Personal Profile card. */
 export function ProfilePills({
@@ -18,6 +19,7 @@ export function ProfilePills({
   onSelect: (id: string | null) => void;
   onCreate: (name: string, kind: SpaceKind) => Promise<void>;
 }) {
+  const tr = useT();
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
@@ -35,7 +37,7 @@ export function ProfilePills({
       style={[styles.pill, { backgroundColor: on ? colors.primaryFill : colors.surfaceLow, borderColor: on ? colors.primary : colors.border }]}
       testID={testID}
     >
-      <Text style={[type.labelSm, { color: on ? colors.onPrimary : colors.text }]} numberOfLines={1}>
+      <Text {...compactText} style={[type.labelSm, { color: on ? colors.onPrimary : colors.text }]} numberOfLines={1}>
         {label}
       </Text>
     </Pressable>
@@ -58,11 +60,11 @@ export function ProfilePills({
   return (
     <View style={styles.wrap}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} testID="personal-profile-pills">
-        {pill('All Profiles', selectedId === null, 'personal-space-chip-all', () => onSelect(null))}
+        {pill(tr('uiAllProfiles'), selectedId === null, 'personal-space-chip-all', () => onSelect(null))}
         {spaces.map((sp, idx) => pill(sp.name, selectedId === sp.id, `personal-space-chip-${idx}`, () => onSelect(sp.id)))}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="New profile"
+          accessibilityLabel={tr('uiNewProfile')}
           accessibilityState={{ expanded: open }}
           onPress={() => setOpen((v) => !v)}
           style={[styles.plus, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}
@@ -74,20 +76,20 @@ export function ProfilePills({
       {open ? (
         <Card testID="personal-new-profile-card">
           <View style={styles.cardHead}>
-            <Text style={[type.titleMd, { color: colors.text }]}>Create Personal Profile</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setOpen(false)} testID="personal-new-profile-close-btn" hitSlop={8}>
+            <Text style={[type.titleMd, { color: colors.text }]}>{tr('uiCreatePersonalProfile')}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={tr('uiClose')} onPress={() => setOpen(false)} testID="personal-new-profile-close-btn" hitSlop={8}>
               <Icon name="close" size={20} color={colors.textMuted} />
             </Pressable>
           </View>
-          <Input label="Name" value={name} onChangeText={setName} placeholder="e.g. Personal 5" testID="personal-new-space-input" />
-          <Input label="Purpose" value={purpose} onChangeText={setPurpose} placeholder="e.g. Travel & Dining" testID="personal-new-profile-purpose-input" />
+          <Input label={tr('profileNameLabel')} value={name} onChangeText={setName} placeholder={tr('uiEGPersonal5')} testID="personal-new-space-input" />
+          <Input label={tr('uiPurpose')} value={purpose} onChangeText={setPurpose} placeholder={tr('uiEGTravelDining')} testID="personal-new-profile-purpose-input" />
           <Toggle
-            label="Debt Account (tracks outstanding & carry-forward)"
+            label={tr('uiDebtAccountTracksOutstandingCarryForward')}
             value={isDebt}
             onValueChange={setIsDebt}
             testID="personal-new-profile-debt-toggle"
           />
-          <Button label="Create Profile" disabled={busy || !name.trim()} testID="personal-create-space-btn" onPress={() => void create()} />
+          <Button label={tr('uiCreateProfile')} disabled={busy || !name.trim()} testID="personal-create-space-btn" onPress={() => void create()} />
         </Card>
       ) : null}
     </View>

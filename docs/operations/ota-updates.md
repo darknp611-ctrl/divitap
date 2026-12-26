@@ -22,7 +22,7 @@ Native changes (Kotlin, `app.json` plugins, new native library) need a new build
 1. Find the bad update: `npx eas-cli update:list --branch production`.
 2. Fastest: republish the last good one: `npx eas-cli update:republish --branch production` and choose the previous group. Or `npx eas-cli update:rollback` to roll back to the embedded build bundle.
 3. Phones fetch it on next app open and use it from the launch after that (`ON_LOAD` plus `fallbackToCacheTimeout: 0`), so expect a delay of one to two launches.
-4. Confirm on a phone that the app shows the previous behaviour. Record in `DECISIONS.md`.
+4. Confirm on a phone that the app shows the previous behaviour. Record in `docs/product/decisions.md`.
 5. Fix forward on a branch, test on `preview`, publish again.
 Command names come from EAS CLI documentation as known to the author; confirm with `npx eas-cli update --help` since flags change between versions.
 

@@ -16,7 +16,7 @@ Rule: no secret in git (only `.env.example`). The service-role key never ships i
 1. Rotate first, investigate second.
 2. Search history: `git log -S "<fragment>" --all` and a repo grep; if found in git, rotating is still required (removal does not un-leak).
 3. Check Supabase logs for use of the old key; check that nothing odd was written to `audit_log`.
-4. Note date and cause in `DECISIONS.md`.
+4. Note date and cause in `docs/product/decisions.md`.
 
 ## Checks
 - Before each release: grep the repo for `service_role` and for long JWT-looking strings; CodeQL runs in CI (`codeql.yml`) but is not a secret scanner. Turn on GitHub secret scanning for the repo if it is available on the plan.

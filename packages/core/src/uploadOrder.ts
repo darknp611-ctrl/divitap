@@ -13,6 +13,8 @@ const RANK: Record<OutboxEntityType, number> = {
   group_update: 4,
   group_member_update: 4,
   friend_update: 4,
+  // Before inserts: a payment that was taken back can be filed again under the same key.
+  personal_entry_delete: 4.5,
   ledger_entry: 5,
   personal_entry: 5,
   personal_entry_update: 6,
@@ -25,6 +27,7 @@ const BASE_TYPE: Partial<Record<OutboxEntityType, OutboxEntityType>> = {
   group_member_update: 'group_member',
   friend_update: 'friend',
   personal_entry_update: 'personal_entry',
+  personal_entry_delete: 'personal_entry',
   personal_space_delete: 'personal_space',
 };
 

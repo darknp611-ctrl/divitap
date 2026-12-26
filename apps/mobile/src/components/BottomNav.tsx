@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
-import { GlassSurface, tokens, type, useTheme } from '@divitap/ui';
+import { GlassSurface, compactText, tokens, type, useTheme } from '@divitap/ui';
 import { Icon, type IconName } from './Icon';
 import { t, type AppLocale, type TranslationKey } from '../i18n';
 import type { MainTab } from '../types/navigation';
@@ -72,7 +72,7 @@ export function BottomNav({ activeTab, locale, onSelectTab }: BottomNavProps) {
               style={styles.tab}
             >
               <Icon name={ICONS[tabItem.id]} size={21} color={fg} />
-              <Text style={[type.labelSm, { color: fg, opacity: selected ? 1 : 0.85, width: '100%', textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+              <Text {...compactText} style={[type.labelSm, { color: fg, opacity: selected ? 1 : 0.85, width: '100%', textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                 {label}
               </Text>
             </Pressable>

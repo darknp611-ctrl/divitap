@@ -32,9 +32,8 @@ export type VerifyParserConfigResult =
         | 'rollback_version';
     };
 
-// Release public key placeholder for signed remote parser updates (32-byte Ed25519 key in hex).
-export const DEFAULT_PARSER_CONFIG_PUBLIC_KEY_HEX =
-  '2f3a81e78c8f5f3c04f1e1a9d8c7b6a5432109fedcba9876543210fedcba9876';
+/** Empty until a real key pair exists, so remote parser updates are refused. Same rule in SignedConfigManager.kt. */
+export const DEFAULT_PARSER_CONFIG_PUBLIC_KEY_HEX = '';
 
 export function hexToBytes(hex: string): Uint8Array | null {
   const clean = hex.trim().toLowerCase();

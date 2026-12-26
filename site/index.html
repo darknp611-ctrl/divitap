@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Join a group on DiviTap</title>
+<title>Join on DiviTap</title>
 <style>
   :root { color-scheme: light dark; --bg: #EAF6F9; --card: #FFFFFF; --text: #0B1F26; --muted: #456069; --line: #C9E3E9; --code: #F3FAFC; }
   @media (prefers-color-scheme: dark) { :root { --bg: #080D14; --card: #121A24; --text: #F2F7FA; --muted: #A9B9C6; --line: #2C3B4A; --code: #1A2430; } }
@@ -27,7 +27,7 @@
 <body>
 <main>
   <div id="invite" hidden>
-    <h1>You're invited to a group</h1>
+    <h1 id="what">You're invited to a group</h1>
     <p>DiviTap needs to be installed on this phone.</p>
     <a id="open" href="#">Open in DiviTap</a>
     <p>If the button does nothing, enter this code in DiviTap under Groups, Join a group:</p>
@@ -47,6 +47,9 @@
     document.getElementById('none').hidden = ok;
     if (!ok) return;
     document.getElementById('code').textContent = code;
+    // Friend codes are "F-" and 16 characters; group codes are 16.
+    var friend = /^F[A-Za-z0-9]{16}$/i.test(code.replace(/-/g, ''));
+    document.getElementById('what').textContent = friend ? 'Connect with a friend' : "You're invited to a group";
     // The number tells the app a new tap from an old link that Android hands over again.
     function app() { return 'divitap://join/' + code + '?t=' + Date.now(); }
     var open = document.getElementById('open');

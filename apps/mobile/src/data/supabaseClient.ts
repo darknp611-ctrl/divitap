@@ -7,7 +7,9 @@ import {
   blockingParent,
   classifySyncError,
   cursorFilter,
+  MIN_UUID,
   nameFromAccount,
+  otherAccount,
   PULL_PAGE_SIZE,
   pullStart,
   resolveCurrentIdentity,
@@ -30,6 +32,7 @@ import {
   getOrCreateDefaultPersonalSpace,
   isPersonalSyncOn,
   listAllOutbox,
+  listFriendLinks,
   listLocalFriends,
   listLocalGroups,
   queueAllPersonal,
@@ -156,7 +159,12 @@ export async function signOut(): Promise<void> {
   const sb = getSupabaseClient();
   if (!sb) return;
   expectingSignOut = true;
-  await sb.auth.signOut();
+  try {
+    // The listener below runs before this returns.
+    await sb.auth.signOut();
+  } finally {
+    expectingSignOut = false;
+  }
 }
 
 /** Calls back when the session ends without the user signing out (expired or revoked). */
@@ -166,7 +174,6 @@ export function subscribeUnexpectedSignOut(onSignedOut: () => void): () => void 
   const { data } = sb.auth.onAuthStateChange((event) => {
     if (event !== 'SIGNED_OUT') return;
     if (!expectingSignOut) onSignedOut();
-    expectingSignOut = false;
   });
   return () => data.subscription.unsubscribe();
 }
@@ -258,7 +265,7 @@ async function flushOnce(): Promise<FlushResult> {
     sessionUserId,
     sessionUserName: accountDisplayName(session) ?? 'Member',
     alias,
-    friendUserIdById: new Map(friends.map((f) => [f.id, f.friendUserId])),
+    friendUserIdById: new Map(friends.map((f) => [f.id, otherAccount(f, session.user.id)])),
     personalSync: linked && (await isPersonalSyncOn()),
   };
   const parentName = new Map<string, string>([
@@ -410,6 +417,18 @@ export async function acceptGroupInvite(by: { code: string } | { inviteId: strin
   return data as string;
 }
 
+/** A code that links the other person's own account to a friend in your list. The friend is uploaded first. */
+export async function createFriendInvite(friendId: string): Promise<string> {
+  const { data, error } = await requireClient().schema('divitap').rpc('create_friend_invite', { p_friend_id: friendId });
+  if (error) throw error;
+  return `F-${data}`;
+}
+
+export async function acceptFriendInvite(token: string): Promise<void> {
+  const { error } = await requireClient().schema('divitap').rpc('accept_friend_invite', { p_token: token });
+  if (error) throw error;
+}
+
 export async function declineGroupInvite(inviteId: string): Promise<void> {
   const { error } = await requireClient().schema('divitap').rpc('decline_group_invite_by_id', { p_invite_id: inviteId });
   if (error) throw error;
@@ -435,6 +454,21 @@ export async function keepMineForConflict(item: OutboxMutation): Promise<void> {
   if (!data) throw new Error('This row is no longer available');
   await requeueOutboxItem(item.id, (data as { version: number }).version);
   await flushOutboxToSupabase();
+}
+
+/**
+ * Tells `onChange` when someone adds to this group or 1:1 link. Only a signal: the normal download brings the
+ * rows. If the connection cannot be made, the 30-second download still does.
+ */
+export function watchSharedEntries(where: { groupId: string } | { friendId: string }, onChange: () => void): () => void {
+  const sb = getSupabaseClient();
+  if (!sb) return () => undefined;
+  const filter = 'groupId' in where ? `group_id=eq.${where.groupId}` : `friend_link_id=eq.${where.friendId}`;
+  const channel = sb
+    .channel(`entries:${filter}`)
+    .on('postgres_changes', { event: 'INSERT', schema: 'divitap', table: 'ledger_entries', filter }, onChange)
+    .subscribe();
+  return () => void sb.removeChannel(channel);
 }
 
 const ms = (iso: string | null | undefined): number | null => (iso ? Date.parse(iso) : null);
@@ -463,6 +497,19 @@ async function pullTable(
     cursor = { at: String(last[sortColumn]), id: String(last.id) };
     await setAppSetting(key, cursor);
     if (rows.length < PULL_PAGE_SIZE) return;
+  }
+}
+
+/** Every group this account can read. In pages: the server cuts one answer off at 1,000 rows without saying so. */
+async function readableGroupIds(sb: SupabaseClient): Promise<Set<string>> {
+  const ids = new Set<string>();
+  let last = MIN_UUID;
+  for (;;) {
+    const { data, error } = await sb.schema('divitap').from('groups').select('id').gt('id', last).order('id', { ascending: true }).limit(1000);
+    if (error) throw error;
+    if (data.length === 0) return ids;
+    for (const g of data) ids.add(g.id);
+    last = data[data.length - 1].id;
   }
 }
 
@@ -514,15 +561,17 @@ export async function pullFromSupabase(): Promise<number> {
     );
   });
   await pullTable(sb, 'friends', 'updated_at', async (rows) => {
-    // shortcut: only your own friend rows (other devices); friends cannot be linked to an account yet,
-    // so rows naming you as the friend do not exist. Store them once a friend-claim flow ships.
-    const mine = rows.filter((r) => r.owner_user_id === session.user.id);
+    // A link you just accepted: its older entries became readable now, and the saved cursor would skip them.
+    const known = new Set((await listFriendLinks()).map((l) => l.id));
+    if (rows.some((r) => r.friend_user_id === session.user.id && !known.has(String(r.id)))) {
+      await setAppSetting('pull_cursor_ledger_entries_v2', null);
+    }
     await applyPulledRows(
       'local_friends',
-      mine.map((r) => ({
+      rows.map((r) => ({
         id: String(r.id),
         version: Number(r.version),
-        values: [r.owner_user_id as string, (r.friend_user_id as string) ?? null, r.display_name as string, (r.placeholder_email as string) ?? null, ms(r.claimed_at as string), ms(r.created_at as string) ?? Date.now(), ms(r.removed_at as string)],
+        values: [r.owner_user_id as string, (r.friend_user_id as string) ?? null, r.display_name as string, (r.placeholder_email as string) ?? null, ms(r.claimed_at as string), ms(r.created_at as string) ?? Date.now(), ms(r.removed_at as string), (r.owner_name as string) ?? null, ms(r.friend_removed_at as string)],
       }))
     );
   });
@@ -564,9 +613,7 @@ export async function pullFromSupabase(): Promise<number> {
     );
   });
 
-  const { data: ids, error } = await sb.schema('divitap').from('groups').select('id');
-  if (error) throw error;
-  await archiveGroupsMissingFromServer(new Set((ids ?? []).map((g: { id: string }) => g.id)));
+  await archiveGroupsMissingFromServer(await readableGroupIds(sb));
   if (await isPersonalSyncOn()) {
     const outbox = await listAllOutbox();
     const { data: spaces, error: spacesError } = await sb.schema('divitap').from('personal_spaces').select('id').limit(1);
