@@ -1,3 +1,7 @@
+# Handoff (2026-12-26, Android integration)
+- Merged PRs #30 and #31 into main. The combined branch includes #2–7, #9, #10, #12, #14, #16 and #26. The #16 fixes already landed in ab0904d. The current Maestro balance checks from 247d5b8 supersede the old #26 label.
+- Android download target is the EAS preview APK. Verify the GitHub release asset and its commit before distribution. No store submission or database deployment is part of this task.
+
 # Handoff (2026-12-24, branch `fix/audit-2026-12-24`, based on `feat/groups-friends-settle-back`)
 - **Done in code:** two audit lists worked through: sync and crash fixes, versioned local database, instant sync on reconnect and live group updates, Undo, budgets, app lock, friend account linking, balance link web page, file splits, growing lists, large text and screen reader fixes, every screen translated, repository clean-up.
 - **App structure:** `App.tsx` is only the shell; state is in `src/app/` (`useAppData`, `useAppActions`, `useAppLinks`, `useNavigationStack`, `AppRoutes`).
