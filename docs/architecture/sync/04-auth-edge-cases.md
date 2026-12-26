@@ -1,5 +1,7 @@
 # Design 4: password reset and auth edge cases
 
+> `App.tsx` line numbers below are from when this was designed. That code is now in `apps/mobile/src/app/`: `useAppData.ts` (refresh and sync), `useAppLinks.ts` (links) and `useAppActions.ts`.
+
 Status: reviewed (2 reviewers), findings resolved. Approved by the owner 2026-12-12.
 
 ## Problem (verified in code)

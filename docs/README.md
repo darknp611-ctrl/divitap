@@ -58,4 +58,4 @@ If a report disagrees with the handoff, the handoff wins. The report is still us
 
 ## For AI coding sessions
 
-Read [`../AGENTS.md`](../AGENTS.md) first, then `engineering/handoff.md`, then only the files needed for the task.
+[`../AGENTS.md`](../AGENTS.md) holds the rules for every AI tool; `.agents/workflows/` holds its three commands, and `.claude/` only a bug-fix prompt. Read `AGENTS.md` first, then `engineering/handoff.md`, then only the files needed for the task.

@@ -3,7 +3,8 @@ import { getOrCreateDatabaseKey } from '../keystore';
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
-async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
+/** Everything up to app version 0.1.0. Safe on a new phone and on one that already has some of it; never edit it again. */
+async function baseSchema(db: SQLite.SQLiteDatabase): Promise<void> {
   await db.execAsync(`
     CREATE TABLE IF NOT EXISTS local_groups (
       id TEXT PRIMARY KEY NOT NULL,
@@ -153,6 +154,40 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
       updated_at_ms INTEGER NOT NULL
     );
 
+    -- Which profile a captured payment was filed into (set only when the user confirms the route).
+    CREATE TABLE IF NOT EXISTS local_personal_recurring (
+      id TEXT PRIMARY KEY NOT NULL,
+      space_id TEXT NOT NULL,
+      source_entry_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      category TEXT NOT NULL,
+      merchant TEXT NOT NULL,
+      amount_minor INTEGER NOT NULL,
+      currency TEXT NOT NULL,
+      frequency TEXT NOT NULL,
+      next_due_ms INTEGER NOT NULL,
+      anchor_day INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS local_capture_routes (
+      capture_id TEXT PRIMARY KEY NOT NULL,
+      space_id TEXT NOT NULL,
+      routed_at_ms INTEGER NOT NULL
+    );
+
+    -- Payments captured by hand (Personal > Capture Payment); they wait here until routed to a profile.
+    CREATE TABLE IF NOT EXISTS local_pending_payments (
+      id TEXT PRIMARY KEY NOT NULL,
+      amount_minor INTEGER NOT NULL,
+      currency TEXT NOT NULL,
+      merchant TEXT NOT NULL,
+      category TEXT NOT NULL,
+      month_key TEXT NOT NULL,
+      created_at_ms INTEGER NOT NULL,
+      routed_space_id TEXT,
+      routed_at_ms INTEGER
+    );
+
     CREATE TABLE IF NOT EXISTS sync_outbox (
       id TEXT PRIMARY KEY NOT NULL,
       idempotency_key TEXT NOT NULL UNIQUE,
@@ -174,7 +209,7 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
   `);
 
   // Safe migrations for existing devices
-  const safeAlters = [
+  const addedColumns = [
     `ALTER TABLE local_friends ADD COLUMN claimed_at_ms INTEGER;`,
     `ALTER TABLE local_ledger_entries ADD COLUMN base_currency TEXT;`,
     `ALTER TABLE local_ledger_entries ADD COLUMN recurring_rule_id TEXT;`,
@@ -186,13 +221,62 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
     `ALTER TABLE local_group_members ADD COLUMN version INTEGER NOT NULL DEFAULT 1;`,
     `ALTER TABLE local_friends ADD COLUMN version INTEGER NOT NULL DEFAULT 1;`,
     `ALTER TABLE local_friends ADD COLUMN removed_at_ms INTEGER;`,
+    // Personal entries can be income; older rows stay expenses.
+    `ALTER TABLE local_personal_entries ADD COLUMN kind TEXT NOT NULL DEFAULT 'expense';`,
+    // Profile type: 'standard' or 'debt' (debt payments are income-kind entries, so no extra table).
+    // How a debt payment was paid (Cash, Debit, ...).
+    `ALTER TABLE local_personal_entries ADD COLUMN paid_from TEXT;`,
+    `ALTER TABLE local_personal_spaces ADD COLUMN kind TEXT NOT NULL DEFAULT 'standard';`,
+    // A payment waiting for a profile can be an earning.
+    `ALTER TABLE local_pending_payments ADD COLUMN kind TEXT NOT NULL DEFAULT 'expense';`,
+    // Recurring rules keep an uneven split, their start day and the first expense's rate.
+    `ALTER TABLE local_recurring_rules ADD COLUMN shares_json TEXT;`,
+    `ALTER TABLE local_recurring_rules ADD COLUMN anchor_day INTEGER;`,
+    `ALTER TABLE local_recurring_rules ADD COLUMN exchange_rate_micros INTEGER;`,
+    `ALTER TABLE local_recurring_rules ADD COLUMN base_currency TEXT;`,
+    // The group's picture: 'icon:<n>' or a photo path in the group's own storage folder.
+    `ALTER TABLE local_groups ADD COLUMN logo TEXT;`,
+    // How often the server refused an upload (network failures are not counted).
+    `ALTER TABLE sync_outbox ADD COLUMN rejections INTEGER NOT NULL DEFAULT 0;`,
   ];
-  for (const sql of safeAlters) {
+  for (const sql of addedColumns) {
     try {
       await db.execAsync(sql);
-    } catch {
-      // Column already exists
+    } catch (err) {
+      // Only "already there" is expected; a full disk or a locked file must not be hidden.
+      if (!/duplicate column/i.test(String(err))) throw err;
     }
+  }
+
+  await db.execAsync(`
+    CREATE INDEX IF NOT EXISTS idx_local_ledger_group ON local_ledger_entries (group_id);
+    CREATE INDEX IF NOT EXISTS idx_local_ledger_friend ON local_ledger_entries (friend_link_id);
+    CREATE INDEX IF NOT EXISTS idx_local_members_group ON local_group_members (group_id);
+    CREATE INDEX IF NOT EXISTS idx_local_personal_space_month ON local_personal_entries (space_id, month_key);
+    CREATE INDEX IF NOT EXISTS idx_sync_outbox_status ON sync_outbox (status);
+  `);
+}
+
+/** Step n brings the database from version n to n + 1. Add new steps at the end; never change one that has shipped. */
+const STEPS: readonly ((db: SQLite.SQLiteDatabase) => Promise<void>)[] = [
+  baseSchema,
+  // The linked friend's side of a 1:1 row: the owner's name, and whether the friend took it off their own list.
+  (db) =>
+    db.execAsync(`
+      ALTER TABLE local_friends ADD COLUMN owner_name TEXT;
+      ALTER TABLE local_friends ADD COLUMN friend_removed_at_ms INTEGER;
+    `),
+];
+
+/** Runs only the steps this phone has not had yet, so a normal start does one quick read. */
+async function upgradeSchema(db: SQLite.SQLiteDatabase): Promise<void> {
+  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  for (let v = row?.user_version ?? 0; v < STEPS.length; v++) {
+    // Together, so a phone that dies halfway never repeats a step that already changed the tables.
+    await db.withTransactionAsync(async () => {
+      await STEPS[v](db);
+      await db.execAsync(`PRAGMA user_version = ${v + 1}`);
+    });
   }
 }
 
@@ -202,9 +286,26 @@ export async function getLocalDb(): Promise<SQLite.SQLiteDatabase> {
       const key = await getOrCreateDatabaseKey();
       const db = await SQLite.openDatabaseAsync('divitap_local.db');
       await db.execAsync(`PRAGMA key = '${key}';`);
-      await initSchema(db);
+      await upgradeSchema(db);
       return db;
     })();
+    // A failed open must not be remembered, or every later call fails until the app restarts.
+    dbPromise.catch(() => {
+      dbPromise = null;
+    });
   }
   return dbPromise;
+}
+
+let txTail: Promise<unknown> = Promise.resolve();
+
+/**
+ * Runs `task` in a transaction once every earlier one has finished. All callers share one connection, and
+ * two transactions on it at once roll each other back. Never nest: the inner call would wait forever.
+ * Not withExclusiveTransactionAsync: that opens a second connection without the encryption key.
+ */
+export function inTransaction(db: Pick<SQLite.SQLiteDatabase, 'withTransactionAsync'>, task: () => Promise<void>): Promise<void> {
+  const run = txTail.then(() => db.withTransactionAsync(task));
+  txTail = run.catch(() => undefined);
+  return run;
 }

@@ -17,12 +17,16 @@ import com.divitap.capture.core.ParseResult
 import com.divitap.capture.core.SignedConfigManager
 import com.divitap.capture.core.UserDecision
 import com.divitap.capture.core.VerifyEnvelopeOutcome
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 class DiviTapCaptureModule : Module() {
   private val context
     get() = requireNotNull(appContext.reactContext)
+
+  private val billingClient = lazy { PlayBilling(context) }
+  private val billing by billingClient
 
   override fun definition() = ModuleDefinition {
     Name("DiviTapCapture")
@@ -41,6 +45,7 @@ class DiviTapCaptureModule : Module() {
 
     OnDestroy {
       CaptureEventBridge.listener = null
+      if (billingClient.isInitialized()) billing.close()
     }
 
     Function("isDebugBuild") {
@@ -105,12 +110,12 @@ class DiviTapCaptureModule : Module() {
     }
 
     Function("setRoutingTargets") { targetsJson: String ->
-      CaptureStore(context).setRoutingTargetsJson(targetsJson)
+      CaptureStore.get(context).setRoutingTargetsJson(targetsJson)
       true
     }
 
     Function("getPendingRouteCommands") {
-      CaptureStore(context).listPendingRouteCommands().map { cmd ->
+      CaptureStore.get(context).listPendingRouteCommands().map { cmd ->
         mapOf(
           "id" to cmd.id,
           "captureId" to cmd.captureId,
@@ -128,35 +133,35 @@ class DiviTapCaptureModule : Module() {
     }
 
     Function("ackRouteCommand") { commandId: String ->
-      CaptureStore(context).ackRouteCommand(commandId)
+      CaptureStore.get(context).ackRouteCommand(commandId)
     }
 
     Function("isTestPackageAllowed") {
-      CaptureStore(context).isTestPackageAllowed()
+      CaptureStore.get(context).isTestPackageAllowed()
     }
 
     Function("setTestPackageAllowed") { enabled: Boolean ->
-      CaptureStore(context).setTestPackageAllowed(enabled)
+      CaptureStore.get(context).setTestPackageAllowed(enabled)
     }
 
     Function("getAllowlist") {
-      CaptureStore(context).getUserAllowlist().sorted()
+      CaptureStore.get(context).getUserAllowlist().sorted()
     }
 
     Function("setAllowlist") { packages: List<String> ->
-      CaptureStore(context).setUserAllowlist(packages).sorted()
+      CaptureStore.get(context).setUserAllowlist(packages).sorted()
     }
 
     Function("getFallbackCurrency") {
-      CaptureStore(context).getFallbackCurrency()
+      CaptureStore.get(context).getFallbackCurrency()
     }
 
     Function("setFallbackCurrency") { currency: String ->
-      CaptureStore(context).setFallbackCurrency(currency)
+      CaptureStore.get(context).setFallbackCurrency(currency)
     }
 
     Function("getPendingInbox") {
-      CaptureStore(context).listAll().map { r ->
+      CaptureStore.get(context).listAll().map { r ->
         mapOf(
           "id" to r.id,
           "fingerprint" to r.fingerprint,
@@ -177,7 +182,7 @@ class DiviTapCaptureModule : Module() {
     }
 
     Function("getDebugLogs") {
-      CaptureStore(context).listDebugLogs().map { d ->
+      CaptureStore.get(context).listDebugLogs().map { d ->
         mapOf(
           "id" to d.id,
           "timestampMs" to d.timestampMs.toDouble(),
@@ -191,17 +196,21 @@ class DiviTapCaptureModule : Module() {
     }
 
     Function("clearDebugLogs") {
-      CaptureStore(context).clearDebugLogs()
+      CaptureStore.get(context).clearDebugLogs()
       true
     }
 
     Function("applyDecision") { captureId: String, decision: String ->
       val parsedDecision = UserDecision.valueOf(decision.uppercase())
-      CaptureStore(context).updateDecision(captureId, parsedDecision)
+      CaptureStore.get(context).updateDecision(captureId, parsedDecision)
+    }
+
+    Function("deleteIgnoredCaptures") { ids: List<String> ->
+      CaptureStore.get(context).deleteIgnored(ids)
     }
 
     Function("clearInbox") {
-      CaptureStore(context).clearAll()
+      CaptureStore.get(context).clearAll()
       true
     }
 
@@ -215,9 +224,8 @@ class DiviTapCaptureModule : Module() {
       SignedConfigManager.getCurrentVersion(context).toInt()
     }
 
-    Function("applySignedParserConfig") { envelopeJson: String, publicKeyHex: String? ->
-      val key = publicKeyHex ?: SignedConfigManager.DEFAULT_PUBLIC_KEY_HEX
-      when (val outcome = SignedConfigManager.verifyAndApplyEnvelope(context, envelopeJson, key)) {
+    Function("applySignedParserConfig") { envelopeJson: String ->
+      when (val outcome = SignedConfigManager.verifyAndApplyEnvelope(context, envelopeJson)) {
         is VerifyEnvelopeOutcome.Accepted -> mapOf(
           "valid" to true,
           "version" to outcome.version.toInt(),
@@ -230,19 +238,43 @@ class DiviTapCaptureModule : Module() {
       }
     }
 
+    Function("postSettlementNotice") { id: String, title: String, body: String ->
+      DiviTapNotificationListenerService.postSettlementNotice(context, id, title, body)
+    }
+
+    AsyncFunction("getPremiumPlans") { promise: Promise -> billing.plans(promise) }
+
+    AsyncFunction("buyPremium") { offerToken: String, userId: String, promise: Promise ->
+      val activity = appContext.currentActivity
+      if (activity == null) promise.reject("BILLING", "The app is not on screen", null) else billing.buy(activity, offerToken, userId, promise)
+    }
+
+    AsyncFunction("getOwnedPremium") { promise: Promise -> billing.owned(promise) }
+
+    AsyncFunction("renderReportPdf") { docJson: String, fileUri: String ->
+      val out = java.io.File(requireNotNull(Uri.parse(fileUri).path)).canonicalFile
+      require(out.startsWith(context.cacheDir.canonicalFile)) { "Reports are written to the app's cache only" }
+      ReportPdf.write(docJson, out)
+      true
+    }
+
     Function("isDigestModeEnabled") {
-      CaptureStore(context).isDigestModeEnabled()
+      CaptureStore.get(context).isDigestModeEnabled()
     }
 
     Function("setDigestModeEnabled") { enabled: Boolean ->
-      CaptureStore(context).setDigestModeEnabled(enabled)
+      CaptureStore.get(context).setDigestModeEnabled(enabled)
+    }
+
+    Function("setDailyAlertLimit") { limit: Int ->
+      CaptureStore.get(context).setDailyAlertLimit(limit)
     }
 
     Function("scanReceiptTextTotalOnly") { rawText: String ->
       val now = System.currentTimeMillis()
-      when (val res = NotificationParser.parseReceiptTotalOnly(rawText, now)) {
+      when (val res = NotificationParser.parseReceiptTotalOnly(rawText, now, fallbackCurrency = CaptureStore.get(context).getFallbackCurrency())) {
         is ParseResult.Captured -> {
-          val record = CaptureStore(context).ingest(res.capture)
+          val record = CaptureStore.get(context).ingest(res.capture)
           mapOf(
             "ok" to true,
             "id" to record.id,
@@ -267,9 +299,9 @@ class DiviTapCaptureModule : Module() {
         // Raw recognized receipt text stays only in RAM during parse and is discarded immediately.
         val rawText = visionText.text
         val now = System.currentTimeMillis()
-        when (val res = NotificationParser.parseReceiptTotalOnly(rawText, now)) {
+        when (val res = NotificationParser.parseReceiptTotalOnly(rawText, now, fallbackCurrency = CaptureStore.get(context).getFallbackCurrency())) {
           is ParseResult.Captured -> {
-            val record = CaptureStore(context).ingest(res.capture)
+            val record = CaptureStore.get(context).ingest(res.capture)
             mapOf(
               "ok" to true,
               "id" to record.id,

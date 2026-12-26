@@ -12,6 +12,7 @@ the server, so:
 
 ## Owner decisions (decided 2026-12-11)
 **D-b. Personal spaces and entries stay on the phone** in this phase. Not uploaded, not pulled.
+Changed 2026-12-22: an opt-in switch, off by default, keeps a private server copy (migration 18).
 
 **D-a. How a real person joins a group: an invitation they accept.** Three ways to send one (link or
 code, email, phone number), one way to accept. Nobody is ever put into a group, or charged, without accepting it themselves.

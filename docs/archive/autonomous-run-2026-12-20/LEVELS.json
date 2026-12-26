@@ -1,0 +1,116 @@
+{
+  "schema": "divitap-adaptive-levels/v1",
+  "base_contract": "immutable (v2 master prompt — §7/§8 never weaken)",
+  "load_policy": "lazy: read only current_level + 1-line parent summary",
+  "levels": [
+    {
+      "id": "L0",
+      "name": "Frozen Base",
+      "inherits": null,
+      "delta": "Execute v2 master prompt verbatim. No self-modification.",
+      "mutates": [],
+      "promote_if": "P0 intake + P1 plan gates pass"
+    },
+    {
+      "id": "L1",
+      "name": "Command & Timeout Tuner",
+      "inherits": "L0",
+      "delta": "Record slow/hanging commands and adjust per-command timeouts & --yes flags.",
+      "mutates": [
+        "docs/operations/PLAYBOOK-DELTA.md"
+      ],
+      "promote_if": "Zero hangs across 1 full workstream checkpoint"
+    },
+    {
+      "id": "L2",
+      "name": "Test-Order Cache",
+      "inherits": "L1",
+      "delta": "Run fastest failing-prone checks first (lint -> typecheck -> changed unit -> Maestro).",
+      "mutates": [
+        "docs/operations/PLAYBOOK-DELTA.md"
+      ],
+      "promote_if": "Slice checks complete faster than previous workstream baseline"
+    },
+    {
+      "id": "L3",
+      "name": "Flaky-Check Isolator",
+      "inherits": "L2",
+      "delta": "Auto-retry a suspected flake once with logs; tag as flaky in FOUND-BUGS.md if non-deterministic.",
+      "mutates": [
+        "docs/operations/FOUND-BUGS.md"
+      ],
+      "promote_if": "Flakes separated from real regressions without skipping tests"
+    },
+    {
+      "id": "L4",
+      "name": "Subagent Router",
+      "inherits": "L3",
+      "delta": "Dispatch each workstream to a fresh subagent returning only diff summary, test counts, and STATE.json patch.",
+      "mutates": [
+        "docs/operations/STATE.json"
+      ],
+      "promote_if": "Main context stays under 60% after completing a workstream"
+    },
+    {
+      "id": "L5",
+      "name": "Fallback Predictor",
+      "inherits": "L4",
+      "delta": "Pre-check blockers (Docker, device ADB, missing HTML/accounts) before starting a workstream; skip straight to static/queue path.",
+      "mutates": [
+        "docs/operations/USER-TODO.md",
+        "docs/operations/DECISIONS.md"
+      ],
+      "promote_if": "No wasted retry loops on known environmental blockers"
+    },
+    {
+      "id": "L6",
+      "name": "PR & Diff Minimizer",
+      "inherits": "L5",
+      "delta": "Split noisy refactors from feature diffs; attach exact repro/evidence pointers per PR.",
+      "mutates": [
+        "docs/operations/PLAYBOOK-DELTA.md"
+      ],
+      "promote_if": "Workstream PR stays clean, scoped, and passes all gates on first review"
+    },
+    {
+      "id": "L7",
+      "name": "Failure-Pattern Clusterer",
+      "inherits": "L6",
+      "delta": "Group repeated errors by root cause in PLAYBOOK-DELTA.md and apply one shared guard instead of patching symptoms.",
+      "mutates": [
+        "docs/operations/PLAYBOOK-DELTA.md"
+      ],
+      "promote_if": "Zero repeat occurrences of a previously clustered failure class"
+    },
+    {
+      "id": "L8",
+      "name": "Self-Tightening Gates",
+      "inherits": "L7",
+      "delta": "Whenever a regression escapes a slice check, add a stricter pre-PR check to PLAYBOOK-DELTA.md (never remove one).",
+      "mutates": [
+        "docs/operations/PLAYBOOK-DELTA.md"
+      ],
+      "promote_if": "Full pre-PR suite passes without a regression caught late"
+    },
+    {
+      "id": "L9",
+      "name": "Pre-emptive Queue Batcher",
+      "inherits": "L8",
+      "delta": "Deduplicate and batch related USER-TODO.md items by user action (e.g., all account signups together) with exact commands.",
+      "mutates": [
+        "docs/operations/USER-TODO.md"
+      ],
+      "promote_if": "USER-TODO.md stays grouped, non-redundant, and actionable"
+    },
+    {
+      "id": "L10",
+      "name": "Generational Child-Delta Emitter",
+      "inherits": "L9",
+      "delta": "At run end, emit a compact child-run delta (max 15 lines) in NEXT-RUN-DELTA.md so the next session starts pre-adapted.",
+      "mutates": [
+        "docs/operations/NEXT-RUN-DELTA.md"
+      ],
+      "promote_if": "Final §11 checklist passes with zero §7/§8 invariant violations"
+    }
+  ]
+}

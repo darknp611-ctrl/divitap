@@ -72,3 +72,11 @@ body:
       options:
         - label: I removed secrets, notification text, and personal data from this report.
           required: true
+
+  - type: input
+    id: error_id
+    attributes:
+      label: Error ID
+      description: Shown in the app when an error happens, like ERR-2026-12-20-AB3K. Leave empty if none.
+      placeholder: ERR-
+

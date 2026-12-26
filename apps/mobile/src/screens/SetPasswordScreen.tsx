@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { authErrorKey, checkPassword } from '@divitap/core';
-import { Banner, Button, Card, Input, TopBar, tokens, useTheme } from '@divitap/ui';
+import { Banner, Button, Card, Input, TopBar, tokens } from '@divitap/ui';
 import { updatePassword } from '../data/repository';
 import { t, type AppLocale } from '../i18n';
 
 /** Opened from a password-reset link once its code is exchanged; the user is signed in here (Design 4). */
 export function SetPasswordScreen({ locale, onDone }: { locale: AppLocale; onDone: () => void }) {
-  const { colors } = useTheme();
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -32,7 +31,7 @@ export function SetPasswordScreen({ locale, onDone }: { locale: AppLocale; onDon
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.background }]} testID="set-password-screen">
+    <View style={styles.root} testID="set-password-screen">
       <TopBar title={t(locale, 'setPasswordTitle')} onBack={onDone} backTestID="screen-back-btn" />
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         {saved ? <Banner tone="success" title={t(locale, 'setPasswordDone')} testID="set-password-done" /> : null}

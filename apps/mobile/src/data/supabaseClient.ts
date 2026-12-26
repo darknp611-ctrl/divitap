@@ -7,6 +7,9 @@ import {
   blockingParent,
   classifySyncError,
   cursorFilter,
+  MIN_UUID,
+  nameFromAccount,
+  otherAccount,
   PULL_PAGE_SIZE,
   pullStart,
   resolveCurrentIdentity,
@@ -18,18 +21,26 @@ import {
 } from '@divitap/core';
 import {
   applyPulledLedgerEntries,
+  applyPulledPersonalEntries,
+  applyPulledPersonalSpaces,
   applyPulledRows,
   archiveGroupsMissingFromServer,
   backfillOutboxForAccount,
+  clearPersonalSync,
   getAppSetting,
   getLocalIdentity,
+  getOrCreateDefaultPersonalSpace,
+  isPersonalSyncOn,
   listAllOutbox,
+  listFriendLinks,
   listLocalFriends,
   listLocalGroups,
+  queueAllPersonal,
   requeueOutboxItem,
   saveOutboxReconciliation,
   setAppSetting,
   setOutboxNote,
+  type PersonalEntryRecord,
 } from './localDb';
 import { toServerWrite, type ServerRowContext, type ServerWrite } from './serverRows';
 
@@ -79,12 +90,9 @@ export async function getCurrentSession(): Promise<Session | null> {
   return data.session;
 }
 
-/** The name other members see: the name typed at sign-up, else the part of the email before @. */
+/** The name other members see: the name typed in the app or at sign-up, else the part of the email before @. */
 export function accountDisplayName(session: Session | null): string | null {
-  if (!session) return null;
-  const name = (session.user.user_metadata as { full_name?: unknown } | undefined)?.full_name;
-  if (typeof name === 'string' && name.trim()) return name.trim();
-  return session.user.email ? session.user.email.split('@')[0] : null;
+  return session ? nameFromAccount(session.user.user_metadata, session.user.email) : null;
 }
 
 export async function signInWithEmail(email: string, password: string): Promise<Session | null> {
@@ -151,7 +159,12 @@ export async function signOut(): Promise<void> {
   const sb = getSupabaseClient();
   if (!sb) return;
   expectingSignOut = true;
-  await sb.auth.signOut();
+  try {
+    // The listener below runs before this returns.
+    await sb.auth.signOut();
+  } finally {
+    expectingSignOut = false;
+  }
 }
 
 /** Calls back when the session ends without the user signing out (expired or revoked). */
@@ -161,7 +174,6 @@ export function subscribeUnexpectedSignOut(onSignedOut: () => void): () => void 
   const { data } = sb.auth.onAuthStateChange((event) => {
     if (event !== 'SIGNED_OUT') return;
     if (!expectingSignOut) onSignedOut();
-    expectingSignOut = false;
   });
   return () => data.subscription.unsubscribe();
 }
@@ -173,7 +185,17 @@ export async function pushServerWrite(write: ServerWrite, item: OutboxMutation):
   if (!sb) {
     return { status: 'TRANSIENT_ERROR', errorMessage: 'Supabase client unavailable' };
   }
+  if (write.kind === 'rpc') {
+    const { error } = await sb.schema('divitap').rpc(write.fn, write.args);
+    return error ? classifySyncError(error.code, error.message) : { status: 'APPLIED', serverVersion: 1 };
+  }
   const table = sb.schema('divitap').from(write.table);
+
+  if (write.kind === 'personal') {
+    // Nothing matching means the row is already gone, which leaves nothing to change.
+    const { error } = await (write.fields ? table.update(write.fields) : table.delete()).eq(write.column, write.value);
+    return error ? classifySyncError(error.code, error.message) : { status: 'APPLIED', serverVersion: 1 };
+  }
 
   if (write.kind === 'insert') {
     const { error } = await table.insert(write.row);
@@ -203,14 +225,25 @@ export async function pushServerWrite(write: ServerWrite, item: OutboxMutation):
  * Uploads the outbox parent-first (Design 2): groups, members, friends, their updates, then ledger rows.
  * A child waits while its parent is still queued; if the parent was refused, the child says why.
  */
-export async function flushOutboxToSupabase(): Promise<{
+export function flushOutboxToSupabase(): Promise<FlushResult> {
+  const run = flushTail.then(flushOnce);
+  flushTail = run.catch(() => undefined);
+  return run;
+}
+
+interface FlushResult {
   attempted: number;
   synced: number;
   conflicts: number;
   pending: number;
   /** Pushes that failed for a reason that may pass; skipped items are not counted (Design 5). */
   transient: number;
-}> {
+}
+
+// One upload at a time: two at once would send the same edit twice and report a conflict with yourself.
+let flushTail: Promise<unknown> = Promise.resolve();
+
+async function flushOnce(): Promise<FlushResult> {
   let queue = await listAllOutbox();
   const pendingItems = sortForUpload(queue.filter((q) => q.status === 'PENDING'));
 
@@ -222,7 +255,8 @@ export async function flushOutboxToSupabase(): Promise<{
 
   const sessionUserId = session.user.id;
   const alias = await getLocalIdentity();
-  if (resolveCurrentIdentity(sessionUserId, alias).state === 'linked') {
+  const linked = resolveCurrentIdentity(sessionUserId, alias).state === 'linked';
+  if (linked) {
     await backfillOutboxForAccount(sessionUserId);
     queue = await listAllOutbox();
   }
@@ -231,7 +265,8 @@ export async function flushOutboxToSupabase(): Promise<{
     sessionUserId,
     sessionUserName: accountDisplayName(session) ?? 'Member',
     alias,
-    friendUserIdById: new Map(friends.map((f) => [f.id, f.friendUserId])),
+    friendUserIdById: new Map(friends.map((f) => [f.id, otherAccount(f, session.user.id)])),
+    personalSync: linked && (await isPersonalSyncOn()),
   };
   const parentName = new Map<string, string>([
     ...groups.map((g) => [`group:${g.id}`, g.name] as const),
@@ -311,6 +346,20 @@ export async function publishRemoteBalanceLink(params: {
   return !error;
 }
 
+/** Puts today's balances behind a link that is already shared. False when the server no longer has a working one. */
+export async function refreshRemoteBalanceLink(id: string, params: { title: string; currency: string; summary: readonly unknown[] }): Promise<boolean> {
+  const { data, error } = await requireClient()
+    .schema('divitap')
+    .from('balance_share_links')
+    .update({ title: params.title, currency: params.currency, summary_json: params.summary as Json[] })
+    .eq('id', id)
+    .is('revoked_at', null)
+    .gt('expires_at', new Date().toISOString())
+    .select('id');
+  if (error) throw error;
+  return data.length > 0;
+}
+
 export interface GroupInvitation {
   readonly inviteId: string;
   readonly groupName: string;
@@ -363,7 +412,21 @@ export async function acceptGroupInvite(by: { code: string } | { inviteId: strin
       ? await sb.rpc('accept_group_invite', { p_token: by.code })
       : await sb.rpc('accept_group_invite_by_id', { p_invite_id: by.inviteId });
   if (error) throw error;
+  // The group's older rows became readable just now, and saved cursors would skip them.
+  await setAppSetting('pull_reset', true);
   return data as string;
+}
+
+/** A code that links the other person's own account to a friend in your list. The friend is uploaded first. */
+export async function createFriendInvite(friendId: string): Promise<string> {
+  const { data, error } = await requireClient().schema('divitap').rpc('create_friend_invite', { p_friend_id: friendId });
+  if (error) throw error;
+  return `F-${data}`;
+}
+
+export async function acceptFriendInvite(token: string): Promise<void> {
+  const { error } = await requireClient().schema('divitap').rpc('accept_friend_invite', { p_token: token });
+  if (error) throw error;
 }
 
 export async function declineGroupInvite(inviteId: string): Promise<void> {
@@ -393,9 +456,24 @@ export async function keepMineForConflict(item: OutboxMutation): Promise<void> {
   await flushOutboxToSupabase();
 }
 
+/**
+ * Tells `onChange` when someone adds to this group or 1:1 link. Only a signal: the normal download brings the
+ * rows. If the connection cannot be made, the 30-second download still does.
+ */
+export function watchSharedEntries(where: { groupId: string } | { friendId: string }, onChange: () => void): () => void {
+  const sb = getSupabaseClient();
+  if (!sb) return () => undefined;
+  const filter = 'groupId' in where ? `group_id=eq.${where.groupId}` : `friend_link_id=eq.${where.friendId}`;
+  const channel = sb
+    .channel(`entries:${filter}`)
+    .on('postgres_changes', { event: 'INSERT', schema: 'divitap', table: 'ledger_entries', filter }, onChange)
+    .subscribe();
+  return () => void sb.removeChannel(channel);
+}
+
 const ms = (iso: string | null | undefined): number | null => (iso ? Date.parse(iso) : null);
 
-type PulledTable = 'groups' | 'group_members' | 'friends' | 'ledger_entries';
+type PulledTable = 'groups' | 'group_members' | 'friends' | 'ledger_entries' | 'personal_spaces' | 'personal_entries';
 
 /** Reads every row of one table after its saved cursor, page by page; applies each page before the next. */
 async function pullTable(
@@ -422,9 +500,22 @@ async function pullTable(
   }
 }
 
+/** Every group this account can read. In pages: the server cuts one answer off at 1,000 rows without saying so. */
+async function readableGroupIds(sb: SupabaseClient): Promise<Set<string>> {
+  const ids = new Set<string>();
+  let last = MIN_UUID;
+  for (;;) {
+    const { data, error } = await sb.schema('divitap').from('groups').select('id').gt('id', last).order('id', { ascending: true }).limit(1000);
+    if (error) throw error;
+    if (data.length === 0) return ids;
+    for (const g of data) ids.add(g.id);
+    last = data[data.length - 1].id;
+  }
+}
+
 /**
  * Downloads what other members (and your other devices) wrote (Design 3): groups, members, your friends,
- * then ledger rows. Row-level security decides what is readable. Personal data is never downloaded.
+ * then ledger rows, then your personal entries if you turned personal sync on. Row-level security decides what is readable.
  * Returns how many ledger rows were new.
  */
 export async function pullFromSupabase(): Promise<number> {
@@ -434,13 +525,21 @@ export async function pullFromSupabase(): Promise<number> {
   // Data on this phone that belongs to another account must not be mixed with this account's rows.
   if (resolveCurrentIdentity(session.user.id, await getLocalIdentity()).state !== 'linked') return 0;
 
+  // Applying a row twice is harmless, so after joining a group everything shared is read again from the start.
+  if (await getAppSetting<boolean>('pull_reset')) {
+    await setAppSetting('pull_reset', false);
+    for (const key of ['pull_cursor_groups', 'pull_cursor_group_members', 'pull_cursor_ledger_entries_v2']) {
+      await setAppSetting(key, null);
+    }
+  }
+
   await pullTable(sb, 'groups', 'updated_at', async (rows) => {
     await applyPulledRows(
       'local_groups',
       rows.map((r) => ({
         id: String(r.id),
         version: Number(r.version),
-        values: [r.name as string, r.created_by as string, (r.group_mode as string) ?? 'standard', (r.trip_currency as string) ?? null, ms(r.archived_at as string), ms(r.created_at as string) ?? Date.now()],
+        values: [r.name as string, r.created_by as string, (r.group_mode as string) ?? 'standard', (r.trip_currency as string) ?? null, ms(r.archived_at as string), ms(r.created_at as string) ?? Date.now(), (r.logo as string) ?? null],
       }))
     );
   });
@@ -462,15 +561,17 @@ export async function pullFromSupabase(): Promise<number> {
     );
   });
   await pullTable(sb, 'friends', 'updated_at', async (rows) => {
-    // shortcut: only your own friend rows (other devices); friends cannot be linked to an account yet,
-    // so rows naming you as the friend do not exist. Store them once a friend-claim flow ships.
-    const mine = rows.filter((r) => r.owner_user_id === session.user.id);
+    // A link you just accepted: its older entries became readable now, and the saved cursor would skip them.
+    const known = new Set((await listFriendLinks()).map((l) => l.id));
+    if (rows.some((r) => r.friend_user_id === session.user.id && !known.has(String(r.id)))) {
+      await setAppSetting('pull_cursor_ledger_entries_v2', null);
+    }
     await applyPulledRows(
       'local_friends',
-      mine.map((r) => ({
+      rows.map((r) => ({
         id: String(r.id),
         version: Number(r.version),
-        values: [r.owner_user_id as string, (r.friend_user_id as string) ?? null, r.display_name as string, (r.placeholder_email as string) ?? null, ms(r.claimed_at as string), ms(r.created_at as string) ?? Date.now(), ms(r.removed_at as string)],
+        values: [r.owner_user_id as string, (r.friend_user_id as string) ?? null, r.display_name as string, (r.placeholder_email as string) ?? null, ms(r.claimed_at as string), ms(r.created_at as string) ?? Date.now(), ms(r.removed_at as string), (r.owner_name as string) ?? null, ms(r.friend_removed_at as string)],
       }))
     );
   });
@@ -512,8 +613,79 @@ export async function pullFromSupabase(): Promise<number> {
     );
   });
 
-  const { data: ids, error } = await sb.schema('divitap').from('groups').select('id');
-  if (error) throw error;
-  await archiveGroupsMissingFromServer(new Set((ids ?? []).map((g: { id: string }) => g.id)));
+  await archiveGroupsMissingFromServer(await readableGroupIds(sb));
+  if (await isPersonalSyncOn()) {
+    const outbox = await listAllOutbox();
+    const { data: spaces, error: spacesError } = await sb.schema('divitap').from('personal_spaces').select('id').limit(1);
+    if (spacesError) throw spacesError;
+    // Nothing on the server and nothing waiting: another device turned sync off, so do not bring the copy back.
+    if (spaces.length === 0 && !outbox.some((o) => o.entityType === 'personal_space' && o.status !== 'SYNCED')) await clearPersonalSync();
+    else await pullPersonal(sb, session.user.id);
+  }
   return newEntries;
+}
+
+async function pullPersonal(sb: SupabaseClient, userId: string): Promise<void> {
+  await pullTable(sb, 'personal_spaces', 'received_at', (rows) =>
+    applyPulledPersonalSpaces(
+      rows.map((r) => ({
+        id: String(r.id),
+        ownerUserId: userId,
+        name: String(r.name),
+        currency: String(r.currency),
+        createdAtMs: ms(r.created_at as string) ?? Date.now(),
+        kind: r.kind === 'debt' ? 'debt' : 'standard',
+      }))
+    )
+  );
+  // Two phones each start with a default profile; this folds them into the older one.
+  const defaultSpace = await getOrCreateDefaultPersonalSpace(userId);
+  await pullTable(sb, 'personal_entries', 'received_at', (rows) =>
+    applyPulledPersonalEntries(
+      rows.map((r) => ({
+        id: String(r.id),
+        idempotencyKey: String(r.idempotency_key),
+        spaceId: String(r.space_id),
+        amountMinor: Number(r.amount_minor),
+        currency: String(r.currency),
+        category: String(r.category),
+        merchant: String(r.merchant),
+        monthKey: String(r.month_key),
+        isReimbursable: Boolean(r.is_reimbursable),
+        reimbursementStatus: r.reimbursement_status as PersonalEntryRecord['reimbursementStatus'],
+        isMonthClosing: Boolean(r.is_month_closing),
+        createdAtMs: ms(r.created_at as string) ?? Date.now(),
+        kind: r.kind === 'income' ? 'income' : 'expense',
+        ...(r.paid_from ? { paidFrom: String(r.paid_from) } : {}),
+      })),
+      defaultSpace.id
+    )
+  );
+}
+
+/**
+ * Turns the private server copy of personal profiles and entries on or off. Off removes the copy for every
+ * device and keeps what is on this phone; if the removal fails, sync stays on and this throws.
+ */
+export function setPersonalSync(on: boolean): Promise<void> {
+  // In line with uploads, so none can land after the copy was removed.
+  const run = flushTail.then(async () => {
+    const sb = requireClient();
+    const session = await getCurrentSession();
+    if (!session || resolveCurrentIdentity(session.user.id, await getLocalIdentity()).state !== 'linked') {
+      throw new Error('Sign in first');
+    }
+    if (on) {
+      await clearPersonalSync();
+      await pullPersonal(sb, session.user.id);
+      await setAppSetting('personal_sync_user', session.user.id);
+      await queueAllPersonal();
+      return;
+    }
+    const { error } = await sb.schema('divitap').rpc('delete_my_personal_data');
+    if (error) throw error;
+    await clearPersonalSync();
+  });
+  flushTail = run.catch(() => undefined);
+  return run;
 }

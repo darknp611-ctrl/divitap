@@ -1,4 +1,5 @@
 import React from 'react';
+import { useUiText } from '../theme/uiText';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
@@ -19,11 +20,12 @@ export function FloatingActionButton({
   testID,
 }: FloatingActionButtonProps) {
   const { colors } = useTheme();
+  const words = useUiText();
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label ?? 'Add'}
+      accessibilityLabel={accessibilityLabel ?? label ?? words.add}
       onPress={onPress}
       testID={testID}
       style={({ pressed }) => [

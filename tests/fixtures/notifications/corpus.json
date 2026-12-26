@@ -358,7 +358,7 @@
       "timestampMs": 1765173200000,
       "expected": {
         "shouldCapture": false,
-        "reason": "non-payment"
+        "reason": "promo"
       }
     },
     {

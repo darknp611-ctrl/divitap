@@ -4,7 +4,7 @@ import {
   splitAdjustment,
   splitEqual,
   splitExact,
-  splitManualItemized,
+  splitItemized,
   splitPercent,
   splitShares,
 } from '../splits';
@@ -83,20 +83,53 @@ describe('split engine properties', () => {
       { participantId: 'a', shareMinor: 600 },
       { participantId: 'b', shareMinor: 400 },
     ]);
+  });
+});
 
-    const itemized = splitManualItemized(
-      [
-        { amountMinor: 1200, participantIds: ['a', 'b'] },
-        { amountMinor: 800, participantIds: ['b'] },
-      ],
-      300,
-      ['a', 'b']
+describe('itemized split: own amounts first, the rest shared equally', () => {
+  const shares = (total: number, items: Record<string, number>, ids = ['a', 'b', 'c']) =>
+    splitItemized(total, ids, items).map((x) => x.shareMinor);
+
+  it('gives one person their item plus an equal part of what is left', () => {
+    // 100.00 with 12.34 for a: 87.66 left, 29.22 each
+    expect(shares(10000, { a: 1234 })).toEqual([4156, 2922, 2922]);
+  });
+  it('takes the items of several people off the total first', () => {
+    // 100.00 - 12.34 - 20.00 = 67.66: 22.56 / 22.55 / 22.55
+    expect(shares(10000, { a: 1234, b: 2000 })).toEqual([3490, 4255, 2255]);
+  });
+  it('gives leftover cents out the same way every time, whatever the order', () => {
+    const one = splitItemized(1000, ['a', 'b', 'c'], { b: 1 });
+    const two = splitItemized(1000, ['c', 'b', 'a'], { b: 1 });
+    expect(one).toEqual(two);
+    expect(one.reduce((n, x) => n + x.shareMinor, 0)).toBe(1000);
+  });
+  it('works with no items, and with items that use up the whole total', () => {
+    expect(shares(900, {})).toEqual([300, 300, 300]);
+    expect(shares(900, { a: 400, b: 500 })).toEqual([400, 500, 0]);
+  });
+  it('refuses items above the total, negative items and people who are not in the split', () => {
+    expect(() => shares(1000, { a: 600, b: 401 })).toThrow('exceed');
+    expect(() => shares(1000, { a: -1 })).toThrow(RangeError);
+    expect(() => shares(1000, { z: 100 })).toThrow('z');
+  });
+  it('always adds up to the exact total, and nobody pays less than their item', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.integer({ min: 0, max: 50_000 }), { minLength: 1, maxLength: 8 }),
+        fc.integer({ min: 0, max: 500_000 }),
+        (amounts, rest) => {
+          const ids = amounts.map((_, i) => `p${i}`);
+          const items = Object.fromEntries(ids.map((id, i) => [id, amounts[i]]));
+          const total = amounts.reduce((a, b) => a + b, 0) + rest;
+          const out = splitItemized(total, ids, items);
+          expect(out.reduce((n, x) => n + x.shareMinor, 0)).toBe(total);
+          const extras = out.map((x) => x.shareMinor - items[x.participantId]);
+          expect(Math.min(...extras)).toBeGreaterThanOrEqual(0);
+          expect(Math.max(...extras) - Math.min(...extras)).toBeLessThanOrEqual(1);
+        }
+      )
     );
-    expect(itemized.reduce((acc, s) => acc + s.shareMinor, 0)).toBe(2300);
-    expect(itemized).toEqual([
-      { participantId: 'a', shareMinor: 690 },
-      { participantId: 'b', shareMinor: 1610 },
-    ]);
   });
 });
 

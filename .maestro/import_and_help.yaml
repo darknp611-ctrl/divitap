@@ -1,0 +1,63 @@
+appId: com.divitap.app
+tags:
+  - smoke
+  - settings
+---
+# Choosing a file opens Android's own file picker, so the import itself is checked by hand.
+- runFlow: subflows/fresh_start_offline.yaml
+- extendedWaitUntil:
+    visible:
+      id: "divitap-home-screen"
+    timeout: 15000
+- tapOn:
+    id: "nav-tab-settings"
+# Nobody is signed in, so there is no profile to edit.
+- assertNotVisible:
+    id: "settings-profile-edit-btn"
+- scrollUntilVisible:
+    element:
+      id: "settings-privacy-card-header"
+    centerElement: true
+    direction: DOWN
+    timeout: 40000
+- tapOn:
+    id: "settings-privacy-card-header"
+# To the middle of the screen, so the floating bar does not cover the button.
+- scrollUntilVisible:
+    element:
+      id: "settings-help-btn"
+    centerElement: true
+    direction: DOWN
+    timeout: 40000
+- assertVisible:
+    id: "settings-help-btn"
+- assertNotVisible: "Load 3 months of sample data"
+- tapOn:
+    id: "settings-help-btn"
+- assertVisible:
+    id: "help-report-bug-btn"
+- back
+- assertVisible:
+    id: "settings-screen"
+- tapOn:
+    id: "settings-import-btn"
+- assertVisible:
+    id: "import-screen"
+- assertVisible:
+    id: "import-choose-btn"
+- tapOn:
+    id: "screen-back-btn"
+- assertVisible:
+    id: "settings-screen"
+- scrollUntilVisible:
+    element:
+      id: "settings-auth-btn"
+    direction: UP
+    timeout: 40000
+- tapOn:
+    id: "settings-auth-btn"
+- scrollUntilVisible:
+    element:
+      id: "auth-google-btn"
+    direction: DOWN
+    timeout: 60000

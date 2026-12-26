@@ -57,7 +57,7 @@ flowchart LR
 
 ### Sync
 
-1. Personal data stays on the device.
+1. Personal data stays on the device unless the person turns on personal sync (off by default). Then profiles and entries go to owner-only tables that no group or debt calculation reads.
 2. Group, member, and friend rows upload before ledger rows that reference them (parent-first upload).
 3. Other members' entries arrive through pull sync.
 4. The ledger stays append-only; conflicts become new records, not overwrites.

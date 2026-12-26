@@ -18,6 +18,15 @@ The project is an internal pre-release build. Android is the primary target; iOS
 - **Trustworthy history.** The ledger is append-only: edits and deletes are new records, never overwrites.
 - **No surprise debts.** A capture never creates a shared debt without confirmation.
 
+## What it does today
+
+- Groups and friends: six ways to split, itemized bills, balances in several currencies, settle up, disputes, comments, group photo and colour.
+- Friends can link their own account with a code, so 1:1 expenses reach both people.
+- Personal: profiles, earnings and expenses, recurring payments, budgets, PDF and CSV reports.
+- Import a CSV file from another app as one step that can be undone as a whole if it fails.
+- Google or email sign-in, profile pictures with a choice of who sees them, optional app lock, Undo for deletes.
+- Light and dark theme and eight languages, including Arabic.
+
 ## Repository map
 
 | Path | What lives there |
@@ -28,6 +37,7 @@ The project is an internal pre-release build. Android is the primary target; iOS
 | `supabase/` | Postgres migrations, RLS policies, and database tests |
 | `design/` | Token source, brand assets, store artwork, asset generator |
 | `.maestro/` | End-to-end flows for the Android emulator |
+| `site/` | The public invite page and the balance link page |
 | `scripts/` | Token build, E2E runner, emulator, database and setup checks |
 | `tests/fixtures/` | Sanitized notification corpus used by parser tests |
 | `docs/` | Product, architecture, engineering, operations, legal, reports |

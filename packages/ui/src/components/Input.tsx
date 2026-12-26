@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
+import { type } from '../theme/typography';
 
 export interface InputProps {
   label: string;
@@ -23,6 +24,8 @@ export interface InputProps {
   error?: string;
   helperText?: string;
   rightElement?: React.ReactNode;
+  onFocus?: () => void;
+  onBlur?: () => void;
   testID?: string;
 }
 
@@ -40,6 +43,8 @@ export function Input({
   error,
   helperText,
   rightElement,
+  onFocus,
+  onBlur,
   testID,
 }: InputProps) {
   const { colors } = useTheme();
@@ -47,13 +52,13 @@ export function Input({
 
   return (
     <View style={styles.wrapper}>
-      <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
+      <Text style={[styles.label, type.labelLg, { color: colors.textMuted }]}>{label}</Text>
       <View
         style={[
           styles.inputBox,
           multiline ? styles.multilineBox : null,
           {
-            backgroundColor: editable ? colors.surfaceMuted : colors.disabledBg,
+            backgroundColor: editable ? colors.background : colors.disabledBg,
             borderColor,
           },
         ]}
@@ -65,7 +70,9 @@ export function Input({
           keyboardType={keyboardType}
           multiline={multiline}
           numberOfLines={numberOfLines}
+          onBlur={onBlur}
           onChangeText={onChangeText}
+          onFocus={onFocus}
           placeholder={placeholder}
           placeholderTextColor={colors.textMuted}
           secureTextEntry={secureTextEntry}
@@ -73,6 +80,7 @@ export function Input({
           value={value}
           style={[
             styles.input,
+            type.bodyMd,
             multiline ? styles.multiline : null,
             { color: editable ? colors.text : colors.textMuted },
           ]}
@@ -105,7 +113,7 @@ const styles = StyleSheet.create({
   inputBox: {
     minHeight: 48,
     borderWidth: 1,
-    borderRadius: tokens.radius.md,
+    borderRadius: tokens.radius.card,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: tokens.spacing.md,

@@ -357,9 +357,12 @@ export function ingestCapture(
     return [...records, newRecord];
   }
 
+  // The fingerprint holds a 15-minute block, so a repeat just after a boundary has the previous block's one.
+  const previousBlock = computeFingerprint({ ...parsed, timestampMs: parsed.timestampMs - DEDUP_WINDOW_MS });
   const existingIndex = records.findIndex(
     (r) =>
-      r.fingerprint === parsed.fingerprint &&
+      (r.fingerprint === parsed.fingerprint ||
+        (r.fingerprint === previousBlock && parsed.timestampMs - r.createdAtMs < DEDUP_WINDOW_MS)) &&
       r.status !== 'REFUNDED' &&
       r.status !== 'REVERSED'
   );

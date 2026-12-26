@@ -12,8 +12,9 @@ appId: com.divitap.app
 - tapOn:
     id: "onboarding-skip-btn"
     retryTapIfNoChange: true
-- runFlow:
-    when:
+- repeat:
+    times: 4
+    while:
       visible:
         id: "onboarding-skip-btn"
     commands:

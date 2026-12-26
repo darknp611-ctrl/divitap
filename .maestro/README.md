@@ -29,6 +29,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/e2e.ps1 -Device <adb
 | `phase1_navigation_smoke.yaml` | Navigation shell |
 | `phase1_personal_and_privacy.yaml` | Personal spaces and privacy |
 | `phase1_splits_and_ledger.yaml` | Splits and ledger |
+| `itemized_split.yaml` | Itemized split: own amounts, equal remainder, over-total message |
 | `phase2_budgets_recurring.yaml` | Budgets and recurring expenses |
 | `phase2_import_i18n.yaml` | CSV import and localization |
 | `phase3_ios_capture_health.yaml` | iOS capture health screen |
@@ -41,6 +42,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/e2e.ps1 -Device <adb
 | `group2_home_redesign.yaml` | Home redesign |
 | `capture_smoke.yaml` | Capture smoke test |
 | `capture_prepare.yaml` | Capture preparation helper |
+| `import_and_help.yaml` | Import screen, Need Help placeholder and Google button without an account |
 | `smoke_settings.yaml` | Settings smoke test |
 | `theme_smoke.yaml` | Theme switching |
 | `subflows/` | Reusable subflows |

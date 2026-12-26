@@ -1,3 +1,53 @@
+# Handoff (2026-12-24, branch `fix/audit-2026-12-24`, based on `feat/groups-friends-settle-back`)
+- **Done in code:** two audit lists worked through: sync and crash fixes, versioned local database, instant sync on reconnect and live group updates, Undo, budgets, app lock, friend account linking, balance link web page, file splits, growing lists, large text and screen reader fixes, every screen translated, repository clean-up.
+- **App structure:** `App.tsx` is only the shell; state is in `src/app/` (`useAppData`, `useAppActions`, `useAppLinks`, `useNavigationStack`, `AppRoutes`).
+- **Texts:** components use `useT()` with a key and `{0}` values; `packages/ui` words come from `UiTextContext`. Saved text stays English on purpose: category names, "Settlement payment", undo and dispute notes. English wording is what the Maestro flows look for.
+- **Local database:** a new column is a new entry in `STEPS` in `data/local/schema.ts`; never edit an old one.
+- **Premium:** Personal "Where it went" charts are blurred for free users (`components/personal/LockedCharts.tsx`); seen on the test emulator in dark mode.
+- **Plans:** Free is 3 payment alerts and 5 entries per day, Premium 25 alerts per day; receipt scan, charts, reports and budgets are Premium. Planned price: 2.99 a month, 30.49 a year. Google Play is built but not live: migration 23, the `play-billing` function and the owner steps in docs/operations/google-play-billing.md are open.
+- **Server:** migrations 1 to 22 are on the live database (22 on 2026-12-24: friend codes, live updates).
+- **Not tried on a phone:** friend linking, live updates, Undo bar, budgets, app lock, growing lists, large text, TalkBack, the translated screens.
+- **Owner only:** see `docs/operations/USER-TODO.md`, section "Audit follow-ups (2026-12-24)".
+
+# Handoff (2026-12-23, branch `feat/groups-friends-settle-back`)
+- **Done in code (PR #30):** currency symbols; group name, icon and photo editing; Export CSV; balance link shown for 5 minutes and reused; slide to settle; searchable Settle Up; friend-only Add Expense and Settle Up; Android back closes what is open, then goes back, then Home, then exits. Hosted database is on migration 21. Plan: `docs/superpowers/plans/2026-12-23-groups-friends-settle-back.md`.
+- **Invite links:** `utils/inviteLink.ts` points to `site/index.html`, live on GitHub Pages from the `gh-pages` branch, which holds only that file and `.nojekyll`. After changing the page, put the new copy on that branch too. The code stays after `#`. Balance links are separate and stay off.
+- **Settlement notice:** posted by the phone itself after a sync (`settlementNews`, last 7 days, never on the first download). A closed app shows it only when opened again; real push needs Firebase from the owner and a new library.
+- **Captured payments:** `routeLocalCapture` is the only way to file one into a profile; with several profiles a personal payment waits under All Profiles.
+- **Group colours:** the number in `groups.logo` points into `groupColors` in `design/tokens.json`; add new colours at the end (ten at most) and never reorder. An older app shows such a group as its letter.
+- **Reports:** `packages/core/src/designedReports.ts` decides the layout, `ReportPdf.kt` only paints it (Android only; iOS shows an error). The PDF needs `chartView`; the CSV is free.
+- **Personal recurring payments** live only on the phone (`local_personal_recurring`) and are recorded at the next refresh after their date. The total of a normal profile is earned minus spent; debt profiles keep their own maths.
+- **Payments (settlements)** open in the detail sheet. Correcting one saves an undo and a new payment together. Disputing one works since migration 21.
+- **Hosted database is on migration 21** (applied 2026-12-24 with the owner's approval): payments can be disputed, and an edited personal entry reaches the owner's other phones.
+- **Known limit:** a profile deleted on one phone stays on another phone that already downloaded it.
+- **Rules to keep:** `LINK_BASE` in `BalanceLinkCard.tsx` stays `null` until the owner has a web address with a page behind it; settle several places only through `appendLocalLedgerEntries` (all or nothing); use `recordedId` when a person may be recorded by member id; a new inline menu needs `useBackToClose`.
+- **Not tried on a phone:** group photo upload, a balance link while signed in, the CSV share sheet, a slide with several currencies, `sync1` / `sync2` flows.
+
+# Handoff (2026-12-23, `feat/google-profile-import`, merged as PR #29)
+- **Done in code:** green/red overall balance and a shorter balance card; Item Box cards fly to a bin, Personal, or Groups (a split only once it is saved); Home activity shows the last 24 hours; Google sign-in; name and picture editing with a choice of who sees the picture; email and password changes; CSV import with a preview (all or nothing); Need Help placeholder; sample data removed. Plan: `docs/superpowers/plans/2026-12-23-google-profile-import.md`. Hosted database is on migration 19.
+- **Rules to keep:** a file import is one `import_batch` outbox item, never single rows; pictures only through `data/account.ts`, always JPEG, at most ten names per person; ignore auth links while `isGoogleSignInOpen()`; never sign out before exchanging an email-change link (it deletes the key the link needs).
+- **Phone:** all DiviTap flows pass on a Galaxy S24 Ultra, the design freeze comparison is clean, and the card flights, CSV import and a real Google sign-in work. The owner confirmed the gallery photo and Manage Account. **Not separately confirmed:** an email or password change completed end to end.
+- **Known limit:** friend links to real accounts do not exist on the server yet, so a shared picture reaches people who share a group.
+
+# Handoff (2026-12-22, `feat/luxe-theme-personal-earnings`, merged as PR #28, tag `v1.0-baseline`)
+- **Done:** rebuilt light and dark theme values, glass bottom bar with a solid fallback, live background, new buttons and chips; Itemized takes amounts per person and shares the rest equally; Personal ends at Recent Activities; Capture Payment has Expense / Earning; optional private sync of personal entries (off by default). Includes the audit branch below. Plan: `docs/superpowers/plans/2026-12-22-luxe-theme-personal-earnings.md`. Hosted database is on migration 18.
+- **Rules to keep:** never use an endless `Animated.loop` (it redraws the phone at its full refresh rate; Home used 97% of a core); move the background only through native values at `motion.backdropFps`; personal rows are uploaded only through `queuePersonal`.
+- **Consequences to know:** no screen can mark an entry reimbursable any more, so the employer report only lists older entries. Budgets, month closing and cashflow data are kept but have no screen.
+- **Not tried:** personal sync with a real signed-in account on a phone; `sync1` / `sync2` flows; iOS; a real wallet payment.
+- **Known small issues:** Recent Activities shows dates in UTC, so late evening entries can show the next day.
+
+# Handoff (2026-12-22, branch `fix/audit-2026-12-22`)
+- **Done:** the audit findings are fixed; what is still open is listed in section 0 of `docs/reports/code-audit-2026-12-22.md`. The hosted database is on migration 17.
+- **Rules to keep:** open every local transaction with `inTransaction` (never nested); a foreign amount without a known rate has `baseCurrency: null` and is shown as "not converted", never 1:1; use `CaptureStore.get(context)`, never the constructor.
+- **Owner:** GitHub branch protection, secret scanning and private reporting; Supabase password settings; old commits still hold the redacted personal data; support email.
+- **Next:** build iOS on a Mac, test the network half of sync (`supabaseClient.ts`), translate the remaining labels.
+
+# Handoff (2026-12-18, PR #13 `feat/ui-redesign-complete`)
+- Done and verified on the Galaxy Tab: redesign (dark + real light theme, remembered across restarts), live backdrop, Personal income/cashflow/budgets/sample data, Settings profile card + theme picker. 12 Maestro flows pass (animations must be off, see `testing.md`). 153 unit tests pass.
+- Done since: phone-size fixes, Expense detail sheet, Home arc, local permanent capture delete, "Get today's rate" button. Open: re-run Maestro and check Trash delete + rate button on a device; no pixel-exact comparison with the HTML (mockups need an internet-loaded stylesheet; compared against the owner's phone screenshots by eye).
+- Note: commit f3f11e7 swept in the owner's pending `apps/mobile/package.json` / lockfile hunks (a `license` line, `react-dom`, `react-native-web`).
+- Latest debug APK: see the PR #13 release assets (the newest `pr13-test-*`).
+
 ## Current state (2026-12-12, branch `phase/3-launch-polish`)
 
 > **2026-12-12 redesign:** the app now uses the owner's aqua design (tokens + shared components + Home/Settings layout). Styling only. Not yet checked: dark mode on device, full Maestro suite, the owner's phone (Wi-Fi debugging was offline). Custom fonts (Inter / Plus Jakarta Sans) not added; Android system font is used.
@@ -10,7 +60,7 @@
 - Next: Step 4 (Play Store, languages), then Step 3 (screens) after the colour decision.
 - Step 4 (release) partly done: CI no longer publishes debug APKs; release signing fixed (the signingConfig line produced unsigned builds); release builds without an upload key now fail unless `-PallowDebugSignedRelease=true`; R8 keep rules for the capture module and ML Kit (receipt scan broke only in release builds). Release APK smoke-tested on the phone and emulator (launch, images, icons). Release plan draft `.dev/docs/release-plan.md` reviewed; its findings are not yet folded in.
 - Paused: Home redesign on branch `phase/3-home-redesign-wip` (commit 8129111), not merged.
-- Local testing setup: `apps/mobile/.env` (gitignored) points to local Supabase `http://127.0.0.1:54321`; on the phone run `adb reverse tcp:54321 tcp:54321`. Debug builds embed the JS bundle, so no Metro is needed. Build one ABI for the phone with `-PreactNativeArchitectures=arm64-v8a` (four ABIs ran out of memory with the emulator open).
+- Local testing setup: `apps/mobile/.env` (gitignored) points to the **hosted** project (checked 2026-12-22), so a debug build writes test data there; put the local address `http://127.0.0.1:54321` in `apps/mobile/.env.local`, which wins over `.env`; on the phone run `adb reverse tcp:54321 tcp:54321`. Debug builds embed the JS bundle, so no Metro is needed. Build one ABI for the phone with `-PreactNativeArchitectures=arm64-v8a` (four ABIs ran out of memory with the emulator open).
 - Small polish noted for Step 3: signed in, group debts say "Sam pays <account name>" while the member list says "You".
 
 ## Earlier state (2026-12-11)
@@ -33,7 +83,7 @@
 
 ## Update 2026-12-14
 - Branch `chore/repo-cleanup-audit`. Done: audit, archive move, license clarity, EAS preview channel, CI security/E2E workflows, error-report hook, `localDb` split.
-- Also done: repository layer + ESLint rule, generated Supabase types (`npm run types:db`, linked project), design handoff scaffold, per-file inventory (`docs/reports/file-inventory.md`), env docs now say `apps/mobile/.env.local`.
+- Also done: repository layer + ESLint rule, generated Supabase types (`npm run types:db`, linked project), design handoff scaffold, per-file inventory (`docs/archive/setup-2026-12/file-inventory.md`), env docs now say `apps/mobile/.env.local`.
 - Fixed: amounts use each currency's decimals (JPY 0, KWD 3) in Android alerts, reports, CSV import and receipts; Android parser no longer reads `$1,234.56` as `$1.23` (new `MinorUnits.kt`). Verified: 101 JS tests, 9 Kotlin unit tests. Not yet tried on a phone.
 - Next: create the real Ed25519 parser-config key pair (placeholder in `signedConfig.ts:36` and `SignedConfigManager.kt:21`); pick a crash vendor for `setErrorSink`; split `App.tsx` (1,081 lines); decide on `react-native-web`.
 - Uncommitted and not mine: `gate.md`, `apps/mobile/package.json` (web deps + my license line), `package-lock.json`.
@@ -58,3 +108,6 @@
 - Tested: removal vs a concurrent expense (two sessions on local Postgres: the expense waited and was refused), anon-role calls. Not tested: a legitimate counterparty on a verified friend link (no claim flow exists).
 - Migrations 12 and 13 are applied to the hosted project (2026-12-17); `database.types.ts` regenerated.
 - Competitor name removed from code, UI strings, test ids and docs (2026-12-17). It remains only in git history and in an old remote branch name.
+
+## Update 2026-12-17: HTML UI redesign (branch `feat/html-ui-redesign`, draft PR #11)
+Done: tokens, fonts, Material icons, floating bottom bar, dark-only theme, Home screen. Todo (see `ui-redesign-checklist.md`): Add Expense, Groups, Group detail, Friends, Friend detail, Expense detail, Capture privacy screen, navigation wiring, Maestro run, APK. Home notes: `+ Alert` adds a local simulated card (id prefix `sim-`, never saved); Trash Delete/Clear all are device-local hides; Settings theme toggle has no effect (dark-only).

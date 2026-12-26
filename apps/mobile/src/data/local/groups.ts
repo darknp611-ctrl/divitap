@@ -1,6 +1,7 @@
+import type { FriendLink } from '@divitap/core';
 import { createUuidV4 } from '../../utils/formatting';
 import { queueOutbox, updateWithOutbox } from './outbox';
-import { getLocalDb } from './schema';
+import { getLocalDb, inTransaction } from './schema';
 import { type GroupMode, type LocalFriend, type LocalGroup, type LocalGroupMember } from './types';
 
 export async function createLocalGroup(params: {
@@ -19,11 +20,12 @@ export async function createLocalGroup(params: {
     createdBy: params.createdBy,
     groupMode: params.groupMode ?? 'standard',
     tripCurrency: params.tripCurrency ? params.tripCurrency.trim().toUpperCase() : null,
+    logo: null,
     archivedAt: null,
     createdAtMs: now,
   };
 
-  await db.withTransactionAsync(async () => {
+  await inTransaction(db, async () => {
     await db.runAsync(
       `INSERT INTO local_groups (id, name, created_by, group_mode, trip_currency, archived_at, created_at_ms)
        VALUES (?, ?, ?, ?, ?, NULL, ?)`,
@@ -74,8 +76,10 @@ export async function listLocalGroups(): Promise<LocalGroup[]> {
     created_by: string;
     group_mode: GroupMode | null;
     trip_currency: string | null;
+    logo: string | null;
     archived_at: number | null;
     created_at_ms: number;
+    version: number;
   }>(`SELECT * FROM local_groups ORDER BY created_at_ms DESC`);
 
   return rows.map((r) => ({
@@ -84,7 +88,9 @@ export async function listLocalGroups(): Promise<LocalGroup[]> {
     createdBy: r.created_by,
     groupMode: r.group_mode ?? 'standard',
     tripCurrency: r.trip_currency ?? null,
+    logo: r.logo ?? null,
     archivedAt: r.archived_at,
+    gone: r.archived_at !== null && r.version === 0,
     createdAtMs: r.created_at_ms,
   }));
 }
@@ -101,9 +107,17 @@ export async function updateLocalGroupMode(
   });
 }
 
+export async function updateLocalGroupDetails(groupId: string, details: { readonly name: string; readonly logo: string | null }): Promise<void> {
+  await updateWithOutbox('local_groups', 'group_update', groupId, 'name = ?, logo = ?', [details.name, details.logo], { ...details });
+}
+
 export async function archiveLocalGroup(groupId: string): Promise<void> {
   const archivedAt = Date.now();
   await updateWithOutbox('local_groups', 'group_update', groupId, 'archived_at = ?', [archivedAt], { archivedAt });
+}
+
+export async function unarchiveLocalGroup(groupId: string): Promise<void> {
+  await updateWithOutbox('local_groups', 'group_update', groupId, 'archived_at = NULL', [], { archivedAt: null });
 }
 
 export async function listLocalGroupMembers(groupId?: string): Promise<LocalGroupMember[]> {
@@ -142,6 +156,29 @@ export async function listLocalGroupMembers(groupId?: string): Promise<LocalGrou
   }));
 }
 
+/** People who left or were removed. Past expenses still name them and still count for their account. */
+export async function listFormerLocalGroupMembers(): Promise<LocalGroupMember[]> {
+  const db = await getLocalDb();
+  const rows = await db.getAllAsync<{
+    id: string;
+    group_id: string;
+    user_id: string | null;
+    display_name: string;
+    role: 'owner' | 'member';
+    left_at_ms: number | null;
+    joined_at_ms: number;
+  }>(`SELECT * FROM local_group_members WHERE left_at_ms IS NOT NULL ORDER BY joined_at_ms ASC`);
+  return rows.map((r) => ({
+    id: r.id,
+    groupId: r.group_id,
+    userId: r.user_id,
+    displayName: r.display_name,
+    role: r.role,
+    leftAtMs: r.left_at_ms,
+    joinedAtMs: r.joined_at_ms,
+  }));
+}
+
 export async function addLocalGroupMember(
   groupId: string,
   displayName: string,
@@ -157,7 +194,7 @@ export async function addLocalGroupMember(
     leftAtMs: null,
     joinedAtMs: Date.now(),
   };
-  await db.withTransactionAsync(async () => {
+  await inTransaction(db, async () => {
     await db.runAsync(
       `INSERT INTO local_group_members (id, group_id, user_id, display_name, role, left_at_ms, joined_at_ms)
        VALUES (?, ?, ?, ?, 'member', NULL, ?)`,
@@ -190,7 +227,7 @@ export async function createLocalFriend(params: {
     claimedAtMs: null,
     createdAtMs: Date.now(),
   };
-  await db.withTransactionAsync(async () => {
+  await inTransaction(db, async () => {
     await db.runAsync(
       `INSERT INTO local_friends (id, owner_user_id, friend_user_id, display_name, placeholder_email, claimed_at_ms, created_at_ms)
        VALUES (?, ?, NULL, ?, ?, NULL, ?)`,
@@ -210,6 +247,8 @@ export async function listLocalFriends(): Promise<LocalFriend[]> {
     display_name: string;
     placeholder_email: string | null;
     claimed_at_ms: number | null;
+    owner_name: string | null;
+    friend_removed_at_ms: number | null;
     created_at_ms: number;
   }>(`SELECT * FROM local_friends WHERE removed_at_ms IS NULL ORDER BY created_at_ms DESC`);
 
@@ -220,13 +259,28 @@ export async function listLocalFriends(): Promise<LocalFriend[]> {
     displayName: r.display_name,
     placeholderEmail: r.placeholder_email,
     claimedAtMs: r.claimed_at_ms,
+    ownerName: r.owner_name,
+    friendRemovedAtMs: r.friend_removed_at_ms,
     createdAtMs: r.created_at_ms,
   }));
 }
 
+/** Every 1:1 row that has two accounts, removed ones too: their old entries still name both people. */
+export async function listFriendLinks(): Promise<FriendLink[]> {
+  const db = await getLocalDb();
+  const rows = await db.getAllAsync<{ id: string; owner_user_id: string; friend_user_id: string }>(
+    `SELECT id, owner_user_id, friend_user_id FROM local_friends WHERE friend_user_id IS NOT NULL`
+  );
+  return rows.map((r) => ({ id: r.id, ownerUserId: r.owner_user_id, friendUserId: r.friend_user_id }));
+}
+
 /** Removes a friend from your lists (kept on record so past expenses stay intact). Settle the balance first. */
-export async function removeLocalFriend(friendId: string): Promise<void> {
+export async function removeLocalFriend(friendId: string, side: 'owner' | 'friend' = 'owner'): Promise<void> {
   const removedAtMs = Date.now();
+  if (side === 'friend') {
+    await updateWithOutbox('local_friends', 'friend_update', friendId, 'friend_removed_at_ms = ?', [removedAtMs], { friendRemovedAtMs: removedAtMs });
+    return;
+  }
   await updateWithOutbox('local_friends', 'friend_update', friendId, 'removed_at_ms = ?', [removedAtMs], { removedAtMs });
 }
 

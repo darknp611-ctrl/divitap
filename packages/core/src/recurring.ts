@@ -1,4 +1,4 @@
-import type { SplitType } from './splits';
+import type { SplitShare, SplitType } from './splits';
 
 export type RecurrenceFrequency = 'weekly' | 'biweekly' | 'monthly' | 'yearly';
 
@@ -17,6 +17,13 @@ export interface RecurringRule {
   readonly active: boolean;
   readonly createdBy: string;
   readonly lastGeneratedMs?: number | null;
+  /** Exact shares of an uneven split. Null on equal splits and on rules made before shares were kept. */
+  readonly shares?: readonly SplitShare[] | null;
+  /** Day of the month the rule started on, so a rule from the 31st returns to the 31st after February. */
+  readonly anchorDay?: number | null;
+  /** The rate of the first expense, for a foreign-currency rule. */
+  readonly exchangeRateMicros?: number | null;
+  readonly baseCurrency?: string | null;
 }
 
 export interface DueRecurringInstance {
@@ -32,18 +39,21 @@ export interface DueRecurringInstance {
   readonly payerId: string;
   readonly participantIds: readonly string[];
   readonly createdBy: string;
+  readonly shares: readonly SplitShare[] | null;
+  readonly exchangeRateMicros: number | null;
+  readonly baseCurrency: string | null;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export function computeNextDueMs(fromMs: number, frequency: RecurrenceFrequency): number {
+export function computeNextDueMs(fromMs: number, frequency: RecurrenceFrequency, anchorDay?: number | null): number {
   if (frequency === 'weekly') return fromMs + 7 * DAY_MS;
   if (frequency === 'biweekly') return fromMs + 14 * DAY_MS;
 
   const d = new Date(fromMs);
   const year = d.getUTCFullYear();
   const month = d.getUTCMonth();
-  const day = d.getUTCDate();
+  const day = anchorDay ?? d.getUTCDate();
   const hour = d.getUTCHours();
   const minute = d.getUTCMinutes();
   const second = d.getUTCSeconds();
@@ -96,9 +106,12 @@ export function generateDueRecurringInstances(
         payerId: rule.payerId,
         participantIds: rule.participantIds,
         createdBy: rule.createdBy,
+        shares: rule.shares ?? null,
+        exchangeRateMicros: rule.exchangeRateMicros ?? null,
+        baseCurrency: rule.baseCurrency ?? null,
       });
       lastGen = cursor;
-      cursor = computeNextDueMs(cursor, rule.frequency);
+      cursor = computeNextDueMs(cursor, rule.frequency, rule.anchorDay);
       count += 1;
     }
 

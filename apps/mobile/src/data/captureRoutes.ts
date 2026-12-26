@@ -1,42 +1,36 @@
 import {
   DEFAULT_EXCHANGE_RATE_MICROS,
+  routeCapture,
   splitEqual,
   type LedgerEntry,
 } from '@divitap/core';
 import { divitapCapture } from '../native/divitapCapture';
-import { createUuidV4, currentMonthKey } from '../utils/formatting';
+import { createUuidV4 } from '../utils/formatting';
 import type { AppDataSnapshot } from '../types/navigation';
 import {
   appendLocalLedgerEntry,
-  appendLocalPersonalEntry,
   learnLocalMerchantRule,
+  routeLocalCapture,
 } from './localDb';
 
 /** Applies expenses the native capture notification routed while the app was closed, then acknowledges them. */
 export async function applyPendingCaptureRoutes(
   userId: string,
   homeCurrency: string,
-  defaultSpaceId: string
+  /** The one profile, or null when there are several: a personal payment then waits for its profile. */
+  onlySpaceId: string | null
 ): Promise<void> {
-  const defaultSpace = { id: defaultSpaceId };
   if (divitapCapture.isAvailable()) {
     const routeCmds = divitapCapture.getPendingRouteCommands();
     for (const cmd of routeCmds) {
       if (cmd.targetType === 'personal') {
-        await appendLocalPersonalEntry({
-          id: createUuidV4(),
-          idempotencyKey: `capture-route-${cmd.captureId}`,
-          spaceId: defaultSpace.id,
-          amountMinor: cmd.amountMinor,
-          currency: cmd.currency,
-          category: 'Captured',
-          merchant: cmd.merchant,
-          monthKey: currentMonthKey(cmd.createdAtMs),
-          isReimbursable: false,
-          reimbursementStatus: 'none',
-          isMonthClosing: false,
-          createdAtMs: cmd.createdAtMs,
-        });
+        if (onlySpaceId) {
+          await routeLocalCapture(
+            cmd.captureId,
+            onlySpaceId,
+            routeCapture({ id: cmd.captureId, amountMinor: cmd.amountMinor, currency: cmd.currency, merchant: cmd.merchant, createdAtMs: cmd.createdAtMs, profileId: null }, onlySpaceId)
+          );
+        }
         await learnLocalMerchantRule({
           merchant: cmd.merchant,
           category: 'Captured',
@@ -61,7 +55,8 @@ export async function applyPendingCaptureRoutes(
             amountMinor: cmd.amountMinor,
             currency: cmd.currency,
             exchangeRateMicros: DEFAULT_EXCHANGE_RATE_MICROS,
-            baseCurrency: homeCurrency,
+            // No rate is known here. Without a base, a foreign amount shows as "not converted" instead of 1:1.
+            baseCurrency: cmd.currency.toUpperCase() === homeCurrency.toUpperCase() ? homeCurrency : null,
             splitType: 'equal',
             payers: [{ participantId: userId, paidMinor: cmd.amountMinor }],
             splits: splitEqual(cmd.amountMinor, uniqueParticipants),
@@ -71,10 +66,12 @@ export async function applyPendingCaptureRoutes(
           });
           await learnLocalMerchantRule({
             merchant: cmd.merchant,
-            category: 'Shared',
             defaultDecision: 'SHARED',
             targetGroupId: cmd.targetType === 'group' ? cmd.targetId : null,
           });
+        } else {
+          // Nobody to split with: nothing was recorded, so the payment goes back to the Item box.
+          divitapCapture.applyDecision(cmd.captureId, 'UNREVIEWED');
         }
       }
       divitapCapture.ackRouteCommand(cmd.id);

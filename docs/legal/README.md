@@ -10,6 +10,10 @@ This folder contains the user-facing policies and the third-party license notice
 | [`terms.md`](terms.md) | Terms of use |
 | [`delete-account.md`](delete-account.md) | How a user deletes their account and data |
 
+## Drafts for a lawyer
+
+[`privacy-policy-draft.md`](privacy-policy-draft.md) and [`terms-draft.md`](terms-draft.md) are longer versions waiting for legal review. They are not published and do not replace the documents above. The Google Play answers live only in [`../operations/play-store-declarations.md`](../operations/play-store-declarations.md).
+
 The privacy policy and terms are published to users through the app and the store listing. Treat wording changes as product changes.
 
 ## Change control

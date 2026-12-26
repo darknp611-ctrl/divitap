@@ -1,0 +1,61 @@
+appId: com.divitap.app
+tags:
+  - full
+---
+# Android back: open sheet, then the previous screen, then Home, then out of the app.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-skip-btn"
+    timeout: 15000
+- tapOn:
+    id: "onboarding-skip-btn"
+- tapOn:
+    id: "welcome-continue-offline-btn"
+- assertVisible:
+    id: "divitap-home-screen"
+- tapOn:
+    id: "nav-tab-groups"
+- tapOn:
+    id: "groups-new-open-btn"
+- assertVisible:
+    id: "create-group-card"
+- pressKey: back
+- assertNotVisible:
+    id: "create-group-card"
+- assertVisible:
+    id: "groups-screen"
+- tapOn:
+    id: "groups-new-open-btn"
+- tapOn:
+    id: "group-name-input"
+- inputText: "Back Group"
+- hideKeyboard
+- tapOn:
+    id: "create-group-btn"
+- tapOn:
+    id: "group-item-0"
+- tapOn:
+    id: "group-edit-btn"
+- assertVisible:
+    id: "group-edit-sheet"
+- pressKey: back
+- assertNotVisible:
+    id: "group-edit-sheet"
+- tapOn:
+    id: "group-settle-up-btn"
+- assertVisible:
+    id: "settle-up-screen"
+- pressKey: back
+- assertVisible:
+    id: "group-detail-screen"
+- pressKey: back
+- assertVisible:
+    id: "groups-screen"
+- pressKey: back
+- assertVisible:
+    id: "divitap-home-screen"
+- pressKey: back
+- assertNotVisible:
+    id: "divitap-home-screen"

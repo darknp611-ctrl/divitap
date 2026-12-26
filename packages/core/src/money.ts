@@ -66,6 +66,13 @@ export function formatMinorUnits(amountMinor: number, exponent = 2): string {
   return `${sign}${Math.floor(abs / scale)}.${String(abs % scale).padStart(exponent, '0')}`;
 }
 
+/** Adds thousands separators to the whole part of a plain figure: "1234567.50" -> "1,234,567.50". Display only. */
+export function groupThousands(figure: string): string {
+  const [whole, frac] = figure.split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return frac === undefined ? grouped : `${grouped}.${frac}`;
+}
+
 /**
  * Resolves a default 3-letter ISO currency code from a BCP-47 device locale.
  */
@@ -135,22 +142,24 @@ export function parseMajorToMinorStrict(raw: string, exponent = 2): number | nul
 
 /**
  * Converts integer minor units using an integer micro-scaled exchange rate
- * (1_000_000 = 1.000000). Uses BigInt half-up rounding symmetrically around zero.
+ * (1_000_000 = 1.000000). The rate is per major unit (1 JPY = 0.0067 USD), so the two currency codes
+ * supply the decimal shift. Uses BigInt half-up rounding symmetrically around zero.
  */
-export function convertAmountMinor(amountMinor: number, exchangeRateMicros: number): number {
+export function convertAmountMinor(amountMinor: number, exchangeRateMicros: number, from: string, to: string): number {
   if (!Number.isSafeInteger(amountMinor)) {
     throw new RangeError(`amountMinor must be a safe integer, received ${amountMinor}`);
   }
   if (!Number.isSafeInteger(exchangeRateMicros) || exchangeRateMicros <= 0) {
     throw new RangeError(`exchangeRateMicros must be positive safe integer, received ${exchangeRateMicros}`);
   }
-  if (amountMinor === 0 || exchangeRateMicros === DEFAULT_EXCHANGE_RATE_MICROS) {
+  const shift = currencyExponent(to) - currencyExponent(from);
+  if (amountMinor === 0 || (exchangeRateMicros === DEFAULT_EXCHANGE_RATE_MICROS && shift === 0)) {
     return amountMinor;
   }
   const sign = amountMinor < 0 ? -1n : 1n;
-  const absAmount = BigInt(Math.abs(amountMinor));
-  const rate = BigInt(exchangeRateMicros);
-  const converted = (absAmount * rate + 500_000n) / 1_000_000n;
+  const numerator = BigInt(Math.abs(amountMinor)) * BigInt(exchangeRateMicros) * 10n ** BigInt(Math.max(shift, 0));
+  const denominator = 1_000_000n * 10n ** BigInt(Math.max(-shift, 0));
+  const converted = (numerator + denominator / 2n) / denominator;
   const result = Number(sign * converted);
   if (!Number.isSafeInteger(result)) {
     throw new RangeError('Converted amount exceeds MAX_SAFE_INTEGER');
@@ -167,5 +176,10 @@ export function convertMoney(
   if (normalizedTarget === money.currency) {
     return createMoney(money.amountMinor, normalizedTarget);
   }
-  return createMoney(convertAmountMinor(money.amountMinor, exchangeRateMicros), normalizedTarget);
+  return createMoney(convertAmountMinor(money.amountMinor, exchangeRateMicros, money.currency, normalizedTarget), normalizedTarget);
+}
+
+/** "$10.00", but "Fr 10.00": only a symbol made of letters needs a space. */
+export function withSymbol(symbol: string, figure: string): string {
+  return /\p{L}$/u.test(symbol) ? `${symbol} ${figure}` : `${symbol}${figure}`;
 }

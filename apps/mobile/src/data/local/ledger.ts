@@ -1,24 +1,23 @@
-import { enqueueOutbox, type LedgerEntry, type OutboxMutation } from '@divitap/core';
-import { getLocalDb } from './schema';
+import type * as SQLite from 'expo-sqlite';
+import { entryForStore, type LedgerEntry } from '@divitap/core';
+import { listFriendLinks } from './groups';
+import { getLocalDb, inTransaction } from './schema';
 
-export async function appendLocalLedgerEntry(entry: LedgerEntry): Promise<void> {
-  const db = await getLocalDb();
-  const outboxItem: OutboxMutation<LedgerEntry> = {
-    id: `outbox-${entry.id}`,
-    idempotencyKey: entry.idempotencyKey,
-    entityType: 'ledger_entry',
-    entityId: entry.id,
-    expectedVersion: Math.max(0, entry.version - 1),
-    payload: entry,
-    status: 'PENDING',
-    attempts: 0,
-    lastError: null,
-    createdAtMs: entry.createdAtMs,
-    updatedAtMs: entry.createdAtMs,
-  };
+/** The server refuses an entry that does not add up, and a refused row can never be repaired here. */
+export function assertAddsUp(entry: LedgerEntry): void {
+  // Comments, disputes and deletes carry no money.
+  if (entry.kind === 'EXPENSE' || entry.kind === 'EDIT' || entry.kind === 'SETTLEMENT') {
+    const paid = entry.payers.reduce((acc, p) => acc + p.paidMinor, 0);
+    const owed = entry.splits.reduce((acc, x) => acc + x.shareMinor, 0);
+    if (entry.amountMinor <= 0 || paid !== entry.amountMinor || owed !== entry.amountMinor) {
+      throw new Error('Entry does not add up: payers and shares must both equal the amount');
+    }
+  }
+}
 
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+/** One row, in the caller's transaction. */
+export async function insertLedgerRow(db: Pick<SQLite.SQLiteDatabase, 'runAsync'>, entry: LedgerEntry): Promise<void> {
+  await db.runAsync(
       `INSERT OR IGNORE INTO local_ledger_entries (
         id, idempotency_key, kind, target_entry_id, group_id, friend_link_id,
         created_by, amount_minor, currency, exchange_rate_micros, base_currency,
@@ -46,56 +45,37 @@ export async function appendLocalLedgerEntry(entry: LedgerEntry): Promise<void> 
         entry.category ?? null,
       ]
     );
+}
 
-    const existingRows = await db.getAllAsync<{
-      id: string;
-      idempotency_key: string;
-      entity_type: OutboxMutation['entityType'];
-      entity_id: string;
-      expected_version: number;
-      payload_json: string;
-      status: OutboxMutation['status'];
-      attempts: number;
-      last_error: string | null;
-      created_at_ms: number;
-      updated_at_ms: number;
-    }>(`SELECT * FROM sync_outbox`);
+export async function appendLocalLedgerEntry(entry: LedgerEntry): Promise<void> {
+  await appendLocalLedgerEntries([entry]);
+}
 
-    const existingQueue: OutboxMutation<LedgerEntry>[] = existingRows.map((r) => ({
-      id: r.id,
-      idempotencyKey: r.idempotency_key,
-      entityType: r.entity_type,
-      entityId: r.entity_id,
-      expectedVersion: r.expected_version,
-      payload: JSON.parse(r.payload_json) as LedgerEntry,
-      status: r.status,
-      attempts: r.attempts,
-      lastError: r.last_error,
-      createdAtMs: r.created_at_ms,
-      updatedAtMs: r.updated_at_ms,
-    }));
-
-    const nextQueue = enqueueOutbox(existingQueue, outboxItem);
-    if (nextQueue.length > existingQueue.length) {
-      await db.runAsync(
-        `INSERT INTO sync_outbox (
-          id, idempotency_key, entity_type, entity_id, expected_version,
-          payload_json, status, attempts, last_error, created_at_ms, updated_at_ms
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          outboxItem.id,
-          outboxItem.idempotencyKey,
-          outboxItem.entityType,
-          outboxItem.entityId,
-          outboxItem.expectedVersion,
-          JSON.stringify(outboxItem.payload),
-          outboxItem.status,
-          outboxItem.attempts,
-          outboxItem.lastError ?? null,
-          outboxItem.createdAtMs,
-          outboxItem.updatedAtMs,
-        ]
-      );
+/** All of them or none: settling with a friend can touch several groups at once. */
+export async function appendLocalLedgerEntries(entries: readonly LedgerEntry[]): Promise<void> {
+  entries.forEach(assertAddsUp);
+  const db = await getLocalDb();
+  const links = entries.some((e) => e.friendLinkId) ? new Map((await listFriendLinks()).map((l) => [l.id, l])) : null;
+  await inTransaction(db, async () => {
+    for (const written of entries) {
+      const link = written.friendLinkId ? links?.get(written.friendLinkId) : undefined;
+      const entry = link ? entryForStore(written, link) : written;
+    await insertLedgerRow(db, entry);
+    await db.runAsync(
+      `INSERT OR IGNORE INTO sync_outbox (
+        id, idempotency_key, entity_type, entity_id, expected_version,
+        payload_json, status, attempts, last_error, created_at_ms, updated_at_ms
+      ) VALUES (?, ?, 'ledger_entry', ?, ?, ?, 'PENDING', 0, NULL, ?, ?)`,
+      [
+        `outbox-${entry.id}`,
+        entry.idempotencyKey,
+        entry.id,
+        Math.max(0, entry.version - 1),
+        JSON.stringify(entry),
+        entry.createdAtMs,
+        entry.createdAtMs,
+      ]
+    );
     }
   });
 }

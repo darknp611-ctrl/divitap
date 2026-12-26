@@ -82,7 +82,7 @@ object CaptureBanner {
   private fun showNow(ctx: Context, record: CaptureRecord) {
     hide(ctx)
     val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-    val store = CaptureStore(ctx)
+    val store = CaptureStore.get(ctx)
     val targets = store.listRoutingTargets()
     fun dp(v: Int): Int = (v * ctx.resources.displayMetrics.density).toInt()
     fun rounded(fill: Int, radiusDp: Int, stroke: Int? = null) = GradientDrawable().apply {

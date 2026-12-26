@@ -86,33 +86,34 @@ VALUES ('14141414-1414-1414-1414-141414141414', 'cccccccc-cccc-cccc-cccc-ccccccc
 INSERT INTO divitap.balance_share_links (id, share_token, owner_user_id, group_id, title, currency, summary_json)
 VALUES ('15151515-1515-1515-1515-151515151515', 'tok_alice_trip_ro', '11111111-1111-1111-1111-111111111111', 'cccccccc-cccc-cccc-cccc-cccccccccccc', 'Alice Trip Balances', 'USD', '[{"from":"Bob","to":"Alice","amountMinor":2250}]'::jsonb);
 
--- Verify UPDATE and DELETE on ledger_entries are blocked
-DO $$
+-- Verify UPDATE and DELETE on append-only tables are blocked, for a client role (no privilege) and for the
+-- table owner (the trigger). The flag is checked outside the handler, so a success cannot hide itself.
+CREATE FUNCTION pg_temp.expect_append_only(who TEXT) RETURNS VOID LANGUAGE plpgsql AS $$
+DECLARE
+  stmt TEXT;
+  blocked BOOLEAN;
 BEGIN
-  BEGIN
-    UPDATE divitap.ledger_entries SET amount_minor = 9999 WHERE id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
-    RAISE EXCEPTION 'FAIL: UPDATE on ledger_entries unexpectedly succeeded';
-  EXCEPTION WHEN insufficient_privilege OR raise_exception THEN
-    -- Expected
-    NULL;
-  END;
-
-  BEGIN
-    DELETE FROM divitap.ledger_entries WHERE id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
-    RAISE EXCEPTION 'FAIL: DELETE on ledger_entries unexpectedly succeeded';
-  EXCEPTION WHEN insufficient_privilege OR raise_exception THEN
-    -- Expected
-    NULL;
-  END;
-
-  BEGIN
-    DELETE FROM divitap.audit_log WHERE id = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
-    RAISE EXCEPTION 'FAIL: DELETE on audit_log unexpectedly succeeded';
-  EXCEPTION WHEN insufficient_privilege OR raise_exception THEN
-    -- Expected
-    NULL;
-  END;
+  FOREACH stmt IN ARRAY ARRAY[
+    'UPDATE divitap.ledger_entries SET amount_minor = 9999 WHERE id = ''eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee''',
+    'DELETE FROM divitap.ledger_entries WHERE id = ''eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee''',
+    'UPDATE divitap.audit_log SET action = ''X'' WHERE id = ''ffffffff-ffff-ffff-ffff-ffffffffffff''',
+    'DELETE FROM divitap.audit_log WHERE id = ''ffffffff-ffff-ffff-ffff-ffffffffffff'''
+  ] LOOP
+    blocked := FALSE;
+    BEGIN
+      EXECUTE stmt;
+    EXCEPTION WHEN insufficient_privilege OR raise_exception THEN
+      blocked := TRUE;
+    END;
+    IF NOT blocked THEN
+      RAISE EXCEPTION 'FAIL: % could run: %', who, stmt;
+    END IF;
+  END LOOP;
 END $$;
+SELECT pg_temp.expect_append_only('a client role');
+RESET ROLE;
+SELECT pg_temp.expect_append_only('the table owner');
+SET LOCAL ROLE divitap_rls_tester;
 
 -- Act as User B (must NOT see User A's private profile, spaces, entries, groups, or ledger)
 SELECT set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
