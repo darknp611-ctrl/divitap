@@ -70,7 +70,7 @@ jobs:
           # The default screen is smaller than any phone the app supports.
           profile: pixel_6
           script: bash scripts/e2e-ci.sh ${{ matrix.suite }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: e2e-results-${{ matrix.suite }}
