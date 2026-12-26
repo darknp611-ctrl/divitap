@@ -41,6 +41,13 @@ describe('readImportFile', () => {
     expect(f.rows.map((r) => [r.kind, r.amountMinor])).toEqual([['EXPENSE', 3000], ['SETTLEMENT', 1000]]);
     expect(f.totalsMatch).toBe(true);
   });
+  it('reads "Settle all balances" between two people as a payment, whatever its category', () => {
+    const row = (what: string, nets: string) => `Date,Description,Category,Cost,Currency,Avery,Sam,Jo\n2025-03-02,${what},General,10.00,CAD,${nets}`;
+    const read = (what: string, nets: string) => readImportFile(row(what, nets), 'CAD').rows.map((r) => [r.kind, r.category, r.amountMinor]);
+    expect(read('Settle all balances', '-10.00,10.00,0.00')).toEqual([['SETTLEMENT', null, 1000]]);
+    expect(read('Settle all balances', '10.00,-5.00,-5.00')).toEqual([['EXPENSE', 'General', 1000]]);
+    expect(read('Lunch', '-10.00,10.00,0.00')).toEqual([['EXPENSE', 'General', 1000]]);
+  });
   it('notices when the total row does not match the rows', () => {
     expect(readImportFile(GROUP_CSV.replace('CAD,10.00,0.00,-10.00', 'CAD,99.00,0.00,-99.00'), 'CAD').totalsMatch).toBe(false);
     expect(readImportFile(TWO_CSV, 'CAD').totalsMatch).toBeNull();

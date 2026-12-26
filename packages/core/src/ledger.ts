@@ -20,6 +20,8 @@ export interface LedgerEntry {
   readonly idempotencyKey: string;
   readonly kind: LedgerEntryKind;
   readonly targetEntryId?: string | null;
+  /** On the DELETE of a corrected payment: the payment that takes its place, which uploads first. */
+  readonly replacedById?: string | null;
   readonly groupId?: string | null;
   readonly friendLinkId?: string | null;
   readonly createdBy: string;
@@ -105,8 +107,46 @@ export function activeSettlements(entries: readonly LedgerEntry[]): LedgerEntry[
   return entries.filter((e) => e.kind === 'SETTLEMENT' && !deleted.has(e.id));
 }
 
+/** One expense or payment as it stands now. A payment is never edited: a correction replaces it (replaceSettlement). */
+export function resolveRoot(entries: readonly LedgerEntry[], rootId: string): ResolvedExpense | undefined {
+  const root = entries.find((e) => e.id === rootId);
+  if (root?.kind !== 'SETTLEMENT') return resolveEffectiveExpenses(entries).find((r) => r.rootId === rootId);
+  const about = entries.filter((e) => e.targetEntryId === rootId).sort((a, b) => a.createdAtMs - b.createdAtMs);
+  const lastDispute = about.filter((e) => e.kind === 'DISPUTE_OPEN' || e.kind === 'DISPUTE_RESOLVE').pop();
+  return { rootId, effectiveEntry: root, isDeleted: about.some((e) => e.kind === 'DELETE'), isDisputed: lastDispute?.kind === 'DISPUTE_OPEN' };
+}
+
+/**
+ * Corrects a payment: the old one stops counting and the new one takes its place and its day. Save both or neither.
+ * shortcut: two people correcting the same payment at once leave two; make EDIT count for payments if that happens.
+ */
+export function replaceSettlement(
+  old: LedgerEntry,
+  next: LedgerEntry,
+  by: { readonly deleteId: string; readonly deleteKey: string; readonly nowMs: number }
+): [LedgerEntry, LedgerEntry] {
+  return [
+    {
+      ...old,
+      id: by.deleteId,
+      idempotencyKey: by.deleteKey,
+      kind: 'DELETE',
+      targetEntryId: old.id,
+      replacedById: next.id,
+      createdBy: next.createdBy,
+      amountMinor: 0,
+      payers: [],
+      splits: [],
+      description: `Corrected: ${old.description}`,
+      version: old.version + 1,
+      createdAtMs: by.nowMs,
+    },
+    { ...next, createdAtMs: old.createdAtMs },
+  ];
+}
+
 /** Every person's net per currency, over all non-deleted expenses and settlements. Zero nets are left out. */
-function netByCurrency(entries: readonly LedgerEntry[]): Map<string, Map<string, number>> {
+export function netByCurrency(entries: readonly LedgerEntry[]): Map<string, Map<string, number>> {
   const byCurrency = new Map<string, Map<string, number>>();
   const counted = [
     ...resolveEffectiveExpenses(entries).filter((r) => !r.isDeleted).map((r) => r.effectiveEntry),

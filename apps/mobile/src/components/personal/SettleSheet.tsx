@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { PAID_FROM_METHODS, settleFull, settlePartial, type DebtBalance, type DebtPaymentInput, type PaidFrom } from '@divitap/core';
 import { BottomSheet, Button, Chip, Input, tokens, type, useTheme } from '@divitap/ui';
 import { parseMajorToMinor } from '../../utils/formatting';
+import { plainSymbol } from '../../utils/money';
 import { money } from './money';
 
 type Locale = Parameters<typeof parseMajorToMinor>[2];
@@ -53,7 +54,7 @@ export function SettleSheet({
 
   return (
     <BottomSheet visible={visible} title="Settle Debt Balance" subtitle={`Outstanding (${monthKey}): ${money(balance.closingMinor, balance.currency)}`} onClose={onClose} hideDone testID="personal-settle-sheet">
-      <Input label={`Amount (${balance.currency})`} value={amountText} onChangeText={setAmountText} placeholder="0.00" keyboardType="decimal-pad" testID="personal-debt-amount-input" />
+      <Input label={`Amount (${plainSymbol(balance.currency)})`} value={amountText} onChangeText={setAmountText} placeholder="0.00" keyboardType="decimal-pad" testID="personal-debt-amount-input" />
       <Text style={[type.labelSm, { color: colors.textMuted }]}>Paid from</Text>
       <View style={styles.chips}>
         {PAID_FROM_METHODS.map((m) => (

@@ -1,4 +1,5 @@
 import React from 'react';
+import { View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { tokens } from '../theme/tokens';
 
@@ -32,9 +33,12 @@ export function PresetAvatar({ index, size }: { index: number; size: number }) {
   if (!drawing) return null;
   const tone = tokens.categories[drawing.tone];
   return (
-    <Svg width={size} height={size} viewBox="0 0 64 64" style={{ borderRadius: size / 2, overflow: 'hidden' }} accessible={false}>
-      <Rect width={64} height={64} fill={tone.fill} />
-      {drawing.draw(tone.container, tone.onContainer)}
-    </Svg>
+    // The View cuts the circle: Android may ignore a radius on the Svg itself.
+    <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden' }}>
+      <Svg width={size} height={size} viewBox="0 0 64 64" accessible={false}>
+        <Rect width={64} height={64} fill={tone.fill} />
+        {drawing.draw(tone.container, tone.onContainer)}
+      </Svg>
+    </View>
   );
 }

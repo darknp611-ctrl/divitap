@@ -83,7 +83,7 @@ tags:
     id: "settings-expand-all-btn"
     optional: true
 
-# Invite Sam with a code (the share sheet opens; close it), and someone new by email.
+# Invite someone with a code (the share sheet opens; close it), and someone new by email.
 - tapOn:
     id: "nav-tab-groups"
 - scrollUntilVisible:
@@ -98,8 +98,6 @@ tags:
       id: "invite-share-code-btn"
     direction: DOWN
 - tapOn:
-    id: "invite-as-0"
-- tapOn:
     id: "invite-share-code-btn"
 - extendedWaitUntil:
     visible: "Join \"Invite Trip\" on DiviTap.*"
@@ -111,8 +109,6 @@ tags:
     direction: DOWN
 - copyTextFrom:
     id: "invite-code"
-- tapOn:
-    id: "invite-as-new"
 - scrollUntilVisible:
     element:
       id: "invite-email-btn"
@@ -160,7 +156,7 @@ tags:
       - tapOn:
           id: "auth-capture-prompt-skip"
 
-# The email invitation is listed; decline it, then join with Sam's code.
+# The email invitation is listed; decline it, then join with the code.
 - tapOn:
     id: "nav-tab-groups"
 - extendedWaitUntil:
@@ -188,8 +184,8 @@ tags:
 - tapOn:
     id: "join-cancel-btn"
 
-# Design 3 + 5: with no button press, automatic sync downloads the group. B claimed Sam, so B owes
-# the owner half of the 30.00 dinner, shown with both account names.
+# Design 3 + 5: with no button press, automatic sync downloads the group. B joins as a new person
+# (invitations no longer claim an existing name), so B owes the owner nothing for the earlier dinner.
 - scrollUntilVisible:
     element:
       id: "group-item-0"
@@ -206,9 +202,9 @@ tags:
 - tapOn:
     id: "group-tab-balances"
 - assertVisible:
-    id: "group-transfer-0"
-- assertVisible: "You pays Owner Tester"
-- assertVisible: ".*15\\.00"
+    id: "group-balance-row-0"
+- assertVisible: ".*Owner Tester.*"
+- assertVisible: "settled"
 - tapOn:
     id: "nav-tab-settings"
 - extendedWaitUntil:

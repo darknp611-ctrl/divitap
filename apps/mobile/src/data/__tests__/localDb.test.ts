@@ -114,7 +114,7 @@ describe('recurring rules (H-08, H-05)', () => {
 describe('downloads (H-10)', () => {
   it('a group comes back after leaving and joining again, though the server row did not change', async () => {
     const db = await load();
-    const row = { id: 'g', version: 1, values: ['Trip', 'a', 'standard', null, null, 1] };
+    const row = { id: 'g', version: 1, values: ['Trip', 'a', 'standard', null, null, 1, null] };
     await db.applyPulledRows('local_groups', [row]);
     await db.archiveGroupsMissingFromServer(new Set());
     expect((await db.listLocalGroups())[0].archivedAt).not.toBeNull();

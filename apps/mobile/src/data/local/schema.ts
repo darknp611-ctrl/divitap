@@ -154,6 +154,20 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
     );
 
     -- Which profile a captured payment was filed into (set only when the user confirms the route).
+    CREATE TABLE IF NOT EXISTS local_personal_recurring (
+      id TEXT PRIMARY KEY NOT NULL,
+      space_id TEXT NOT NULL,
+      source_entry_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      category TEXT NOT NULL,
+      merchant TEXT NOT NULL,
+      amount_minor INTEGER NOT NULL,
+      currency TEXT NOT NULL,
+      frequency TEXT NOT NULL,
+      next_due_ms INTEGER NOT NULL,
+      anchor_day INTEGER NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS local_capture_routes (
       capture_id TEXT PRIMARY KEY NOT NULL,
       space_id TEXT NOT NULL,
@@ -219,6 +233,8 @@ async function initSchema(db: SQLite.SQLiteDatabase): Promise<void> {
     `ALTER TABLE local_recurring_rules ADD COLUMN anchor_day INTEGER;`,
     `ALTER TABLE local_recurring_rules ADD COLUMN exchange_rate_micros INTEGER;`,
     `ALTER TABLE local_recurring_rules ADD COLUMN base_currency TEXT;`,
+    // The group's picture: 'icon:<n>' or a photo path in the group's own storage folder.
+    `ALTER TABLE local_groups ADD COLUMN logo TEXT;`,
     // How often the server refused an upload (network failures are not counted).
     `ALTER TABLE sync_outbox ADD COLUMN rejections INTEGER NOT NULL DEFAULT 0;`,
   ];

@@ -35,33 +35,15 @@ tags:
     id: "group-tab-settings"
 - scrollUntilVisible:
     element:
-      id: "csv-load-sample-btn"
+      id: "csv-export-btn"
     direction: DOWN
+    centerElement: true
+# An empty group has nothing to share: a message, not the share sheet.
 - tapOn:
-    id: "csv-load-sample-btn"
-- scrollUntilVisible:
-    element:
-      id: "csv-import-btn"
-    direction: DOWN
-- tapOn:
+    id: "csv-export-btn"
+- assertVisible: "No expenses to export yet"
+- assertNotVisible:
     id: "csv-import-btn"
-- scrollUntilVisible:
-    element:
-      id: "csv-import-status"
-    direction: DOWN
-# Phones whose home currency is not USD also get a line about the missing exchange rate.
-- assertVisible: "Imported 2 expense\\(s\\)\\.[\\s\\S]*"
-- scrollUntilVisible:
-    element:
-      id: "group-tab-expenses"
-    direction: UP
-- tapOn:
-    id: "group-tab-expenses"
-- scrollUntilVisible:
-    element:
-      text: "Train Tickets"
-    direction: DOWN
-- assertVisible: "Train Tickets"
 - tapOn:
     id: "nav-tab-settings"
 - assertVisible:

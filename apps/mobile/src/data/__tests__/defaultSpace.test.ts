@@ -21,7 +21,7 @@ const fakeDb = {
       const [id, owner, name, currency, at] = params as [string, string, string, string, number];
       spaces.push({ id, owner_user_id: owner, name, currency, created_at_ms: at });
     } else if (sql.startsWith('UPDATE')) {
-      moved.push([sql.includes('entries') ? 'entries' : 'budgets', params[0] as string, params[1] as string]);
+      moved.push([sql.includes('entries') ? 'entries' : sql.includes('recurring') ? 'recurring' : 'budgets', params[0] as string, params[1] as string]);
     } else if (sql.startsWith('DELETE FROM local_personal_spaces')) {
       spaces = spaces.filter((s) => s.id !== params[0]);
     }
@@ -44,7 +44,7 @@ describe('default personal space', () => {
     expect(new Set(all.map((s) => s.id)).size).toBe(1);
   });
 
-  it('folds existing duplicates into the first space and moves their entries and budgets', async () => {
+  it('folds existing duplicates into the first space and moves their entries, budgets and recurring payments', async () => {
     spaces = [
       { id: 'a', owner_user_id: 'u1', name: 'Personal Budget', currency: 'CAD', created_at_ms: 1 },
       { id: 'b', owner_user_id: 'u1', name: 'Personal Budget', currency: 'CAD', created_at_ms: 2 },
@@ -56,6 +56,7 @@ describe('default personal space', () => {
     expect(moved).toEqual([
       ['entries', 'a', 'b'],
       ['budgets', 'a', 'b'],
+      ['recurring', 'a', 'b'],
     ]);
   });
 

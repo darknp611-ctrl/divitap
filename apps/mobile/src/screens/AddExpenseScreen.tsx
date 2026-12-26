@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ChevronDown } from 'lucide-react-native';
 import {
@@ -25,12 +25,16 @@ import { fetchRateMicros } from '../data/fxRates';
 import { Amount, BottomSheet, Button, Card, Input, ListItem, tokens, useTheme } from '@divitap/ui';
 import { CATEGORIES, categoryFromLabel, detectCategory } from '../data/categories';
 import { CategoryOrb } from '../components/CategoryOrb';
+import { AmountBox } from '../components/AmountBox';
+import { bento, bentoBox, BentoTile } from '../components/BentoTile';
 import { SlideIn } from '../components/SlideIn';
 import { Icon } from '../components/Icon';
 import { withAlpha } from '../utils/color';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { t, type TranslationKey } from '../i18n';
+import { useBackToClose } from '../utils/useBackToClose';
 import type { AppDataSnapshot } from '../types/navigation';
+import { plainMoney } from '../utils/money';
 import { createUuidV4, formatMinorPlain, parseMajorToMinor } from '../utils/formatting';
 
 export interface AddExpenseScreenProps {
@@ -87,9 +91,9 @@ export function AddExpenseScreen({
   const { colors, categories } = useTheme();
 
   const initialAmount = editTarget
-    ? formatMinorPlain(editTarget.amountMinor, editTarget.currency)
+    ? formatMinorPlain(editTarget.amountMinor, editTarget.currency, data.locale)
     : prefillAmountMinor !== undefined && prefillAmountMinor > 0
-    ? formatMinorPlain(prefillAmountMinor, prefillCurrency ?? data.homeCurrency)
+    ? formatMinorPlain(prefillAmountMinor, prefillCurrency ?? data.homeCurrency, data.locale)
     : '';
 
   const [amountText, setAmountText] = useState(initialAmount);
@@ -121,12 +125,20 @@ export function AddExpenseScreen({
     if (initialShareScope === 'friend') return data.friends[0]?.id ?? null;
     return null;
   });
+  // Opened from one friend: it stays between the two of you.
+  const friendOnly = defaultFriendId !== undefined && !editTarget;
   // The original percents or items are not stored, so an uneven split opens as exact amounts.
   const [splitType, setSplitType] = useState<SplitType>(
     !editTarget?.splitType || editTarget.splitType === 'equal' ? 'equal' : 'exact'
   );
   const [quickFriendName, setQuickFriendName] = useState('');
   const [showCurrencies, setShowCurrencies] = useState(false);
+  useBackToClose(showCurrencies, setShowCurrencies);
+  // Which box of the bento grid is showing its choices.
+  const [panel, setPanel] = useState<'place' | 'payer' | 'people' | null>(null);
+  const closePanel = useCallback(() => setPanel(null), []);
+  const togglePanel = (next: 'place' | 'payer' | 'people') => setPanel((now) => (now === next ? null : next));
+  useBackToClose(panel !== null, closePanel);
   const [category, setCategory] = useState(editTarget?.category ?? 'General');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [catAuto, setCatAuto] = useState(!editTarget);
@@ -199,7 +211,7 @@ export function AddExpenseScreen({
   // Per-participant split inputs
   const [exactTexts, setExactTexts] = useState<Record<string, string>>(() =>
     Object.fromEntries(
-      (editTarget?.splits ?? []).map((s) => [s.participantId, formatMinorPlain(s.shareMinor, editTarget?.currency ?? currency)])
+      (editTarget?.splits ?? []).map((s) => [s.participantId, formatMinorPlain(s.shareMinor, editTarget?.currency ?? currency, data.locale)])
     )
   );
   const [percentTexts, setPercentTexts] = useState<Record<string, string>>({});
@@ -386,6 +398,14 @@ export function AddExpenseScreen({
     [data.merchantRules, description]
   );
 
+  const placeName =
+    (selectedGroupId ? data.groups.find((g) => g.id === selectedGroupId)?.name : data.friends.find((f) => f.id === selectedFriendId)?.displayName) ?? null;
+  const nobodyYet = data.groups.length === 0 && data.friends.length === 0;
+  const eachLabel =
+    splitType === 'equal' && !splitComputation.error && splitComputation.shares.length > 0
+      ? t(data.locale, 'bentoEach').replace('{amount}', () => plainMoney(splitComputation.shares[0].shareMinor, currency).replace(/\.00$/, ''))
+      : null;
+
   // Set once the expense is stored, so trying again after a later step failed cannot add it twice.
   const savedRef = useRef(false);
   const handleSave = async () => {
@@ -493,7 +513,6 @@ export function AddExpenseScreen({
       {note ? <Text style={[styles.sectionNote, { color: noteTone ?? colors.primary }]}>{note}</Text> : null}
     </View>
   );
-  const Divider = () => <View style={[styles.divider, { backgroundColor: colors.border }]} />;
 
   const catMatch = useMemo(() => {
     for (const c of CATEGORIES) {
@@ -553,19 +572,14 @@ export function AddExpenseScreen({
               ))}
             </View>
           ) : null}
-          <View style={[styles.amountBox, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
-            <Text style={[styles.amountCurrency, { color: colors.primary }]}>{currency}</Text>
-            <TextInput
-              value={amountText}
-              onChangeText={setAmountText}
-              placeholder="0.00"
-              placeholderTextColor={colors.textMuted}
-              keyboardType="decimal-pad"
-              accessibilityLabel="Total amount"
-              style={[styles.amountInput, { color: colors.text }]}
-              testID="expense-amount-input"
-            />
-          </View>
+          <AmountBox
+            currency={currency}
+            value={amountText}
+            onChangeText={setAmountText}
+            label="Total amount"
+            style={styles.amountGap}
+            testID="expense-amount-input"
+          />
           {currency !== rateTarget ? (
             <View style={styles.splitInputs} testID="multi-currency-section">
               <Text style={[styles.label, { color: colors.textMuted }]}>
@@ -627,7 +641,7 @@ export function AddExpenseScreen({
                 selected={false}
                 testID="expense-merchant-suggestion"
                 onPress={() => {
-                  if (merchantSuggestion.suggestedGroupId) {
+                  if (merchantSuggestion.suggestedGroupId && !friendOnly) {
                     handleSelectGroup(merchantSuggestion.suggestedGroupId);
                   }
                 }}
@@ -638,62 +652,16 @@ export function AddExpenseScreen({
         </SlideIn>
 
         <SlideIn index={1}>
-        <Card style={styles.card}>
-          <View style={styles.sectionHead}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Share With</Text>
-            {activeGroups.length > 0 && data.friends.length > 0 ? (
-              <View style={[styles.segment, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
-                {(['groups', 'friends'] as const).map((key) => {
-                  const active = shareTab === key;
-                  return (
-                    <Pressable
-                      key={key}
-                      accessibilityRole="tab"
-                      accessibilityState={{ selected: active }}
-                      onPress={() => setShareTab(key)}
-                      style={[styles.segmentItem, active && { backgroundColor: colors.primaryFill }]}
-                      testID={`expense-share-tab-${key}`}
-                    >
-                      <Text style={[styles.segmentText, { color: active ? colors.onPrimary : colors.textMuted }]}>
-                        {key === 'groups' ? 'Groups' : 'Friends (1:1)'}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ) : null}
-          </View>
-
-          {shareTab === 'groups' && activeGroups.length > 0 ? (
-            <View style={styles.chipRow}>
-              {activeGroups.map((g, idx) => (
-                <Pill
-                  key={g.id}
-                  label={g.name}
-                  selected={selectedGroupId === g.id}
-                  testID={`expense-group-chip-${idx}`}
-                  onPress={() => handleSelectGroup(selectedGroupId === g.id ? null : g.id)}
-                />
-              ))}
-            </View>
-          ) : null}
-
-          {(shareTab === 'friends' || activeGroups.length === 0) && data.friends.length > 0 ? (
-            <View style={styles.chipRow}>
-              {data.friends.map((f, idx) => (
-                <Pill
-                  key={f.id}
-                  label={f.displayName}
-                  selected={selectedFriendId === f.id}
-                  testID={`expense-friend-chip-${idx}`}
-                  onPress={() => handleSelectFriend(selectedFriendId === f.id ? null : f.id)}
-                />
-              ))}
-            </View>
-          ) : null}
-
-          {data.groups.length === 0 && data.friends.length === 0 ? (
-            <View style={styles.inlineFriend}>
+        <View style={bento.grid} testID="expense-share-card">
+          <BentoTile
+            label={t(data.locale, selectedGroupId ? 'bentoGroup' : selectedFriendId ? 'bentoFriend' : 'bentoShareWith')}
+            value={placeName ?? t(data.locale, 'bentoChoose')}
+            muted={!placeName}
+            onPress={friendOnly || nobodyYet ? undefined : () => togglePanel('place')}
+            testID="expense-bento-place"
+          />
+          {nobodyYet ? (
+            <View style={[styles.panel, bentoBox(colors)]}>
               <Input
                 label="Quick Add Friend to Split With"
                 value={quickFriendName}
@@ -710,52 +678,126 @@ export function AddExpenseScreen({
               />
             </View>
           ) : null}
-
-          <Divider />
-          <View style={styles.rowLine}>
-            <Text style={[styles.rowLabel, { color: colors.textMuted }]}>Paid By</Text>
-            <View style={[styles.chipRow, styles.rowChips]}>
-              {availableParticipants.map((p, idx) => (
-                <Pill
-                  key={p.id}
-                  label={p.label}
-                  selected={payerId === p.id}
-                  testID={`expense-payer-chip-${idx}`}
-                  onPress={() => setPayerId(p.id)}
-                />
-              ))}
+          {panel === 'place' ? (
+            <View style={[styles.panel, bentoBox(colors)]}>
+              {activeGroups.length > 0 && data.friends.length > 0 ? (
+                <View style={[styles.segment, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
+                  {(['groups', 'friends'] as const).map((key) => {
+                    const active = shareTab === key;
+                    return (
+                      <Pressable
+                        key={key}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: active }}
+                        onPress={() => setShareTab(key)}
+                        style={[styles.segmentItem, active && { backgroundColor: colors.primaryFill }]}
+                        testID={`expense-share-tab-${key}`}
+                      >
+                        <Text style={[styles.segmentText, { color: active ? colors.onPrimary : colors.textMuted }]}>
+                          {key === 'groups' ? 'Groups' : 'Friends (1:1)'}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
+              <View style={styles.chipRow}>
+                {shareTab === 'groups' && activeGroups.length > 0
+                  ? activeGroups.map((g, idx) => (
+                      <Pill
+                        key={g.id}
+                        label={g.name}
+                        selected={selectedGroupId === g.id}
+                        testID={`expense-group-chip-${idx}`}
+                        onPress={() => {
+                          handleSelectGroup(selectedGroupId === g.id ? null : g.id);
+                          closePanel();
+                        }}
+                      />
+                    ))
+                  : data.friends.map((f, idx) => (
+                      <Pill
+                        key={f.id}
+                        label={f.displayName}
+                        selected={selectedFriendId === f.id}
+                        testID={`expense-friend-chip-${idx}`}
+                        onPress={() => {
+                          handleSelectFriend(selectedFriendId === f.id ? null : f.id);
+                          closePanel();
+                        }}
+                      />
+                    ))}
+              </View>
             </View>
+          ) : null}
+
+          <View style={bento.row}>
+            <BentoTile
+              label={t(data.locale, 'bentoPaidBy')}
+              value={payerId === data.currentUserId ? 'You' : availableParticipants.find((p) => p.id === payerId)?.label ?? t(data.locale, 'unknownMember')}
+              dot
+              onPress={() => togglePanel('payer')}
+              testID="expense-bento-payer"
+            />
+            <BentoTile
+              label={t(data.locale, 'bentoParticipants')}
+              value={
+                effectiveSelectedIds.length === availableParticipants.length
+                  ? t(data.locale, 'bentoAllMembers').replace('{n}', String(availableParticipants.length))
+                  : t(data.locale, 'bentoSomeMembers').replace('{n}', String(effectiveSelectedIds.length)).replace('{total}', String(availableParticipants.length))
+              }
+              chip={eachLabel}
+              onPress={friendOnly ? undefined : () => togglePanel('people')}
+              testID="expense-bento-people"
+            />
           </View>
-          <Divider />
-          <View style={styles.sectionHead}>
-            <Text style={[styles.rowLabel, { color: colors.textMuted }]}>Participants</Text>
-            <Text style={[styles.sectionNote, { color: colors.primary }]}>{effectiveSelectedIds.length} selected</Text>
-          </View>
-          <View style={styles.chipRow}>
-            {availableParticipants.map((p, idx) => {
-              const on = effectiveSelectedIds.includes(p.id);
-              return (
-                <Pressable
-                  key={p.id}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: on }}
-                  accessibilityLabel={p.label}
-                  onPress={() => toggleParticipant(p.id)}
-                  style={[
-                    styles.checkChip,
-                    { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primaryContainer : colors.surfaceMuted },
-                  ]}
-                  testID={`expense-participant-chip-${idx}`}
-                >
-                  <Text style={[styles.checkChipText, { color: on ? colors.primary : colors.textMuted }]}>
-                    {on ? '✓ ' : ''}
-                    {p.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </Card>
+          {panel === 'payer' ? (
+            <View style={[styles.panel, bentoBox(colors)]}>
+              <View style={styles.chipRow}>
+                {availableParticipants.map((p, idx) => (
+                  <Pill
+                    key={p.id}
+                    label={p.label}
+                    selected={payerId === p.id}
+                    testID={`expense-payer-chip-${idx}`}
+                    onPress={() => {
+                      setPayerId(p.id);
+                      closePanel();
+                    }}
+                  />
+                ))}
+              </View>
+            </View>
+          ) : null}
+          {panel === 'people' ? (
+            <View style={[styles.panel, bentoBox(colors)]}>
+              <View style={styles.chipRow}>
+                {availableParticipants.map((p, idx) => {
+                  const on = effectiveSelectedIds.includes(p.id);
+                  return (
+                    <Pressable
+                      key={p.id}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: on }}
+                      accessibilityLabel={p.label}
+                      onPress={() => toggleParticipant(p.id)}
+                      style={[
+                        styles.checkChip,
+                        { borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primaryContainer : colors.surfaceMuted },
+                      ]}
+                      testID={`expense-participant-chip-${idx}`}
+                    >
+                      <Text style={[styles.checkChipText, { color: on ? colors.primary : colors.textMuted }]}>
+                        {on ? '✓ ' : ''}
+                        {p.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
+        </View>
         </SlideIn>
 
         <SlideIn index={2}>
@@ -934,7 +976,7 @@ export function AddExpenseScreen({
             const tone = categories[c.key];
             return (
               <View key={c.key} style={{ marginBottom: tokens.spacing.md }}>
-                <Text style={[styles.rowLabel, { color: tone.fill }]}>{c.label}</Text>
+                <Text style={[styles.subHead, { color: tone.fill }]}>{c.label}</Text>
                 <View style={styles.chipRow}>
                   {c.subs.map((sc) => (
                     <Pressable
@@ -1090,25 +1132,6 @@ const styles = StyleSheet.create({
     fontSize: tokens.typography.sizes.caption,
     fontWeight: tokens.typography.weights.bold,
   },
-  amountBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.sm,
-    borderWidth: 1,
-    borderRadius: tokens.radius.lg,
-    paddingHorizontal: tokens.spacing.md,
-    marginTop: tokens.spacing.sm,
-  },
-  amountCurrency: {
-    fontSize: tokens.typography.sizes.title,
-    fontWeight: tokens.typography.weights.bold,
-  },
-  amountInput: {
-    flex: 1,
-    fontSize: tokens.typography.sizes.display,
-    fontWeight: tokens.typography.weights.bold,
-    paddingVertical: tokens.spacing.sm,
-  },
   descRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: tokens.radius.md, padding: 6, marginTop: tokens.spacing.sm },
   descInput: {
     flex: 1,
@@ -1116,6 +1139,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: tokens.spacing.xs,
     fontSize: tokens.typography.sizes.body,
   },
+  amountGap: { marginTop: tokens.spacing.sm },
+  panel: { padding: tokens.spacing.md, gap: tokens.spacing.sm },
+  subHead: { fontSize: tokens.typography.sizes.body, fontWeight: tokens.typography.weights.medium },
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1123,6 +1149,7 @@ const styles = StyleSheet.create({
   },
   segment: {
     flexDirection: 'row',
+    alignSelf: 'flex-start',
     borderWidth: 1,
     borderRadius: tokens.radius.pill,
     padding: 2,
@@ -1135,23 +1162,6 @@ const styles = StyleSheet.create({
   segmentText: {
     fontSize: tokens.typography.sizes.caption,
     fontWeight: tokens.typography.weights.bold,
-  },
-  divider: {
-    height: 1,
-    marginVertical: tokens.spacing.sm + tokens.spacing.xs,
-  },
-  rowLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.sm,
-  },
-  rowLabel: {
-    fontSize: tokens.typography.sizes.body,
-    fontWeight: tokens.typography.weights.medium,
-  },
-  rowChips: {
-    flex: 1,
-    justifyContent: 'flex-end',
   },
   checkChip: {
     borderWidth: 1,
@@ -1180,10 +1190,6 @@ const styles = StyleSheet.create({
   gridText: {
     fontSize: tokens.typography.sizes.body - 1,
     fontWeight: tokens.typography.weights.bold,
-  },
-  inlineFriend: {
-    marginTop: tokens.spacing.sm,
-    gap: tokens.spacing.xs,
   },
   splitInputs: {
     marginTop: tokens.spacing.md,

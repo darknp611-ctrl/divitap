@@ -140,6 +140,7 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
     const val INSTANT_CHANNEL_ID = "divitap_captures_instant_v2"
     const val QUIET_CHANNEL_ID = "divitap_captures_quiet"
     const val DIGEST_CHANNEL_ID = "divitap_captures_digest"
+    const val SETTLEMENT_CHANNEL_ID = "divitap_settlements"
 
     /** Opens the app's Item box at this capture (used by the notification body). */
     fun inboxIntent(context: Context, captureId: String): Intent =
@@ -177,6 +178,37 @@ class DiviTapNotificationListenerService : NotificationListenerService() {
         manager.notify(DIGEST_NOTIF_ID, builder.build())
       } catch (_: SecurityException) {
         // Pending Inbox retains all unreviewed captures even when notifications are denied.
+      }
+    }
+
+    /** Someone recorded a payment with this person in it. */
+    fun postSettlementNotice(context: Context, id: String, title: String, body: String): Boolean {
+      val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        manager.createNotificationChannel(
+          NotificationChannel(SETTLEMENT_CHANNEL_ID, "Settlements", NotificationManager.IMPORTANCE_HIGH)
+        )
+      }
+      val pending = PendingIntent.getActivity(
+        context,
+        id.hashCode(),
+        context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent(),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+      )
+      val notice = NotificationCompat.Builder(context, SETTLEMENT_CHANNEL_ID)
+        .setSmallIcon(android.R.drawable.ic_dialog_info)
+        .setContentTitle(title)
+        .setContentText(body)
+        .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+        .setPriority(NotificationCompat.PRIORITY_HIGH)
+        .setAutoCancel(true)
+        .setContentIntent(pending)
+        .build()
+      return try {
+        manager.notify(id.hashCode(), notice)
+        manager.areNotificationsEnabled()
+      } catch (_: SecurityException) {
+        false
       }
     }
 

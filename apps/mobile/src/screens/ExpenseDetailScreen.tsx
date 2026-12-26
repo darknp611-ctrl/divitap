@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Flag, Pencil, SendHorizontal } from 'lucide-react-native';
-import { resolveEffectiveExpenses, type LedgerEntry } from '@divitap/core';
+import { resolveRoot, type LedgerEntry } from '@divitap/core';
 import { LetterAvatar } from '../components/LetterAvatar';
 import { Amount, Button, tokens, useTheme } from '@divitap/ui';
 import { t } from '../i18n';
@@ -30,9 +30,7 @@ export function ExpenseDetailScreen({
   const [commentText, setCommentText] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const resolved = resolveEffectiveExpenses(data.ledgerEntries).find(
-    (r) => r.rootId === rootEntryId
-  );
+  const resolved = resolveRoot(data.ledgerEntries, rootEntryId);
 
   // Splits hold participant ids: a member's account id (or member id) or a friend id.
   const nameOf = (participantId: string): string => {
@@ -58,6 +56,8 @@ export function ExpenseDetailScreen({
   }
 
   const effective = resolved.effectiveEntry;
+  const isPayment = effective.kind === 'SETTLEMENT';
+  const w = (key: Parameters<typeof t>[1]) => t(data.locale, key);
 
   const appendAction = async (
     kind: 'DELETE' | 'DISPUTE_OPEN' | 'DISPUTE_RESOLVE' | 'COMMENT',
@@ -126,14 +126,14 @@ export function ExpenseDetailScreen({
       <Pressable accessibilityRole="button" accessibilityLabel="Close expense" onPress={onBack} style={[styles.scrim, { backgroundColor: withAlpha(colors.background, 0.55) }]} testID="expense-detail-scrim" />
       <View style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <View style={[styles.handle, { backgroundColor: withAlpha(colors.textMuted, 0.45) }]} />
-      <ScreenHeader title="Expense" subtitle={status} onBack={onBack} />
+      <ScreenHeader title={isPayment ? w('settleTag') : 'Expense'} subtitle={status} onBack={onBack} />
       <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
         <View style={styles.topRow}>
           <View style={styles.flex}>
             <View style={styles.tagRow}>
               <View style={[styles.tag, { backgroundColor: colors.primaryContainer, borderColor: colors.primary }]}>
                 <Text style={[styles.tagText, { color: colors.primary }]} numberOfLines={1}>
-                  {effective.category ?? 'General'}
+                  {isPayment ? w('settleTag') : effective.category ?? 'General'}
                 </Text>
               </View>
               <Text style={[styles.meta, styles.flex, { color: colors.textMuted }]} numberOfLines={1}>
@@ -146,17 +146,27 @@ export function ExpenseDetailScreen({
           </View>
           <View style={styles.totalCol}>
             <Amount amountMinor={effective.amountMinor} currency={effective.currency} size="display" color={colors.primary} />
-            <Text style={[styles.meta, { color: colors.textMuted }]}>Total Bill</Text>
+            <Text style={[styles.meta, { color: colors.textMuted }]}>{isPayment ? w('bentoAmount') : 'Total Bill'}</Text>
           </View>
         </View>
 
         <View style={styles.infoGrid}>
           <InfoBox label="Added By" value={nameOf(rootEntry.createdBy)} />
           <InfoBox label="When" value={when} />
-          <InfoBox label="How Split" value={splitLabel} accent />
-          <InfoBox label="Paid By & Freq" value={`${payerName} • ${effective.recurringRuleId ? 'Recurring' : 'One-time'}`} />
+          {isPayment ? (
+            <>
+              <InfoBox label={w('settleWhoPaid')} value={payerName} accent />
+              <InfoBox label={w('settleWhoReceived')} value={effective.splits[0] ? nameOf(effective.splits[0].participantId) : '—'} accent />
+            </>
+          ) : (
+            <>
+              <InfoBox label="How Split" value={splitLabel} accent />
+              <InfoBox label="Paid By & Freq" value={`${payerName} • ${effective.recurringRuleId ? 'Recurring' : 'One-time'}`} />
+            </>
+          )}
         </View>
 
+        {isPayment ? null : (
         <View style={[styles.panel, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>Split Breakdown ({splitLabel})</Text>
           {effective.splits.map((s, idx) => {
@@ -185,12 +195,28 @@ export function ExpenseDetailScreen({
             );
           })}
         </View>
+        )}
 
         {!resolved.isDeleted ? (
           <View style={styles.quickRow}>
             <Pressable
               accessibilityRole="button"
-              onPress={() => onNavigate({ name: 'addExpense', editTarget: effective })}
+              onPress={() =>
+                onNavigate(
+                  isPayment
+                    ? {
+                        name: 'settleUp',
+                        groupId: effective.groupId ?? undefined,
+                        friendId: effective.friendLinkId ?? undefined,
+                        fromId: firstPayer,
+                        toId: effective.splits[0]?.participantId,
+                        suggestedAmountMinor: effective.amountMinor,
+                        currency: effective.currency,
+                        editTarget: effective,
+                      }
+                    : { name: 'addExpense', editTarget: effective }
+                )
+              }
               style={[styles.quickBtn, { borderColor: colors.border, backgroundColor: colors.surface }]}
               testID="expense-edit-btn"
             >
@@ -257,14 +283,16 @@ export function ExpenseDetailScreen({
               accessibilityRole="button"
               disabled={busy}
               onPress={() =>
-                confirmDestructive(data.locale, 'Delete this expense?', 'It stops counting for everyone it is shared with. The history keeps a record.', 'Delete', () =>
-                  void appendAction('DELETE', `Deleted: ${effective.description}`)
-                )
+                isPayment
+                  ? confirmDestructive(data.locale, w('payUndoAsk'), w('payUndoBody'), w('payUndo'), () => void appendAction('DELETE', `Undone: ${effective.description}`))
+                  : confirmDestructive(data.locale, 'Delete this expense?', 'It stops counting for everyone it is shared with. The history keeps a record.', 'Delete', () =>
+                      void appendAction('DELETE', `Deleted: ${effective.description}`)
+                    )
               }
               style={[styles.deleteBtn, { borderColor: colors.negative }]}
               testID="expense-delete-btn"
             >
-              <Text style={[styles.deleteText, { color: colors.negative }]}>Delete</Text>
+              <Text style={[styles.deleteText, { color: colors.negative }]}>{isPayment ? w('payUndo') : 'Delete'}</Text>
             </Pressable>
           ) : null}
           <Button label="Done" style={styles.flex} onPress={onBack} testID="expense-done-btn" />

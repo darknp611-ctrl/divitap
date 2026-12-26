@@ -1,5 +1,5 @@
 import React from 'react';
-import { currencyExponent, formatMinorUnits, groupThousands } from '@divitap/core';
+import { currencyExponent, formatMinorUnits, groupThousands, withSymbol } from '@divitap/core';
 import { StyleSheet, Text, View } from 'react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
@@ -13,8 +13,8 @@ export interface AmountProps {
   align?: 'start' | 'end';
   /** Overrides the direction colour, for amounts drawn on a coloured surface. */
   color?: string;
-  /** Draws the currency code smaller than the figure; the text read out stays the same. */
-  smallCurrency?: boolean;
+  /** Drawn instead of the currency code, such as "$". The code is still read out. */
+  symbol?: string;
   testID?: string;
 }
 
@@ -26,7 +26,7 @@ export function Amount({
   size = 'body',
   align = 'end',
   color: colorOverride,
-  smallCurrency = false,
+  symbol,
   testID,
 }: AmountProps) {
   const { colors } = useTheme();
@@ -54,12 +54,7 @@ export function Amount({
         style={[styles.amount, { color, fontSize }]}
       >
         {sign}
-        {smallCurrency ? (
-          <Text style={{ fontSize: Math.round(fontSize * 0.45) }}>{currency} </Text>
-        ) : (
-          `${currency} `
-        )}
-        {absMajor}
+        {withSymbol(symbol ?? currency, absMajor)}
       </Text>
       {resolvedLabel ? (
         <Text style={[styles.label, { color }]}>{resolvedLabel}</Text>

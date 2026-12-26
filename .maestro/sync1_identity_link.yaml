@@ -47,7 +47,9 @@ tags:
     id: "save-expense-btn"
 - tapOn:
     id: "group-tab-balances"
-- assertVisible: "Sam pays You"
+- assertVisible:
+    id: "group-balance-row-0"
+- assertVisible: ".*Sam.*owed to you.*"
 
 # Sign up, which links this phone's data to the new account.
 - tapOn:
@@ -118,10 +120,9 @@ tags:
     id: "group-detail-screen"
 - tapOn:
     id: "group-tab-balances"
-# Signed in, the row names the account ("Sam pays <name>"), so check the one row and its amount.
 - assertVisible:
-    id: "group-transfer-0"
-    text: "Sam pays .*"
-- assertVisible: ".*20\\.00"
+    id: "group-balance-row-0"
+- assertVisible: ".*Sam.*"
+- assertVisible: ".*20\\.00.*"
 - assertNotVisible:
-    id: "group-transfer-1"
+    id: "group-balance-row-1"

@@ -69,7 +69,9 @@ export function AccountEditor({ locale, email, hasPassword, pendingEmail, onChan
       show(null);
       setDone(result);
     } catch (err) {
-      setError(authErrorKey(err));
+      // The email is the account's own, so only the password typed here can be wrong.
+      const key = authErrorKey(err);
+      setError(key === 'authErrorInvalidCredentials' ? 'accountWrongPassword' : key);
     } finally {
       setBusy(false);
     }
@@ -79,7 +81,7 @@ export function AccountEditor({ locale, email, hasPassword, pendingEmail, onChan
     <View style={styles.wrap}>
       {pendingEmail ? <Banner tone="info" title={say('accountEmailSent')} testID="account-email-pending" /> : null}
       {done ? <Banner tone="success" title={say(done)} testID="account-changed-banner" /> : null}
-      {error ? <Banner tone="error" title={t(locale, error)} testID="account-error-banner" /> : null}
+      {error && error !== 'accountWrongPassword' ? <Banner tone="error" title={t(locale, error)} testID="account-error-banner" /> : null}
       {open ? (
         <>
           <Input
@@ -88,6 +90,7 @@ export function AccountEditor({ locale, email, hasPassword, pendingEmail, onChan
             onChangeText={setCurrent}
             secureTextEntry
             autoCapitalize="none"
+            error={error === 'accountWrongPassword' ? t(locale, error) : undefined}
             testID="account-current-password-input"
           />
           <Input

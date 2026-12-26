@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
-import { Button, Card, Chip, Input, ListItem, tokens, useTheme } from '@divitap/ui';
-import type { LocalGroup, LocalGroupMember } from '../data/localDb';
+import { Button, Card, Input, ListItem, tokens, useTheme } from '@divitap/ui';
+import type { LocalGroup } from '../data/localDb';
 import {
   acceptGroupInvite,
   createGroupInvite,
@@ -11,6 +11,7 @@ import {
   type GroupInvitation,
 } from '../data/repository';
 import { t, type AppLocale, type TranslationKey } from '../i18n';
+import { inviteLink } from '../utils/inviteLink';
 
 const fill = (locale: AppLocale, key: TranslationKey, values: Record<string, string>) =>
   t(locale, key).replace(/\{(\w+)\}/g, (_, k: string) => values[k] ?? '');
@@ -18,20 +19,17 @@ const fill = (locale: AppLocale, key: TranslationKey, values: Record<string, str
 /** Group detail: invite by shared code or by email (Design 2). The phone channel waits for an SMS provider. */
 export function InviteCard({
   group,
-  placeholders,
   locale,
   signedIn,
   bare = false,
 }: {
   group: LocalGroup;
-  placeholders: readonly LocalGroupMember[];
   locale: AppLocale;
   signedIn: boolean;
   /** Content only, for a bottom sheet that has its own title. */
   bare?: boolean;
 }) {
   const { colors } = useTheme();
-  const [memberId, setMemberId] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [code, setCode] = useState<string | null>(null);
@@ -44,11 +42,11 @@ export function InviteCard({
     try {
       // The server only accepts invites to groups it already has.
       await flushOutboxToSupabase();
-      const created = await createGroupInvite({ groupId: group.id, channel, target: channel === 'email' ? email : null, memberId });
+      const created = await createGroupInvite({ groupId: group.id, channel, target: channel === 'email' ? email : null, memberId: null });
       if (channel === 'link' && created) {
         setCode(created);
         setMessage(fill(locale, 'inviteCodeReady', { code: created }));
-        await Share.share({ message: fill(locale, 'inviteShareMessage', { group: group.name, code: created }) });
+        await Share.share({ message: fill(locale, 'inviteShareMessage', { group: group.name, link: inviteLink(created), code: created }) });
       } else {
         // Same words whether or not the address has an account: the inviter learns nothing.
         setMessage(t(locale, 'inviteSaved'));
@@ -69,28 +67,6 @@ export function InviteCard({
         <Text style={[styles.body, { color: colors.textMuted }]}>{t(locale, 'inviteSignIn')}</Text>
       ) : (
         <View style={styles.stack}>
-          {placeholders.length > 0 ? (
-            <>
-              <Text style={[styles.body, { color: colors.textMuted }]}>{t(locale, 'inviteAsLabel')}</Text>
-              <View style={styles.chips}>
-                <Chip
-                  label={t(locale, 'inviteNewMember')}
-                  selected={memberId === null}
-                  onPress={() => setMemberId(null)}
-                  testID="invite-as-new"
-                />
-                {placeholders.map((m, i) => (
-                  <Chip
-                    key={m.id}
-                    label={m.displayName}
-                    selected={memberId === m.id}
-                    onPress={() => setMemberId(m.id)}
-                    testID={`invite-as-${i}`}
-                  />
-                ))}
-              </View>
-            </>
-          ) : null}
           <Button
             label={t(locale, 'inviteShareCodeBtn')}
             variant="secondary"

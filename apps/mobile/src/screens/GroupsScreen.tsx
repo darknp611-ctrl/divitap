@@ -1,13 +1,26 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import { ArrowLeft, Check, ChevronRight, LogIn, Plus, Search, Share2 } from 'lucide-react-native';
+import { ArrowLeft, Check, ChevronRight, LogIn, Pencil, Plus, Search, Share2 } from 'lucide-react-native';
 import {
+  activeSettlements,
   computeConvertedNetBalances,
+  csvFileName,
+  expenseSide,
+  formatMinorDecimal,
+  groupExpensesCsv,
+  groupReport,
   listUnconvertedCurrencies,
+  matchesDay,
+  matchesSearch,
+  openTotals,
+  pairwiseOpenDebts,
   resolveEffectiveExpenses,
+  resolveRoot,
   simplifyDebts,
   splitEqual,
+  type DayFilter,
   type LedgerEntry,
+  type OpenDebt,
 } from '@divitap/core';
 import {
   Amount,
@@ -18,18 +31,32 @@ import {
   EmptyState,
   Input,
   PillAction,
+  SlideToSettle,
+  Snackbar,
   Toggle,
   tokens,
   useTheme,
 } from '@divitap/ui';
+import { BalanceLinkCard } from '../components/BalanceLinkCard';
+import { ANY_DAY, ExpenseFilterSheet, ExpenseSearchBox, ExpenseTool } from '../components/ExpenseFinder';
+import { GroupCharts, GroupChartsLocked } from '../components/charts/GroupCharts';
+import { GroupBadge } from '../components/GroupBadge';
+import { GroupEditSheet } from '../components/GroupEditSheet';
 import { HeroCard } from '../components/HeroCard';
 import { InviteCard, JoinCard } from '../components/GroupInvites';
-import { createUuidV4, formatMinorPlain, parseMajorToMinor } from '../utils/formatting';
-import type { GroupMode } from '../data/localDb';
+import { createUuidV4, parseMajorToMinor } from '../utils/formatting';
+import type { GroupMode, LocalGroup } from '../data/localDb';
+import type { GroupChange } from '../data/repository';
 import { t, type AppLocale } from '../i18n';
 import { confirmDestructive } from '../utils/confirm';
 import { PageTitle } from '../components/PageTitle';
-import { LetterAvatar } from '../components/LetterAvatar';
+import { SettleConfirm } from '../components/SettleConfirm';
+import { reportError } from '../observability';
+import { plainMoney, plainSymbol } from '../utils/money';
+import { reportTheme } from '../utils/reportTheme';
+import { shareCsv } from '../utils/shareCsv';
+import { reportWords, shareReport } from '../utils/shareReport';
+import { useBackToClose } from '../utils/useBackToClose';
 import type { AppDataSnapshot, Route } from '../types/navigation';
 
 export interface GroupsScreenProps {
@@ -50,32 +77,29 @@ export interface GroupsScreenProps {
   onAddMember: (groupId: string, displayName: string) => Promise<void>;
   onRemoveMember: (memberId: string) => Promise<void>;
   onArchiveGroup: (groupId: string) => Promise<void>;
+  onUnarchiveGroup: (groupId: string) => Promise<void>;
   onCreateBalanceLink: (params: {
     groupId: string;
     title: string;
     currency: string;
     summary: ReadonlyArray<{ fromName: string; toName: string; amountMinor: number }>;
-  }) => Promise<void>;
-  onRevokeBalanceLink: (id: string) => Promise<void>;
+  }) => Promise<string>;
+  onEditGroup: (group: LocalGroup, change: GroupChange) => Promise<void>;
+  /** Saves all of them or none. */
+  onSettle: (entries: LedgerEntry[]) => Promise<void>;
   onToggleRecurringRule: (id: string, active: boolean) => Promise<void>;
   onRunDueRecurring: () => Promise<number>;
-  onImportCsv: (
-    groupId: string,
-    csvText: string
-  ) => Promise<{ imported: number; warnings: string[] }>;
   /** Saves a quick equal-split expense made from the group list. */
   onQuickAddExpense: (entry: LedgerEntry) => Promise<void>;
   onNavigate: (route: Route) => void;
   /** Code from a divitap://join/<code> link; joining still needs the user's tap. */
   joinCode?: string | null;
+  /** The join sheet was closed, so that link is done with. */
+  onJoinClosed: () => void;
+  /** Free plan: Charts shows what Premium adds instead. */
+  chartsLocked: boolean;
   onJoined: () => Promise<void>;
 }
-
-const SAMPLE_CSV = [
-  'Date,Description,Category,Cost,Currency,You,Sam',
-  '2026-12-01,Train Tickets,Travel,40.00,USD,20.00,-20.00',
-  '2026-12-02,Museum Pass,Entertainment,30.00,USD,-15.00,15.00',
-].join('\n');
 
 const GROUP_MODES: ReadonlyArray<{ readonly id: GroupMode; readonly key: 'groupModeStandard' | 'groupModeHousehold' | 'groupModeTrip' }> = [
   { id: 'standard', key: 'groupModeStandard' },
@@ -89,10 +113,11 @@ function groupModeLabel(locale: AppLocale, mode: GroupMode): string {
   return t(locale, 'groupModeStandard');
 }
 
-type DetailTab = 'expenses' | 'balances' | 'members' | 'settings';
+type DetailTab = 'expenses' | 'balances' | 'charts' | 'members' | 'settings';
 const DETAIL_TABS: ReadonlyArray<{ id: DetailTab; label: string }> = [
   { id: 'expenses', label: 'Expenses' },
   { id: 'balances', label: 'Balances' },
+  { id: 'charts', label: 'Charts' },
   { id: 'members', label: 'Members' },
   { id: 'settings', label: 'Settings' },
 ];
@@ -120,14 +145,165 @@ function Pill({
       testID={testID}
       style={[
         styles.pill,
-        grow && styles.flex,
+        grow && styles.pillGrow,
         selected
           ? { backgroundColor: colors.primaryFill, borderColor: colors.primaryFill }
           : { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
       ]}
     >
-      <Text style={[styles.pillText, { color: selected ? colors.onPrimary : colors.text }]}>{label}</Text>
+      <Text style={[styles.pillText, { color: selected ? colors.onPrimary : colors.text }]} numberOfLines={1} adjustsFontSizeToFit={grow} minimumFontScale={0.75}>
+        {label}
+      </Text>
     </Pressable>
+  );
+}
+
+/** An expense, or a payment between two members (kind SETTLEMENT). */
+interface HistoryRow {
+  readonly id: string;
+  readonly entry: LedgerEntry;
+  readonly disputed: boolean;
+  readonly atMs: number;
+}
+
+/** Kept while an expense is open, so coming back shows the same list. Cleared on leaving the group. */
+let keptView: { groupId: string; filter: DayFilter; query: string } | null = null;
+
+/** Its own component, so typing in the search box redraws the list and not the whole screen. */
+function GroupExpenses({ groupId, history, activeRecurring, myIds, nameOf, locale, onOpen }: {
+  groupId: string;
+  history: readonly HistoryRow[];
+  activeRecurring: number;
+  myIds: ReadonlySet<string>;
+  nameOf: (id: string) => string;
+  locale: AppLocale;
+  onOpen: (rootId: string) => void;
+}) {
+  const { colors } = useTheme();
+  const kept = keptView?.groupId === groupId ? keptView : null;
+  const [filter, setFilter] = useState<DayFilter>(kept?.filter ?? ANY_DAY);
+  const [query, setQuery] = useState(kept?.query ?? '');
+  const [searchOpen, setSearchOpen] = useState(query !== '');
+  const [filterOpen, setFilterOpen] = useState(false);
+  useEffect(() => {
+    keptView = { groupId, filter, query };
+  }, [groupId, filter, query]);
+  const closeSearch = useCallback(() => {
+    setSearchOpen(false);
+    setQuery('');
+  }, []);
+  useBackToClose(searchOpen, closeSearch);
+
+  const rows = history.map((row) => {
+    const e = row.entry;
+    const from = e.payers[0]?.participantId ?? e.createdBy;
+    const to = e.splits[0]?.participantId ?? '';
+    const payment =
+      e.kind !== 'SETTLEMENT'
+        ? null
+        : myIds.has(from)
+          ? t(locale, 'settleIPaid').replace('{name}', () => nameOf(to))
+          : myIds.has(to)
+            ? t(locale, 'settlePaidMe').replace('{name}', () => nameOf(from))
+            : t(locale, 'settleRow').replace('{from}', () => nameOf(from)).replace('{to}', () => nameOf(to));
+    return { row, e, payment, paidBy: nameOf(from), date: new Date(e.createdAtMs).toISOString().slice(0, 10) };
+  });
+  const expenseCount = rows.filter((r) => r.payment === null).length;
+  const shown = rows.filter(
+    ({ e, payment, paidBy, date }) =>
+      matchesDay(date, filter) &&
+      matchesSearch([payment, e.description, e.category, paidBy, date, plainMoney(e.amountMinor, e.currency), formatMinorDecimal(e.amountMinor, e.currency)].join(' '), query)
+  );
+  const filtered = filter.year !== null || filter.month !== null;
+  const narrowed = filtered || query.trim() !== '';
+
+  return (
+    <View style={[styles.panel, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]} testID="group-expenses-card">
+      <View style={styles.cardHead}>
+        <View style={styles.flex}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>Group Expenses</Text>
+          <Text style={[styles.subtle, { color: colors.textMuted }]} testID="group-expenses-count">
+            {narrowed
+              ? t(locale, 'expenseShown').replace('{n}', String(shown.length)).replace('{total}', String(rows.length))
+              : `${activeRecurring} active recurring • ${expenseCount} expense(s)`}
+          </Text>
+        </View>
+        {rows.length > 0 ? (
+          <>
+            <ExpenseTool kind="search" label={t(locale, 'expenseSearch')} on={searchOpen} onPress={() => (searchOpen ? closeSearch() : setSearchOpen(true))} testID="group-expense-search-btn" />
+            <ExpenseTool kind="filter" label={t(locale, 'expenseFilter')} on={filtered} onPress={() => setFilterOpen(true)} testID="group-expense-filter-btn" />
+          </>
+        ) : null}
+      </View>
+      {searchOpen ? <ExpenseSearchBox value={query} onChange={setQuery} onClose={closeSearch} locale={locale} /> : null}
+      {rows.length === 0 ? <Text style={[styles.empty, { color: colors.textMuted }]}>No expenses in this group yet.</Text> : null}
+      {rows.length > 0 && shown.length === 0 ? (
+        <Text style={[styles.empty, { color: colors.textMuted }]} testID="group-expenses-no-match">{t(locale, 'expenseNoMatch')}</Text>
+      ) : null}
+      {shown.map(({ row, e, payment, paidBy, date }, idx) => {
+        if (payment !== null) {
+          return (
+            <Pressable
+              key={row.id}
+              accessibilityRole="button"
+              onPress={() => onOpen(row.id)}
+              style={[styles.expenseRow, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
+              testID={`group-payment-item-${idx}`}
+            >
+              <View style={styles.flex}>
+                <View style={styles.expenseTitleRow}>
+                  <Text style={[styles.rowName, styles.shrink, { color: colors.text }]} numberOfLines={1}>{payment}</Text>
+                  <Tag label={t(locale, 'settleTag')} />
+                </View>
+                <Text style={[styles.subtle, { color: colors.textMuted }]} numberOfLines={1}>{date} • {e.description}{row.disputed ? ' • Disputed' : ''}</Text>
+              </View>
+              <Amount amountMinor={e.amountMinor} currency={e.currency} symbol={plainSymbol(e.currency)} size="body" align="end" color={colors.primaryFill} />
+              <ChevronRight color={colors.textMuted} size={16} />
+            </Pressable>
+          );
+        }
+        const side = expenseSide(e, myIds);
+        return (
+          <Pressable
+            key={row.id}
+            accessibilityRole="button"
+            onPress={() => onOpen(row.id)}
+            style={[styles.expenseRow, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
+            testID={`group-expense-item-${idx}`}
+          >
+            <View style={styles.flex}>
+              <View style={styles.expenseTitleRow}>
+                <Text style={[styles.rowName, styles.shrink, { color: colors.text }]} numberOfLines={1}>
+                  {e.description}
+                </Text>
+                {e.category && e.category !== 'General' ? <Tag label={e.category} /> : null}
+              </View>
+              <Text style={[styles.subtle, { color: colors.textMuted }]} numberOfLines={1}>
+                Paid by {paidBy} • {date}
+                {row.disputed ? ' • Disputed' : ''}
+              </Text>
+            </View>
+            <Amount
+              amountMinor={e.amountMinor}
+              currency={e.currency} symbol={plainSymbol(e.currency)}
+              size="body"
+              align="end"
+              color={side === 'lent' ? colors.positive : side === 'borrowed' ? colors.negative : colors.primaryFill}
+            />
+            <ChevronRight color={colors.textMuted} size={16} />
+          </Pressable>
+        );
+      })}
+      <ExpenseFilterSheet
+        visible={filterOpen}
+        days={rows.map((r) => r.date)}
+        filter={filter}
+        onChange={setFilter}
+        count={shown.length}
+        locale={locale}
+        onClose={() => setFilterOpen(false)}
+      />
+    </View>
   );
 }
 
@@ -151,14 +327,17 @@ export function GroupsScreen({
   onAddMember,
   onRemoveMember,
   onArchiveGroup,
+  onUnarchiveGroup,
   onCreateBalanceLink,
-  onRevokeBalanceLink,
+  onEditGroup,
+  onSettle,
   onToggleRecurringRule,
   onRunDueRecurring,
-  onImportCsv,
   onQuickAddExpense,
   onNavigate,
   joinCode,
+  onJoinClosed,
+  chartsLocked,
   onJoined,
 }: GroupsScreenProps) {
   const { colors } = useTheme();
@@ -169,8 +348,9 @@ export function GroupsScreen({
   const [newTripCurrency, setNewTripCurrency] = useState(data.homeCurrency);
   const [detailTripCurrency, setDetailTripCurrency] = useState('');
   const [newMemberName, setNewMemberName] = useState('');
-  const [csvText, setCsvText] = useState('');
-  const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
+  const [settling, setSettling] = useState<{ readonly name: string; readonly debts: readonly OpenDebt[] } | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
@@ -186,12 +366,32 @@ export function GroupsScreen({
     if (joinCode) setJoinOpen(true);
   }, [joinCode]);
 
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(null), 3_000);
+    return () => clearTimeout(id);
+  }, [toast]);
+
+  // Also reached with Android's back gesture, so the next group never opens on the last one's tab or sheet.
+  useEffect(() => {
+    if (selectedGroupId) return;
+    keptView = null;
+    setTab('expenses');
+    setEditOpen(false);
+    setInviteOpen(false);
+    setSettling(null);
+  }, [selectedGroupId]);
+
+  const closeJoin = () => {
+    setJoinOpen(false);
+    onJoinClosed();
+  };
   const signedIn = Boolean(data.authEmail) && data.identityState !== 'other-account';
   const selectedGroup = data.groups.find((g) => g.id === selectedGroupId) ?? null;
   const groupCurrency = (g: { groupMode: GroupMode; tripCurrency?: string | null }) =>
     g.groupMode === 'trip' && g.tripCurrency ? g.tripCurrency : data.homeCurrency;
   const modeSubtitle = (g: { groupMode: GroupMode; tripCurrency?: string | null; archivedAt?: number | null }) =>
-    `${groupModeLabel(data.locale, g.groupMode)}${g.groupMode === 'trip' && g.tripCurrency ? ` (${g.tripCurrency})` : ''}${
+    `${groupModeLabel(data.locale, g.groupMode)}${g.groupMode === 'trip' && g.tripCurrency ? ` (${plainSymbol(g.tripCurrency)})` : ''}${
       g.archivedAt ? ' • Archived' : ''
     }`;
 
@@ -353,7 +553,7 @@ export function GroupsScreen({
         </View>
       </BottomSheet>
 
-      <BottomSheet visible={joinOpen} title="Join a Group" onClose={() => setJoinOpen(false)} hideDone testID="join-group-sheet">
+      <BottomSheet visible={joinOpen} title="Join a Group" onClose={closeJoin} hideDone testID="join-group-sheet">
         <View style={styles.sheetSubRow}>
           <Text style={[styles.subtle, styles.flex, { color: colors.textMuted }]}>
             Enter a 16-character invite code shared with you
@@ -365,7 +565,7 @@ export function GroupsScreen({
           signedIn={signedIn}
           initialCode={joinCode}
           section="code"
-          onCancel={() => setJoinOpen(false)}
+          onCancel={closeJoin}
           onJoined={onJoined}
         />
       </BottomSheet>
@@ -378,7 +578,7 @@ export function GroupsScreen({
             </Text>
             <Input label="Description" value={quickDesc} onChangeText={setQuickDesc} placeholder="e.g. Internet Bill" testID="quick-expense-desc-input" />
             <Input
-              label={`Total Amount (${groupCurrency(quickGroup)})`}
+              label={`Total Amount (${plainSymbol(groupCurrency(quickGroup))})`}
               value={quickAmount}
               onChangeText={setQuickAmount}
               placeholder="60.00"
@@ -416,7 +616,6 @@ export function GroupsScreen({
     const balances = computeConvertedNetBalances(groupEntries, displayCurrency, data.ledgerEntries);
     const unconverted = listUnconvertedCurrencies(groupEntries, displayCurrency, data.ledgerEntries);
     const myBalance = balances[data.currentUserId] ?? 0;
-    const groupLinks = data.balanceLinks.filter((l) => l.groupId === selectedGroup.id);
     const groupRecurring = data.recurringRules.filter((r) => r.groupId === selectedGroup.id);
     let transfers: ReturnType<typeof simplifyDebts> = [];
     try {
@@ -424,9 +623,68 @@ export function GroupsScreen({
     } catch {
       transfers = [];
     }
+    // What is open between you and each other member. Someone who left is listed only while something is open.
+    const myIds = new Set([data.currentUserId, ...[...members, ...former].filter((m) => m.userId === data.currentUserId).map((m) => m.id)]);
+    const people = new Map<string, { name: string; left: boolean; ids: Set<string> }>();
+    for (const m of [...members, ...former]) {
+      const key = m.userId ?? m.id;
+      if (myIds.has(key)) continue;
+      const known = people.get(key);
+      if (known) known.ids.add(m.id);
+      else people.set(key, { name: m.displayName, left: m.leftAtMs !== null, ids: new Set([key, m.id]) });
+    }
+    const pairs = [...people]
+      .map(([key, p]) => ({ key, ...p, debts: pairwiseOpenDebts(groupEntries, myIds, p.ids) }))
+      .filter((p) => !p.left || p.debts.length > 0);
+
+    const exportCsv = async () => {
+      const csv = groupExpensesCsv(groupEntries, members.map((m) => m.userId ?? m.id), (id) => nameMap.get(id) ?? t(data.locale, 'unknownMember'));
+      if (csv === null) {
+        setToast(t(data.locale, 'csvNothing'));
+        return;
+      }
+      setBusy(true);
+      try {
+        await shareCsv(csvFileName(selectedGroup.name, new Date()), csv);
+      } catch (err) {
+        reportError(err, 'export-group-csv');
+        setToast(t(data.locale, 'csvFailed'));
+      } finally {
+        setBusy(false);
+      }
+    };
+    const exportReport = async () => {
+      const doc = groupReport({
+        ...reportWords(data.locale),
+        theme: reportTheme,
+        title: selectedGroup.name,
+        currency: displayCurrency,
+        money: (minor, currency) => `${minor < 0 ? '-' : ''}${plainMoney(minor, currency)}`,
+        entries: groupEntries,
+        nameOf: (id) => nameMap.get(id) ?? t(data.locale, 'unknownMember'),
+      });
+      if (doc === null) {
+        setToast(t(data.locale, 'csvNothing'));
+        return;
+      }
+      setBusy(true);
+      try {
+        await shareReport(csvFileName(selectedGroup.name, new Date()).replace(/\.csv$/, '.pdf'), doc);
+      } catch (err) {
+        reportError(err, 'export-group-report');
+        setToast(t(data.locale, 'repFailed'));
+      } finally {
+        setBusy(false);
+      }
+    };
     const resolvedExpenses = resolveEffectiveExpenses(groupEntries)
       .filter((r) => !r.isDeleted)
       .reverse();
+    const madeAt = new Map(groupEntries.map((e) => [e.id, e.createdAtMs]));
+    const history: HistoryRow[] = [
+      ...resolvedExpenses.map((r) => ({ id: r.rootId, entry: r.effectiveEntry, disputed: r.isDisputed, atMs: madeAt.get(r.rootId) ?? r.effectiveEntry.createdAtMs })),
+      ...activeSettlements(groupEntries).map((e) => ({ id: e.id, entry: e, disputed: resolveRoot(groupEntries, e.id)?.isDisputed ?? false, atMs: e.createdAtMs })),
+    ].sort((a, b) => b.atMs - a.atMs);
     // Expenses in other currencies are shown in the list, not added up as if they were this one.
     const totalGroupSpendMinor = resolvedExpenses
       .filter((r) => r.effectiveEntry.currency === displayCurrency)
@@ -441,20 +699,29 @@ export function GroupsScreen({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Back"
-              onPress={() => {
-                setTab('expenses');
-                onSelectGroup(null);
-              }}
+              onPress={() => onSelectGroup(null)}
               style={[styles.backBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
               testID="group-detail-back-btn"
             >
               <ArrowLeft color={colors.primaryFill} size={20} />
             </Pressable>
-            <LetterAvatar name={selectedGroup.name} size={52} />
+            <GroupBadge group={selectedGroup} photo={data.groupPhotos[selectedGroup.id]} />
             <View style={styles.flex}>
-              <Text style={[styles.detailName, { color: colors.text }]} numberOfLines={1}>
-                {selectedGroup.name}
-              </Text>
+              <View style={styles.nameRow}>
+                <Text style={[styles.detailName, styles.shrink, { color: colors.text }]} numberOfLines={2}>
+                  {selectedGroup.name}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t(data.locale, 'groupEditBtn')}
+                  onPress={() => setEditOpen(true)}
+                  hitSlop={10}
+                  style={styles.pen}
+                  testID="group-edit-btn"
+                >
+                  <Pencil color={colors.primary} size={16} />
+                </Pressable>
+              </View>
               <Text style={[styles.subtle, { color: colors.textMuted }]} numberOfLines={1}>
                 {members.length} member{members.length === 1 ? '' : 's'} • {modeSubtitle(selectedGroup)}
               </Text>
@@ -476,16 +743,15 @@ export function GroupsScreen({
                 <Text style={[styles.heroLabel, { color: colors.onHero }]}>Your Group Balance</Text>
                 <Amount
                   amountMinor={Math.abs(myBalance)}
-                  currency={displayCurrency}
+                  currency={displayCurrency} symbol={plainSymbol(displayCurrency)}
                   size="display"
                   align="start"
                   color={colors.onHero}
-                  smallCurrency
                   testID="group-balance-amount"
                 />
                 <Text style={[styles.heroStatus, { color: colors.onHero }]}>
                   {myBalance === 0
-                    ? `All settled up in ${displayCurrency}`
+                    ? `All settled up in ${plainSymbol(displayCurrency)}`
                     : myBalance > 0
                       ? 'You are owed in this group'
                       : 'You owe in this group'}
@@ -497,9 +763,9 @@ export function GroupsScreen({
                 ) : null}
               </View>
               <View style={[styles.spendChip, { backgroundColor: colors.background }]}>
-                <Text style={[styles.spendLabel, { color: colors.textMuted }]}>Total Group Spend ({displayCurrency})</Text>
+                <Text style={[styles.spendLabel, { color: colors.textMuted }]}>Total Group Spend ({plainSymbol(displayCurrency)})</Text>
                 <Text style={[styles.spendValue, { color: colors.text }]}>
-                  {displayCurrency} {formatMinorPlain(totalGroupSpendMinor, displayCurrency)}
+                  {plainMoney(totalGroupSpendMinor, displayCurrency)}
                 </Text>
               </View>
             </View>
@@ -515,7 +781,7 @@ export function GroupsScreen({
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => onNavigate({ name: 'settleUp', groupId: selectedGroup.id })}
+                onPress={() => onNavigate({ name: 'settleUp', groupId: selectedGroup.id, currency: displayCurrency })}
                 style={[styles.heroBtn, { backgroundColor: colors.background }]}
                 testID="group-settle-up-btn"
               >
@@ -537,7 +803,7 @@ export function GroupsScreen({
                   style={[styles.segmentItem, active && { backgroundColor: colors.primaryFill }]}
                   testID={`group-tab-${id}`}
                 >
-                  <Text style={[styles.segmentText, { color: active ? colors.onPrimary : colors.textMuted }]}>
+                  <Text style={[styles.segmentText, { color: active ? colors.onPrimary : colors.textMuted }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                     {label}
                   </Text>
                 </Pressable>
@@ -546,108 +812,71 @@ export function GroupsScreen({
           </View>
 
           {tab === 'expenses' ? (
-            <View style={sectionCard} testID="group-expenses-card">
-              <View style={styles.cardHead}>
-                <View style={styles.flex}>
-                  <Text style={[styles.cardTitle, { color: colors.text }]}>Group Expenses</Text>
-                  <Text style={[styles.subtle, { color: colors.textMuted }]}>
-                    {activeRecurring} active recurring • {resolvedExpenses.length} expense(s)
-                  </Text>
-                </View>
-                <View style={[styles.countBadge, { backgroundColor: colors.primarySoft }]}>
-                  <Text style={[styles.countText, { color: colors.primaryFill }]}>{resolvedExpenses.length}</Text>
-                </View>
-              </View>
-              {resolvedExpenses.length === 0 ? (
-                <Text style={[styles.empty, { color: colors.textMuted }]}>No expenses in this group yet.</Text>
-              ) : (
-                resolvedExpenses.map((res, idx) => {
-                  const e = res.effectiveEntry;
-                  const payer = e.payers[0]?.participantId ?? e.createdBy;
-                  const date = new Date(e.createdAtMs).toISOString().slice(0, 10);
-                  return (
-                    <Pressable
-                      key={res.rootId}
-                      accessibilityRole="button"
-                      onPress={() => onNavigate({ name: 'expenseDetail', rootEntryId: res.rootId })}
-                      style={[styles.expenseRow, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
-                      testID={`group-expense-item-${idx}`}
-                    >
-                      <View style={styles.flex}>
-                        <View style={styles.expenseTitleRow}>
-                          <Text style={[styles.rowName, styles.shrink, { color: colors.text }]} numberOfLines={1}>
-                            {e.description}
-                          </Text>
-                          {e.category && e.category !== 'General' ? <Tag label={e.category} /> : null}
-                        </View>
-                        <Text style={[styles.subtle, { color: colors.textMuted }]} numberOfLines={1}>
-                          Paid by {nameOf(payer)} • {date}
-                          {res.isDisputed ? ' • Disputed' : ''}
-                        </Text>
-                      </View>
-                      <Amount
-                        amountMinor={e.amountMinor}
-                        currency={e.currency}
-                        size="body"
-                        align="end"
-                        smallCurrency
-                        color={colors.primaryFill}
-                      />
-                      <ChevronRight color={colors.textMuted} size={16} />
-                    </Pressable>
-                  );
-                })
-              )}
-            </View>
+            <GroupExpenses
+              groupId={selectedGroup.id}
+              history={history}
+              activeRecurring={activeRecurring}
+              myIds={myIds}
+              nameOf={nameOf}
+              locale={data.locale}
+              onOpen={(rootEntryId) => onNavigate({ name: 'expenseDetail', rootEntryId })}
+            />
+          ) : null}
+
+          {tab === 'charts' ? (
+            chartsLocked ? (
+              <GroupChartsLocked locale={data.locale} onUpgrade={() => onNavigate({ name: 'paywall', reason: 'chartView' })} />
+            ) : (
+              <GroupCharts expenses={resolvedExpenses.map((r) => r.effectiveEntry)} currency={displayCurrency} nameOf={nameOf} locale={data.locale} />
+            )
           ) : null}
 
           {tab === 'balances' ? (
-            <View style={sectionCard} testID="group-simplified-debts-card">
-              <View style={styles.cardHead}>
-                <Text style={[styles.cardTitle, styles.flex, { color: colors.text }]}>Simplified Debts</Text>
-                <Tag label={displayCurrency} />
-              </View>
-              <Text style={[styles.subtle, { color: colors.textMuted }]}>
-                Minimum transfers needed to settle everyone up.
-              </Text>
-              {transfers.length === 0 ? (
-                <Text style={[styles.empty, { color: colors.textMuted }]}>{`All settled up in ${displayCurrency}.`}</Text>
-              ) : (
-                transfers.map((tr, idx) => (
-                  <Pressable
-                    key={`${tr.from}-${tr.to}-${idx}`}
-                    accessibilityRole="button"
-                    onPress={() =>
-                      onNavigate({
-                        name: 'settleUp',
-                        groupId: selectedGroup.id,
-                        fromId: tr.from,
-                        toId: tr.to,
-                        suggestedAmountMinor: tr.amountMinor,
-                        currency: displayCurrency,
-                      })
-                    }
-                    style={[styles.expenseRow, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
-                    testID={`group-transfer-${idx}`}
+            <View style={sectionCard} testID="group-balances-card">
+              <Text style={[styles.cardTitle, { color: colors.text }]}>{t(data.locale, 'groupBalancesTitle')}</Text>
+              <Text style={[styles.subtle, { color: colors.textMuted }]}>{t(data.locale, 'groupBalancesHint')}</Text>
+              {pairs.map((p, idx) => {
+                const totals = openTotals(p.debts);
+                return (
+                  <SlideToSettle
+                    key={p.key}
+                    label={t(data.locale, 'settleSlideLabel')}
+                    disabled={totals.length === 0}
+                    onSlide={() => setSettling({ name: p.name, debts: p.debts })}
+                    radius={tokens.radius.md}
+                    testID={`group-balance-slide-${idx}`}
                   >
-                    <View style={styles.flex}>
-                      <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>
-                        {nameOf(tr.from)} pays {nameOf(tr.to)}
-                      </Text>
-                      <Text style={[styles.subtle, { color: colors.textMuted }]}>Tap to record settlement</Text>
-                    </View>
-                    <Amount
-                      amountMinor={tr.amountMinor}
-                      currency={displayCurrency}
-                      direction="neutral"
-                      size="body"
-                      align="end"
-                      smallCurrency
-                    />
-                    <ChevronRight color={colors.textMuted} size={16} />
-                  </Pressable>
-                ))
-              )}
+                    {(a11y) => (
+                      <View
+                        {...a11y}
+                        accessible
+                        style={[styles.expenseRow, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
+                        testID={`group-balance-row-${idx}`}
+                      >
+                        <View style={styles.flex}>
+                          <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>
+                            {p.name}
+                          </Text>
+                          {totals.length === 0 ? <Text style={[styles.subtle, { color: colors.textMuted }]}>settled</Text> : null}
+                        </View>
+                        <View style={styles.rowAmount}>
+                          {(totals.length > 0 ? totals : [{ currency: displayCurrency, theyOweMinor: 0 }]).map((x) => (
+                            <Amount
+                              key={x.currency}
+                              amountMinor={Math.abs(x.theyOweMinor)}
+                              currency={x.currency} symbol={plainSymbol(x.currency)}
+                              direction={x.theyOweMinor > 0 ? 'owed' : x.theyOweMinor < 0 ? 'owe' : 'neutral'}
+                              size="body"
+                              align="end"
+                            />
+                          ))}
+                        </View>
+                      </View>
+                    )}
+                  </SlideToSettle>
+                );
+              })}
+              {pairs.length === 0 ? <Text style={[styles.empty, { color: colors.textMuted }]}>{`All settled up in ${plainSymbol(displayCurrency)}.`}</Text> : null}
             </View>
           ) : null}
 
@@ -686,11 +915,10 @@ export function GroupsScreen({
                     <View style={styles.rowAmount}>
                       <Amount
                         amountMinor={Math.abs(bal)}
-                        currency={displayCurrency}
+                        currency={displayCurrency} symbol={plainSymbol(displayCurrency)}
                         direction={bal > 0 ? 'owed' : bal < 0 ? 'owe' : 'neutral'}
                         size="body"
                         align="end"
-                        smallCurrency
                       />
                       <Text style={[styles.subtle, { color: colors.textMuted }]}>
                         {bal === 0 ? 'settled' : bal > 0 ? 'gets back' : 'owes'}
@@ -794,9 +1022,9 @@ export function GroupsScreen({
                     />
                     <View style={styles.summaryRow} testID="group-trip-summary">
                       <Text style={[styles.subtle, styles.flex, { color: colors.textMuted }]}>
-                        Trip Spend Summary ({displayCurrency}) • {resolvedExpenses.length} expense(s)
+                        Trip Spend Summary ({plainSymbol(displayCurrency)}) • {resolvedExpenses.length} expense(s)
                       </Text>
-                      <Amount amountMinor={totalGroupSpendMinor} currency={displayCurrency} size="body" />
+                      <Amount amountMinor={totalGroupSpendMinor} currency={displayCurrency} symbol={plainSymbol(displayCurrency)} size="body" />
                     </View>
                   </View>
                 ) : null}
@@ -806,7 +1034,7 @@ export function GroupsScreen({
                       Household Utilities & Recurring • {activeRecurring} active recurring • {resolvedExpenses.length}{' '}
                       expense(s)
                     </Text>
-                    <Amount amountMinor={totalGroupSpendMinor} currency={displayCurrency} size="body" />
+                    <Amount amountMinor={totalGroupSpendMinor} currency={displayCurrency} symbol={plainSymbol(displayCurrency)} size="body" />
                   </View>
                 ) : null}
               </View>
@@ -818,58 +1046,24 @@ export function GroupsScreen({
                   </Text>
                   <Tag label="Public View" />
                 </View>
-                <Button
-                  label={t(data.locale, 'readonlyLinkBtn')}
-                  variant="secondary"
-                  disabled={busy}
-                  testID="group-create-link-btn"
-                  onPress={() => {
-                    const summary = transfers.map((tr) => ({
-                      fromName: nameMap.get(tr.from) ?? t(data.locale, 'unknownMember'),
-                      toName: nameMap.get(tr.to) ?? t(data.locale, 'unknownMember'),
-                      amountMinor: tr.amountMinor,
-                    }));
-                    void onCreateBalanceLink({
+                <BalanceLinkCard
+                  key={selectedGroup.id}
+                  locale={data.locale}
+                  signedIn={signedIn}
+                  isDebugBuild={data.isDebugBuild}
+                  onOpen={() =>
+                    onCreateBalanceLink({
                       groupId: selectedGroup.id,
                       title: selectedGroup.name,
                       currency: displayCurrency,
-                      summary,
-                    });
-                  }}
+                      summary: transfers.map((tr) => ({
+                        fromName: nameMap.get(tr.from) ?? t(data.locale, 'unknownMember'),
+                        toName: nameMap.get(tr.to) ?? t(data.locale, 'unknownMember'),
+                        amountMinor: tr.amountMinor,
+                      })),
+                    })
+                  }
                 />
-                {groupLinks.map((lnk, idx) => (
-                  <View key={lnk.id} style={styles.linkRow} testID={`balance-link-item-${idx}`}>
-                    <View style={styles.flex}>
-                      <Text style={[styles.linkText, { color: colors.text }]} numberOfLines={1} selectable>
-                        {`https://divitap.app/s/${lnk.shareToken}`}
-                      </Text>
-                      <Text style={[styles.subtle, { color: colors.textMuted }]}>
-                        {lnk.revokedAtMs ? 'Revoked' : 'Read-only active'}
-                      </Text>
-                    </View>
-                    {!lnk.revokedAtMs ? (
-                      <Pressable
-                        accessibilityRole="button"
-                        onPress={() =>
-                          confirmDestructive(
-                            data.locale,
-                            'Turn off this link?',
-                            'Anyone who has it can no longer open the balance.',
-                            t(data.locale, 'readonlyLinkRevokeBtn'),
-                            () => void onRevokeBalanceLink(lnk.id)
-                          )
-                        }
-                        hitSlop={9}
-                        style={[styles.removeBtn, { borderColor: colors.negative }]}
-                        testID={`balance-link-revoke-${idx}`}
-                      >
-                        <Text style={[styles.removeText, { color: colors.negative }]}>
-                          {t(data.locale, 'readonlyLinkRevokeBtn')}
-                        </Text>
-                      </Pressable>
-                    ) : null}
-                  </View>
-                ))}
               </View>
 
               <View style={sectionCard} testID="group-recurring-card">
@@ -881,7 +1075,7 @@ export function GroupsScreen({
                     <View key={rule.id} testID={`group-recurring-item-${idx}`}>
                       <Toggle
                         label={`${rule.description} (${rule.frequency})`}
-                        description={`${rule.currency} ${formatMinorPlain(rule.amountMinor, rule.currency)}`}
+                        description={plainMoney(rule.amountMinor, rule.currency)}
                         value={rule.active}
                         testID={`group-recurring-toggle-${idx}`}
                         onValueChange={(next) => void onToggleRecurringRule(rule.id, next)}
@@ -898,57 +1092,17 @@ export function GroupsScreen({
                 />
               </View>
 
-              <View style={sectionCard} testID="group-csv-import-card">
-                <Text style={[styles.cardTitle, { color: colors.text }]}>{t(data.locale, 'csvImportTitle')}</Text>
-                <TextInput
-                  value={csvText}
-                  onChangeText={setCsvText}
-                  placeholder="Date,Description,Category,Cost,Currency,You,Sam"
-                  placeholderTextColor={colors.textMuted}
-                  multiline
-                  accessibilityLabel="CSV import"
-                  style={[styles.csvInput, { color: colors.text, backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
-                  testID="csv-import-input"
+              <View style={sectionCard} testID="group-csv-export-card">
+                <Text style={[styles.cardTitle, { color: colors.text }]}>{t(data.locale, 'repTitle')}</Text>
+                <Text style={[styles.subtle, { color: colors.textMuted }]}>{t(data.locale, 'repHintGroup')}</Text>
+                <Button
+                  label={t(data.locale, chartsLocked ? 'repPdfLocked' : 'repPdf')}
+                  disabled={busy}
+                  testID="group-report-btn"
+                  onPress={() => (chartsLocked ? onNavigate({ name: 'paywall', reason: 'chartView' }) : void exportReport())}
                 />
-                <View style={styles.sheetActions}>
-                  <Button
-                    label={t(data.locale, 'csvLoadSampleBtn')}
-                    variant="secondary"
-                    style={styles.flex}
-                    testID="csv-load-sample-btn"
-                    onPress={() => {
-                      setCsvText(SAMPLE_CSV);
-                      setImportStatus(null);
-                    }}
-                  />
-                  <Button
-                    label={t(data.locale, 'csvImportBtn')}
-                    style={styles.flex}
-                    disabled={busy || !csvText.trim()}
-                    testID="csv-import-btn"
-                    onPress={async () => {
-                      setBusy(true);
-                      try {
-                        const res = await onImportCsv(selectedGroup.id, csvText);
-                        setImportStatus(
-                          [
-                            `Imported ${res.imported} expense(s).`,
-                            ...res.warnings.slice(0, 5),
-                            ...(res.warnings.length > 5 ? [`${res.warnings.length - 5} more warning(s).`] : []),
-                          ].join('\n')
-                        );
-                        if (res.imported > 0) setCsvText('');
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
-                  />
-                </View>
-                {importStatus ? (
-                  <Text style={[styles.subtle, { color: colors.positive }]} testID="csv-import-status">
-                    {importStatus}
-                  </Text>
-                ) : null}
+                <Text style={[styles.subtle, { color: colors.textMuted }]}>{t(data.locale, 'csvExportHint')}</Text>
+                <Button label={t(data.locale, 'repCsv')} variant="secondary" disabled={busy} testID="csv-export-btn" onPress={() => void exportCsv()} />
               </View>
 
               {!selectedGroup.archivedAt ? (
@@ -971,7 +1125,18 @@ export function GroupsScreen({
                 >
                   <Text style={[styles.archiveText, { color: colors.negative }]}>Archive Group</Text>
                 </Pressable>
-              ) : null}
+              ) : selectedGroup.gone ? null : (
+                <Button
+                  label={t(data.locale, 'groupUnarchive')}
+                  disabled={busy}
+                  testID="unarchive-group-btn"
+                  onPress={() =>
+                    void onUnarchiveGroup(selectedGroup.id)
+                      .then(() => setToast(t(data.locale, 'groupUnarchived').replace('{name}', () => selectedGroup.name)))
+                      .catch(() => undefined)
+                  }
+                />
+              )}
             </>
           ) : null}
         </ScrollView>
@@ -984,12 +1149,46 @@ export function GroupsScreen({
         >
           <InviteCard
             group={selectedGroup}
-            placeholders={members.filter((m) => !m.userId)}
             locale={data.locale}
             signedIn={signedIn}
             bare
           />
         </BottomSheet>
+        {editOpen ? (
+          <GroupEditSheet
+            group={selectedGroup}
+            photo={data.groupPhotos[selectedGroup.id]}
+            locale={data.locale}
+            signedIn={signedIn}
+            onSave={(change) => onEditGroup(selectedGroup, change)}
+            onClose={() => setEditOpen(false)}
+          />
+        ) : null}
+        {settling ? (
+          <SettleConfirm
+            locale={data.locale}
+            name={settling.name}
+            debts={settling.debts}
+            placeName={() => selectedGroup.name}
+            createdBy={data.currentUserId}
+            onSettle={onSettle}
+            onOpenSettleUp={(d) => {
+              setSettling(null);
+              onNavigate({
+                name: 'settleUp',
+                groupId: selectedGroup.id,
+                fromId: d.theyOweMinor > 0 ? d.theirId : d.myId,
+                toId: d.theyOweMinor > 0 ? d.myId : d.theirId,
+                suggestedAmountMinor: Math.abs(d.theyOweMinor),
+                currency: d.currency,
+              });
+            }}
+            onClose={() => setSettling(null)}
+          />
+        ) : null}
+        <View style={styles.toast} pointerEvents="none">
+          <Snackbar visible={toast !== null} message={toast ?? ''} testID="group-toast" />
+        </View>
       </View>
     );
   }
@@ -1074,7 +1273,7 @@ export function GroupsScreen({
                   style={[styles.row, { backgroundColor: colors.surfaceLow, borderColor: colors.border }]}
                   testID={`group-item-${idx}`}
                 >
-                  <LetterAvatar name={g.name} size={52} />
+                  <GroupBadge group={g} photo={data.groupPhotos[g.id]} />
                   <View style={styles.flex}>
                     <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>
                       {g.name}
@@ -1086,11 +1285,10 @@ export function GroupsScreen({
                   <View style={styles.rowAmount}>
                     <Amount
                       amountMinor={Math.abs(myBal)}
-                      currency={cur}
+                      currency={cur} symbol={plainSymbol(cur)}
                       direction={myBal > 0 ? 'owed' : myBal < 0 ? 'owe' : 'neutral'}
                       size="body"
                       align="end"
-                      smallCurrency
                     />
                     <Text style={[styles.subtle, { color: colors.textMuted }]}>
                       {myBal === 0 ? 'settled' : myBal > 0 ? 'you are owed' : 'you owe'}
@@ -1201,6 +1399,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  pillGrow: { flex: 1, paddingHorizontal: tokens.spacing.sm },
   pillText: { fontSize: tokens.typography.sizes.body - 1, fontWeight: tokens.typography.weights.semibold },
   tag: {
     borderWidth: 1,
@@ -1221,6 +1420,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs },
+  pen: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+  toast: { position: 'absolute', left: tokens.spacing.md, right: tokens.spacing.md, bottom: tokens.layout.bottomBarSpace },
   detailName: { fontSize: tokens.typography.sizes.title, fontWeight: tokens.typography.weights.bold },
   hero: { padding: tokens.spacing.md + tokens.spacing.xs, gap: tokens.spacing.md },
   heroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: tokens.spacing.sm },
@@ -1262,15 +1464,6 @@ const styles = StyleSheet.create({
   },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm },
   cardTitle: { fontSize: tokens.typography.sizes.subtitle, fontWeight: tokens.typography.weights.bold },
-  countBadge: {
-    minWidth: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: tokens.spacing.xs + 2,
-  },
-  countText: { fontSize: tokens.typography.sizes.caption, fontWeight: tokens.typography.weights.bold },
   expenseRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1321,17 +1514,6 @@ const styles = StyleSheet.create({
   },
   inlineForm: { marginTop: tokens.spacing.xs, gap: tokens.spacing.sm },
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm },
-  linkRow: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.sm },
-  linkText: { fontSize: tokens.typography.sizes.caption, fontWeight: tokens.typography.weights.semibold },
-  csvInput: {
-    minHeight: 84,
-    borderWidth: 1,
-    borderRadius: tokens.radius.md,
-    padding: tokens.spacing.sm + tokens.spacing.xs,
-    fontSize: tokens.typography.sizes.caption,
-    fontFamily: 'monospace',
-    textAlignVertical: 'top',
-  },
   archiveBtn: {
     minHeight: 46,
     borderWidth: 1,

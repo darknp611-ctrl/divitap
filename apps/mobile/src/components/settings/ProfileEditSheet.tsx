@@ -1,37 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { Keyboard, Linking, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { authErrorKey, cleanDisplayName, parseAvatar, type AvatarVisibility } from '@divitap/core';
 import { AvatarPicker, Banner, BottomSheet, Button, Chip, Input, tokens, type, useTheme } from '@divitap/ui';
 import type { ProfileChange } from '../../data/repository';
 import { t, type TranslationKey } from '../../i18n';
 import { reportError } from '../../observability';
 import type { AppDataSnapshot } from '../../types/navigation';
+import { pickSquarePhoto } from '../../utils/photo';
 import { ProfileBadge } from '../ProfileBadge';
 
-const SIDE = 512;
 const VISIBILITY: ReadonlyArray<{ readonly id: AvatarVisibility; readonly label: TranslationKey }> = [
   { id: 'private', label: 'profileVisPrivate' },
   { id: 'contacts', label: 'profileVisContacts' },
   { id: 'chosen', label: 'profileVisChosen' },
 ];
-
-/** A centred square of at most 512x512, as JPEG in base64. The new file carries no location or camera details. */
-async function toSquareJpeg(uri: string): Promise<string> {
-  const full = await ImageManipulator.manipulate(uri).renderAsync();
-  const side = Math.min(full.width, full.height);
-  const square = ImageManipulator.manipulate(full).crop({
-    originX: Math.floor((full.width - side) / 2),
-    originY: Math.floor((full.height - side) / 2),
-    width: side,
-    height: side,
-  });
-  const small = await (side > SIDE ? square.resize({ width: SIDE, height: SIDE }) : square).renderAsync();
-  const { base64 } = await small.saveAsync({ base64: true, compress: 0.8, format: SaveFormat.JPEG });
-  if (!base64) throw new Error('Picture could not be converted');
-  return base64;
-}
 
 export interface ProfileEditSheetProps {
   data: AppDataSnapshot;
@@ -82,14 +64,9 @@ export function ProfileEditSheet({ data, onSave, onClose }: ProfileEditSheetProp
     setProblem(null);
     setBusy(true);
     try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        setProblem('profilePhotoDenied');
-        return;
-      }
-      const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 1 });
-      if (picked.canceled || !picked.assets[0]) return;
-      setPicture({ kind: 'photo', base64: await toSquareJpeg(picked.assets[0].uri) });
+      const picked = await pickSquarePhoto();
+      if (picked === 'denied') setProblem('profilePhotoDenied');
+      else if (picked) setPicture({ kind: 'photo', base64: picked.base64 });
     } catch (err) {
       reportError(err, 'profile-photo');
       setProblem('profilePhotoFailed');

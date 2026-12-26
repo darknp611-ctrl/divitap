@@ -1,4 +1,4 @@
-import { currencyExponent, formatMinorUnits, groupThousands } from '@divitap/core';
+import { currencyExponent, formatMinorUnits, groupThousands, withSymbol } from '@divitap/core';
 
 /** The 14 display currencies from the mockups' currency sheet. */
 export const CURRENCY_OPTIONS: ReadonlyArray<{ code: string; symbol: string; label: string }> = [
@@ -21,6 +21,16 @@ export const CURRENCY_OPTIONS: ReadonlyArray<{ code: string; symbol: string; lab
 export function currencySymbol(code: string): string {
   return CURRENCY_OPTIONS.find((c) => c.code === code)?.symbol ?? code;
 }
+
+/** Groups, Friends and Personal draw every dollar currency as a plain "$". */
+export function plainSymbol(code: string): string {
+  const symbol = currencySymbol(code);
+  return symbol === 'A$' ? '$' : symbol;
+}
+
+/** Without a sign. */
+export const plainMoney = (minor: number, code: string): string =>
+  withSymbol(plainSymbol(code), groupThousands(formatMinorUnits(Math.abs(minor), currencyExponent(code))));
 
 /** "$ 64.20" style (symbol, space, figure), as drawn in the mockups. `sign` adds + or -. */
 export function formatMoney(amountMinor: number, currency: string, sign: 'none' | 'auto' = 'none'): string {

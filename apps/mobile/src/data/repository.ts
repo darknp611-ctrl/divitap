@@ -17,5 +17,7 @@ export {
 } from './supabaseClient';
 export { changeEmail, changePassword, refreshAccount, saveProfile, signInWithGoogle } from './account';
 export type { MyProfile, ProfileChange } from './account';
+export { openBalanceLink } from './balanceLink';
+export { saveGroupDetails, type GroupChange } from './groupPhotos';
 export type { GroupInvitation } from './supabaseClient';
 export type { ImportTarget } from './local/importBatch';

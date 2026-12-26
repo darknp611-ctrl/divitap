@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { canRouteTo, type PersonalEntryKind } from '@divitap/core';
 import { Amount, Button, Card, Chip, tokens, type, useTheme } from '@divitap/ui';
 import type { LocalPersonalSpace } from '../../data/localDb';
+import { plainSymbol } from '../../utils/money';
 
 export interface RoutableItem {
   readonly id: string;
@@ -58,6 +59,7 @@ export function CaptureRoutingCard({
               <Amount
                 amountMinor={c.amountMinor}
                 currency={c.currency}
+                symbol={plainSymbol(c.currency)}
                 direction={c.kind === 'income' ? 'owed' : 'owe'}
                 color={c.kind === 'income' ? undefined : colors.text}
                 label={c.kind === 'income' ? 'Earned' : 'Spent'}
