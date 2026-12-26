@@ -1,11 +1,16 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { BackHandler, Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useUiText } from '../theme/uiText';
+import { BackHandler, Keyboard, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
+import { type } from '../theme/typography';
+import { MaterialIcons } from '@expo/vector-icons';
 
 export interface BottomSheetProps {
   visible: boolean;
   title: string;
+  /** Small grey line under the title (mockup sheets have one). */
+  subtitle?: string;
   onClose: () => void;
   children: React.ReactNode;
   /** Hide the Done link; the sheet still closes from the scrim or the back button. */
@@ -28,20 +33,36 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 
-/** Renders open bottom sheets over the whole app. Put it once, as the last child of the app's root view. */
+/** What a screen reader must skip while something covers it. */
+const covered = (on: boolean) => ({ importantForAccessibility: on ? 'no-hide-descendants' : 'auto', accessibilityElementsHidden: on }) as const;
+
+/** Wraps everything a sheet can cover, so a screen reader stays inside the open sheet. */
+export function BehindSheets({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  const open = useSyncExternalStore(subscribe, () => sheets.length > 0);
+  return (
+    <View style={style} {...covered(open)}>
+      {children}
+    </View>
+  );
+}
+
+/** Renders open bottom sheets over the whole app. Put it once, after BehindSheets in the app's root view. */
 export function BottomSheetHost() {
   const list = useSyncExternalStore(subscribe, () => sheets);
   return (
     <>
-      {list.map((s) => (
-        <React.Fragment key={s.id}>{s.node}</React.Fragment>
+      {list.map((s, i) => (
+        <View key={s.id} style={styles.layer} pointerEvents="box-none" {...covered(i < list.length - 1)}>
+          {s.node}
+        </View>
       ))}
     </>
   );
 }
 
-function SheetLayer({ title, onClose, children, hideDone, testID }: Omit<BottomSheetProps, 'visible'>) {
+function SheetLayer({ title, subtitle, onClose, children, hideDone, testID }: Omit<BottomSheetProps, 'visible'>) {
   const { colors } = useTheme();
+  const words = useUiText();
   const layerRef = useRef<React.ComponentRef<typeof View>>(null);
   const [lift, setLift] = useState(0);
 
@@ -65,20 +86,33 @@ function SheetLayer({ title, onClose, children, hideDone, testID }: Omit<BottomS
   }, [onClose]);
 
   return (
-    <View ref={layerRef} style={styles.backdrop}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Close sheet" style={styles.scrim} onPress={onClose} />
+    <View ref={layerRef} style={styles.backdrop} accessibilityViewIsModal>
+      <Pressable accessibilityRole="button" accessibilityLabel={words.closeSheet} style={styles.scrim} onPress={onClose} />
       <View
         testID={testID}
-        style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border, marginBottom: lift }]}
+        style={[
+          styles.sheet,
+          { backgroundColor: colors.surfaceMuted, borderColor: colors.border, marginBottom: 20 + lift },
+        ]}
       >
-        <View style={[styles.handle, { backgroundColor: colors.border }]} />
+        <View style={[styles.handle, { backgroundColor: colors.outlineMuted }]} />
         <View style={styles.header}>
-          <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
-            {title}
-          </Text>
+          <View style={styles.headerCopy}>
+            <Text accessibilityRole="header" style={[type.headlineSm, { color: colors.text }]}>
+              {title}
+            </Text>
+            {subtitle ? <Text style={[type.bodySm, { color: colors.textMuted }]}>{subtitle}</Text> : null}
+          </View>
           {hideDone ? null : (
-            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.closeBtn}>
-              <Text style={[styles.closeText, { color: colors.primary }]}>Done</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={words.close}
+              testID="sheet-close-btn"
+              hitSlop={8}
+              onPress={onClose}
+              style={[styles.closeBtn, { backgroundColor: colors.surfaceHigh }]}
+            >
+              <MaterialIcons name="close" size={18} color={colors.textMuted} />
             </Pressable>
           )}
         </View>
@@ -88,17 +122,18 @@ function SheetLayer({ title, onClose, children, hideDone, testID }: Omit<BottomS
   );
 }
 
-export function BottomSheet({ visible, title, onClose, children, hideDone, testID }: BottomSheetProps) {
+export function BottomSheet({ visible, title, subtitle, onClose, children, hideDone, testID }: BottomSheetProps) {
   const id = useId();
   // Runs on every render so the sheet shows the screen's current state; it only re-renders the host.
   useLayoutEffect(() => {
-    setSheet(id, visible ? <SheetLayer title={title} onClose={onClose} hideDone={hideDone} testID={testID}>{children}</SheetLayer> : null);
+    setSheet(id, visible ? <SheetLayer title={title} subtitle={subtitle} onClose={onClose} hideDone={hideDone} testID={testID}>{children}</SheetLayer> : null);
   });
   useLayoutEffect(() => () => setSheet(id, null), [id]);
   return null;
 }
 
 const styles = StyleSheet.create({
+  layer: { ...StyleSheet.absoluteFill, zIndex: 1000, elevation: 1000 },
   backdrop: {
     position: 'absolute',
     top: 0,
@@ -106,45 +141,44 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     justifyContent: 'flex-end',
+    backgroundColor: 'rgba(9,11,14,0.8)',
     zIndex: 1000,
     elevation: 1000,
   },
   scrim: {
     flex: 1,
   },
+  // Mockup: scrim surface/80, card p-4 rounded-lg (24) with a 20px page margin, border outline-variant.
   sheet: {
-    borderTopLeftRadius: tokens.radius.xl,
-    borderTopRightRadius: tokens.radius.xl,
+    marginHorizontal: 20,
+    maxWidth: 384,
+    width: '100%',
+    alignSelf: 'center',
+    borderRadius: tokens.radius.sheet,
     borderWidth: 1,
-    paddingHorizontal: tokens.spacing.lg,
-    paddingTop: tokens.spacing.sm,
-    paddingBottom: tokens.spacing.lg,
-    gap: tokens.spacing.sm,
+    padding: 16,
+    gap: 12,
   },
   handle: {
     alignSelf: 'center',
     width: 40,
     height: 4,
     borderRadius: tokens.radius.pill,
-    marginBottom: tokens.spacing.md,
   },
   header: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
+    gap: 8,
+  },
+  headerCopy: {
+    flex: 1,
   },
   closeBtn: {
-    minHeight: 44,
-    minWidth: 44,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  closeText: {
-    fontSize: tokens.typography.sizes.body,
-    fontWeight: tokens.typography.weights.semibold,
-  },
-  title: {
-    fontSize: tokens.typography.sizes.subtitle,
-    fontWeight: tokens.typography.weights.bold,
   },
 });

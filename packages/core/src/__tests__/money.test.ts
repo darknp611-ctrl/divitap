@@ -4,6 +4,7 @@ import {
   addMoney,
   createMoney,
   detectDeviceDefaultCurrency,
+  groupThousands,
   subtractMoney,
 } from '../money';
 
@@ -40,5 +41,16 @@ describe('money', () => {
     expect(detectDeviceDefaultCurrency('fr-FR')).toBe('EUR');
     expect(detectDeviceDefaultCurrency('en-GB')).toBe('GBP');
     expect(detectDeviceDefaultCurrency('en-US')).toBe('USD');
+  });
+});
+
+describe('groupThousands', () => {
+  it('groups the whole part and leaves decimals and small figures alone', () => {
+    expect(groupThousands('0.00')).toBe('0.00');
+    expect(groupThousands('999.99')).toBe('999.99');
+    expect(groupThousands('1000.00')).toBe('1,000.00');
+    expect(groupThousands('1234567.50')).toBe('1,234,567.50');
+    expect(groupThousands('1200')).toBe('1,200');
+    expect(groupThousands('100000')).toBe('100,000');
   });
 });

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ignoredDirectories = new Set([
   '.git',
+  '.claude',
   'node_modules',
   '.dev',
   'test-results',

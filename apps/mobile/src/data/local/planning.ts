@@ -37,10 +37,16 @@ export async function upsertLocalBudget(budget: Omit<BudgetRule, 'id'> & { id?: 
   await db.runAsync(
     `INSERT INTO local_budgets (id, space_id, category, limit_minor, currency, month_key)
      VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET limit_minor = excluded.limit_minor, category = excluded.category`,
+     ON CONFLICT(id) DO UPDATE SET limit_minor = excluded.limit_minor, category = excluded.category,
+       currency = excluded.currency, month_key = excluded.month_key`,
     [record.id, record.spaceId, record.category, record.limitMinor, record.currency, record.monthKey ?? null]
   );
   return record;
+}
+
+export async function deleteLocalBudget(id: string): Promise<void> {
+  const db = await getLocalDb();
+  await db.runAsync(`DELETE FROM local_budgets WHERE id = ?`, [id]);
 }
 
 export async function listLocalRecurringRules(): Promise<RecurringRule[]> {
@@ -60,6 +66,10 @@ export async function listLocalRecurringRules(): Promise<RecurringRule[]> {
     active: number;
     created_by: string;
     last_generated_ms: number | null;
+    shares_json: string | null;
+    anchor_day: number | null;
+    exchange_rate_micros: number | null;
+    base_currency: string | null;
   }>(`SELECT * FROM local_recurring_rules ORDER BY next_due_ms ASC`);
   return rows.map((r) => ({
     id: r.id,
@@ -76,6 +86,10 @@ export async function listLocalRecurringRules(): Promise<RecurringRule[]> {
     active: r.active === 1,
     createdBy: r.created_by,
     lastGeneratedMs: r.last_generated_ms,
+    shares: r.shares_json ? (JSON.parse(r.shares_json) as RecurringRule['shares']) : null,
+    anchorDay: r.anchor_day,
+    exchangeRateMicros: r.exchange_rate_micros,
+    baseCurrency: r.base_currency,
   }));
 }
 
@@ -87,8 +101,9 @@ export async function createLocalRecurringRule(
   await db.runAsync(
     `INSERT INTO local_recurring_rules (
       id, group_id, friend_link_id, description, amount_minor, currency, split_type,
-      payer_id, participant_ids_json, frequency, next_due_ms, active, created_by, last_generated_ms
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      payer_id, participant_ids_json, frequency, next_due_ms, active, created_by, last_generated_ms,
+      shares_json, anchor_day, exchange_rate_micros, base_currency
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       record.id,
       record.groupId ?? null,
@@ -104,6 +119,10 @@ export async function createLocalRecurringRule(
       record.active ? 1 : 0,
       record.createdBy,
       record.lastGeneratedMs ?? null,
+      record.shares ? JSON.stringify(record.shares) : null,
+      record.anchorDay ?? null,
+      record.exchangeRateMicros ?? null,
+      record.baseCurrency ?? null,
     ]
   );
   return record;
@@ -131,14 +150,17 @@ export async function runDueRecurringRules(nowMs = Date.now()): Promise<number> 
       createdBy: resolveParticipant(due.createdBy, alias),
       amountMinor: due.amountMinor,
       currency: due.currency,
-      exchangeRateMicros: DEFAULT_EXCHANGE_RATE_MICROS,
+      exchangeRateMicros: due.exchangeRateMicros ?? DEFAULT_EXCHANGE_RATE_MICROS,
+      baseCurrency: due.baseCurrency,
       recurringRuleId: due.ruleId,
-      splitType: 'equal',
+      splitType: due.shares ? due.splitType : 'equal',
       payers: [{ participantId: resolveParticipant(due.payerId, alias), paidMinor: due.amountMinor }],
-      splits: splitEqual(
-        due.amountMinor,
-        due.participantIds.map((id) => resolveParticipant(id, alias))
-      ),
+      splits: due.shares
+        ? due.shares.map((s) => ({ ...s, participantId: resolveParticipant(s.participantId, alias) }))
+        : splitEqual(
+            due.amountMinor,
+            due.participantIds.map((id) => resolveParticipant(id, alias))
+          ),
       description: `${due.description} (Recurring)`,
       version: 1,
       createdAtMs: due.dueAtMs,
@@ -178,7 +200,8 @@ export async function listLocalMerchantRules(): Promise<MerchantRule[]> {
 
 export async function learnLocalMerchantRule(params: {
   merchant: string;
-  category: string;
+  /** Leave out when sharing: the learned category is kept. */
+  category?: string;
   defaultDecision: SuggestedDecision;
   targetGroupId?: string | null;
 }): Promise<MerchantRule[]> {

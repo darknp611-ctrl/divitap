@@ -10,6 +10,7 @@ Repository automation. Run these from the repository root unless noted.
 | `test-db.ps1` | Windows | Apply migrations and run SQL tests against local Supabase |
 | `test-db.sh` | macOS/Linux/CI | Same database tests using `psql` and `DATABASE_URL` |
 | `verify-setup.ps1` | Windows | Check Java, Android SDK, adb, emulator, and Gradle |
+| `e2e-ci.sh` | Linux | Run the Maestro flows on the GitHub emulator (`offline` or `sync`) |
 | `verify-e2e-setup.ps1` | Windows | Check the Maestro/E2E prerequisites |
 
 ## Common commands

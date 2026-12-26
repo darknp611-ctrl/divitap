@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 (globalThis as { __DEV__?: boolean }).__DEV__ = false;
-const { redact, reportError, setErrorSink } = await import('../observability');
+const { redact, reportError, setErrorSink, getLastErrorId, getRecentLogs, recordLog } = await import('../observability');
 
 describe('observability', () => {
   it('redacts emails and numbers', () => {
@@ -18,5 +18,14 @@ describe('observability', () => {
     });
     expect(() => reportError('x', 'test')).not.toThrow();
     setErrorSink(null);
+  });
+
+  it('assigns an error id and keeps a short log without the message text', () => {
+    reportError(new Error('paid 12.50 to a@b.co'), 'unit');
+    expect(getLastErrorId()).toMatch(/^ERR-\d{4}-\d{2}-\d{2}-[A-Z2-9]{4}$/);
+    expect(getRecentLogs().join(' ')).toContain('unit: Error');
+    expect(getRecentLogs().join(' ')).not.toMatch(/12\.50|a@b/);
+    for (let i = 0; i < 30; i++) recordLog('x' + i);
+    expect(getRecentLogs().length).toBe(20);
   });
 });

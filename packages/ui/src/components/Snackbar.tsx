@@ -34,7 +34,7 @@ export function Snackbar({
         return { bg: colors.negativeFill, fg: colors.onPrimary, actionFg: colors.onPrimary };
       case 'neutral':
       default:
-        return { bg: colors.text, fg: colors.background, actionFg: colors.primaryFill };
+        return { bg: colors.text, fg: colors.background, actionFg: colors.background };
     }
   })();
 
@@ -56,6 +56,7 @@ export function Snackbar({
           accessibilityRole="button"
           accessibilityLabel={actionLabel}
           onPress={onAction}
+          testID={testID ? `${testID}-action` : undefined}
           style={styles.actionBtn}
         >
           <Text style={[styles.actionLabel, { color: palette.actionFg }]}>{actionLabel}</Text>

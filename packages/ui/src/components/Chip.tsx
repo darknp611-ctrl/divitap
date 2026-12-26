@@ -1,7 +1,9 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text } from 'react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
+import { compactText, type } from '../theme/typography';
+import { usePressScale } from './usePressScale';
 
 export interface ChipProps {
   label: string;
@@ -19,6 +21,7 @@ export function Chip({
   testID,
 }: ChipProps) {
   const { colors } = useTheme();
+  const { onPressIn, onPressOut, scaleStyle } = usePressScale(0.95);
 
   const resolveTone = () => {
     switch (tone) {
@@ -41,17 +44,20 @@ export function Chip({
   const active = resolveTone();
   // Selection chips are solid aqua; status tones (positive/negative/warning) stay soft badges.
   const solid = selected && (tone === 'primary' || tone === 'secondary' || tone === 'accent');
-  const bg = solid ? colors.primaryFill : selected ? active.bg : colors.surfaceMuted;
-  const border = solid ? colors.primaryFill : selected ? active.border : colors.border;
+  const bg = solid ? colors.primaryFill : selected ? active.bg : colors.surfaceLow;
+  const border = solid ? colors.primaryFill : selected ? active.border : colors.outline;
   const fg = solid ? colors.onPrimary : selected ? active.fg : colors.text;
 
   return (
+    <Animated.View style={scaleStyle}>
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
       accessibilityLabel={label}
       disabled={!onPress}
       onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
       testID={testID}
       style={({ pressed }) => [
         styles.chip,
@@ -63,20 +69,23 @@ export function Chip({
       ]}
     >
       <Text
+        {...compactText}
         style={[
           styles.label,
-          { color: fg, fontWeight: selected ? tokens.typography.weights.bold : tokens.typography.weights.medium },
+          type.labelLg,
+          { color: fg },
         ]}
       >
         {label}
       </Text>
     </Pressable>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   chip: {
-    minHeight: 48,
+    minHeight: 40,
     paddingHorizontal: tokens.spacing.md,
     paddingVertical: tokens.spacing.sm,
     borderRadius: tokens.radius.pill,
@@ -85,7 +94,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   label: {
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: tokens.typography.weights.semibold,
+    fontSize: 13,
   },
 });

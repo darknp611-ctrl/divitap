@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { searchCurrencies } from '@divitap/core';
 import { Home, Plus, Settings, ShieldCheck, Users, Wallet } from 'lucide-react-native';
 import { tokens } from './theme/tokens';
 import { useTheme } from './theme/ThemeProvider';
 import { Amount } from './components/Amount';
 import { Avatar } from './components/Avatar';
+import { AvatarPicker } from './components/AvatarPicker';
 import { BalanceChip } from './components/BalanceChip';
 import { Banner } from './components/Banner';
 import { BottomSheet } from './components/BottomSheet';
@@ -14,24 +16,41 @@ import { Card } from './components/Card';
 import { Chip } from './components/Chip';
 import { EmptyState } from './components/EmptyState';
 import { FloatingActionButton } from './components/FloatingActionButton';
+import { FlyOut } from './components/FlyOut';
+import { GoogleButton } from './components/GoogleButton';
 import { Input } from './components/Input';
+import { GlassSurface } from './components/GlassSurface';
+import { GroupIconPicker } from './components/GroupIcon';
 import { ListItem } from './components/ListItem';
+import { PillAction } from './components/PillAction';
+import { SearchPick } from './components/SearchPick';
 import { SkeletonLoader } from './components/SkeletonLoader';
+import { SlideToSettle } from './components/SlideToSettle';
 import { Snackbar } from './components/Snackbar';
 import { Toggle } from './components/Toggle';
 import { TopBar } from './components/TopBar';
+import { pickOne, type FromTo } from './theme/slide';
+
+const SAMPLE_CURRENCIES = ['CAD', 'CHF', 'INR', 'USD'].map((code) => ({ code, label: code }));
+const SAMPLE_PEOPLE = ['Maya', 'Liam', 'Alex', 'Noor'].map((name) => ({ id: name, label: name }));
 
 export interface DesignPlaygroundProps {
   onClose?: () => void;
 }
 
 export function DesignPlayground({ onClose }: DesignPlaygroundProps) {
-  const { mode, setMode, scheme, colors } = useTheme();
+  const { mode, setMode, scheme, colors, glass } = useTheme();
   const [toggleVal, setToggleVal] = useState(true);
   const [sampleInput, setSampleInput] = useState('42.50');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('home');
   const [snackVisible, setSnackVisible] = useState(true);
+  const [avatar, setAvatar] = useState<number | null>(0);
+  const [flying, setFlying] = useState(false);
+  const [currency, setCurrency] = useState('CAD');
+  const [pair, setPair] = useState<FromTo>({ from: 'Maya', to: null });
+  const [groupIcon, setGroupIcon] = useState<number | null>(0);
+  const [slides, setSlides] = useState(0);
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -83,9 +102,9 @@ export function DesignPlayground({ onClose }: DesignPlaygroundProps) {
         <Card style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Buttons & Disabled Reason</Text>
           <View style={styles.stack}>
-            <Button label="Primary (Emerald)" onPress={() => {}} variant="primary" />
-            <Button label="Secondary (Azure)" onPress={() => {}} variant="secondary" />
-            <Button label="Destructive (Pink)" onPress={() => {}} variant="destructive" />
+            <Button label="Primary" onPress={() => {}} variant="primary" />
+            <Button label="Secondary" onPress={() => {}} variant="secondary" />
+            <Button label="Destructive" onPress={() => {}} variant="destructive" />
             <Button label="Text Link" onPress={() => {}} variant="text" />
             <Button label="Ghost Outline" onPress={() => {}} variant="ghost" />
             <Button
@@ -95,6 +114,93 @@ export function DesignPlayground({ onClose }: DesignPlaygroundProps) {
               onPress={() => {}}
             />
           </View>
+        </Card>
+
+        <Card style={styles.section} testID="playground-glass-card">
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Glass, fallback and header action</Text>
+          <Text style={[styles.caption, { color: colors.textMuted }]}>{`This phone uses: ${glass}`}</Text>
+          {(['blur', 'solid'] as const).map((m) => (
+            <GlassSurface key={m} radius={tokens.radius.pill} forceMode={m} style={styles.glassSample}>
+              <Text style={[styles.body, { color: colors.text }]}>{m === 'blur' ? 'Frosted glass' : 'Solid fallback'}</Text>
+            </GlassSurface>
+          ))}
+          <View style={styles.chipRow}>
+            <PillAction label="New" icon={(c) => <Plus color={c} size={18} />} onPress={() => {}} />
+            <PillAction label="Add Friend" icon={(c) => <Plus color={c} size={18} />} onPress={() => {}} />
+            <Chip label="Not selected" onPress={() => {}} />
+          </View>
+        </Card>
+
+        <Card style={styles.section} testID="playground-profile-card">
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Balance colours, Google, pictures, fly-out</Text>
+          <View style={[styles.balanceSample, { backgroundColor: colors.primaryFill }]}>
+            <Text style={[styles.title, { color: colors.balancePositive }]}>+$128.40</Text>
+            <Text style={[styles.title, { color: colors.balanceNegative }]}>-$42.10</Text>
+            <Text style={[styles.title, { color: colors.onPrimary }]}>$0.00</Text>
+          </View>
+          <GoogleButton label="Continue with Google" onPress={() => {}} />
+          <AvatarPicker
+            selected={avatar}
+            onPreset={setAvatar}
+            onGallery={() => {}}
+            onRemove={avatar === null ? undefined : () => setAvatar(null)}
+            labels={{ gallery: 'Choose photo', remove: 'Remove', preset: 'Picture {n}' }}
+          />
+          <View style={styles.flyStage}>
+            <Button label="Fly to the bin" variant="ghost" testID="playground-fly-btn" onPress={() => setFlying(true)} />
+            {flying ? (
+              <FlyOut from={{ x: 0, y: 0, width: 160, height: 56 }} to={{ x: 220, y: 130 }} showBin onDone={() => setFlying(false)}>
+                <Card>
+                  <Text style={[styles.caption, { color: colors.text }]}>Captured payment</Text>
+                </Card>
+              </FlyOut>
+            ) : null}
+          </View>
+        </Card>
+
+        <Card style={styles.section} testID="playground-settle-card">
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Slide to settle, search bars, group icons</Text>
+          <SlideToSettle label="Settle up" onSlide={() => setSlides((n) => n + 1)} testID="playground-slide">
+            {(a11y) => (
+              <View accessible {...a11y}>
+                <Card>
+                  <Text style={[styles.body, { color: colors.text }]}>{`Slide me right (${slides})`}</Text>
+                </Card>
+              </View>
+            )}
+          </SlideToSettle>
+          <SlideToSettle label="Settle up" disabled onSlide={() => {}} testID="playground-slide-off">
+            {(a11y) => (
+              <View accessible {...a11y}>
+                <Card>
+                  <Text style={[styles.body, { color: colors.textMuted }]}>Settled: does not move</Text>
+                </Card>
+              </View>
+            )}
+          </SlideToSettle>
+          <SearchPick
+            label="Currency"
+            placeholder="Search"
+            emptyText="No match"
+            selected={{ id: currency, label: currency }}
+            search={(q) => searchCurrencies(SAMPLE_CURRENCIES, q).map((c) => ({ id: c.code, label: c.code }))}
+            onPick={setCurrency}
+            testID="playground-currency"
+          />
+          {(['from', 'to'] as const).map((side) => (
+            <SearchPick
+              key={side}
+              label={side === 'from' ? 'Who Paid' : 'Who Received'}
+              placeholder="Search"
+              emptyText="No match"
+              selected={SAMPLE_PEOPLE.find((p) => p.id === pair[side]) ?? null}
+              search={(q) => SAMPLE_PEOPLE.filter((p) => p.label.toLowerCase().includes(q.toLowerCase()))}
+              onPick={(id) => setPair((now) => pickOne(now, side, id))}
+              alwaysShow
+              testID={`playground-${side}`}
+            />
+          ))}
+          <GroupIconPicker selected={groupIcon} onPick={setGroupIcon} label="Icon {n}" />
         </Card>
 
         <Card style={styles.section}>
@@ -255,6 +361,9 @@ const styles = StyleSheet.create({
   swatchHex: {
     fontSize: tokens.typography.sizes.caption,
   },
+  balanceSample: { flexDirection: 'row', justifyContent: 'space-between', padding: tokens.spacing.md, borderRadius: tokens.radius.sm },
+  flyStage: { minHeight: 170 },
+  glassSample: { padding: tokens.spacing.md, alignItems: 'center' },
   stack: {
     gap: tokens.spacing.sm,
   },

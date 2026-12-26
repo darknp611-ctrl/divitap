@@ -44,6 +44,12 @@ public struct ParsedCapture {
   public let timestampMs: Int64
 }
 
+/// The part of the signed payload that decides whether it may be used.
+private struct SignedConfigHeader: Decodable {
+  let version: Int
+  let expiresAtMs: Int64
+}
+
 public struct SignedConfigEnvelope: Codable {
   public let version: Int
   public let payloadJson: String
@@ -59,8 +65,8 @@ public final class DiviTapCaptureStore {
   private static let shortcutsConfiguredKey = "divitap_ios_shortcuts_configured_v1"
   private static let dedupWindowMs: Int64 = 15 * 60 * 1000
 
-  public static let defaultPublicKeyHex =
-    "e1a7f8699672f6d9eb6088021a5b62b99d837d75c064a17d450fd423a55f49e8"
+  /// Empty until a real key pair exists, so every remote parser update is refused.
+  public static let defaultPublicKeyHex = ""
 
   private let defaults: UserDefaults
   private let lock = NSLock()
@@ -116,7 +122,18 @@ public final class DiviTapCaptureStore {
     var records = (defaults.data(forKey: Self.inboxKey)
       .flatMap { try? JSONDecoder().decode([CaptureRecord].self, from: $0) }) ?? []
 
-    if let idx = records.firstIndex(where: { $0.fingerprint == parsed.fingerprint }) {
+    // The fingerprint holds a 15-minute block, so a repeat just after a boundary has the previous block's one.
+    let previousBlock = Self.computeFingerprint(
+      cardLast4: parsed.cardLast4,
+      amountMinor: parsed.amountMinor,
+      currency: parsed.currency,
+      merchant: parsed.merchant,
+      timestampMs: parsed.timestampMs - Self.dedupWindowMs
+    )
+    if let idx = records.firstIndex(where: {
+      $0.fingerprint == parsed.fingerprint
+        || ($0.fingerprint == previousBlock && parsed.timestampMs - $0.createdAtMs < Self.dedupWindowMs)
+    }) {
       var existing = records[idx]
       existing.status = parsed.status
       existing.updatedAtMs = parsed.timestampMs
@@ -180,6 +197,9 @@ public final class DiviTapCaptureStore {
     envelopeJson: String,
     publicKeyHex: String = DiviTapCaptureStore.defaultPublicKeyHex
   ) -> (valid: Bool, version: Int, reason: String?) {
+    guard !publicKeyHex.isEmpty else {
+      return (false, getParserConfigVersion(), "invalid_public_key")
+    }
     guard
       let jsonData = envelopeJson.data(using: .utf8),
       let envelope = try? JSONDecoder().decode(SignedConfigEnvelope.self, from: jsonData),
@@ -190,18 +210,24 @@ public final class DiviTapCaptureStore {
       return (false, getParserConfigVersion(), "invalid_envelope_or_hex")
     }
 
-    guard envelope.version > getParserConfigVersion() else {
-      return (false, getParserConfigVersion(), "version_rollback_rejected")
-    }
-
     do {
       let publicKey = try Curve25519.Signing.PublicKey(rawRepresentation: keyBytes)
       guard publicKey.isValidSignature(sigBytes, for: payloadBytes) else {
         return (false, getParserConfigVersion(), "invalid_ed25519_signature")
       }
-      defaults.set(envelope.version, forKey: Self.configVersionKey)
+      // Only values inside the signed payload count: envelope.version is not covered by the signature.
+      guard let header = try? JSONDecoder().decode(SignedConfigHeader.self, from: payloadBytes) else {
+        return (false, getParserConfigVersion(), "invalid_payload")
+      }
+      guard header.version > getParserConfigVersion() else {
+        return (false, getParserConfigVersion(), "version_rollback_rejected")
+      }
+      guard header.expiresAtMs > Int64(Date().timeIntervalSince1970 * 1000) else {
+        return (false, getParserConfigVersion(), "expired")
+      }
+      defaults.set(header.version, forKey: Self.configVersionKey)
       defaults.set(envelope.payloadJson, forKey: Self.configPayloadKey)
-      return (true, envelope.version, nil)
+      return (true, header.version, nil)
     } catch {
       return (false, getParserConfigVersion(), "crypto_verification_error")
     }

@@ -5,6 +5,7 @@ import type {
   LedgerEntry,
   MerchantRule,
   NotificationDebugLogEntry,
+  PersonalRecurring,
   RecurringRule,
 } from '@divitap/core';
 import type {
@@ -15,9 +16,12 @@ import type {
   LocalGroup,
   LocalGroupMember,
   LocalPersonalSpace,
+  PendingPaymentRecord,
   PersonalEntryRecord,
 } from '../data/localDb';
+import type { MyProfile } from '../data/repository';
 import type { AppLocale } from '../i18n';
+import type { GateKey } from '../entitlements/usage';
 
 export type MainTab = 'home' | 'groups' | 'friends' | 'personal' | 'settings';
 
@@ -25,11 +29,15 @@ export type Route =
   | { name: 'onboardingGuide' }
   | { name: 'welcome' }
   | { name: 'tabs'; tab: MainTab; focusedCaptureId?: string }
-  | { name: 'auth'; initialMode?: 'signin' | 'create' | 'forgot'; linkExpired?: boolean }
+  | { name: 'importData' }
+  | { name: 'auth'; initialMode?: 'signin' | 'create' | 'forgot'; linkExpired?: boolean; notice?: 'emailHalfway' | 'emailChanged' }
   | { name: 'setPassword' }
   | { name: 'captureOnboarding' }
   | { name: 'captureHealth' }
-  | { name: 'insights' }
+  | { name: 'receiptScan' }
+  /** Null: All Profiles. */
+  | { name: 'insights'; spaceId: string | null }
+  | { name: 'paywall'; reason?: GateKey }
   | { name: 'playground' }
   | {
       name: 'addExpense';
@@ -51,6 +59,8 @@ export type Route =
       toId?: string;
       suggestedAmountMinor?: number;
       currency?: string;
+      /** Correcting this payment instead of recording a new one. */
+      editTarget?: LedgerEntry;
     };
 
 /** Last sync run that had a session: when, whether every push and pull worked, and the error if not. */
@@ -66,8 +76,19 @@ export interface AppDataSnapshot {
   readonly identityState: IdentityState;
   readonly currentUserName: string;
   readonly authEmail: string | null;
+  /** False when the account signs in only through a provider such as Google. */
+  readonly hasPassword: boolean;
+  /** The new address while an email change waits for its confirmation. */
+  readonly pendingEmail: string | null;
+  readonly profile: MyProfile;
+  /** Pictures other people share with this account, by user id. */
+  readonly pictures: Readonly<Record<string, string>>;
+  /** Downloaded group photos, by group id. */
+  readonly groupPhotos: Readonly<Record<string, string>>;
   readonly groups: readonly LocalGroup[];
   readonly groupMembers: readonly LocalGroupMember[];
+  /** People who left a group: only for naming them in past expenses, never offered in pickers. */
+  readonly formerMembers: readonly LocalGroupMember[];
   readonly friends: readonly LocalFriend[];
   readonly ledgerEntries: readonly LedgerEntry[];
   readonly personalSpaces: readonly LocalPersonalSpace[];
@@ -93,7 +114,16 @@ export interface AppDataSnapshot {
   readonly debugLogs: readonly NotificationDebugLogEntry[];
   readonly budgets: readonly BudgetRule[];
   readonly recurringRules: readonly RecurringRule[];
+  readonly personalRecurring: readonly PersonalRecurring[];
   readonly merchantRules: readonly MerchantRule[];
   readonly balanceLinks: readonly LocalBalanceLink[];
   readonly digestSettings: DigestSettings;
+  /** The private server copy of personal profiles and entries; off unless the person turned it on. */
+  readonly personalSyncOn: boolean;
+  /** Capture ids already filed into a profile (Personal "Where each payment goes"). */
+  readonly routedCaptureIds: readonly string[];
+  /** Hand-captured payments waiting for a profile (Personal "Captured Payments"). */
+  readonly pendingPayments: readonly PendingPaymentRecord[];
+  /** Captures filed with Personal in the Item box (not from their alert); they count toward the day's entries. */
+  readonly boxPersonalIds: readonly string[];
 }

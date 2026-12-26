@@ -145,7 +145,7 @@ export function OnboardingGuideScreen({
         const w = e.nativeEvent.layout.width;
         if (w > 0 && w !== pageWidth) setPageWidth(w);
       }}
-      style={[styles.root, { backgroundColor: colors.background }]}
+      style={styles.root}
     >
       <View style={styles.topRow}>
         <View style={styles.brandRow}>

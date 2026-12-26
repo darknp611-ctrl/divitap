@@ -79,7 +79,8 @@ export function upsertMerchantRule(
   input: {
     readonly id: string;
     readonly merchant: string;
-    readonly category: string;
+    /** Left out when the action says nothing about the category (sharing): a learned one is kept. */
+    readonly category?: string;
     readonly defaultDecision: SuggestedDecision;
     readonly targetGroupId?: string | null;
     readonly nowMs: number;
@@ -97,7 +98,7 @@ export function upsertMerchantRule(
       {
         id: input.id,
         normalizedMerchant: normalized,
-        category: input.category.trim() || 'General',
+        category: input.category?.trim() || 'General',
         defaultDecision: input.defaultDecision,
         targetGroupId: input.targetGroupId ?? null,
         hitCount: 1,
@@ -110,7 +111,7 @@ export function upsertMerchantRule(
     r.id === existing.id
       ? {
           ...r,
-          category: input.category.trim() || r.category,
+          category: input.category?.trim() || r.category,
           defaultDecision: input.defaultDecision,
           targetGroupId: input.targetGroupId ?? null,
           hitCount: r.hitCount + 1,

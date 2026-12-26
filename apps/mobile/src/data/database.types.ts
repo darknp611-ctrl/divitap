@@ -179,13 +179,40 @@ export type Database = {
         }
         Relationships: []
       }
+      entitlements: {
+        Row: {
+          expires_at: string | null
+          source: string
+          tier: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at?: string | null
+          source?: string
+          tier?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          expires_at?: string | null
+          source?: string
+          tier?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       friends: {
         Row: {
           claimed_at: string | null
           created_at: string
           display_name: string
+          friend_removed_at: string | null
           friend_user_id: string | null
           id: string
+          owner_name: string | null
           owner_user_id: string
           placeholder_email: string | null
           removed_at: string | null
@@ -197,8 +224,10 @@ export type Database = {
           claimed_at?: string | null
           created_at?: string
           display_name: string
+          friend_removed_at?: string | null
           friend_user_id?: string | null
           id: string
+          owner_name?: string | null
           owner_user_id: string
           placeholder_email?: string | null
           removed_at?: string | null
@@ -209,8 +238,10 @@ export type Database = {
           claimed_at?: string | null
           created_at?: string
           display_name?: string
+          friend_removed_at?: string | null
           friend_user_id?: string | null
           id?: string
+          owner_name?: string | null
           owner_user_id?: string
           placeholder_email?: string | null
           removed_at?: string | null
@@ -529,9 +560,12 @@ export type Database = {
           idempotency_key: string
           is_month_closing: boolean
           is_reimbursable: boolean
+          kind: string
           merchant: string
           month_key: string
           owner_user_id: string
+          paid_from: string | null
+          received_at: string
           reimbursement_status: string
           space_id: string
         }
@@ -541,13 +575,16 @@ export type Database = {
           category?: string
           created_at?: string
           currency: string
-          id: string
+          id?: string
           idempotency_key: string
           is_month_closing?: boolean
           is_reimbursable?: boolean
+          kind?: string
           merchant?: string
           month_key: string
           owner_user_id: string
+          paid_from?: string | null
+          received_at?: string
           reimbursement_status?: string
           space_id: string
         }
@@ -560,9 +597,12 @@ export type Database = {
           idempotency_key?: string
           is_month_closing?: boolean
           is_reimbursable?: boolean
+          kind?: string
           merchant?: string
           month_key?: string
           owner_user_id?: string
+          paid_from?: string | null
+          received_at?: string
           reimbursement_status?: string
           space_id?: string
         }
@@ -581,28 +621,37 @@ export type Database = {
           created_at: string
           currency: string
           id: string
+          kind: string
           name: string
           owner_user_id: string
+          received_at: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           currency?: string
           id: string
+          kind?: string
           name: string
           owner_user_id: string
+          received_at?: string
         }
         Update: {
           created_at?: string
           currency?: string
           id?: string
+          kind?: string
           name?: string
           owner_user_id?: string
+          received_at?: string
         }
         Relationships: []
       }
       profiles: {
         Row: {
+          avatar: string | null
+          avatar_viewers: string[]
+          avatar_visibility: string
           created_at: string
           default_currency: string
           deleted_at: string | null
@@ -611,6 +660,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          avatar?: string | null
+          avatar_viewers?: string[]
+          avatar_visibility?: string
           created_at?: string
           default_currency?: string
           deleted_at?: string | null
@@ -618,6 +670,9 @@ export type Database = {
           id: string
         }
         Update: {
+          avatar?: string | null
+          avatar_viewers?: string[]
+          avatar_visibility?: string
           created_at?: string
           default_currency?: string
           deleted_at?: string | null
@@ -742,6 +797,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_friend_invite: { Args: { p_token: string }; Returns: string }
       accept_group_invite: { Args: { p_token: string }; Returns: string }
       accept_group_invite_by_id: {
         Args: { p_invite_id: string }
@@ -753,6 +809,9 @@ export type Database = {
         Returns: undefined
       }
       block_inviter: { Args: { p_invite_id: string }; Returns: undefined }
+      can_see_avatar: { Args: { p_owner: string }; Returns: boolean }
+      can_see_avatar_file: { Args: { p_name: string }; Returns: boolean }
+      create_friend_invite: { Args: { p_friend_id: string }; Returns: string }
       create_group_invite: {
         Args: {
           p_channel: string
@@ -770,6 +829,7 @@ export type Database = {
         Args: { target_uid: string }
         Returns: undefined
       }
+      delete_my_personal_data: { Args: never; Returns: undefined }
       delete_invites_for_account: {
         Args: { target_uid: string }
         Returns: undefined
@@ -785,6 +845,7 @@ export type Database = {
       }
       group_is_empty: { Args: { gid: string }; Returns: boolean }
       invite_token_hash: { Args: { p_token: string }; Returns: string }
+      import_batch: { Args: { payload: Json }; Returns: number }
       is_group_member: {
         Args: { target_group_id: string; target_user_id: string }
         Returns: boolean
@@ -827,6 +888,23 @@ export type Database = {
       }
       remove_my_phone: { Args: Record<PropertyKey, never>; Returns: undefined }
       safe_label: { Args: { max_len?: number; p: string }; Returns: string }
+      share_token_hash: { Args: { p_token: string }; Returns: string }
+      save_my_profile: {
+        Args: {
+          p_avatar?: string
+          p_name: string
+          p_viewers?: string[]
+          p_visibility?: string
+        }
+        Returns: undefined
+      }
+      shared_avatars: {
+        Args: never
+        Returns: {
+          avatar: string
+          user_id: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

@@ -1,5 +1,6 @@
 import React from 'react';
-import { currencyExponent, formatMinorUnits } from '@divitap/core';
+import { useUiText } from '../theme/uiText';
+import { currencyExponent, formatMinorUnits, groupThousands, withSymbol } from '@divitap/core';
 import { StyleSheet, Text, View } from 'react-native';
 import { tokens } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
@@ -13,8 +14,8 @@ export interface AmountProps {
   align?: 'start' | 'end';
   /** Overrides the direction colour, for amounts drawn on a coloured surface. */
   color?: string;
-  /** Draws the currency code smaller than the figure; the text read out stays the same. */
-  smallCurrency?: boolean;
+  /** Drawn instead of the currency code, such as "$". The code is still read out. */
+  symbol?: string;
   testID?: string;
 }
 
@@ -26,14 +27,15 @@ export function Amount({
   size = 'body',
   align = 'end',
   color: colorOverride,
-  smallCurrency = false,
+  symbol,
   testID,
 }: AmountProps) {
   const { colors } = useTheme();
-  const absMajor = formatMinorUnits(Math.abs(amountMinor), currencyExponent(currency));
+  const words = useUiText();
+  const absMajor = groupThousands(formatMinorUnits(Math.abs(amountMinor), currencyExponent(currency)));
   const sign = direction === 'owed' ? '+' : direction === 'owe' ? '−' : '';
   const defaultLabel =
-    direction === 'owed' ? 'owed to you' : direction === 'owe' ? 'you owe' : '';
+    direction === 'owed' ? words.owedToYou : direction === 'owe' ? words.youOwe : '';
   const resolvedLabel = label ?? defaultLabel;
 
   const color =
@@ -54,12 +56,7 @@ export function Amount({
         style={[styles.amount, { color, fontSize }]}
       >
         {sign}
-        {smallCurrency ? (
-          <Text style={{ fontSize: Math.round(fontSize * 0.45) }}>{currency} </Text>
-        ) : (
-          `${currency} `
-        )}
-        {absMajor}
+        {withSymbol(symbol ?? currency, absMajor)}
       </Text>
       {resolvedLabel ? (
         <Text style={[styles.label, { color }]}>{resolvedLabel}</Text>

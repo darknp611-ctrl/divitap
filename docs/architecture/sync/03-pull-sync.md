@@ -10,7 +10,7 @@ Nothing is downloaded. Another member never sees an expense someone else added.
 
 ## Design
 - **What is pulled** (RLS decides what is readable): groups, group_members, friends where
-  `friend_user_id = uid`, ledger_entries. Personal data is not pulled (Design 2, D-b).
+  `friend_user_id = uid`, ledger_entries. Personal data is pulled only while personal sync is on (Design 2, D-b, changed 2026-12-22).
 - **Cursor:** keyset on `(received_at, id)` for ledger_entries (the server's receive time; `created_at` is the phone's "happened at" time and is not used, because a phone that syncs late uploads old `created_at` values; local cursor key `pull_cursor_ledger_entries_v2`) and `(updated_at, id)` for the mutable
   tables, stored per table in `local_app_settings`. Query rows after the cursor, ordered by both keys,
   page 200. Each page advances the cursor as it is applied. Each run first re-reads a 2-minute overlap

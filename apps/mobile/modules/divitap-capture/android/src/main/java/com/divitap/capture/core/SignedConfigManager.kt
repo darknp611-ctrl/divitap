@@ -18,8 +18,11 @@ sealed class VerifyEnvelopeOutcome {
 }
 
 object SignedConfigManager {
-  const val DEFAULT_PUBLIC_KEY_HEX =
-    "2f3a81e78c8f5f3c04f1e1a9d8c7b6a5432109fedcba9876543210fedcba9876"
+  /**
+   * Empty until a real key pair exists, so every remote parser update is refused ("invalid_public_key").
+   * NotificationParser does not read the saved templates yet: connect it before a key is put here.
+   */
+  const val DEFAULT_PUBLIC_KEY_HEX = ""
 
   private const val PREFS_NAME = "divitap_parser_config"
   private const val KEY_VERSION = "config_version"
@@ -43,7 +46,7 @@ object SignedConfigManager {
     val sig = Ed25519Verifier.hexToBytes(signatureHex) ?: return "invalid_signature_encoding"
     if (sig.size != 64) return "invalid_signature_encoding"
 
-    if (version < currentVersion) return "rollback_version"
+    if (version <= currentVersion) return "rollback_version"
     if (expiresAtMs <= nowMs) return "expired"
 
     val ok = Ed25519Verifier.verify(pubKey, canonicalJson.toByteArray(Charsets.UTF_8), sig)
@@ -62,7 +65,8 @@ object SignedConfigManager {
         '\n' -> sb.append("\\n")
         '\r' -> sb.append("\\r")
         '\t' -> sb.append("\\t")
-        else -> sb.append(ch)
+        // Other control characters, written the way JSON.stringify does.
+        else -> if (ch < ' ') sb.append("\\u%04x".format(ch.code)) else sb.append(ch)
       }
     }
     sb.append('"')

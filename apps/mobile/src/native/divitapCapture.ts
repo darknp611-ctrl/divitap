@@ -1,8 +1,18 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import type { CaptureRecord, NotificationDebugLogEntry, UserDecision } from '@divitap/core';
 
+/** A Google Play plan; `period` is ISO 8601 (P1M, P1Y) and `price` is already written in the buyer's currency. */
+export interface PlayPlan {
+  readonly offerToken: string;
+  readonly price: string;
+  readonly period: string;
+}
+
 interface DiviTapCaptureNative {
   isDebugBuild(): boolean;
+  getPremiumPlans?(): Promise<PlayPlan[]>;
+  buyPremium?(offerToken: string, userId: string): Promise<string | null>;
+  getOwnedPremium?(): Promise<string[]>;
   isNotificationAccessEnabled(): boolean;
   openNotificationAccessSettings(): boolean;
   openAppDetailsSettings?(): boolean;
@@ -35,12 +45,12 @@ interface DiviTapCaptureNative {
   getDebugLogs?(): NotificationDebugLogEntry[];
   clearDebugLogs?(): boolean;
   applyDecision(captureId: string, decision: UserDecision): boolean;
+  deleteIgnoredCaptures?(ids: string[]): number;
   clearInbox(): boolean;
   generateRandomHexKey(): string;
   getParserConfigVersion(): number;
   applySignedParserConfig(
-    envelopeJson: string,
-    publicKeyHex?: string
+    envelopeJson: string
   ): { valid: boolean; version?: number; templateCount?: number; reason?: string };
   setShortcutsConfigured?(configured: boolean): boolean;
   ingestStructuredPayment?(
@@ -53,8 +63,11 @@ interface DiviTapCaptureNative {
   scanTotalOnlyReceipt?(
     imageUri: string
   ): Promise<{ ok: boolean; id?: string; amountMinor?: number; currency?: string; merchant?: string; needsDetails?: boolean; reason?: string }>;
+  postSettlementNotice?(id: string, title: string, body: string): boolean;
+  renderReportPdf?(docJson: string, fileUri: string): Promise<boolean>;
   isDigestModeEnabled?(): boolean;
   setDigestModeEnabled?(enabled: boolean): boolean;
+  setDailyAlertLimit?(limit: number): number;
   scanReceiptTextTotalOnly?(
     rawText: string
   ): { ok: boolean; id?: string; amountMinor?: number; currency?: string; merchant?: string; needsDetails?: boolean; reason?: string };
@@ -72,6 +85,16 @@ const nativeModule = requireOptionalNativeModule<DiviTapCaptureNative>('DiviTapC
 export const divitapCapture = {
   isAvailable(): boolean {
     return nativeModule !== null;
+  },
+  async getPremiumPlans(): Promise<PlayPlan[]> {
+    return (await nativeModule?.getPremiumPlans?.()) ?? [];
+  },
+  /** The purchase, or null when the person closed Google's sheet. */
+  async buyPremium(offerToken: string, userId: string): Promise<string | null> {
+    return (await nativeModule?.buyPremium?.(offerToken, userId)) ?? null;
+  },
+  async getOwnedPremium(): Promise<string[]> {
+    return (await nativeModule?.getOwnedPremium?.()) ?? [];
   },
   isDebugBuild(): boolean {
     return nativeModule ? nativeModule.isDebugBuild() : false;
@@ -132,6 +155,15 @@ export const divitapCapture = {
   setFallbackCurrency(currency: string): string {
     return nativeModule?.setFallbackCurrency ? nativeModule.setFallbackCurrency(currency) : currency;
   },
+  /** A notification on this phone. False when notifications are not allowed. */
+  postSettlementNotice(id: string, title: string, body: string): boolean {
+    return nativeModule?.postSettlementNotice ? nativeModule.postSettlementNotice(id, title, body) : false;
+  },
+  /** Paints a laid-out report into an existing file in the app's cache. Android only so far. */
+  async renderReportPdf(docJson: string, fileUri: string): Promise<void> {
+    if (!nativeModule?.renderReportPdf) throw new Error('PDF reports need the Android app');
+    await nativeModule.renderReportPdf(docJson, fileUri);
+  },
   getPendingInbox(): CaptureRecord[] {
     return nativeModule ? nativeModule.getPendingInbox() : [];
   },
@@ -144,6 +176,10 @@ export const divitapCapture = {
   applyDecision(captureId: string, decision: UserDecision): boolean {
     return nativeModule ? nativeModule.applyDecision(captureId, decision) : false;
   },
+  /** Permanently removes ignored captures from the device. Returns how many rows were removed. */
+  deleteIgnoredCaptures(ids: string[]): number {
+    return nativeModule?.deleteIgnoredCaptures ? nativeModule.deleteIgnoredCaptures(ids) : 0;
+  },
   clearInbox(): boolean {
     return nativeModule ? nativeModule.clearInbox() : false;
   },
@@ -154,13 +190,12 @@ export const divitapCapture = {
     return nativeModule ? nativeModule.getParserConfigVersion() : 0;
   },
   applySignedParserConfig(
-    envelopeJson: string,
-    publicKeyHex?: string
+    envelopeJson: string
   ): { valid: boolean; version?: number; templateCount?: number; reason?: string } {
     if (!nativeModule) {
       return { valid: false, reason: 'native_module_unavailable' };
     }
-    return nativeModule.applySignedParserConfig(envelopeJson, publicKeyHex);
+    return nativeModule.applySignedParserConfig(envelopeJson);
   },
   setShortcutsConfigured(configured: boolean): boolean {
     if (!nativeModule?.setShortcutsConfigured) return false;
@@ -184,6 +219,9 @@ export const divitapCapture = {
   },
   isDigestModeEnabled(): boolean {
     return nativeModule?.isDigestModeEnabled ? nativeModule.isDigestModeEnabled() : false;
+  },
+  setDailyAlertLimit(limit: number): void {
+    nativeModule?.setDailyAlertLimit?.(limit);
   },
   setDigestModeEnabled(enabled: boolean): boolean {
     return nativeModule?.setDigestModeEnabled ? nativeModule.setDigestModeEnabled(enabled) : false;

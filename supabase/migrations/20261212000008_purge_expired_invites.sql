@@ -14,6 +14,12 @@ $$;
 
 REVOKE ALL ON FUNCTION divitap.purge_expired_invites() FROM PUBLIC, anon, authenticated;
 
-CREATE EXTENSION IF NOT EXISTS pg_cron;
--- Scheduling by name replaces an existing job of the same name, so re-running this is safe.
-SELECT cron.schedule('divitap-purge-expired-invites', '17 3 * * *', 'SELECT divitap.purge_expired_invites()');
+-- pg_cron ships with Supabase but not with plain Postgres (CI); there the function still exists, only the schedule is skipped.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'pg_cron') THEN
+    CREATE EXTENSION IF NOT EXISTS pg_cron;
+    -- Scheduling by name replaces an existing job of the same name, so re-running this is safe.
+    PERFORM cron.schedule('divitap-purge-expired-invites', '17 3 * * *', 'SELECT divitap.purge_expired_invites()');
+  END IF;
+END $$;

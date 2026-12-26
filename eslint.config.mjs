@@ -1,9 +1,11 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
+import reactHooks from 'eslint-plugin-react-hooks';
 
 export default tseslint.config(
   {
     ignores: [
+      '.claude/**',
       '**/node_modules/**',
       '**/dist/**',
       '**/build/**',
@@ -11,11 +13,15 @@ export default tseslint.config(
       'apps/mobile/android/**',
       'apps/mobile/ios/**',
       'test-results/**',
-      'supabase/**',
     ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  {
+    files: ['apps/mobile/**/*.{ts,tsx}', 'packages/ui/**/*.{ts,tsx}'],
+    plugins: { 'react-hooks': reactHooks },
+    rules: { 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'error' },
+  },
   {
     files: ['packages/core/**/*.ts'],
     rules: {
@@ -70,11 +76,12 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/mobile/metro.config.js', 'apps/mobile/plugins/*.js'],
+    files: ['apps/mobile/metro.config.js', 'apps/mobile/app.config.js', 'apps/mobile/plugins/*.js'],
     languageOptions: {
       globals: {
         require: 'readonly',
         module: 'readonly',
+        process: 'readonly',
         __dirname: 'readonly',
       },
     },

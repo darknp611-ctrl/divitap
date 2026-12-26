@@ -35,26 +35,16 @@ tags:
     id: "group-tab-settings"
 - scrollUntilVisible:
     element:
-      id: "csv-load-sample-btn"
+      id: "csv-export-btn"
     direction: DOWN
+    centerElement: true
+    timeout: 60000
+# An empty group has nothing to share: a message, not the share sheet.
 - tapOn:
-    id: "csv-load-sample-btn"
-- scrollUntilVisible:
-    element:
-      id: "csv-import-btn"
-    direction: DOWN
-- tapOn:
+    id: "csv-export-btn"
+- assertVisible: "No expenses to export yet"
+- assertNotVisible:
     id: "csv-import-btn"
-- scrollUntilVisible:
-    element:
-      id: "csv-import-status"
-    direction: DOWN
-- assertVisible: "Imported 2 expense(s)."
-- scrollUntilVisible:
-    element:
-      text: "Train Tickets"
-    direction: UP
-- assertVisible: "Train Tickets"
 - tapOn:
     id: "nav-tab-settings"
 - assertVisible:
@@ -66,6 +56,11 @@ tags:
     element:
       id: "settings-lang-fr"
     direction: DOWN
+    timeout: 60000
+# Lift it clear of the floating bottom bar, which would take the tap.
+- swipe:
+    start: 50%, 65%
+    end: 50%, 40%
 - tapOn:
     id: "settings-lang-fr"
 - assertVisible: "Langue"
@@ -73,21 +68,26 @@ tags:
     element:
       id: "settings-privacy-policy-btn"
     direction: DOWN
+    timeout: 60000
+    centerElement: true
 - tapOn:
     id: "settings-privacy-policy-btn"
 - assertVisible:
     id: "privacy-policy-modal"
 - assertVisible:
     id: "privacy-policy-body"
-- tapOn: "Done"
+- tapOn:
+    id: "sheet-close-btn"
 - scrollUntilVisible:
     element:
       id: "settings-lang-en"
     direction: UP
+    timeout: 60000
 - tapOn:
     id: "settings-lang-en"
 - scrollUntilVisible:
     element:
       text: "Settings"
     direction: UP
+    timeout: 60000
 - assertVisible: "Settings"

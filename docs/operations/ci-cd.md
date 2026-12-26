@@ -1,6 +1,6 @@
 # CI/CD
 
-The repository has two GitHub Actions workflows in [`.github/workflows/`](../../.github/workflows/).
+The repository has four GitHub Actions workflows in [`.github/workflows/`](../../.github/workflows/).
 
 ## CI
 
@@ -18,16 +18,17 @@ File: [`ci.yml`](../../.github/workflows/ci.yml)
 
 1. `npm ci`
 2. `npm run lint`
-3. `npm run typecheck`
-4. `npm run test`
-5. Install the `psql` client
-6. `bash scripts/test-db.sh` against the Postgres service
+3. `npm run docs:check`
+4. `npm run typecheck`
+5. `npm run test`
+6. Install the `psql` client
+7. `bash scripts/test-db.sh` against the Postgres service
 
 **`android-debug-apk`** runs after `checks`:
 
 1. `npm ci`
 2. `npx expo prebuild --platform android`
-3. `./gradlew assembleDebug --no-daemon` in `apps/mobile/android`
+3. `./gradlew :divitap-capture:testDebugUnitTest assembleDebug --no-daemon` (Kotlin tests, then the APK) in `apps/mobile/android`
 4. Uploads `divitap-debug-apk` for 7 days
 
 The debug APK is a testing artifact. It is not a public release.
@@ -43,7 +44,8 @@ The debug APK is a testing artifact. It is not a public release.
 
 File: [`release.yml`](../../.github/workflows/release.yml)
 
-This workflow is **manual only**. It builds a signed Android App Bundle (`.aab`) for Google Play.
+This workflow is **manual only**, runs only from `main`, and repeats lint, types and unit tests first. It uses the
+`production` environment: create it under **Settings > Environments** with a required reviewer, or it approves nothing. It builds a signed Android App Bundle (`.aab`) for Google Play.
 
 Input:
 
@@ -72,9 +74,13 @@ Required secrets:
 
 The service-role key is not used by the mobile build and must never be added.
 
+## Code scanning
+
+[`codeql.yml`](../../.github/workflows/codeql.yml) scans the TypeScript on `main`, on pull requests and weekly. Kotlin and Swift are not scanned.
+
 ## End-to-end tests
 
-Maestro flows are not part of CI today. Run them locally on the `divitap_test` emulator:
+[`e2e.yml`](../../.github/workflows/e2e.yml) runs two offline Maestro flows every night on an emulator. Run the full set locally on the `divitap_test` emulator:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/e2e.ps1

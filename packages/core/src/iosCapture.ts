@@ -67,8 +67,21 @@ export const IOS_SHORTCUT_TEMPLATES: readonly IosShortcutTemplate[] = [
 const TOTAL_LINE_PATTERN =
   /\b(?:grand\s+total|total\s+ttc|total\s+due|amount\s+due|balance\s+due|net\s+[àa]\s+payer|montant\s+total|total)\b/i;
 const EXCLUDED_TOTAL_LINE_PATTERN = /\b(?:subtotal|sub-total|sous-total|tax|tps|tvq|gst|hst|tip)\b/i;
-const RECEIPT_AMOUNT_REGEX =
-  /(?:(CA\$|CAD|US\$|USD|\$|£|GBP|€|EUR)\s*([0-9]+(?:[.,][0-9]{2}))|([0-9]+(?:[.,][0-9]{2}))\s*(€|EUR|£|GBP|\$\s*CAD|CAD|\$|USD))/i;
+// Grouped thousands first, or the match stops at "1,23" in "1,234.56".
+const AMOUNT = "[0-9]{1,3}(?:[ ,.'][0-9]{3})+(?:[.,][0-9]{2})?(?![0-9])|[0-9]+[.,][0-9]{2}(?![0-9])";
+const RECEIPT_AMOUNT_REGEX = new RegExp(
+  `(?:(CA\\$|CAD|US\\$|USD|\\$|£|GBP|€|EUR)\\s*(${AMOUNT})|(${AMOUNT})\\s*(€|EUR|£|GBP|\\$\\s*CAD|CAD|\\$|USD))`,
+  'i'
+);
+/** Many receipts print the total without a currency sign. */
+const BARE_TOTAL_REGEX = new RegExp(`\\btotal\\b[^0-9]*(${AMOUNT})\\s*$`, 'i');
+
+/** "1.234,56", "1,234.56" and "1'234.56" -> "1234.56". */
+function normalizeAmount(raw: string): string {
+  const cents = /[.,]([0-9]{2})$/.exec(raw);
+  const whole = (cents ? raw.slice(0, -3) : raw).replace(/[^0-9]/g, '');
+  return cents ? `${whole}.${cents[1]}` : whole;
+}
 
 function resolveReceiptCurrency(token: string, fullText: string, fallback: string): string {
   const upper = token.trim().toUpperCase();
@@ -89,9 +102,10 @@ function extractReceiptAmount(
   fallbackCurrency: string
 ): { amountMinor: number; currency: string } | null {
   const m = line.match(RECEIPT_AMOUNT_REGEX);
-  if (!m) return null;
-  const rawAmount = (m[2] ?? m[3] ?? '').replace(',', '.');
-  const rawCurr = m[1] ?? m[4] ?? '$';
+  const bare = m ? null : BARE_TOTAL_REGEX.exec(line);
+  if (!m && !bare) return null;
+  const rawAmount = normalizeAmount(m?.[2] ?? m?.[3] ?? bare?.[1] ?? '');
+  const rawCurr = m?.[1] ?? m?.[4] ?? '$';
   const currency = resolveReceiptCurrency(rawCurr, fullText, fallbackCurrency);
   const amountMinor = parseMajorToMinorStrict(rawAmount, currencyExponent(currency));
   if (amountMinor === null || amountMinor <= 0) return null;
